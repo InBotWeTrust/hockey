@@ -144,7 +144,6 @@ describe('AchievementsScreen', () => {
     expect(details.queryByText(/Текущий уровень|Задание для уровня/)).not.toBeInTheDocument();
     expect(details.queryByRole('progressbar')).not.toBeInTheDocument();
   });
-
   it('keeps the claimable deep link while the catalogue loads', async () => {
     mockAchievementsApi([
       makeAchievement({id:'ready',title:'Ready reward',status:'completed_unclaimed',isClaimable:true}),

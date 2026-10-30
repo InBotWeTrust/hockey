@@ -83,6 +83,8 @@ function approvedReward(
 const APPROVED_REWARDS: Record<string, AchievementReward> = {
   'ideal-day': approvedReward(0, 25),
   'first-goal': approvedReward(0, 1),
+  'first-period': approvedReward(0, 2),
+  'hockey-school': approvedReward(0, 10),
   'first-daily-game': approvedReward(0, 2),
   'first-training': approvedReward(0, 2),
   'amateur-ticket': approvedReward(25_000, 250, 5),
@@ -899,7 +901,8 @@ const FAN_ACHIEVEMENT_SEEDS:AchievementSeed[] = [
 export const ACHIEVEMENT_SEEDS: AchievementSeed[] = [...ACHIEVEMENT_SEED_DEFINITIONS,...FAN_ACHIEVEMENT_SEEDS,
 ...DUEL_FORMAT_DEFINITIONS.map((d,i):AchievementSeed=>({id:d.id,photoUrl:d.photoUrl,title:d.title,description:d.description,requirement:d.levels[0]!.requirement,category:"duel",availability:"active",futureTag:null,rewardCurrency:0,rewardStars:d.levels[0]!.stars,rewardExperience:d.levels[0]!.stars,rewardTokens:0,sortOrder:4000+i})),
 ...BAR_DEFINITIONS.map((d,i):AchievementSeed=>({id:d.id,photoUrl:d.photoUrl,title:d.title,description:d.description,requirement:d.levels[0]!.requirement,category:'bar',availability:'active',futureTag:null,rewardCurrency:0,rewardStars:d.levels[0]!.stars,rewardExperience:d.levels[0]!.experience,rewardTokens:0,sortOrder:31000+i})),
-{id:'fans-support',photoUrl:'/achievements/fans-1.webp',title:'Болельщики',description:'Трибуны поддерживают тебя.',requirement:'Набрать 1 болельщика.',category:'career' as const,availability:'active' as const,futureTag:null,rewardCurrency:0,rewardStars:0,rewardExperience:0,rewardTokens:0,sortOrder:30000}].map(
+{id:'first-period',photoUrl:'/achievements/first-daily-game.webp',title:'Первый период',description:'Первый шаг на игровом льду сделан.',requirement:'Штатно завершить первый период ежедневной игры: по броскам или по времени.',category:'daily' as const,availability:'active' as const,futureTag:null,...approvedReward(0,2),sortOrder:30020},
+{id:'hockey-school',photoUrl:'/achievements/first-training.webp',title:'Школа хоккея',description:'Все упражнения начального курса позади.',requirement:'Пройти все 7 упражнений начального курса.',category:'training' as const,availability:'active' as const,futureTag:null,...approvedReward(0,10),sortOrder:30030},{id:'fans-support',photoUrl:'/achievements/fans-1.webp',title:'Болельщики',description:'Трибуны поддерживают тебя.',requirement:'Набрать 1 болельщика.',category:'career' as const,availability:'active' as const,futureTag:null,rewardCurrency:0,rewardStars:0,rewardExperience:0,rewardTokens:0,sortOrder:30000}].map(
   (achievement) => ({
     ...achievement,
     ...(APPROVED_REWARDS[achievement.id] ?? {}),
