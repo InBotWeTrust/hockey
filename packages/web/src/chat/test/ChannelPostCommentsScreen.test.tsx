@@ -1,3 +1,4 @@
+import { socialApi } from '../../social/api.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -174,6 +175,7 @@ describe('ChannelPostCommentsScreen', () => {
   });
 
   it('opens author profile from a channel comment avatar', async () => {
+
     vi.spyOn(socialApi,'summary').mockResolvedValue({followersCount:0,followingCount:0,following:false,canFollow:true});
     vi.spyOn(api, 'fetchChannelPost').mockResolvedValue(post);
     vi.spyOn(api, 'fetchChannelPostComments').mockResolvedValue([parentComment, childComment]);

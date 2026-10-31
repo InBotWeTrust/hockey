@@ -13,7 +13,7 @@ declare module 'fastify' {
 export const hiddenNoviceCharacters = new Set(['arsenich', 'timofey', 'maria', 'elina']);
 export async function isBarNovice(app: FastifyInstance, userId: string): Promise<boolean> {
   const { rows } = await app.pg.query<{ completed: boolean }>(
-    'select (amateur_onboarding_completed or level >= 2) as completed from users where id=$1',
+    'select (amateur_onboarding_completed or level >= 2 or amateur_access_preserved) as completed from users where id=$1',
     [userId],
   );
   return rows[0]?.completed !== true;

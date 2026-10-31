@@ -1,4 +1,6 @@
 import { cosmeticRoutes } from './cosmetics/routes.js';
+import {cityTourRoutes} from './analytics/cityTourRoutes.js';
+import { noviceAnalyticsRoutes } from './analytics/noviceRoutes.js';
 import { registerBarNoviceAccess } from './bar/noviceAccess.js';
 import { performancePlugin } from './plugins/performance.js';
 import { configureBarInviteChat } from './bar/inviteChat.js';
@@ -297,6 +299,8 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(barRoutes, { accessSecret: config.JWT_SECRET });
   await app.register(tournamentWs, { accessSecret: config.JWT_SECRET });
   await app.register(pushRoutes, pushVapidOptions);
+  await app.register(noviceAnalyticsRoutes);
+  await app.register(cityTourRoutes);
   await app.register(
     adminRoutes,
     objectStorage !== undefined
