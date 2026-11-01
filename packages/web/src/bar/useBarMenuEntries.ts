@@ -1,5 +1,6 @@
 import {createElement,useEffect,useState} from 'react';
 import {BarMapInviteActions} from './BarMapInviteActions.js';
+import {useLocation} from 'react-router-dom';
 import {useCardInvites,incomingInvites} from './cards/cardInvites.js';
 import {useGameInvites,incomingGameInvites} from './games/gameInviteStore.js';
 import type {ArenaEntry} from '../city/GameHub.js';
@@ -12,8 +13,9 @@ import {readRoom} from './cards/roomApi.js';
 import {gameApi} from './games/api.js';
 import {barMenuEntries} from './barMenuEntries.js';
 export function useBarMenuEntries(){
+ const onMap=useLocation().pathname==='/sections';
  const [now,setNow]=useState(Date.now());
- useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
+ useEffect(()=>{if(!onMap)return;const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[onMap]);
  const cardIncoming=useCardInvites(s=>s.incoming);
  const gameIncoming=useGameInvites(s=>s.incoming);
  const gameOwner=useGameInvites(s=>s.owner);
@@ -29,13 +31,15 @@ export function useBarMenuEntries(){
  if(!owner)return [];
 
  const entries=barMenuEntries(owner,cardData??null,gameData??null,room.data,match.data,navigate,now,localCards,cardMatch.data);
+ if(!onMap)return entries;
  const labels:Record<string,string>={darts:'Дартс',billiards:'Бильярд',armwrestling:'Армрестлинг',ochko:'Очко',checkers:'Шашки',battleship:'Морской бой'};
  const add=(id:string,kind:'cards'|'games',label:string,name:string,avatar:string|null|undefined,expires:number,incoming:boolean)=>{
  const entryId=kind==='cards'?`bar-card-invite-${id}`:`bar-invite-${id}`;
  const previous=entries.findIndex(e=>e.id===entryId);if(previous>=0)entries.splice(previous,1);
- entries.push({id:entryId,kind:'bar',eyebrow:label,title:name,opponentName:name,opponentAvatarUrl:avatar??null,subtitle:incoming?'Вас вызывают на игру':'Ждём ответ соперника',meta:'',dockState:'ready',attention:incoming,deadlineAt:expires,ctaLabel:'',onEnter:()=>{},secondaryActions:createElement(BarMapInviteActions,{id,kind,owner,incoming})} satisfies ArenaEntry);
+ entries.push({id:entryId,kind:'bar',eyebrow:label,title:name,opponentName:name,opponentAvatarUrl:avatar??null,subtitle:incoming?'Вас вызывают на игру':'Ждём ответ соперника',meta:'',dockState:'ready',attention:incoming,deadlineAt:expires,mapExpiresAt:expires,ctaLabel:'',onEnter:()=>{},secondaryActions:createElement(BarMapInviteActions,{id,kind,owner,incoming})} satisfies ArenaEntry);
  const added=entries.at(-1)!;
- added.meta=`${incoming?'Ответ':'Ждём'} ${Math.floor(Math.max(0,expires-now)/60000)}:${String(Math.floor(Math.max(0,expires-now)/1000)%60).padStart(2,'0')}`;
+ added.mapLabel=`${incoming?'Ответ':'Ждём'} ${Math.floor(Math.max(0,expires-now)/60000)}:${String(Math.floor(Math.max(0,expires-now)/1000)%60).padStart(2,'0')}`;
+ added.meta=added.mapLabel;
  };
  for(const i of incomingInvites(cardIncoming,owner,now))add(i.id,'cards','Карты',i.sender_name,i.sender_avatar_url,Date.parse(i.expires_at),true);
  for(const i of gameOwner===owner?incomingGameInvites(gameIncoming,owner,now):[])add(i.id,'games',labels[i.kind]??'Бар',i.senderName,i.senderAvatarUrl,i.expiresAt,true);
