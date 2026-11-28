@@ -38,6 +38,32 @@ describe('bar achievement local preview', () => {
     expect(useAuthStore.getState()).toBe(auth);
     expect(fetch).not.toHaveBeenCalled();
   });
+  it('filters games and general tasks while preserving beginner locks', async () => {
+    render(
+      <MemoryRouter initialEntries={['/dev/bar-achievements?level=beginner&filter=bar']}>
+        <BarAchievementsPreviewScreen />
+      </MemoryRouter>,
+    );
+    const filters = await screen.findByRole('tablist', { name: 'Игры бара' });
+    fireEvent.click(within(filters).getByRole('tab', { name: 'Общее' }));
+    expect(
+      screen.getByRole('button', { name: 'Стать членом клуба. Открыть подробности' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Победы в дартс/ })).not.toBeInTheDocument();
+    fireEvent.click(within(filters).getByRole('tab', { name: 'Шашки' }));
+    expect(
+      screen.getByRole('button', { name: 'Победы в шашки · Онлайн. Открыть подробности' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Неизвестное задание. Доступно со статуса Любитель' }),
+    ).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: /Стать членом клуба/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Любитель' }));
+    await screen.findByRole('button', { name: 'Победы в шашки · Арсенич. Открыть подробности' });
+    expect(
+      screen.queryByRole('button', { name: 'Неизвестное задание. Доступно со статуса Любитель' }),
+    ).not.toBeInTheDocument();
+  });
   it.each([
     ['С запасом · Онлайн', 'Победить с разницей ровно в 3 обычных шара.'],
     ['Фол не помеха · Вероника', 'Выиграть одну партию, допустив не менее 1 собственного фола.'],
@@ -71,6 +97,6 @@ describe('bar achievement local preview', () => {
     const details = within(screen.getByRole('dialog'));
     expect(details.getByText('Задание')).toBeInTheDocument();
     expect(details.queryByText(/Текущий уровень|Задание для уровня/)).not.toBeInTheDocument();
-    expect(details.getByRole('progressbar', { name: 'Прогресс задания' })).toBeInTheDocument();
+    expect(details.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 });

@@ -216,6 +216,7 @@ export function buildBarAchievements(level: PreviewLevel): AchievementDto[] {
         isUnlocked: false,
         isClaimable: false,
         accessRequirement: 'amateur',
+        barGroup: def.game,
         stage: { ...stage, requirement: 'Доступно со статуса «Любитель»', targetValue: 0 },
         bar: { mode: def.mode },
       };

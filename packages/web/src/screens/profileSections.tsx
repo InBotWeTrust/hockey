@@ -5,10 +5,7 @@ import {
   highestCompletedLevel,
   summarizeAchievementProgress,
 } from '../achievements/progressSummary.js';
-import {
-  AchievementLevelBadge,
-  AchievementStageDetails,
-} from '../achievements/AchievementStageDetails.js';
+import { AchievementDetailsContent } from '../achievements/AchievementDetailsContent.js';
 import type { CompetitionLevel, ProfileAchievement, ProfileStats } from './profileTypes.js';
 
 const LEVEL_LABELS: Record<CompetitionLevel, string> = {
@@ -238,7 +235,7 @@ export function AchievementTile({
             opacity: achievement.isUnlocked ? 1 : 0.58,
           }}
         />
-        {achievement.stage && highestCompletedLevel(achievement) > 0 && (
+        {achievement.stage && achievement.stage.total > 1 && highestCompletedLevel(achievement) > 0 && (
           <span className="profile-career-award__level">
             Ур. {highestCompletedLevel(achievement)}/{achievement.stage.total}
           </span>
@@ -396,28 +393,7 @@ export function AchievementDetailsSheet({
         position: 'relative',
       }}
     >
-      <div className="achievement-details-modal__content">
-        <div className="achievement-details-modal__artwork">
-          <img
-            className="achievement-details-modal__image"
-            src={achievement.photoUrl}
-            alt={achievement.title}
-          />
-          {achievement.stage && (
-            <AchievementLevelBadge stage={achievement.stage} status={achievement.status} />
-          )}
-        </div>
-        <p>{achievement.description}</p>
-        {!achievement.stage && (
-          <div className="achievement-details-modal__requirement">
-            <strong>Цель: </strong>
-            {achievement.requirement}
-          </div>
-        )}
-      </div>
-      {achievement.stage && (
-        <AchievementStageDetails stage={achievement.stage} status={achievement.status} />
-      )}
+      <AchievementDetailsContent achievement={achievement} />
     </AccessibleModal>
   );
 }

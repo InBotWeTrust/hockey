@@ -22,7 +22,7 @@ describe('bar achievement authored content', () => {
     expect(definitions.size).toBe(54);
     expect(new Set([...definitions.values()].map((x) => x.photoUrl)).size).toBe(54);
     for (const def of definitions.values()) {
-      expect(def.photoUrl).toMatch(/^\/achievements\/bar\/.+-v1\.webp$/);
+      expect(def.photoUrl).toMatch(/^\/achievements\/bar\/.+-v\d+\.webp$/);
       const full = new URL('../../public' + def.photoUrl, import.meta.url);
       const thumbnail = new URL(
         '../../public' + achievementThumbnailUrl(def.photoUrl),
