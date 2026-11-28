@@ -32,6 +32,7 @@ export function BarGamesLobby({
   const novice = useBarNovice();
   const restricted = (id: string) => novice && isRestrictedBarGame(id);
   const [kind, setKind] = useState<BarGameId | 'cards'>(initial);
+  const activeKind = restricted(kind) ? 'darts' : kind;
   const [meetingTab, setMeetingTab] = useState<'find' | 'challenge'>('find');
   const invitation = useBarInvitation(!embedded);
   const openedInvitation = useRef<string | null>(null);
@@ -48,16 +49,16 @@ export function BarGamesLobby({
         <SegmentedTabs
           scrollable
           items={GAME_CHOICES.map((item) =>
-            restricted(item.id) ? { ...item, label: 'Недоступно', disabled: true } : item,
-          )}
-          activeTab={kind}
+            restricted(item.id)
+              ? { ...item, label: 'Недоступно', disabled: true }
+              : { ...item, disabled: false },
+          ).sort((a, b) => Number(a.disabled) - Number(b.disabled))}
+          activeTab={activeKind}
           onChange={(id) => setKind(id as typeof kind)}
           ariaLabel="Игра"
         />
       </div>
-      {restricted(kind) ? (
-        <p className="section-label">Доступно со статуса «Любитель»</p>
-      ) : kind === 'cards' ? (
+      {activeKind === 'cards' ? (
         <OnlineDurakLobby
           embedded={embedded}
           meetingTab={meetingTab}
@@ -65,8 +66,8 @@ export function BarGamesLobby({
         />
       ) : (
         <NewGameLobby
-          key={kind}
-          kind={kind}
+          key={activeKind}
+          kind={activeKind}
           meetingTab={meetingTab}
           onMeetingTabChange={setMeetingTab}
         />
