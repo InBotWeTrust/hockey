@@ -175,9 +175,9 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
       (a) => a.accessRequirement,
     );
     expect(cards).toHaveLength(25);
-    expect(JSON.stringify(cards)).not.toMatch(
-      /Арсенич|Тимофей|Мария|Элина|checkers|durak|battleship/,
-    );
+    expect(JSON.stringify(cards)).not.toMatch(/Арсенич|Тимофей|Мария|Элина/);
+    expect(cards.filter((a) => a.barGroup === 'checkers')).toHaveLength(7);
+    expect(cards.every((a) => !a.bar && !a.stage && a.rewardStars === 0)).toBe(true);
     await expect(
       transaction(async (c) => {
         await claimCurrentAchievementStage(c, id, 'bar-36-character', at);

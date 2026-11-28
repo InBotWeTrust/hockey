@@ -130,7 +130,7 @@ describe('AchievementsScreen', () => {
     const details=within(screen.getByRole('dialog',{name:'Ювелир'}));
     expect(details.getByText('Задание')).toBeInTheDocument();
     expect(details.queryByText(/Текущий уровень|Задание для уровня/)).not.toBeInTheDocument();
-    expect(details.getByRole('progressbar',{name:'Прогресс задания'})).toHaveAttribute('aria-valuemax','2');
+    expect(details.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('keeps the claimable deep link while the catalogue loads', async () => {
@@ -258,7 +258,7 @@ describe('AchievementsScreen', () => {
     const artwork = details.getByRole('img', { name: 'Первая шайба' });
     const description = details.getByText('Условие');
     expect(artwork).toHaveAttribute('src', '/achievements/first-goal.webp?v=20260906-hd1');
-    expect(details.queryByText('Описание')).toBeNull();
+    expect(details.getByText('Описание')).toBeInTheDocument();
     expect(
       artwork.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
@@ -281,11 +281,10 @@ describe('AchievementsScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Первая шайба.*Открыть подробности/ }));
     const dialog = screen.getByRole('dialog', { name: 'Первая шайба' });
-    expect(within(dialog).queryByText('Описание')).toBeNull();
+    expect(within(dialog).getByText('Описание')).toBeInTheDocument();
     expect(within(dialog).queryByText('Что сделать')).toBeNull();
-    expect(within(dialog).getByText('Забросить первую шайбу в игре.')).toHaveClass(
-      'achievement-details-modal__description',
-    );
+    expect(within(dialog).getByText('Задание')).toBeInTheDocument();
+    expect(within(dialog).getByText('Забросить первую шайбу в игре.')).toBeInTheDocument();
     expect(within(dialog).queryByRole('progressbar')).toBeNull();
     expect(within(dialog).queryByText('0 из 1')).toBeNull();
   });

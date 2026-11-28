@@ -24,7 +24,8 @@ export function AchievementLevelBadge({
 }: {
   stage: AchievementStage;
   status: 'locked' | 'completed_unclaimed' | 'claimed' | undefined;
-}): JSX.Element {
+}): JSX.Element | null {
+  if (stage.total <= 1) return null;
   return (
     <span className="achievement-details-modal__level">
       Текущий уровень — {completedLevelCount(stage, status)}/{stage.total}
@@ -34,12 +35,11 @@ export function AchievementLevelBadge({
 
 export function AchievementStageDetails({
   stage,
-  singleTask = false,
 }: {
   stage: AchievementStage;
-  singleTask?: boolean;
   status: 'locked' | 'completed_unclaimed' | 'claimed' | undefined;
 }): JSX.Element {
+  const singleTask = stage.total <= 1;
   const progressPercent =
     stage.targetValue > 0
       ? Math.min(100, Math.max(0, (stage.progressValue / stage.targetValue) * 100))
@@ -54,11 +54,11 @@ export function AchievementStageDetails({
         <span>{stage.requirement}</span>
       </div>
 
-      {stage.targetValue > 0 && (
+      {!singleTask && stage.targetValue > 0 && (
         <div
           className="achievement-card__stage-progress"
           role="progressbar"
-          aria-label={singleTask ? 'Прогресс задания' : 'Прогресс текущего уровня'}
+          aria-label="Прогресс текущего уровня"
           aria-valuemin={0}
           aria-valuenow={stage.progressValue}
           aria-valuemax={stage.targetValue}

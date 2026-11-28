@@ -24,10 +24,7 @@ import {
   type ClaimAchievementResponse,
 } from '../api/achievements.js';
 import { summarizeAchievementProgress } from '../achievements/progressSummary.js';
-import {
-  AchievementLevelBadge,
-  AchievementStageDetails,
-} from '../achievements/AchievementStageDetails.js';
+import { AchievementDetailsContent } from '../achievements/AchievementDetailsContent.js';
 import { achievementThumbnailUrl } from '../achievements/artwork.js';
 import {
   countClaimableWeeklyChallenges,
@@ -69,6 +66,17 @@ const FILTERS: Array<{ id: AchievementFilter; label: string }> = [
 const ACHIEVEMENT_PAGE_TABS: Array<{ id: AchievementPageTab; label: string }> = [
   { id: 'achievements', label: 'Задания' },
   { id: 'challenges', label: 'Челленджи' },
+];
+const BAR_FILTERS = [
+  { id: 'all', label: 'Все' },
+  { id: 'social', label: 'Общее' },
+  { id: 'darts', label: 'Дартс' },
+  { id: 'billiards', label: 'Бильярд' },
+  { id: 'checkers', label: 'Шашки' },
+  { id: 'ochko', label: 'Очко' },
+  { id: 'armwrestling', label: 'Армрестлинг' },
+  { id: 'battleship', label: 'Морской бой' },
+  { id: 'durak', label: 'Дурак' },
 ];
 
 function categoryMatches(achievement: AchievementDto, filter: AchievementFilter): boolean {
@@ -205,6 +213,7 @@ export function AchievementsScreen({
         : 'all',
   );
   const [selected, setSelected] = useState<AchievementDto | null>(null);
+  const [barFilter, setBarFilter] = useState('all');
   const [claimedReward, setClaimedReward] = useState<{
     title: string;
     currency: number;
@@ -250,8 +259,15 @@ export function AchievementsScreen({
         ]),
   );
   const filtered = useMemo(
-    () => achievements.filter((achievement) => categoryMatches(achievement, filter)),
-    [achievements, filter],
+    () =>
+      achievements.filter(
+        (achievement) =>
+          categoryMatches(achievement, filter) &&
+          (filter !== 'bar' ||
+            barFilter === 'all' ||
+            (achievement.bar?.game ?? achievement.barGroup) === barFilter),
+      ),
+    [achievements, filter, barFilter],
   );
   const filterCounts = useMemo(() => {
     return new Map(
@@ -263,7 +279,9 @@ export function AchievementsScreen({
       }),
     );
   }, [achievements, visibleFilters]);
-  const selectedFilterCounts = filterCounts.get(filter) ?? {
+  const selectedFilterCounts = (filter === 'bar'
+    ? summarizeAchievementProgress(filtered)
+    : filterCounts.get(filter)) ?? {
     completed: 0,
     total: 0,
     levels: { completed: 0, total: 0 },
@@ -384,6 +402,16 @@ export function AchievementsScreen({
           scrollable
         />
 
+        {filter === 'bar' && (
+          <SegmentedTabs
+            items={BAR_FILTERS}
+            activeTab={barFilter}
+            ariaLabel="Игры бара"
+            onChange={setBarFilter}
+            scrollable
+          />
+        )}
+
         {achievementsQuery.isLoading ? (
           <SectionLoading />
         ) : (
@@ -430,52 +458,7 @@ export function AchievementsScreen({
             position: 'relative',
           }}
         >
-          <div className="achievement-details-modal__content">
-            <div className="achievement-details-modal__artwork">
-              <img
-                className="achievement-details-modal__image"
-                src={selected.photoUrl}
-                alt={selected.title}
-              />
-              {selected.stage && selected.stage.total > 1 && (
-                <AchievementLevelBadge stage={selected.stage} status={selected.status} />
-              )}
-            </div>
-            <p className="achievement-details-modal__description">
-              {selected.stage ? selected.description : selected.requirement}
-            </p>
-          </div>
-          {selected.stage && (
-            <AchievementStageDetails
-              stage={selected.stage}
-              status={selected.status}
-              singleTask={selected.stage.total === 1}
-            />
-          )}
-          {rewardText(selected) && (
-            <div style={{ marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <RewardChip
-                icon={<CircleDollarSign size={13} />}
-                value={selected.rewardCurrency}
-                tone="coin"
-              />
-              <RewardChip
-                icon={<Star size={13} fill="currentColor" />}
-                value={selected.rewardStars}
-                tone="star"
-              />
-              <RewardChip
-                icon={<TrendingUp size={13} />}
-                value={selected.rewardExperience}
-                tone="experience"
-              />
-              <RewardChip
-                icon={<Ticket size={13} />}
-                value={selected.rewardTokens ?? 0}
-                tone="token"
-              />
-            </div>
-          )}
+          <AchievementDetailsContent achievement={selected} />
           {selected.isClaimable && (
             <div className="modal-actions">
               <button
@@ -515,35 +498,6 @@ export function AchievementsScreen({
         </div>
       )}
     </main>
-  );
-}
-
-function RewardChip({
-  icon,
-  value,
-  tone,
-}: {
-  icon: JSX.Element;
-  value: number;
-  tone: RewardTone;
-}): JSX.Element | null {
-  if (value <= 0) return null;
-  return (
-    <span
-      className="pill"
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 5,
-        padding: '6px 9px',
-        fontSize: 11,
-        fontWeight: 900,
-        color: rewardColor(tone),
-      }}
-    >
-      {icon}
-      {value}
-    </span>
   );
 }
 
@@ -667,9 +621,12 @@ export function AchievementCard({
             </div>
           )}
 
-          {achievement.status === 'claimed' && stage && stage.total > 1 && stage.current >= stage.total && (
-            <span className="achievement-card__complete">Все уровни пройдены</span>
-          )}
+          {achievement.status === 'claimed' &&
+            stage &&
+            stage.total > 1 &&
+            stage.current >= stage.total && (
+              <span className="achievement-card__complete">Все уровни пройдены</span>
+            )}
         </div>
       </button>
 
