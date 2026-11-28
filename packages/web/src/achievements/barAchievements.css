@@ -1,15 +1,16 @@
 .achievement-card--access-locked {
-  opacity: 0.75;
+  opacity: 1;
 }
 .achievement-card--access-locked .achievement-card__open {
   cursor: default;
+  opacity: 1;
 }
-.bar-locked-art {
+:root .achievement-card--access-locked .achievement-card__thumbnail.bar-locked-art {
   display: grid;
   place-items: center;
   min-height: 70px;
-  color: #abc3de;
-  background: linear-gradient(140deg, #1a3658, #0a1d35);
+  color: #64748b;
+  background: #cbd5e1;
 }
 .bar-mode-label {
   font-size: 11px;

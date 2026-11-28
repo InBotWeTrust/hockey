@@ -1,0 +1,16 @@
+import type { Pool, PoolClient } from 'pg';
+import { AppError } from '../plugins/errors.js';
+export const amateurBarGames = new Set(['checkers', 'battleship', 'durak', 'cards']);
+export async function assertBarGameAccess(
+  db: Pool | PoolClient,
+  user: string,
+  kind: string,
+): Promise<void> {
+  if (!amateurBarGames.has(kind)) return;
+  const result = await db.query<{ allowed: boolean }>(
+    'select (amateur_onboarding_completed or amateur_access_preserved) as allowed from users where id=$1',
+    [user],
+  );
+  if (result.rows[0]?.allowed !== true)
+    throw new AppError('bar_game_unavailable', 'Доступно со статуса «Любитель»', 403);
+}

@@ -1170,7 +1170,7 @@
     "gameLabel": "Шашки",
     "character": "Арсенич",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/checkers-wins-v1.webp",
     "levels": [
       {
@@ -1282,7 +1282,7 @@
     "gameLabel": "Шашки",
     "character": "Арсенич",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/checkers-streak-v1.webp",
     "levels": [
       {
@@ -1359,7 +1359,7 @@
     "gameLabel": "Шашки",
     "character": "Арсенич",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/checkers-multicapture-v1.webp",
     "levels": [
       {
@@ -1415,7 +1415,7 @@
     "gameLabel": "Шашки",
     "character": "Арсенич",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/checkers-crown-v1.webp",
     "levels": [
       {
@@ -1464,7 +1464,7 @@
     "gameLabel": "Шашки",
     "character": "Арсенич",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/checkers-kings-v1.webp",
     "levels": [
       {
@@ -1513,7 +1513,7 @@
     "gameLabel": "Шашки",
     "character": "Арсенич",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/checkers-survivors-v1.webp",
     "levels": [
       {
@@ -1555,7 +1555,7 @@
     "gameLabel": "Шашки",
     "character": "Арсенич",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/checkers-rematch-v1.webp",
     "levels": [
       {
@@ -2318,7 +2318,7 @@
     "gameLabel": "Морской бой",
     "character": "Тимофей",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/naval-wins-v1.webp",
     "levels": [
       {
@@ -2430,7 +2430,7 @@
     "gameLabel": "Морской бой",
     "character": "Тимофей",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/naval-streak-v1.webp",
     "levels": [
       {
@@ -2493,7 +2493,7 @@
     "gameLabel": "Морской бой",
     "character": "Тимофей",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/naval-submarine-v1.webp",
     "levels": [
       {
@@ -2549,7 +2549,7 @@
     "gameLabel": "Морской бой",
     "character": "Тимофей",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/naval-hits-v1.webp",
     "levels": [
       {
@@ -2605,7 +2605,7 @@
     "gameLabel": "Морской бой",
     "character": "Тимофей",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/naval-first-v1.webp",
     "levels": [
       {
@@ -2647,7 +2647,7 @@
     "gameLabel": "Морской бой",
     "character": "Тимофей",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/naval-rematch-v1.webp",
     "levels": [
       {
@@ -2738,7 +2738,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-wins-v1.webp",
     "levels": [
       {
@@ -2850,7 +2850,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-streak-v1.webp",
     "levels": [
       {
@@ -2920,7 +2920,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-trumps-v1.webp",
     "levels": [
       {
@@ -2969,7 +2969,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-epaulettes-v1.webp",
     "levels": [
       {
@@ -3025,7 +3025,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-defense-v1.webp",
     "levels": [
       {
@@ -3081,7 +3081,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-no-take-v1.webp",
     "levels": [
       {
@@ -3123,7 +3123,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-full-hand-v1.webp",
     "levels": [
       {
@@ -3165,7 +3165,7 @@
     "gameLabel": "Дурак",
     "character": "Мария",
     "mode": "online",
-    "amateurOnly": false,
+    "amateurOnly": true,
     "photoUrl": "/achievements/bar/durak-rematch-v1.webp",
     "levels": [
       {

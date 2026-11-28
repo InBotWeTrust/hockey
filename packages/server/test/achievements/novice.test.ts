@@ -77,6 +77,21 @@ describe.skipIf(!hasIntegrationEnv)('novice rewards and map notifications', () =
   });
 
 
+  it('locks duel and tournament tasks for beginners, including already earned rewards', async () => {
+    const id = await createUser(app);
+    const headers = {authorization:`Bearer ${await issueAccessToken(id)}`};
+    await openFirstAchievementStages(app.pg,id,new Date());
+    await app.pg.query("update user_achievement_stages set completed_at=now() where user_id=$1 and achievement_id='regular-season-champion' and stage_number=1",[id]);
+    await app.pg.query("insert into user_achievements(user_id,achievement_id,completed_at) values($1,'nervous-finish',now()) on conflict do nothing",[id]);
+    const response = await app.inject({url:'/achievements',headers});
+    const restricted = response.json().achievements.filter((a:{category:string})=>['duel','tournament'].includes(a.category));
+    expect(restricted.length).toBeGreaterThan(0);
+    expect(restricted.every((a:{accessRequirement?:string;isClaimable:boolean;rewardStars:number})=>a.accessRequirement==='amateur'&&!a.isClaimable&&a.rewardStars===0)).toBe(true);
+    for(const task of ['regular-season-champion','nervous-finish']) expect((await app.inject({method:'POST',url:`/achievements/${task}/claim`,headers})).statusCode).toBe(403);
+    await app.pg.query('update users set level=2 where id=$1',[id]);
+    const unlocked = (await app.inject({url:'/achievements',headers})).json().achievements.filter((a:{category:string})=>['duel','tournament'].includes(a.category));
+    expect(unlocked.every((a:{accessRequirement?:string})=>!a.accessRequirement)).toBe(true);
+  });
   async function closePeriod(userId: string, reason: string, period = 1) {
     const day = await app.pg.query(`insert into day_pool(user_id,day_date,state,game_core_version,daily_seed) values($1,current_date,'closed',117,'test') returning id`, [userId]);
     await app.pg.query(`insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason) values($1,$2,now()-interval '20 minutes',now(),5,2,$3)`, [day.rows[0].id,period,reason]);

@@ -181,7 +181,7 @@ async function resolveRoomId(client: PoolClient, user: string, id: string): Prom
 }
 async function matchSearchingRooms(client: PoolClient, now: number) {
   const rows = await client.query<{ id: string; data: Room }>(
-    "select r.id,r.data from bar_card_rooms r where ended_at is null and data->>'status'='waiting' and (data->>'searchUntil')::bigint>$1 and not exists(select 1 from bar_card_invites i where i.room_id=r.id and i.status='pending') order by created_at,id",
+    "select r.id,r.data from bar_card_rooms r where ended_at is null and data->>'status'='waiting' and not exists(select 1 from bar_card_room_players p join users u on u.id=p.user_id where p.room_id=r.id and not (u.amateur_onboarding_completed or u.amateur_access_preserved)) and (data->>'searchUntil')::bigint>$1 and not exists(select 1 from bar_card_invites i where i.room_id=r.id and i.status='pending') order by created_at,id",
     [now],
   );
   for (let i = 0; i < rows.rows.length; i++) {
@@ -342,7 +342,7 @@ async function joinCardRoomInTransaction(client: PoolClient, user: string, selec
     if (queued.rowCount) throw new AppError('card_waiting', 'Сначала останови текущий поиск.', 409);
     if (searching) {
       const candidates = await client.query<{ id: string; data: Room }>(
-        "select id,data from bar_card_rooms where ended_at is null and data->>'status'='waiting' order by created_at,id",
+        "select id,data from bar_card_rooms where ended_at is null and data->>'status'='waiting' and not exists(select 1 from bar_card_room_players p join users u on u.id=p.user_id where p.room_id=bar_card_rooms.id and not (u.amateur_onboarding_completed or u.amateur_access_preserved)) order by created_at,id",
       );
       for (const row of candidates.rows) {
         const r = row.data;
