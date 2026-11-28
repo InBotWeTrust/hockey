@@ -54,12 +54,12 @@ type AchievementPageTab = 'achievements' | 'challenges';
 const FILTERS: Array<{ id: AchievementFilter; label: string }> = [
   { id: 'all', label: 'Все' },
   { id: 'claimable', label: 'Забрать' },
-  { id: 'bar', label: 'Бар' },
   { id: 'career', label: 'Карьера' },
   { id: 'daily', label: 'Ежедневная' },
   { id: 'training', label: 'Тренировка' },
   { id: 'duel', label: 'Дуэли' },
   { id: 'tournament', label: 'Турниры' },
+  { id: 'bar', label: 'Бар' },
   { id: 'shop', label: 'Магазин' },
   { id: 'future', label: 'Будущее' },
 ];
@@ -407,8 +407,8 @@ export function AchievementsScreen({
             items={BAR_FILTERS.map((item) => {
               const tasks = achievements.filter((a) => (a.bar?.game ?? a.barGroup) === item.id);
               const locked = tasks.length > 0 && tasks.every((a) => a.accessRequirement);
-              return { ...item, ...(locked ? { label: 'Недоступно', disabled: true } : {}) };
-            })}
+              return { ...item, disabled: locked, ...(locked ? { label: 'Недоступно' } : {}) };
+            }).sort((a, b) => Number(a.disabled) - Number(b.disabled))}
             activeTab={barFilter}
             ariaLabel="Игры бара"
             onChange={setBarFilter}

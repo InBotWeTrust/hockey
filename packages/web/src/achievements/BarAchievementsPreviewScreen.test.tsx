@@ -26,7 +26,9 @@ describe('bar achievement local preview', () => {
     expect(
       screen.queryByRole('button', { name: 'Победы в шашки · Арсенич. Открыть подробности' }),
     ).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Арсенич|Мария|Тимофей|Элина|Шашки|шашки|дурака|Дурак|Морской бой|морской бой/);
+    expect(document.body.textContent).not.toMatch(
+      /Арсенич|Мария|Тимофей|Элина|Шашки|шашки|дурака|Дурак|Морской бой|морской бой/,
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Любитель' }));
     await waitFor(() =>
       expect(
@@ -52,6 +54,21 @@ describe('bar achievement local preview', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Победы в дартс/ })).not.toBeInTheDocument();
     expect(within(filters).getAllByRole('tab', { name: 'Недоступно' })).toHaveLength(3);
+    expect(
+      within(filters)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual([
+      'Все',
+      'Общее',
+      'Дартс',
+      'Бильярд',
+      'Очко',
+      'Армрестлинг',
+      'Недоступно',
+      'Недоступно',
+      'Недоступно',
+    ]);
     for (const name of ['Шашки', 'Морской бой', 'Дурак'])
       expect(within(filters).queryByRole('tab', { name })).not.toBeInTheDocument();
     fireEvent.click(within(filters).getByRole('tab', { name: 'Все' }));
@@ -61,7 +78,9 @@ describe('bar achievement local preview', () => {
     expect(
       screen.getAllByRole('button', { name: 'Неизвестное задание. Доступно со статуса Любитель' }),
     ).toHaveLength(46);
-    expect(document.body.textContent).not.toMatch(/Арсенич|Мария|Тимофей|Элина|Шашки|шашки|дурака|Дурак|Морской бой|морской бой/);
+    expect(document.body.textContent).not.toMatch(
+      /Арсенич|Мария|Тимофей|Элина|Шашки|шашки|дурака|Дурак|Морской бой|морской бой/,
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Любитель' }));
     await screen.findByRole('button', { name: 'Победы в шашки · Арсенич. Открыть подробности' });
     expect(

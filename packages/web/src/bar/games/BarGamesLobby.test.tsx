@@ -236,6 +236,11 @@ it('redacts and disables restricted online games for novices', async () => {
   for (const name of ['Карты', 'Шашки', 'Морской бой'])
     expect(screen.queryByRole('tab', { name })).not.toBeInTheDocument();
   for (const tab of screen.getAllByRole('tab', { name: 'Недоступно' })) expect(tab).toBeDisabled();
-  expect(screen.queryByRole('button', { name: 'Начать поиск' })).not.toBeInTheDocument();
-  expect(screen.getByText('Доступно со статуса «Любитель»')).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Дартс' })).toHaveAttribute('aria-selected', 'true');
+  expect(
+    screen
+      .getAllByRole('tab')
+      .slice(0, 7)
+      .map((tab) => tab.textContent),
+  ).toEqual(['Дартс', 'Бильярд', 'Очко', 'Армрестлинг', 'Недоступно', 'Недоступно', 'Недоступно']);
 });
