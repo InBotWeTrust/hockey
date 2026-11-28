@@ -1,3 +1,4 @@
+vi.mock('./layoutApi.js',()=>({fetchBarLayout:vi.fn().mockResolvedValue({novice:false})}));
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';

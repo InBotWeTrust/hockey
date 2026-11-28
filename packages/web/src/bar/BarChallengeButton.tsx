@@ -1,6 +1,7 @@
 import '../components/navigation-geometry.css';
 import { useEffect, useRef, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { useBarNovice, isRestrictedBarGame } from './useBarNovice.js';
+import { Check, X, LockKeyhole } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { BarGameId } from '@hockey/game-core';
 import { AccessibleModal } from '../components/AccessibleModal.js';
@@ -12,6 +13,7 @@ export const BAR_CHALLENGE_GAMES = [ ['darts','Дартс'], ['checkers','Шаш
 const gamePictures = Object.fromEntries(BAR_CHALLENGE_GAMES.map(([id]) => [id, `/bar/game-thumbnails/${id}-v1.webp`]));
 export function BarChallengeButton({ userId, name, avatarUrl }: { userId: string; name: string; avatarUrl: string | null }) {
   const [open,setOpen] = useState(false);
+  const novice = useBarNovice(open);
   const [selected,setSelected] = useState<BarGameId | 'cards' | null>(null);
   const [capacities,setCapacities] = useState<number[]>([]);
   const [busy,setBusy] = useState(false);
@@ -45,10 +47,10 @@ export function BarChallengeButton({ userId, name, avatarUrl }: { userId: string
       <div style={{display:'flex',gap:10,alignItems:'center',marginBottom:16}}><UserAvatar avatarUrl={avatarUrl} name={name} size={42} style={{border:'var(--navigation-selected-border)',boxShadow:'var(--navigation-selected-shadow)'}}/><strong>{name}</strong></div>
       <div role="group" aria-label="Игра" style={{display:'grid',gap:8,maxHeight:'48dvh',overflowY:'auto',padding:3,margin:-3}}>
         {BAR_CHALLENGE_GAMES.map(([id,label])=><div key={id} style={{display:'grid',gap:8}}>
-          <button className="glass" type="button" aria-pressed={selected===id} disabled={busy} onClick={()=>{setSelected(current=>current===id?null:id);setError(null);}}
+          <button className="glass" type="button" aria-pressed={selected===id} disabled={busy || (novice && isRestrictedBarGame(id))} onClick={()=>{setSelected(current=>current===id?null:id);setError(null);}}
             style={{display:'grid',gridTemplateColumns:'40px minmax(0, 1fr) 20px',gap:10,alignItems:'center',borderRadius:18,padding:'10px 12px',textAlign:'left',cursor:'pointer',color:'var(--ink)',boxShadow:selected===id?'inset 0 0 0 2px #1f2a3d':undefined}}>
-            <img src={gamePictures[id]} alt="" width={40} height={40} style={{borderRadius:10,objectFit:'cover',border:'1px solid var(--liquid-border)',boxSizing:'border-box'}}/>
-            <span style={{fontSize:14,fontWeight:700,whiteSpace:'nowrap'}}>{label}</span>
+            {novice && isRestrictedBarGame(id) ? <span style={{display:'grid',placeItems:'center',width:40,height:40,borderRadius:10,background:'#cbd5e1'}}><LockKeyhole size={20}/></span> : <img src={gamePictures[id]} alt="" width={40} height={40} style={{borderRadius:10,objectFit:'cover',border:'1px solid var(--liquid-border)',boxSizing:'border-box'}}/>}
+            <span style={{fontSize:14,fontWeight:700,whiteSpace:'nowrap'}}>{novice && isRestrictedBarGame(id) ? 'Недоступно' : label}</span>
             <span aria-hidden="true" className={`duel-equipment-option__check${selected===id?' duel-equipment-option__check--selected':''}`}>
               {selected===id&&<Check size={11} strokeWidth={3}/>}
             </span>

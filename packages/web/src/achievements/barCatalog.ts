@@ -122,7 +122,7 @@ export const barAchievementDefinitions: BarDefinition[] = barAchievementSpecs
     const modes: BarDefinition['mode'][] =
       spec.modes === 2 ? ['character', 'online'] : [game ? 'character' : 'social'];
     return modes.map((mode) => {
-      const amateurOnly = mode !== 'online' && amateurCharacters.has(character);
+      const amateurOnly = amateurCharacters.has(character);
       return {
         id: 'bar-' + spec.n + '-' + mode,
         number: spec.n,

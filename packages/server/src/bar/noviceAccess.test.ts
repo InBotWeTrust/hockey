@@ -17,7 +17,7 @@ it('removes hidden occupants and their names while retaining the five novice hos
   expect(layout.slots.some((s) => s.id === layout.defaultSlotId)).toBe(true);
   expect(source.slots.some((s) => s.occupantId === 'arsenich')).toBe(true);
 });
-it('guards direct character and office requests after auth while leaving online endpoints open', async () => {
+it('guards hidden characters and restricted online games after auth', async () => {
   const app = Fastify();
   let completed = false;
   app.decorate('pg', { query: vi.fn(async () => ({ rows: [{ completed }] })) } as unknown as Pool);
@@ -56,8 +56,8 @@ it('guards direct character and office requests after auth while leaving online 
   expect(
     (await app.inject({ method: 'POST', url: '/bar/games/queue', payload: { kind: 'battleship' } }))
       .statusCode,
-  ).toBe(200);
-  expect((await app.inject({ method: 'POST', url: '/bar/cards/rooms' })).statusCode).toBe(200);
+  ).toBe(403);
+  expect((await app.inject({ method: 'POST', url: '/bar/cards/rooms' })).statusCode).toBe(403);
   expect(
     (await app.inject({ method: 'POST', url: '/bar/games/local-cards', payload: { id: 'old' } }))
       .statusCode,
@@ -95,5 +95,46 @@ it('blocks saved NPC matches but preserves human matches and filters old dialogu
   expect(response.body).not.toContain('Арсенич');
   expect(response.body).toContain('Как игра?');
   expect(response.json().turns).toHaveLength(2);
+  await app.close();
+});
+
+it('redacts restricted lobby data and rejects direct saved online matches for a novice', async () => {
+  const app = Fastify();
+  app.decorate('pg', {
+    query: vi.fn(async (sql: string) => ({
+      rows: sql.includes('bar_game_matches')
+        ? [{ character: null, kind: 'checkers' }]
+        : [{ completed: false }],
+    })),
+  } as unknown as Pool);
+  registerBarNoviceAccess(app);
+  const auth = async (req: FastifyRequest) => {
+    req.user = { id: 'player' };
+  };
+  app.get('/bar/games/lobby', { preHandler: [auth] }, async () => ({
+    invites: [{ kind: 'checkers' }, { kind: 'darts' }, { kind: 'battleship' }],
+    searching: 'battleship',
+    expiresAt: 123,
+    matchId: null,
+  }));
+  app.get('/bar/games/matches/:id', { preHandler: [auth] }, async () => ({ ok: true }));
+  app.post('/bar/games/queue', { preHandler: [auth] }, async () => ({ ok: true }));
+  expect((await app.inject({ url: '/bar/games/lobby' })).json()).toMatchObject({
+    invites: [{ kind: 'darts' }],
+    searching: null,
+    expiresAt: null,
+  });
+  expect(
+    (await app.inject({ url: '/bar/games/matches/11111111-1111-4111-8111-111111111111' }))
+      .statusCode,
+  ).toBe(403);
+  expect(
+    (await app.inject({ method: 'POST', url: '/bar/games/queue', payload: { kind: 'darts' } }))
+      .statusCode,
+  ).toBe(200);
+  expect(
+    (await app.inject({ method: 'POST', url: '/bar/games/queue', payload: { kind: 'checkers' } }))
+      .statusCode,
+  ).toBe(403);
   await app.close();
 });

@@ -1,3 +1,4 @@
+import { hasAmateurAchievementAccess, isAmateurAchievementCategory, lockAmateurAchievement } from './amateurAccess.js';
 import {decorateBarAchievement,hasBarAmateurAccess} from './barAccess.js';
 import type { Pool, PoolClient } from 'pg';
 import { observeFanAchievement } from './fanStages.js';
@@ -348,7 +349,8 @@ export async function fetchAchievementCatalogueForUser(
   );
 
   const amateur = rows.some(row=>row.category==='bar') ? await hasBarAmateurAccess(db,userId) : false;
-  return rows.map(row=>decorateBarAchievement(mapAchievementRow(row),amateur));
+  const hockeyAccess = rows.some(row=>isAmateurAchievementCategory(row.category)) ? await hasAmateurAchievementAccess(db,userId) : false;
+  return rows.map(row=>isAmateurAchievementCategory(row.category) && !hockeyAccess ? lockAmateurAchievement(mapAchievementRow(row)) : decorateBarAchievement(mapAchievementRow(row),amateur));
 }
 
 export interface CareerGoalObservation {

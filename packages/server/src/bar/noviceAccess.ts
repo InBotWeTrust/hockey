@@ -3,6 +3,7 @@ import { noviceContextData, noviceResponseData } from './noviceSpoilers.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { BarLayout } from '@hockey/game-core';
 import { AppError } from '../plugins/errors.js';
+import { amateurBarGames, assertBarGameAccess } from './gameAccess.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -22,14 +23,23 @@ export function registerBarNoviceAccess(app: FastifyInstance) {
   app.addHook('onRoute', (route) => {
     const matchRoute = route.url === '/bar/games/matches/:id';
     const office = ['/bar/staff-room', '/bar/office-presence'].includes(route.url);
+    const cards = route.url.startsWith('/bar/cards/');
+    const online = [
+      '/bar/games/lobby',
+      '/bar/games/queue',
+      '/bar/games/invites',
+      '/bar/games/invites/:id',
+    ].includes(route.url);
     if (
       !matchRoute &&
       !office &&
+      !cards &&
+      !online &&
       !route.url.startsWith('/bar/conversations/') &&
       !['/bar/games/computer', '/bar/card-history', '/bar/games/local-cards'].includes(route.url)
     )
       return;
-    if (route.url.startsWith('/bar/conversations/')) {
+    if (route.url.startsWith('/bar/conversations/') || route.url === '/bar/games/lobby') {
       const previous = route.preSerialization
         ? Array.isArray(route.preSerialization)
           ? route.preSerialization
@@ -37,8 +47,25 @@ export function registerBarNoviceAccess(app: FastifyInstance) {
         : [];
       route.preSerialization = [
         ...previous,
-        async (request, _reply, payload) =>
-          request.barNovice ? noviceResponseData(payload) : payload,
+        async (request, _reply, payload) => {
+          if (!request.barNovice) return payload;
+          if (route.url === '/bar/games/lobby') {
+            const lobby = payload as {
+              invites: Array<{ kind: string }>;
+              searching: string | null;
+              matchId: string | null;
+            };
+            if (!Array.isArray(lobby.invites)) return payload;
+            return {
+              ...lobby,
+              invites: lobby.invites.filter((i) => !amateurBarGames.has(i.kind)),
+              ...(lobby.searching && amateurBarGames.has(lobby.searching)
+                ? { searching: null, expiresAt: null }
+                : {}),
+            };
+          }
+          return noviceResponseData(payload);
+        },
       ];
     }
     const existing = route.preHandler
@@ -50,16 +77,31 @@ export function registerBarNoviceAccess(app: FastifyInstance) {
       ...existing,
       async (request: FastifyRequest) => {
         request.barNovice = await isBarNovice(app, request.user.id);
+        if (cards && request.barNovice)
+          throw new AppError('bar_game_unavailable', 'Доступно со статуса «Любитель»', 403);
+        const body = request.body as
+          | { kind?: string; userId?: string; action?: string }
+          | undefined;
+        if (online && body?.kind) {
+          if (request.barNovice && amateurBarGames.has(body.kind))
+            throw new AppError('bar_game_unavailable', 'Доступно со статуса «Любитель»', 403);
+          if (body.userId && z.string().uuid().safeParse(body.userId).success)
+            await assertBarGameAccess(app.pg, body.userId, body.kind);
+        }
+        if (cards && body?.userId && z.string().uuid().safeParse(body.userId).success)
+          await assertBarGameAccess(app.pg, body.userId, 'cards');
         let character =
           (request.params as { character?: string })?.character ??
           (request.body as { character?: string })?.character;
         if (request.barNovice && matchRoute) {
           const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
-          const { rows } = await app.pg.query<{ character: string | null }>(
-            'select character from bar_game_matches where id=$1 and (player_a=$2 or player_b=$2)',
+          const { rows } = await app.pg.query<{ character: string | null; kind: string }>(
+            'select character,kind from bar_game_matches where id=$1 and (player_a=$2 or player_b=$2)',
             [id, request.user.id],
           );
           character = rows[0]?.character ?? undefined;
+          if (amateurBarGames.has(rows[0]?.kind ?? ''))
+            throw new AppError('bar_game_unavailable', 'Доступно со статуса «Любитель»', 403);
         }
         if (
           request.barNovice &&

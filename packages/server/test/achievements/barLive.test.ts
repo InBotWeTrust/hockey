@@ -172,15 +172,15 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
     await transaction((c) => recordBarCardPurchase(c, id, randomUUID(), at));
     expect((await card(id, 'bar-54-social')).isClaimable).toBe(true);
     const cards = (await fetchAchievementCatalogueForUser(pool, id)).filter(
-      (a) => a.accessRequirement,
+      (a) => a.category === 'bar' && a.accessRequirement,
     );
-    expect(cards).toHaveLength(25);
+    expect(cards).toHaveLength(46);
     expect(JSON.stringify(cards)).not.toMatch(/Арсенич|Тимофей|Мария|Элина/);
-    expect(cards.filter((a) => a.barGroup === 'checkers')).toHaveLength(7);
+    expect(cards.filter((a) => a.barGroup === 'checkers')).toHaveLength(14);
     expect(cards.every((a) => !a.bar && !a.stage && a.rewardStars === 0)).toBe(true);
     await expect(
       transaction(async (c) => {
-        await claimCurrentAchievementStage(c, id, 'bar-36-character', at);
+        await claimCurrentAchievementStage(c, id, 'bar-36-online', at);
       }),
     ).rejects.toThrow('Любитель');
   });
