@@ -53,5 +53,6 @@ export const BAR_ARTWORK:Record<number,string> = {
   "51": "/achievements/bar/meet-timofey-v2.webp",
   "52": "/achievements/bar/meet-maria-v2.webp",
   "53": "/achievements/bar/meet-elina-v2.webp",
-  "54": "/achievements/bar/bar-card-v1.webp"
+  "54": "/achievements/bar/bar-card-v1.webp",
+  "55": "/achievements/bar/pool-runout-v1.webp"
 };

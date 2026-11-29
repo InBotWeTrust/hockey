@@ -869,6 +869,22 @@
       "fullQuality": 84,
       "thumbnailQuality": 78,
       "provenance": "built-in image_gen"
+    },
+    {
+      "number": 55,
+      "slug": "pool-runout",
+      "subject": "Clear the pool table in one uninterrupted first visit.",
+      "prompt": "Cinematic green billiard table, cue ball and black eight at a brass pocket, golden continuous light trail, amber bar lights, no text or UI.",
+      "provenance": "built-in image_gen",
+      "status": "ready",
+      "source": "artifacts/bar-achievement-art-v1/sources/pool-runout.png",
+      "sourceSha256": "251dda5c5f3faddf938a5d93ef785d32e4b71211edab7ae2bbf7011ac70459bd",
+      "fullUrl": "/achievements/bar/pool-runout-v1.webp",
+      "thumbnailUrl": "/achievements/thumbnails/bar/pool-runout-v1.webp",
+      "fullBytes": 63826,
+      "thumbnailBytes": 4628,
+      "fullQuality": 84,
+      "thumbnailQuality": 78
     }
   ]
 }

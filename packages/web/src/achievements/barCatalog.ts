@@ -113,11 +113,15 @@ const requirements: Record<number, (v: number, i: number) => string> = {
   41: () => 'Выиграть партию, ни разу не взяв карты со стола.',
   42: () =>
     'Начать атакующий розыгрыш с шестью картами на руках и выложить все шесть за этот розыгрыш.',
+  55: () =>
+    'Законно выиграть партию с первого собственного подхода к столу, не передав ход сопернику.',
   54: () => 'Купить или продлить клубную карту после запуска заданий.',
 };
 export const barAchievementDefinitions: BarDefinition[] = barAchievementSpecs
   .flatMap((spec) => {
-    const game = games.find((g) => spec.n >= g.first && spec.n <= g.last);
+    const game = games.find(
+      (g) => (spec.n >= g.first && spec.n <= g.last) || (spec.n === 55 && g.id === 'billiards'),
+    );
     const character = game?.character ?? acquaintances[spec.n - 45] ?? '';
     const modes: BarDefinition['mode'][] =
       spec.modes === 2 ? ['character', 'online'] : [game ? 'character' : 'social'];
@@ -183,7 +187,10 @@ export const barAchievementDefinitions: BarDefinition[] = barAchievementSpecs
   })
   .sort((a, b) => {
     const priority = (number: number) => (number === 54 ? 0 : number >= 45 && number <= 53 ? 1 : 2);
-    return priority(a.number) - priority(b.number);
+    return (
+      priority(a.number) - priority(b.number) ||
+      (a.number === 55 ? 11.5 : a.number) - (b.number === 55 ? 11.5 : b.number)
+    );
   });
 export function buildBarAchievements(level: PreviewLevel): AchievementDto[] {
   return barAchievementDefinitions.map((def, index) => {
