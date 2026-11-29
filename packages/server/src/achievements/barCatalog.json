@@ -1050,6 +1050,48 @@
     ]
   },
   {
+    "id": "bar-55-character",
+    "number": 55,
+    "title": "С кия · Вероника",
+    "description": "Один подход — и стол пуст. Собери свою группу и отправь восьмёрку в лузу, не отдавая ход сопернику.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "character",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-runout-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 1,
+        "requirement": "Законно выиграть партию с первого собственного подхода к столу, не передав ход сопернику.",
+        "stars": 25,
+        "experience": 25
+      }
+    ]
+  },
+  {
+    "id": "bar-55-online",
+    "number": 55,
+    "title": "С кия · Онлайн",
+    "description": "Один подход — и стол пуст. Собери свою группу и отправь восьмёрку в лузу, не отдавая ход сопернику.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "online",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-runout-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 1,
+        "requirement": "Законно выиграть партию с первого собственного подхода к столу, не передав ход сопернику.",
+        "stars": 25,
+        "experience": 25
+      }
+    ]
+  },
+  {
     "id": "bar-12-character",
     "number": 12,
     "title": "Реванш в бильярд · Вероника",

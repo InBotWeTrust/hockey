@@ -18,7 +18,7 @@ describe('local reward source', () => {
     const locked = (await beginner.fetch()).achievements.find((x) => x.accessRequirement)!;
     await expect(beginner.claim(locked.id)).rejects.toThrow();
     const fresh = await createBarPreviewSource('amateur').fetch();
-    expect(fresh.achievements).toHaveLength(95);
+    expect(fresh.achievements).toHaveLength(97);
     expect(fresh.unclaimedCount).toBe(0);
   });
 });

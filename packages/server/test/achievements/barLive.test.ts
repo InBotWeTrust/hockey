@@ -77,7 +77,7 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
     const id = await user();
     const list = await fetchAchievementCatalogueForUser(pool, id);
     const bar = list.filter((a) => a.category === 'bar');
-    expect(bar).toHaveLength(95);
+    expect(bar).toHaveLength(97);
     expect(bar.every((a) => !a.isClaimable)).toBe(true);
     expect(
       (
@@ -85,9 +85,34 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
           "select count(*)::int as n,sum(reward_stars)::int as reward from achievement_stages where achievement_id like 'bar-%'",
         )
       ).rows[0],
-    ).toEqual({ n: 274, reward: 10413 });
+    ).toEqual({ n: 276, reward: 10463 });
     await result(id, randomUUID(), true, 'daria', new Date('2026-12-31Z'));
     expect((await card(id, 'bar-1-character')).stage?.progressValue).toBe(0);
+  });
+  it('pays a first-visit clearance once per mode with no historical progress', async () => {
+    const id = await user(false);
+    for (const mode of ['character', 'online'] as const) {
+      const achievement = 'bar-55-' + mode;
+      expect((await card(id, achievement)).isClaimable).toBe(false);
+      const event = randomUUID();
+      const observe = () => transaction((c) => observeBarFeats(c, id, event, at, { 55: 1 }, mode));
+      await observe();
+      await observe();
+      expect((await card(id, achievement)).stage?.total).toBe(1);
+      expect((await card(id, achievement)).isClaimable).toBe(true);
+      await transaction(async (c) => {
+        const reward = await claimCurrentAchievementStage(c, id, achievement, at);
+        expect(reward.rewards).toMatchObject({ stars: 25, experience: 25 });
+      });
+      await expect(
+        transaction(async (c) => {
+          await claimCurrentAchievementStage(c, id, achievement, at);
+        }),
+      ).rejects.toThrow();
+    }
+    expect(
+      (await pool.query('select xp,experience from users where id=$1', [id])).rows[0],
+    ).toMatchObject({ xp: 50, experience: 50 });
   });
   it('keeps exact pool margins separate and retains future conditions until their stage opens', async () => {
     const id = await user();

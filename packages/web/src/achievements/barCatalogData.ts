@@ -354,4 +354,5 @@ export const barAchievementSpecs: BarAchievementSpec[] = [
     rewards: [10],
     modes: 1,
   },
+  { n: 55, name: 'С кия', conditions: ['выиграть с первого подхода'], rewards: [25], modes: 2 },
 ];

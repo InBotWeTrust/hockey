@@ -5,6 +5,8 @@ export type NonDurakTelemetry = {
   dartsThrown: [number, number];
   dartsTurnPoints: [number, number];
   poolFouls: [number, number];
+  poolVisitKnown: boolean;
+  poolFirstVisitEnded: [boolean, boolean];
   checkerOpponentKings: [number, number];
   checkerStartPieces: [number, number];
   ochkoFinalDeficit: [number, number];
@@ -22,6 +24,8 @@ const fresh = (): NonDurakTelemetry => ({
   dartsThrown: [0, 0],
   dartsTurnPoints: [0, 0],
   poolFouls: [0, 0],
+  poolVisitKnown: false,
+  poolFirstVisitEnded: [false, false],
   checkerOpponentKings: [0, 0],
   checkerStartPieces: [0, 0],
   ochkoFinalDeficit: [0, 0],
@@ -35,6 +39,11 @@ const copy = (value?: NonDurakTelemetry): NonDurakTelemetry =>
         dartsThrown: [...value.dartsThrown] as [number, number],
         dartsTurnPoints: [...(value.dartsTurnPoints ?? [0, 0])] as [number, number],
         poolFouls: [...(value.poolFouls ?? [0, 0])] as [number, number],
+        poolVisitKnown: value.poolVisitKnown ?? false,
+        poolFirstVisitEnded: [...(value.poolFirstVisitEnded ?? [false, false])] as [
+          boolean,
+          boolean,
+        ],
         checkerOpponentKings: [...value.checkerOpponentKings] as [number, number],
         checkerStartPieces: [...value.checkerStartPieces] as [number, number],
         ochkoFinalDeficit: [...value.ochkoFinalDeficit] as [number, number],
@@ -64,6 +73,14 @@ export function observeNonDurakTransition(
 ): NonDurakObservation {
   const telemetry = copy(stored),
     qualifiers: NonDurakObservation['qualifiers'] = [{}, {}];
+  if (
+    !telemetry.poolVisitKnown &&
+    before.game.kind === 'billiards' &&
+    before.game.break &&
+    before.game.balls.length === 16 &&
+    before.game.balls.every((ball) => !ball.pocketed)
+  )
+    telemetry.poolVisitKnown = true;
   if (after.game === before.game) return { telemetry, qualifiers };
   const game = after.game;
   if (game.kind === 'darts' && before.game.kind === 'darts' && after.feedback?.type === 'dart') {
@@ -83,6 +100,24 @@ export function observeNonDurakTransition(
       add(qualifiers[player], 4, 1);
   }
   if (game.kind === 'billiards' && before.game.kind === 'billiards') {
+    // A missed shot, foul or timeout ends that player's first visit, even before
+    // their opponent takes a shot. Ball-in-hand placement does not end a visit.
+    if (before.game.winner === null && game.winner === null && game.turn !== before.game.turn)
+      telemetry.poolFirstVisitEnded[before.game.turn] = true;
+    if (after.feedback?.type === 'shot' && after.feedback.foul)
+      telemetry.poolFirstVisitEnded[after.feedback.actor] = true;
+    if (
+      (game.winner === 0 || game.winner === 1) &&
+      before.game.winner === null &&
+      after.reason === 'played' &&
+      after.feedback?.type === 'shot' &&
+      after.feedback.actor === game.winner &&
+      !after.feedback.foul &&
+      after.feedback.pocketed?.includes(8) &&
+      telemetry.poolVisitKnown &&
+      !telemetry.poolFirstVisitEnded[game.winner]
+    )
+      add(qualifiers[game.winner], 55, 1);
     if (after.feedback?.type === 'shot' && after.feedback.foul)
       telemetry.poolFouls[after.feedback.actor]++;
     if (game.winner === 0 || game.winner === 1) {
