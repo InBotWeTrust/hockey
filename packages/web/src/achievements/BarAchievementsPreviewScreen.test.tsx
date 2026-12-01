@@ -21,11 +21,12 @@ describe('bar achievement local preview', () => {
         screen.getAllByRole('button', {
           name: 'Неизвестное задание. Доступно со статуса Любитель',
         }),
-      ).toHaveLength(25),
+      ).toHaveLength(46),
     );
     expect(
       screen.queryByRole('button', { name: 'Победы в шашки · Арсенич. Открыть подробности' }),
     ).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Арсенич|Мария|Тимофей|Элина|Шашки|шашки|дурака|Дурак|Морской бой|морской бой/);
     fireEvent.click(screen.getByRole('tab', { name: 'Любитель' }));
     await waitFor(() =>
       expect(
@@ -50,14 +51,17 @@ describe('bar achievement local preview', () => {
       screen.getByRole('button', { name: 'Стать членом клуба. Открыть подробности' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Победы в дартс/ })).not.toBeInTheDocument();
-    fireEvent.click(within(filters).getByRole('tab', { name: 'Шашки' }));
+    expect(within(filters).getAllByRole('tab', { name: 'Недоступно' })).toHaveLength(3);
+    for (const name of ['Шашки', 'Морской бой', 'Дурак'])
+      expect(within(filters).queryByRole('tab', { name })).not.toBeInTheDocument();
+    fireEvent.click(within(filters).getByRole('tab', { name: 'Все' }));
     expect(
-      screen.getByRole('button', { name: 'Победы в шашки · Онлайн. Открыть подробности' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Победы в шашки · Онлайн. Открыть подробности' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: 'Неизвестное задание. Доступно со статуса Любитель' }),
-    ).toHaveLength(7);
-    expect(screen.queryByRole('button', { name: /Стать членом клуба/ })).not.toBeInTheDocument();
+    ).toHaveLength(46);
+    expect(document.body.textContent).not.toMatch(/Арсенич|Мария|Тимофей|Элина|Шашки|шашки|дурака|Дурак|Морской бой|морской бой/);
     fireEvent.click(screen.getByRole('tab', { name: 'Любитель' }));
     await screen.findByRole('button', { name: 'Победы в шашки · Арсенич. Открыть подробности' });
     expect(

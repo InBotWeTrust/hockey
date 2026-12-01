@@ -1,3 +1,4 @@
+import { assertBarGameAccess } from './gameAccess.js';
 import {BAR_INVITATION_MS} from './invitationDeadline.js';
 import { createBarInviteMessage, syncBarInviteMessages, publishBarInviteMessages, discardBarInviteMessages } from './inviteChat.js';
 import { assertNewGamesFree } from './games/admission.js';
@@ -139,6 +140,8 @@ export async function assertFree(client: PoolClient, user: string, now: number) 
     throw new AppError('card_busy', 'Сначала заверши текущую партию.', 409, { matchId: match.id });
 }
 async function create(client: PoolClient, a: string, b: string, now: number) {
+  await assertBarGameAccess(client,a,'cards');
+  await assertBarGameAccess(client,b,'cards');
   await assertFree(client, a, now);
   await assertFree(client, b, now);
   await clearNewGameWaiting(client,[a,b]);
@@ -209,7 +212,7 @@ export async function queueCards(pool: Pool, user: string, cancel = false) {
     if (ownInvite.rowCount)
       throw new AppError('card_waiting', 'Отмени текущий вызов перед поиском.', 409);
     const others = await client.query<{ user_id: string }>(
-      'select user_id from bar_card_queue where user_id<>$1 order by created_at',
+      'select q.user_id from bar_card_queue q join users u on u.id=q.user_id where q.user_id<>$1 and (u.amateur_onboarding_completed or u.amateur_access_preserved) order by q.created_at',
       [user],
     );
     for (const other of others.rows) {

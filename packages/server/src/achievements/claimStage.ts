@@ -1,3 +1,4 @@
+import { assertAmateurAchievementAccess } from './amateurAccess.js';
 import {DUEL_FORMAT_IDS} from './duelFormatCatalog.js';
 import {refreshDuelFormatAchievementStages} from './duelFormatProgress.js';
 import {assertBarAchievementAccess} from './barAccess.js';
@@ -56,6 +57,7 @@ export async function claimCurrentAchievementStage(
   );
   if (lockedUser.rowCount === 0) throw new AppError('not_found', 'user not found', 404);
 
+  await assertAmateurAchievementAccess(client,userId,achievementId);
   await assertBarAchievementAccess(client,userId,achievementId);
   const stageResult = await client.query<ClaimableStageRow>(
     `select user_stage.achievement_id, user_stage.stage_number, user_stage.completed_at,

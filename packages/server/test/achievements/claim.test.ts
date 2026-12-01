@@ -83,6 +83,7 @@ describe.skipIf(!hasIntegrationEnv)('achievement claim routes', () => {
     ['stable-student', 'training_40_of_50_streak'],
   ])('starts a fresh internal series after claiming %s', async (achievementId, key) => {
     const userId = await createUser(app);
+    if (key.startsWith('duel_')) await app.pg.query('update users set level=2 where id=$1',[userId]);
     await openFirstAchievementStages(app.pg, userId, new Date('2026-09-13T10:00Z'));
     await app.pg.query(
       `update user_achievement_stages set completed_at=now(),progress='{"wins":9,"days":9}'

@@ -1,3 +1,4 @@
+import { assertAmateurAchievementAccess } from './amateurAccess.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../plugins/errors.js';
@@ -72,6 +73,7 @@ export const achievementRoutes: FastifyPluginAsync = async (app) => {
           req.user.id,
         ]);
         if (lockedUser.rowCount === 0) throw new AppError('not_found', 'user not found', 404);
+        await assertAmateurAchievementAccess(client,req.user.id,params.data.achievementId);
         const { rows } = await client.query<ClaimableAchievementRow>(
           `select ua.achievement_id, ua.claimed_at, a.title,
                 a.reward_currency, a.reward_stars, a.reward_experience, a.reward_tokens

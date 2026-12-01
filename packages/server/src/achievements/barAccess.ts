@@ -47,7 +47,7 @@ export function decorateBarAchievement(
 }
 export async function hasBarAmateurAccess(db: Pool | PoolClient, user: string): Promise<boolean> {
   const r = await db.query<{ amateur: boolean }>(
-    'select (amateur_onboarding_completed or amateur_access_preserved) as amateur from users where id=$1',
+    'select (amateur_onboarding_completed or level >= 2) as amateur from users where id=$1',
     [user],
   );
   return r.rows[0]?.amateur === true;

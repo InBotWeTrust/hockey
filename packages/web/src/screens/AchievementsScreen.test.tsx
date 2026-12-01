@@ -120,6 +120,18 @@ describe('AchievementsScreen', () => {
     mockAchievementsApi([]);
   });
 
+  it.each([['duel','Дуэли'],['tournament','Турниры']] as const)('keeps the %s tab open while its beginner tasks are unavailable', async (category,label) => {
+    useAuthStore.setState({user:{id:'u1',displayName:'Новичок',competitionLevel:'beginner'}});
+    mockAchievementsApi([makeAchievement({id:'restricted',title:'Неизвестное задание',category,accessRequirement:'amateur'})]);
+    renderAchievements();
+    const tab = await screen.findByRole('tab',{name:label});
+    expect(tab).not.toBeDisabled();
+    fireEvent.click(tab);
+    const task=screen.getByRole('button',{name:'Неизвестное задание. Доступно со статуса Любитель'});
+    expect(task).toBeDisabled();
+    fireEvent.click(task);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
   it('shows a one-time hockey feat without an artificial level 1 of 1', async () => {
     mockAchievementsApi([makeAchievement({id:'duel-sniper-jeweler',title:'Ювелир',category:'duel',rewardStars:10,rewardExperience:10,
       description:'Два точных броска за одну дуэль.',stage:{current:1,total:1,requirement:'Дважды забить гол стоимостью 2 очка за одну игру.',progressValue:1,targetValue:2,history:[]}})]);

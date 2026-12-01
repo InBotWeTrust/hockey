@@ -1,3 +1,4 @@
+import { assertBarGameAccess } from '../gameAccess.js';
 import {BAR_INVITATION_MS} from '../invitationDeadline.js';
 import { createBarInviteMessage } from '../inviteChat.js';
 import { admitVisitorGame } from '../visitorService.js';
@@ -131,6 +132,8 @@ async function create(
   id: string = randomUUID(),
   starter: 0 | 1 = randomInt(2) as 0 | 1,
 ) {
+  await assertBarGameAccess(c, a, kind);
+  if (b) await assertBarGameAccess(c, b, kind);
   await assertFree(c, a, now);
   if (b) await assertFree(c, b, now);
   if (character) await admitVisitorGame(c, a, character, id, now);
@@ -349,7 +352,7 @@ export const queueGame = (pool: Pool, user: string, kind: BarGameId, cancel = fa
     }
     await assertFree(c, user, now);
     const candidates = await c.query<{ user_id: string }>(
-      'select user_id from bar_game_queue where kind=$1 and user_id<>$2 order by created_at,user_id',
+      "select q.user_id from bar_game_queue q join users u on u.id=q.user_id where q.kind=$1 and q.user_id<>$2 and (q.kind not in ('checkers','battleship') or u.amateur_onboarding_completed or u.amateur_access_preserved) order by q.created_at,q.user_id",
       [kind, user],
     );
     for (const candidate of candidates.rows) {

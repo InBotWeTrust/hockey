@@ -1,4 +1,5 @@
-import {BarPlayerAvatar} from '../BarPlayerAvatar.js';
+import { useBarNovice, isRestrictedBarGame } from '../useBarNovice.js';
+import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { BarGameId, BarGameLobby, BarGameSnapshot } from '@hockey/game-core';
@@ -10,7 +11,7 @@ import { useAuthStore } from '../../auth/authStore.js';
 import { gameApi, type GamePickerPlayer } from './api.js';
 import { gameNames } from './content.js';
 import './games.css';
-import {useBarInvitation} from '../useBarInvitation.js';
+import { useBarInvitation } from '../useBarInvitation.js';
 const GAME_CHOICES = [
   { id: 'cards', label: 'Карты' },
   { id: 'darts', label: 'Дартс' },
@@ -19,7 +20,7 @@ const GAME_CHOICES = [
   { id: 'ochko', label: 'Очко' },
   { id: 'armwrestling', label: 'Армрестлинг' },
   { id: 'battleship', label: 'Морской бой' },
-] satisfies Array<{id:BarGameId|'cards';label:string}>;
+] satisfies Array<{ id: BarGameId | 'cards'; label: string }>;
 
 export function BarGamesLobby({
   initial = 'cards',
@@ -28,42 +29,71 @@ export function BarGamesLobby({
   initial?: BarGameId | 'cards';
   embedded?: boolean;
 }) {
+  const novice = useBarNovice();
+  const restricted = (id: string) => novice && isRestrictedBarGame(id);
   const [kind, setKind] = useState<BarGameId | 'cards'>(initial);
-  const [meetingTab,setMeetingTab]=useState<'find'|'challenge'>('find');
-  const invitation=useBarInvitation(!embedded);
-  const openedInvitation=useRef<string|null>(null);
-  useEffect(()=>{
-    if(invitation&&openedInvitation.current!==invitation.id){openedInvitation.current=invitation.id;setKind(invitation.kind);}
-  },[invitation]);
+  const [meetingTab, setMeetingTab] = useState<'find' | 'challenge'>('find');
+  const invitation = useBarInvitation(!embedded);
+  const openedInvitation = useRef<string | null>(null);
+  useEffect(() => {
+    if (invitation && openedInvitation.current !== invitation.id) {
+      openedInvitation.current = invitation.id;
+      setKind(invitation.kind);
+    }
+  }, [invitation]);
   return (
     <section className="bar-games-lobby">
       <div className="bar-game-selection">
-      <div className="section-label">Выбор игры · {GAME_CHOICES.length}</div>
-      <SegmentedTabs
-        scrollable
-        items={GAME_CHOICES}
-        activeTab={kind}
-        onChange={(id) => setKind(id as typeof kind)}
-        ariaLabel="Игра"
-      />
+        <div className="section-label">Выбор игры · {GAME_CHOICES.length}</div>
+        <SegmentedTabs
+          scrollable
+          items={GAME_CHOICES.map((item) =>
+            restricted(item.id) ? { ...item, label: 'Недоступно', disabled: true } : item,
+          )}
+          activeTab={kind}
+          onChange={(id) => setKind(id as typeof kind)}
+          ariaLabel="Игра"
+        />
       </div>
-      {kind === 'cards' ? (
-        <OnlineDurakLobby embedded={embedded} meetingTab={meetingTab} onMeetingTabChange={setMeetingTab} />
+      {restricted(kind) ? (
+        <p className="section-label">Доступно со статуса «Любитель»</p>
+      ) : kind === 'cards' ? (
+        <OnlineDurakLobby
+          embedded={embedded}
+          meetingTab={meetingTab}
+          onMeetingTabChange={setMeetingTab}
+        />
       ) : (
-        <NewGameLobby key={kind} kind={kind} meetingTab={meetingTab} onMeetingTabChange={setMeetingTab} />
+        <NewGameLobby
+          key={kind}
+          kind={kind}
+          meetingTab={meetingTab}
+          onMeetingTabChange={setMeetingTab}
+        />
       )}
     </section>
   );
 }
-export function NewGameLobby({ kind, meetingTab, onMeetingTabChange }: { kind: BarGameId; meetingTab?:'find'|'challenge'; onMeetingTabChange?:(tab:'find'|'challenge')=>void }) {
+export function NewGameLobby({
+  kind,
+  meetingTab,
+  onMeetingTabChange,
+}: {
+  kind: BarGameId;
+  meetingTab?: 'find' | 'challenge';
+  onMeetingTabChange?: (tab: 'find' | 'challenge') => void;
+}) {
   const navigate = useNavigate();
   const userId = useAuthStore((s) => s.user?.id);
   const [state, setState] = useState<BarGameLobby | null>(null);
   const [activeMatch, setActiveMatch] = useState<BarGameSnapshot | null>(null);
   const previousLobby = useRef<BarGameLobby | null>(null);
-  const [localTab,setLocalTab]=useState<'find'|'challenge'>('find');
-  const tab=meetingTab??localTab;
-  const setTab=(value:'find'|'challenge')=>{setLocalTab(value);onMeetingTabChange?.(value);};
+  const [localTab, setLocalTab] = useState<'find' | 'challenge'>('find');
+  const tab = meetingTab ?? localTab;
+  const setTab = (value: 'find' | 'challenge') => {
+    setLocalTab(value);
+    onMeetingTabChange?.(value);
+  };
   const [q, setQ] = useState('');
   const [players, setPlayers] = useState<GamePickerPlayer[]>([]);
   const [selected, setSelected] = useState<GamePickerPlayer | null>(null);
@@ -142,7 +172,17 @@ export function NewGameLobby({ kind, meetingTab, onMeetingTabChange }: { kind: B
           }),
       200,
     );
-    const presenceTimer=setInterval(()=>{if(!q.trim())void gameApi.players('').then(rows=>{if(alive)setPlayers(rows);}).catch(()=>{/* Keep the last known picker state. */});},30_000);
+    const presenceTimer = setInterval(() => {
+      if (!q.trim())
+        void gameApi
+          .players('')
+          .then((rows) => {
+            if (alive) setPlayers(rows);
+          })
+          .catch(() => {
+            /* Keep the last known picker state. */
+          });
+    }, 30_000);
     return () => {
       alive = false;
       clearTimeout(timer);
@@ -202,22 +242,28 @@ export function NewGameLobby({ kind, meetingTab, onMeetingTabChange }: { kind: B
           const outgoing = i.senderId === userId;
           const name = outgoing ? i.receiverName : i.senderName;
           return (
-            <div className={`glass online-durak-invite${outgoing?' bar-invite--outgoing':''}`} key={i.id}>
+            <div
+              className={`glass online-durak-invite${outgoing ? ' bar-invite--outgoing' : ''}`}
+              key={i.id}
+            >
               <UserAvatar avatarUrl={null} name={name} size={42} fontSize={16} />
               <div className="online-durak-invite__identity">
-                <div className="duel-card-heading"><div className="duel-card-opponent-name">{name}</div>{outgoing && <span className="duel-card-status">Ждём ответ</span>}</div>
+                <div className="duel-card-heading">
+                  <div className="duel-card-opponent-name">{name}</div>
+                  {outgoing && <span className="duel-card-status">Ждём ответ</span>}
+                </div>
                 <div className="duel-card-meta">{gameNames[kind]}</div>
-
               </div>
               <div className="online-durak-invite__actions">
                 {outgoing ? (
                   <button
                     className="icon-btn bar-invite-cancel"
-                    aria-label="Отменить приглашение" title="Отменить приглашение"
+                    aria-label="Отменить приглашение"
+                    title="Отменить приглашение"
                     disabled={busy}
                     onClick={() => void run(() => gameApi.respond(i.id, 'cancel'))}
                   >
-                    <X size={18} aria-hidden="true"/>
+                    <X size={18} aria-hidden="true" />
                   </button>
                 ) : (
                   <>
@@ -295,13 +341,13 @@ export function NewGameLobby({ kind, meetingTab, onMeetingTabChange }: { kind: B
                       <button
                         type="button"
                         key={player.userId}
-                        style={{width:58,flex:'0 0 58px'}}
+                        style={{ width: 58, flex: '0 0 58px' }}
                         className={`duel-quick-pick__opponent${selected?.userId === player.userId ? ' duel-quick-pick__opponent--active' : ''}`}
                         onClick={() => setSelected(player)}
                         aria-label={`Выбрать соперника ${player.displayName}`}
                         aria-pressed={selected?.userId === player.userId}
                       >
-                        <BarPlayerAvatar player={player}/>
+                        <BarPlayerAvatar player={player} />
                         <span className="duel-quick-pick__name">{player.displayName}</span>
                       </button>
                     ))}

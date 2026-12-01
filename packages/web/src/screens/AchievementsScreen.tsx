@@ -402,9 +402,13 @@ export function AchievementsScreen({
           scrollable
         />
 
-        {filter === 'bar' && (
+        {filter === 'bar' && achievementsQuery.isSuccess && (
           <SegmentedTabs
-            items={BAR_FILTERS}
+            items={BAR_FILTERS.map((item) => {
+              const tasks = achievements.filter((a) => (a.bar?.game ?? a.barGroup) === item.id);
+              const locked = tasks.length > 0 && tasks.every((a) => a.accessRequirement);
+              return { ...item, ...(locked ? { label: 'Недоступно', disabled: true } : {}) };
+            })}
             activeTab={barFilter}
             ariaLabel="Игры бара"
             onChange={setBarFilter}
