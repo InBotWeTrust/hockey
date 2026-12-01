@@ -280,6 +280,7 @@ it('gives new battleship games four minutes to place ships', async () => {
   vi.setSystemTime(1000);
   let stored: { ready: { expiresAt: number; startsAt: number | null; players: number[] } } | undefined;
   const query = vi.fn(async (sql: string, args: unknown[] = []) => {
+    if (sql.includes(' as allowed from users')) return { rows: [{ allowed: true }] };
     if (sql.startsWith('select * from bar_visitor_accounts')) return { rows: [{
       purchased_at: null, expires_at: null, paid_messages: 0, messages_used: 0,
       games_used: {}, day_started_at: new Date(), reset_at: new Date(Date.now() + 86400000),

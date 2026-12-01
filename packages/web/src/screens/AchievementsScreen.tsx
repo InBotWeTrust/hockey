@@ -23,6 +23,7 @@ import {
   type AchievementsResponse,
   type ClaimAchievementResponse,
 } from '../api/achievements.js';
+import { formatAchievementProgress } from '../achievements/formatProgress.js';
 import { summarizeAchievementProgress } from '../achievements/progressSummary.js';
 import { AchievementDetailsContent } from '../achievements/AchievementDetailsContent.js';
 import { achievementThumbnailUrl } from '../achievements/artwork.js';
@@ -543,8 +544,6 @@ export function AchievementCard({
     stage && stage.targetValue > 0
       ? Math.min(100, Math.max(0, (stage.progressValue / stage.targetValue) * 100))
       : 0;
-  const formatNumber = (value: number): string =>
-    new Intl.NumberFormat('ru-RU').format(value).replaceAll('\u00a0', ' ');
   const rewards = rewardPartItems({
     currency: achievement.rewardCurrency,
     stars: achievement.rewardStars,
@@ -588,7 +587,7 @@ export function AchievementCard({
                 Уровень {stage.current} из {stage.total}
               </span>
             ) : (
-              <span className="achievement-card__status-copy">{statusText(achievement)}</span>
+              <span className={`achievement-card__status-copy${achievement.availability === 'future' ? ' achievement-card__stage training-exercise-card__stage--locked' : achievement.status === 'claimed' ? ' achievement-card__stage training-exercise-card__stage--complete' : ''}`}>{statusText(achievement)}</span>
             )}
           </div>
 
@@ -624,7 +623,7 @@ export function AchievementCard({
                 style={{ width: `${progressPercent}%` }}
               />
               <strong>
-                {formatNumber(stage.progressValue)} / {formatNumber(stage.targetValue)}
+                {formatAchievementProgress(stage.progressValue)} / {formatAchievementProgress(stage.targetValue)}
               </strong>
             </div>
           )}

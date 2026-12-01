@@ -25,7 +25,7 @@ describe.skipIf(!hasIntegrationEnv)('career achievement stages', () => {
     userId = randomUUID();
     await pool.query(
       `insert into users (id, display_name, avatar_url, level, timezone)
-       values ($1, 'Career Player', null, 1, 'UTC')`,
+       values ($1, 'Career Player', null, 2, 'UTC')`,
       [userId],
     );
     await openFirstAchievementStages(pool, userId, new Date('2026-09-13T10:00:00.000Z'));

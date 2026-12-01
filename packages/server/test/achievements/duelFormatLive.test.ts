@@ -24,7 +24,7 @@ describe.skipIf(!hasIntegrationEnv)('live duel format progress and rewards', () 
   async function user() {
     const id = randomUUID();
     await pool.query(
-      "insert into users(id,display_name,timezone,amateur_onboarding_completed) values($1,'Duel feat test','UTC',true)",
+      "insert into users(id,display_name,timezone,amateur_onboarding_completed,level) values($1,'Duel feat test','UTC',true,2)",
       [id],
     );
     return id;
