@@ -27,6 +27,7 @@ export function decorateBarAchievement(
       isUnlocked: false,
       isClaimable: false,
       accessRequirement: 'amateur',
+      barGroup: d.game,
     };
   return {
     ...card,

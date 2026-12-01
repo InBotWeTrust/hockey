@@ -40,6 +40,7 @@ export interface ProfileAchievementDTO {
   isUnlocked: boolean;
   isClaimable: boolean;
   accessRequirement?: 'amateur';
+  barGroup?: string;
   bar?: {mode:'character'|'online'|'social';game:string;gameLabel:string;character:string};
   completedAt?: string;
   claimedAt?: string;

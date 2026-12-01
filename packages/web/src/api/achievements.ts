@@ -23,6 +23,7 @@ export interface AchievementDto {
   availability: AchievementAvailability;
   futureTag: string | null;
   accessRequirement?: 'amateur';
+  barGroup?: string;
   bar?: {
     mode: 'character' | 'online' | 'social';
     game?: string;

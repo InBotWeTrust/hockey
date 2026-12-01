@@ -24,6 +24,7 @@ export interface ProfileAchievement {
   rewardCurrency?: number;
   rewardStars?: number;
   rewardExperience?: number;
+  rewardTokens?: number;
   status?: 'locked' | 'completed_unclaimed' | 'claimed';
   isUnlocked: boolean;
   isClaimable?: boolean;
