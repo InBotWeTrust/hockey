@@ -885,6 +885,54 @@
       "thumbnailBytes": 4628,
       "fullQuality": 84,
       "thumbnailQuality": 78
+    },
+    {
+      "number": 56,
+      "slug": "pool-scoring-run",
+      "subject": "A sequence of colored billiard balls going toward one corner pocket in one uninterrupted visit.",
+      "prompt": "Create ONE square premium mobile sports-bar achievement illustration, edge-to-edge. Cinematic realistic 3D still life: five solid-colored billiard balls arranged in a flowing diagonal sequence toward a single brass corner pocket on dark emerald green felt, a white cue ball and one wooden cue behind them. A restrained warm golden light trail connects the colored balls to suggest an uninterrupted scoring run, not extra balls or multiple panels. Dark navy shadows, soft amber bar lamps out of focus in the background, polished material textures, strong central readable silhouettes at 160px. Distinct from a final black-eight-ball shot: focus on the sequence of colorful balls. No words, captions, logos, watermark, UI border or medal frame. Natural small ball numbers allowed. Opaque background.",
+      "provenance": "built-in image_gen",
+      "status": "ready",
+      "source": "artifacts/bar-achievement-art-v1/sources/pool-scoring-run.png",
+      "sourceSha256": "bd90a72a669bc56f2b48621f8e30aa419c4a29ceade14ac1e7bcd443e253d0ca",
+      "fullUrl": "/achievements/bar/pool-scoring-run-v1.webp",
+      "thumbnailUrl": "/achievements/thumbnails/bar/pool-scoring-run-v1.webp",
+      "fullBytes": 54444,
+      "thumbnailBytes": 4974,
+      "fullQuality": 84,
+      "thumbnailQuality": 78
+    },
+    {
+      "number": 57,
+      "slug": "pool-double-shot",
+      "subject": "Two colored balls pocketed from a single legal stroke.",
+      "prompt": "Create ONE square premium sports-bar billiards achievement illustration, edge-to-edge. Cinematic realistic still life: exactly two colored solid billiard balls, yellow and red, beside the mouth of a single brass corner pocket on emerald felt. Two restrained golden motion trails converge from one white cue ball behind them, suggesting both colored balls pocketed from one cue stroke. One wooden cue only, dark navy shadows, warm amber bar lights blurred in background, polished realistic textures. Bold central readable objects at 160px. No black eight ball. No words, captions, logos, UI border or medal frame. Fully opaque.",
+      "provenance": "built-in image_gen",
+      "status": "ready",
+      "source": "artifacts/bar-achievement-art-v1/sources/pool-double-shot.png",
+      "sourceSha256": "c009097d3cc2791be3aa9aedbf163e4f84be2b13eaabf7a89799063214e80e32",
+      "fullUrl": "/achievements/bar/pool-double-shot-v1.webp",
+      "thumbnailUrl": "/achievements/thumbnails/bar/pool-double-shot-v1.webp",
+      "fullBytes": 67050,
+      "thumbnailBytes": 4850,
+      "fullQuality": 84,
+      "thumbnailQuality": 78
+    },
+    {
+      "number": 58,
+      "slug": "pool-triple-shot",
+      "subject": "Three colored balls pocketed from a single legal stroke.",
+      "prompt": "Create ONE square premium sports-bar billiards achievement illustration, edge-to-edge. Cinematic realistic still life: exactly THREE colored solid billiard balls, red yellow and blue, tumbling in staggered heights into the mouth of a single brass corner pocket on emerald felt. Three restrained golden motion trails lead from one white cue ball behind them, suggesting three balls pocketed from a single cue stroke. One wooden cue only, dark navy shadows, warm amber bar lights blurred in background, polished realistic textures. Dynamic triangular central composition readable at 160px, distinct from two balls side-by-side. No black eight ball. No words, captions, logos, UI border or medal frame. Fully opaque.",
+      "provenance": "built-in image_gen",
+      "status": "ready",
+      "source": "artifacts/bar-achievement-art-v1/sources/pool-triple-shot.png",
+      "sourceSha256": "3181fc5ef7d7c14fffde1b91d27b07ea1f3411a0ca0db706c883d2692b392bab",
+      "fullUrl": "/achievements/bar/pool-triple-shot-v1.webp",
+      "thumbnailUrl": "/achievements/thumbnails/bar/pool-triple-shot-v1.webp",
+      "fullBytes": 58754,
+      "thumbnailBytes": 5310,
+      "fullQuality": 84,
+      "thumbnailQuality": 78
     }
   ]
 }

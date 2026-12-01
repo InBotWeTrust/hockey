@@ -5,6 +5,7 @@ export type NonDurakTelemetry = {
   dartsThrown: [number, number];
   dartsTurnPoints: [number, number];
   poolFouls: [number, number];
+  poolVisitBalls: [number, number];
   poolVisitKnown: boolean;
   poolFirstVisitEnded: [boolean, boolean];
   checkerOpponentKings: [number, number];
@@ -24,6 +25,7 @@ const fresh = (): NonDurakTelemetry => ({
   dartsThrown: [0, 0],
   dartsTurnPoints: [0, 0],
   poolFouls: [0, 0],
+  poolVisitBalls: [0, 0],
   poolVisitKnown: false,
   poolFirstVisitEnded: [false, false],
   checkerOpponentKings: [0, 0],
@@ -39,6 +41,7 @@ const copy = (value?: NonDurakTelemetry): NonDurakTelemetry =>
         dartsThrown: [...value.dartsThrown] as [number, number],
         dartsTurnPoints: [...(value.dartsTurnPoints ?? [0, 0])] as [number, number],
         poolFouls: [...(value.poolFouls ?? [0, 0])] as [number, number],
+        poolVisitBalls: [...(value.poolVisitBalls ?? [0, 0])] as [number, number],
         poolVisitKnown: value.poolVisitKnown ?? false,
         poolFirstVisitEnded: [...(value.poolFirstVisitEnded ?? [false, false])] as [
           boolean,
@@ -100,6 +103,34 @@ export function observeNonDurakTransition(
       add(qualifiers[player], 4, 1);
   }
   if (game.kind === 'billiards' && before.game.kind === 'billiards') {
+    if (before.game.winner === null && after.feedback?.type === 'shot') {
+      const actor = after.feedback.actor;
+      if (after.feedback.foul) telemetry.poolVisitBalls[actor] = 0;
+      else if (actor === before.game.turn && (after.reason === null || after.reason === 'played')) {
+        const group = game.groups[actor];
+        const pocketed = new Set(after.feedback.pocketed ?? []);
+        const newlyPocketed = game.balls.filter(
+          (ball) =>
+            ball.id > 0 &&
+            ball.id !== 8 &&
+            ball.pocketed &&
+            pocketed.has(ball.id) &&
+            before.game.kind === 'billiards' &&
+            before.game.balls.some((old) => old.id === ball.id && !old.pocketed) &&
+            group !== null &&
+            (ball.id < 8 ? 'solids' : 'stripes') === group,
+        ).length;
+        add(qualifiers[actor], 57, newlyPocketed >= 2 ? 1 : 0);
+        add(qualifiers[actor], 58, newlyPocketed >= 3 ? 1 : 0);
+        if (newlyPocketed) {
+          telemetry.poolVisitBalls[actor] += newlyPocketed;
+          add(qualifiers[actor], 56, levels(telemetry.poolVisitBalls[actor], [3, 4, 5, 6, 7]));
+        }
+      }
+    }
+    if (game.turn !== before.game.turn || game.winner !== null)
+      telemetry.poolVisitBalls[before.game.turn] = 0;
+
     // A missed shot, foul or timeout ends that player's first visit, even before
     // their opponent takes a shot. Ball-in-hand placement does not end a visit.
     if (before.game.winner === null && game.winner === null && game.turn !== before.game.turn)

@@ -213,6 +213,27 @@ async function matchSearchingRooms(client: PoolClient, now: number) {
     }
   }
 }
+/** Releases a waiting legacy seat made inaccessible by novice restrictions. */
+export async function releaseRestrictedWaitingRoom(client: PoolClient, user: string, now: number) {
+  const room = await currentRoom(client, user, now);
+  if (!room || room.data.status !== 'waiting') return;
+  const data = await load(client, room.id, now);
+  if (data.status !== 'waiting') return;
+  data.seats = data.seats.filter(player => player !== user);
+  data.ready = [];
+  data.proposed = false;
+  data.countdownAt = null;
+  data.readyUntil = null;
+  data.status = data.seats.length ? 'waiting' : 'ended';
+  if (data.owner === user) {
+    data.owner = data.seats[0] ?? user;
+    data.searchUntil = null;
+  }
+  await client.query('delete from bar_card_room_players where user_id=$1 and room_id=$2', [user, room.id]);
+  await client.query("update bar_card_invites set status='cancelled' where room_id=$1 and sender_id=$2 and status='pending'", [room.id, user]);
+  data.revision++;
+  await save(client, room.id, data, now);
+}
 export async function currentRoom(client: PoolClient, user: string, now: number) {
   const rows = await client.query<{ id: string; data: Room }>(
     'select r.id,r.data from bar_card_room_players p join bar_card_rooms r on r.id=p.room_id where p.user_id=$1',

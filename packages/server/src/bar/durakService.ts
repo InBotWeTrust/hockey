@@ -1,3 +1,4 @@
+import { releaseRestrictedWaitingRoom } from './durakRooms.js';
 import { assertBarGameAccess } from './gameAccess.js';
 import {BAR_INVITATION_MS} from './invitationDeadline.js';
 import { createBarInviteMessage, syncBarInviteMessages, publishBarInviteMessages, discardBarInviteMessages } from './inviteChat.js';
@@ -129,6 +130,8 @@ async function active(client: PoolClient, user: string, now: number) {
   return null;
 }
 export async function assertFree(client: PoolClient, user: string, now: number) {
+  const access = await client.query<{ novice: boolean }>('select not (amateur_onboarding_completed or amateur_access_preserved) as novice from users where id=$1', [user]);
+  if (access.rows[0]?.novice) await releaseRestrictedWaitingRoom(client, user, now);
   const maria=await client.query<MariaMatch>('select * from bar_maria_matches where user_id=$1 and ended_at is null',[user]);
   if(maria.rows[0]&&!(await reconcileMaria(client,maria.rows[0],now)).ended_at)throw new AppError('card_busy','Сначала заверши текущую партию.',409);
   await assertNewGamesFree(client,user,now);

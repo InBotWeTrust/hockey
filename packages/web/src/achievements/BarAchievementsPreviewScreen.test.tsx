@@ -21,7 +21,7 @@ describe('bar achievement local preview', () => {
         screen.getAllByRole('button', {
           name: 'Неизвестное задание. Доступно со статуса Любитель',
         }),
-      ).toHaveLength(46),
+      ).toHaveLength(45),
     );
     expect(
       screen.queryByRole('button', { name: 'Победы в шашки · Арсенич. Открыть подробности' }),
@@ -77,7 +77,7 @@ describe('bar achievement local preview', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: 'Неизвестное задание. Доступно со статуса Любитель' }),
-    ).toHaveLength(46);
+    ).toHaveLength(45);
     expect(document.body.textContent).not.toMatch(
       /Арсенич|Мария|Тимофей|Элина|Шашки|шашки|дурака|Дурак|Морской бой|морской бой/,
     );

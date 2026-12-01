@@ -19,8 +19,8 @@ describe('bar achievement authored content', () => {
   });
   it('uses a unique thematic image for each numbered achievement', () => {
     const definitions = new Map(barAchievementDefinitions.map((x) => [x.number, x]));
-    expect(definitions.size).toBe(55);
-    expect(new Set([...definitions.values()].map((x) => x.photoUrl)).size).toBe(55);
+    expect(definitions.size).toBe(58);
+    expect(new Set([...definitions.values()].map((x) => x.photoUrl)).size).toBe(58);
     for (const def of definitions.values()) {
       expect(def.photoUrl).toMatch(/^\/achievements\/bar\/.+-v\d+\.webp$/);
       const full = new URL('../../public' + def.photoUrl, import.meta.url);

@@ -134,6 +134,7 @@ const APPROVED_REWARDS: Record<string, AchievementReward> = {
 };
 
 const REMOVED_ACHIEVEMENT_IDS = new Set([
+  'bar-53-social',
   'steady-tempo',
   'almost-perfect-training',
   'handled-pressure',
