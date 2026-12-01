@@ -1,3 +1,8 @@
+import type * as BarNoviceModule from './useBarNovice.js';
+vi.mock('./useBarNovice.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof BarNoviceModule>()),
+  useBarNovice: () => false,
+}));
 import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { afterEach, describe, it, expect, vi } from 'vitest';
