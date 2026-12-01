@@ -1,3 +1,4 @@
+import { formatAchievementProgress } from './formatProgress.js';
 import { highestCompletedLevel } from './progressSummary.js';
 
 interface AchievementStage {
@@ -44,8 +45,6 @@ export function AchievementStageDetails({
     stage.targetValue > 0
       ? Math.min(100, Math.max(0, (stage.progressValue / stage.targetValue) * 100))
       : 0;
-  const formatNumber = (value: number): string =>
-    new Intl.NumberFormat('ru-RU').format(value).replaceAll('\u00a0', ' ');
 
   return (
     <div className="achievement-stage-details">
@@ -68,7 +67,7 @@ export function AchievementStageDetails({
             style={{ width: `${progressPercent}%` }}
           />
           <strong>
-            {formatNumber(stage.progressValue)} / {formatNumber(stage.targetValue)}
+            {formatAchievementProgress(stage.progressValue)} / {formatAchievementProgress(stage.targetValue)}
           </strong>
         </div>
       )}

@@ -588,6 +588,20 @@ describe('AchievementsScreen', () => {
     expect(screen.getByText('Призёр регулярки')).toBeInTheDocument();
   });
 
+  it('floors fractional progress in both the card and the modal', async () => {
+    mockAchievementsApi([makeAchievement({
+      id: 'ice-hand', title: 'Ледяная рука',
+      stage: { current: 1, total: 7, requirement: 'Точность 90%',
+        progressValue: 87.778, targetValue: 90, history: [] },
+    })]);
+    renderAchievements();
+    const title = await screen.findByText('Ледяная рука');
+    expect(screen.getByText('87 / 90')).toBeInTheDocument();
+    expect(screen.queryByText(/87,778/)).not.toBeInTheDocument();
+    fireEvent.click(title);
+    expect(within(screen.getByRole('dialog')).getByText('87 / 90')).toBeInTheDocument();
+  });
+
   it('uses clear achievement statuses without changing catalogue order', async () => {
     mockAchievementsApi([
       makeAchievement({
@@ -619,8 +633,8 @@ describe('AchievementsScreen', () => {
     const readyTitle = await screen.findByText('Награда ждёт');
     const lockedTitle = screen.getByText('Обычная цель');
     expect(lockedTitle.compareDocumentPosition(readyTitle)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByText('Получено')).toBeInTheDocument();
-    expect(screen.getByText('Скоро')).toBeInTheDocument();
+    expect(screen.getByText('Получено')).toHaveClass('training-exercise-card__stage--complete');
+    expect(screen.getByText('Скоро')).toHaveClass('training-exercise-card__stage--locked');
     expect(screen.getAllByText('Не получено').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole('tab', { name: 'Забрать' })).toBeInTheDocument();
     expect(screen.queryByText('Закрыто')).toBeNull();
