@@ -181,7 +181,7 @@ async function resolveRoomId(client: PoolClient, user: string, id: string): Prom
 }
 async function matchSearchingRooms(client: PoolClient, now: number) {
   const rows = await client.query<{ id: string; data: Room }>(
-    "select r.id,r.data from bar_card_rooms r where ended_at is null and data->>'status'='waiting' and not exists(select 1 from bar_card_room_players p join users u on u.id=p.user_id where p.room_id=r.id and not (u.amateur_onboarding_completed or u.amateur_access_preserved)) and (data->>'searchUntil')::bigint>$1 and not exists(select 1 from bar_card_invites i where i.room_id=r.id and i.status='pending') order by created_at,id",
+    "select r.id,r.data from bar_card_rooms r where ended_at is null and data->>'status'='waiting' and not exists(select 1 from bar_card_room_players p join users u on u.id=p.user_id where p.room_id=r.id and not (u.amateur_onboarding_completed or u.level >= 2)) and (data->>'searchUntil')::bigint>$1 and not exists(select 1 from bar_card_invites i where i.room_id=r.id and i.status='pending') order by created_at,id",
     [now],
   );
   for (let i = 0; i < rows.rows.length; i++) {
@@ -212,6 +212,27 @@ async function matchSearchingRooms(client: PoolClient, now: number) {
       if (target.data.seats.length === target.data.capacity) break;
     }
   }
+}
+/** Releases a waiting legacy seat made inaccessible by novice restrictions. */
+export async function releaseRestrictedWaitingRoom(client: PoolClient, user: string, now: number) {
+  const room = await currentRoom(client, user, now);
+  if (!room || room.data.status !== 'waiting') return;
+  const data = await load(client, room.id, now);
+  if (data.status !== 'waiting') return;
+  data.seats = data.seats.filter(player => player !== user);
+  data.ready = [];
+  data.proposed = false;
+  data.countdownAt = null;
+  data.readyUntil = null;
+  data.status = data.seats.length ? 'waiting' : 'ended';
+  if (data.owner === user) {
+    data.owner = data.seats[0] ?? user;
+    data.searchUntil = null;
+  }
+  await client.query('delete from bar_card_room_players where user_id=$1 and room_id=$2', [user, room.id]);
+  await client.query("update bar_card_invites set status='cancelled' where room_id=$1 and sender_id=$2 and status='pending'", [room.id, user]);
+  data.revision++;
+  await save(client, room.id, data, now);
 }
 export async function currentRoom(client: PoolClient, user: string, now: number) {
   const rows = await client.query<{ id: string; data: Room }>(
@@ -342,7 +363,7 @@ async function joinCardRoomInTransaction(client: PoolClient, user: string, selec
     if (queued.rowCount) throw new AppError('card_waiting', 'Сначала останови текущий поиск.', 409);
     if (searching) {
       const candidates = await client.query<{ id: string; data: Room }>(
-        "select id,data from bar_card_rooms where ended_at is null and data->>'status'='waiting' and not exists(select 1 from bar_card_room_players p join users u on u.id=p.user_id where p.room_id=bar_card_rooms.id and not (u.amateur_onboarding_completed or u.amateur_access_preserved)) order by created_at,id",
+        "select id,data from bar_card_rooms where ended_at is null and data->>'status'='waiting' and not exists(select 1 from bar_card_room_players p join users u on u.id=p.user_id where p.room_id=bar_card_rooms.id and not (u.amateur_onboarding_completed or u.level >= 2)) order by created_at,id",
       );
       for (const row of candidates.rows) {
         const r = row.data;

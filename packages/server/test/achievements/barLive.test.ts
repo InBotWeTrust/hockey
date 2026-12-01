@@ -1,10 +1,11 @@
 import { durakTable } from '@hockey/game-core';
-import { commandCardRoom, readCardRoom } from '../../src/bar/durakRooms.js';
+import { commandCardRoom, readCardRoom, joinCardRoom } from '../../src/bar/durakRooms.js';
+import { assertNewGamesFree } from '../../src/bar/games/admission.js';
 import { actGame } from '../../src/bar/games/service.js';
 import { createMatch } from '@hockey/game-core';
 import { durak } from '@hockey/game-core';
 import { createDurakAchievementTelemetry } from '../../src/bar/durakAchievementAdapter.js';
-import { startMariaMatch, getMariaMatch } from '../../src/bar/durakService.js';
+import { startMariaMatch, getMariaMatch, assertFree } from '../../src/bar/durakService.js';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
@@ -77,7 +78,7 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
     const id = await user();
     const list = await fetchAchievementCatalogueForUser(pool, id);
     const bar = list.filter((a) => a.category === 'bar');
-    expect(bar).toHaveLength(97);
+    expect(bar).toHaveLength(102);
     expect(bar.every((a) => !a.isClaimable)).toBe(true);
     expect(
       (
@@ -85,10 +86,74 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
           "select count(*)::int as n,sum(reward_stars)::int as reward from achievement_stages where achievement_id like 'bar-%'",
         )
       ).rows[0],
-    ).toEqual({ n: 276, reward: 10463 });
+    ).toEqual({ n: 290, reward: 10589 });
     await result(id, randomUUID(), true, 'daria', new Date('2026-12-31Z'));
     expect((await card(id, 'bar-1-character')).stage?.progressValue).toBe(0);
   });
+  it('hides Elina for beginners and amateurs without deleting the task history', async () => {
+    for (const amateur of [false, true]) {
+      const id = await user(amateur);
+      const cards = await fetchAchievementCatalogueForUser(pool, id);
+      expect(cards.some((card) => card.id === 'bar-53-social')).toBe(false);
+    }
+    expect(
+      (await pool.query("select availability from achievements where id='bar-53-social'")).rows[0],
+    ).toEqual({ availability: 'hidden' });
+  });
+  it('releases a paused legacy restricted NPC game for a novice', async () => {
+    const id = await user(false),
+      matchId = randomUUID();
+    const now = at.getTime();
+    const runtime = createMatch('checkers', 0, now, true, 1);
+    await pool.query(
+      `insert into bar_game_matches(id,kind,player_a,character,data) values($1,'checkers',$2,'arsenich',$3)`,
+      [
+        matchId,
+        id,
+        JSON.stringify({
+          runtime,
+          ready: null,
+          starter: 0,
+          rulesClock: { elapsed: 0, pausedAt: now },
+        }),
+      ],
+    );
+    await transaction((c) => assertNewGamesFree(c, id, now));
+    const stored = (
+      await pool.query('select ended_at,data from bar_game_matches where id=$1', [matchId])
+    ).rows[0];
+    expect(stored.ended_at).not.toBeNull();
+    expect(stored.data.runtime.reason).toBe('technical');
+  });
+
+  it('preserves bar access for an existing amateur without a completed onboarding flag', async () => {
+    const id = await user(false);
+    await pool.query('update users set level=2 where id=$1', [id]);
+    const cards = await fetchAchievementCatalogueForUser(pool, id);
+    expect(cards.find((card) => card.id === 'bar-50-social')?.accessRequirement).toBeUndefined();
+    expect(cards.some((card) => card.id === 'bar-50-social')).toBe(true);
+  });
+
+  it('releases a legacy waiting card room before starting an accessible game', async () => {
+    const id = await user(true);
+    await joinCardRoom(pool, id, 2, false);
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1',[id]);
+    await transaction(c => assertFree(c, id, Date.now()));
+    expect((await pool.query('select 1 from bar_card_room_players where user_id=$1',[id])).rowCount).toBe(0);
+  });
+
+  it('releases a legacy online restricted match when its second player is a novice', async () => {
+    const amateur = await user(true), novice = await user(false), matchId = randomUUID();
+    const now = at.getTime();
+    const runtime = createMatch('checkers', 0, now, false, 1);
+    await pool.query(`insert into bar_game_matches(id,kind,player_a,player_b,character,data) values($1,'checkers',$2,$3,null,$4)`,
+      [matchId,amateur,novice,JSON.stringify({runtime,ready:null,starter:0})]);
+    await transaction(c => assertNewGamesFree(c, novice, now));
+    const stored = (await pool.query('select ended_at,data from bar_game_matches where id=$1',[matchId])).rows[0];
+    expect(stored.ended_at).not.toBeNull();
+    expect(stored.data.runtime.reason).toBe('technical');
+  });
+
   it('pays a first-visit clearance once per mode with no historical progress', async () => {
     const id = await user(false);
     for (const mode of ['character', 'online'] as const) {
@@ -113,6 +178,61 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
     expect(
       (await pool.query('select xp,experience from users where id=$1', [id])).rows[0],
     ).toMatchObject({ xp: 50, experience: 50 });
+  });
+  it('retains the best pool visit and pays each scoring-run stage once per mode', async () => {
+    const id = await user(false);
+    for (const mode of ['character', 'online'] as const) {
+      const achievement = 'bar-56-' + mode;
+      expect((await card(id, achievement)).isClaimable).toBe(false);
+      await transaction((c) => observeBarFeats(c, id, randomUUID(), at, { 56: 5 }, mode));
+      // A shorter later visit does not discard an already achieved peak.
+      await transaction((c) => observeBarFeats(c, id, randomUUID(), at, { 56: 1 }, mode));
+      for (const stars of [3, 5, 8, 12, 20]) {
+        expect((await card(id, achievement)).isClaimable).toBe(true);
+        await transaction(async (c) => {
+          const reward = await claimCurrentAchievementStage(c, id, achievement, at);
+          expect(reward.rewards).toMatchObject({ stars, experience: stars });
+        });
+      }
+      await expect(
+        transaction(async (c) => {
+          await claimCurrentAchievementStage(c, id, achievement, at);
+        }),
+      ).rejects.toThrow();
+    }
+    expect(
+      (await pool.query('select xp,experience from users where id=$1', [id])).rows[0],
+    ).toMatchObject({ xp: 96, experience: 96 });
+  });
+  it('pays single-shot double/triple tasks once in each separate mode', async () => {
+    const id = await user(false);
+    for (const mode of ['character', 'online'] as const) {
+      expect((await card(id, 'bar-57-' + mode)).isClaimable).toBe(false);
+      expect((await card(id, 'bar-58-' + mode)).isClaimable).toBe(false);
+      const event = randomUUID();
+      await transaction((c) => observeBarFeats(c, id, event, at, { 57: 1, 58: 1 }, mode));
+      await transaction((c) => observeBarFeats(c, id, event, at, { 57: 1, 58: 1 }, mode));
+      for (const [number, stars] of [
+        [57, 5],
+        [58, 10],
+      ]) {
+        const achievement = 'bar-' + number + '-' + mode;
+        expect((await card(id, achievement)).stage?.total).toBe(1);
+        expect((await card(id, achievement)).isClaimable).toBe(true);
+        await transaction(async (c) => {
+          const reward = await claimCurrentAchievementStage(c, id, achievement, at);
+          expect(reward.rewards).toMatchObject({ stars, experience: stars });
+        });
+        await expect(
+          transaction(async (c) => {
+            await claimCurrentAchievementStage(c, id, achievement, at);
+          }),
+        ).rejects.toThrow();
+      }
+    }
+    expect(
+      (await pool.query('select xp,experience from users where id=$1', [id])).rows[0],
+    ).toMatchObject({ xp: 30, experience: 30 });
   });
   it('keeps exact pool margins separate and retains future conditions until their stage opens', async () => {
     const id = await user();
@@ -199,7 +319,7 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
     const cards = (await fetchAchievementCatalogueForUser(pool, id)).filter(
       (a) => a.category === 'bar' && a.accessRequirement,
     );
-    expect(cards).toHaveLength(46);
+    expect(cards).toHaveLength(45);
     expect(JSON.stringify(cards)).not.toMatch(/Арсенич|Тимофей|Мария|Элина/);
     expect(cards.filter((a) => a.barGroup === 'checkers')).toHaveLength(14);
     expect(cards.every((a) => !a.bar && !a.stage && a.rewardStars === 0)).toBe(true);

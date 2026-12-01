@@ -63,13 +63,13 @@ function mockAchievementsApi(achievements: AchievementDto[], unclaimedCount = 0)
   });
 }
 
-function renderAchievements(panorama=false): void {
+function renderAchievements(panorama=false, route='/achievements'): void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/achievements']}>
+      <MemoryRouter initialEntries={[route]}>
         {panorama ? <VenuePanorama level="amateur" owner="test"><AchievementsScreen/></VenuePanorama> : <AchievementsScreen />}
       </MemoryRouter>
     </QueryClientProvider>,
@@ -374,6 +374,12 @@ describe('AchievementsScreen', () => {
     ]);
     renderAchievements();
 
+    const finishedCard = (await screen.findByText('Легенда льда')).closest('article')!;
+    expect(within(finishedCard).queryByRole('progressbar')).toBeNull();
+    expect(within(finishedCard).getByText('Уровень 3 из 3')).toHaveClass('training-exercise-card__stage--complete');
+    expect(within(finishedCard).getByText('Все уровни пройдены')).toBeInTheDocument();
+    expect(finishedCard.querySelector('.achievement-card__thumbnail .achievement-card__status--claimed')).not.toBeNull();
+
     fireEvent.click(await screen.findByRole('button', { name: /Легенда льда.*Открыть подробности/ }));
     const details = within(screen.getByRole('dialog', { name: 'Легенда льда' }));
     expect(details.getByText('Текущий уровень — 3/3')).toHaveClass('achievement-details-modal__level');
@@ -381,6 +387,21 @@ describe('AchievementsScreen', () => {
     expect(details.getByText('Задание для уровня 3')).toBeInTheDocument();
     expect(details.queryByText('Все уровни пройдены')).toBeNull();
     expect(details.queryByText(/Далее — уровень/)).toBeNull();
+  });
+
+  it.each(['locked', 'completed_unclaimed'] as const)('keeps the last level visible while its reward is not claimed (%s)', async status => {
+    mockAchievementsApi([makeAchievement({
+      id: 'last-level', title: 'Контроль ритма', status, isUnlocked: true,
+      isClaimable: status === 'completed_unclaimed',
+      stage: { current: 8, total: 8, requirement: 'Забить 90 голов', progressValue: status === 'locked' ? 50 : 90, targetValue: 90, history: [] },
+    })]);
+    renderAchievements();
+    const card = (await screen.findByText('Контроль ритма')).closest('article')!;
+    expect(within(card).getByText('Уровень 8 из 8')).toHaveClass('training-exercise-card__stage--available');
+    expect(within(card).getByRole('progressbar')).toBeInTheDocument();
+    expect(within(card).queryByText('Все уровни пройдены')).toBeNull();
+    expect(card.querySelector('.achievement-card__status--claimed')).toBeNull();
+    if (status === 'completed_unclaimed') expect(within(card).getByRole('button', { name: 'Забрать награду' })).toBeInTheDocument();
   });
 
   it('uses the same list layout for one-off achievements and only shows stage UI for chains', async () => {

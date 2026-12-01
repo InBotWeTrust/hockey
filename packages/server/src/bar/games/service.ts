@@ -352,7 +352,7 @@ export const queueGame = (pool: Pool, user: string, kind: BarGameId, cancel = fa
     }
     await assertFree(c, user, now);
     const candidates = await c.query<{ user_id: string }>(
-      "select q.user_id from bar_game_queue q join users u on u.id=q.user_id where q.kind=$1 and q.user_id<>$2 and (q.kind not in ('checkers','battleship') or u.amateur_onboarding_completed or u.amateur_access_preserved) order by q.created_at,q.user_id",
+      "select q.user_id from bar_game_queue q join users u on u.id=q.user_id where q.kind=$1 and q.user_id<>$2 and (q.kind not in ('checkers','battleship') or u.amateur_onboarding_completed or u.level >= 2) order by q.created_at,q.user_id",
       [kind, user],
     );
     for (const candidate of candidates.rows) {

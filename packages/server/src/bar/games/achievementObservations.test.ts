@@ -130,6 +130,182 @@ describe('non-Durak achievement observations', () => {
     expect(result.qualifiers[0]).toMatchObject({ 17: 2, 18: 1 });
   });
 
+  it('does not count an unassigned break as own-group scoring', () => {
+    const before = runtime({
+      kind: 'billiards',
+      turn: 0,
+      winner: null,
+      groups: [null, null],
+      break: true,
+      ballInHand: false,
+      lastFoul: false,
+      balls: Array.from({ length: 16 }, (_, id) => ({ id, x: 0, y: 0, pocketed: false })),
+    });
+    if (before.game.kind !== 'billiards') throw new Error('pool fixture');
+    const after = {
+      ...runtime({
+        ...before.game,
+        break: false,
+        balls: before.game.balls.map((b) => ({ ...b, pocketed: [1, 2, 9].includes(b.id) })),
+      }),
+      feedback: { type: 'shot' as const, actor: 0 as const, foul: false, pocketed: [1, 2, 9] },
+    };
+    const observed = observeNonDurakTransition(before, after);
+    expect(observed.qualifiers[0][56]).toBeUndefined();
+    expect(observed.qualifiers[0][57]).toBeUndefined();
+    expect(observed.qualifiers[0][58]).toBeUndefined();
+    expect(observed.telemetry.poolVisitBalls[0]).toBe(0);
+  });
+
+  it.each([0, 1] as const)(
+    'awards two and three balls from a single legal shot for player %i',
+    (player) => {
+      const base = runtime({
+        kind: 'billiards',
+        turn: player,
+        winner: null,
+        groups: (player === 0 ? ['solids', 'stripes'] : ['stripes', 'solids']) as [
+          'solids' | 'stripes',
+          'solids' | 'stripes',
+        ],
+        break: false,
+        ballInHand: false,
+        lastFoul: false,
+        balls: Array.from({ length: 16 }, (_, id) => ({ id, x: 0, y: 0, pocketed: false })),
+      });
+      if (base.game.kind !== 'billiards') throw new Error('pool fixture');
+      for (const count of [2, 3]) {
+        const after = {
+          ...runtime({
+            ...base.game,
+            balls: base.game.balls.map((b) => ({ ...b, pocketed: b.id > 0 && b.id <= count })),
+          }),
+          feedback: {
+            type: 'shot' as const,
+            actor: player,
+            foul: false,
+            pocketed: Array.from({ length: count }, (_, n) => n + 1),
+          },
+        };
+        const observation = observeNonDurakTransition(base, after);
+        expect(observation.qualifiers[player][57]).toBe(1);
+        expect(observation.qualifiers[player][58]).toBe(count === 3 ? 1 : undefined);
+        expect(
+          observeNonDurakTransition(base, { ...after, feedback: { ...after.feedback, foul: true } })
+            .qualifiers[player][57],
+        ).toBeUndefined();
+        const replay = observeNonDurakTransition(
+          after,
+          { ...after, game: { ...after.game } },
+          observation.telemetry,
+        );
+        expect(replay.qualifiers[player][57]).toBeUndefined();
+      }
+      const single = (ids: number[], pocketed: number[]) => ({
+        ...runtime({
+          ...base.game,
+          balls:
+            base.game.kind === 'billiards'
+              ? base.game.balls.map((b) => ({ ...b, pocketed: ids.includes(b.id) }))
+              : [],
+        } as Runtime['game']),
+        feedback: { type: 'shot' as const, actor: player, foul: false, pocketed },
+      });
+      const first = single([1], [1]);
+      const observed = observeNonDurakTransition(base, first);
+      expect(
+        observeNonDurakTransition(first, single([1, 2], [2]), observed.telemetry).qualifiers[
+          player
+        ][57],
+      ).toBeUndefined();
+      const mixed = {
+        ...runtime({
+          ...base.game,
+          balls: base.game.balls.map((b) => ({ ...b, pocketed: [1, 8, 9].includes(b.id) })),
+        }),
+        feedback: { type: 'shot' as const, actor: player, foul: false, pocketed: [1, 8, 9] },
+      };
+      expect(observeNonDurakTransition(base, mixed).qualifiers[player][57]).toBeUndefined();
+    },
+  );
+
+  it.each([0, 1] as const)('counts ordinary pool balls in one visit for player %i', (player) => {
+    const game = {
+      kind: 'billiards' as const,
+      turn: player,
+      winner: null,
+      groups: (player === 0 ? ['solids', 'stripes'] : ['stripes', 'solids']) as [
+        'solids' | 'stripes',
+        'solids' | 'stripes',
+      ],
+      break: false,
+      ballInHand: false,
+      lastFoul: false,
+      balls: Array.from({ length: 16 }, (_, id) => ({ id, x: 0, y: 0, pocketed: false })),
+    };
+    let before = runtime(game);
+    let telemetry: ReturnType<typeof observeNonDurakTransition>['telemetry'] | undefined;
+    for (let id = 1; id <= 7; id++) {
+      if (before.game.kind !== 'billiards') throw new Error('pool fixture');
+      const after = {
+        ...runtime({
+          ...before.game,
+          balls: before.game.balls.map((b) => (b.id === id ? { ...b, pocketed: true } : b)),
+        }),
+        feedback: { type: 'shot' as const, actor: player, foul: false, pocketed: [id] },
+      };
+      const observation = observeNonDurakTransition(before, after, telemetry);
+      expect(observation.qualifiers[player][56] ?? 0).toBe(Math.max(0, id - 2));
+      telemetry = observation.telemetry;
+      // Fresh runtime objects with stale shot feedback must not count twice.
+      expect(
+        observeNonDurakTransition(after, { ...after, game: { ...after.game } }, telemetry)
+          .telemetry,
+      ).toEqual(telemetry);
+      before = after;
+    }
+    const other = player === 0 ? 1 : 0;
+    const timeout = runtime({ ...before.game, turn: other });
+    const ended = observeNonDurakTransition(before, timeout, telemetry);
+    expect(ended.telemetry.poolVisitBalls[player]).toBe(0);
+  });
+
+  it('excludes cue/eight/opponent balls, resets fouls, and counts multi-ball legal shots', () => {
+    const base = runtime({
+      kind: 'billiards',
+      turn: 0,
+      winner: null,
+      groups: ['solids', 'stripes'],
+      break: false,
+      ballInHand: false,
+      lastFoul: false,
+      balls: Array.from({ length: 16 }, (_, id) => ({ id, x: 0, y: 0, pocketed: false })),
+    });
+    if (base.game.kind !== 'billiards') throw new Error('pool fixture');
+    const after = {
+      ...runtime({
+        ...base.game,
+        balls: base.game.balls.map((b) => ({ ...b, pocketed: [0, 1, 2, 3, 8, 9].includes(b.id) })),
+      }),
+      feedback: {
+        type: 'shot' as const,
+        actor: 0 as const,
+        foul: false,
+        pocketed: [0, 1, 2, 3, 8, 9],
+      },
+    };
+    const observed = observeNonDurakTransition(base, after);
+    expect(observed.qualifiers[0][56]).toBe(1);
+    expect(observed.telemetry.poolVisitBalls[0]).toBe(3);
+    const foul = { ...after, game: { ...after.game }, feedback: { ...after.feedback, foul: true } };
+    expect(
+      observeNonDurakTransition(after, foul, observed.telemetry).telemetry.poolVisitBalls[0],
+    ).toBe(0);
+    expect(
+      observeNonDurakTransition(base, { ...after, reason: 'technical' }).qualifiers[0][56],
+    ).toBeUndefined();
+  });
+
   it.each([0, 1] as const)('awards a legal first-visit runout to player %i', (winner) => {
     const rack = runtime({
       kind: 'billiards',

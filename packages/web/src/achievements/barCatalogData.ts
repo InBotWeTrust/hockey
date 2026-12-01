@@ -355,4 +355,7 @@ export const barAchievementSpecs: BarAchievementSpec[] = [
     modes: 1,
   },
   { n: 55, name: 'С кия', conditions: ['выиграть с первого подхода'], rewards: [25], modes: 2 },
+  { n: 56, name: 'Поймал удар', conditions: [3, 4, 5, 6, 7], rewards: [3, 5, 8, 12, 20], modes: 2 },
+  { n: 57, name: 'Два одним ударом', conditions: ['два шара одним ударом'], rewards: [5], modes: 2 },
+  { n: 58, name: 'Три одним ударом', conditions: ['три шара одним ударом'], rewards: [10], modes: 2 },
 ];

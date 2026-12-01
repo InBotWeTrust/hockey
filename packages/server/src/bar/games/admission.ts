@@ -1,3 +1,4 @@
+import { hiddenNoviceCharacters } from '../noviceAccess.js';
 import { refundVisitorReceipt } from '../visitorService.js';
 import type { PoolClient } from 'pg';
 import { createPrivateOchko } from './ochkoDeck.js';
@@ -91,7 +92,26 @@ export function matchTime(row: MatchRow, now: number): number {
   return clock ? (clock.pausedAt ?? now) - clock.elapsed : now;
 }
 export async function reconcile(client: PoolClient, row: MatchRow, now: number): Promise<MatchRow> {
-  if (row.ended_at || (row.character && row.data.rulesClock?.pausedAt != null)) return row;
+  if (row.ended_at) return row;
+  if (hiddenNoviceCharacters.has(row.character ?? '') || ['checkers', 'battleship'].includes(row.kind)) {
+    const access = await client.query<{ novice: boolean }>(
+      'select bool_or(not (amateur_onboarding_completed or level >= 2)) as novice from users where id=any($1::uuid[])',
+      [[row.player_a, ...(row.player_b ? [row.player_b] : [])]],
+    );
+    if (access.rows[0]?.novice === true) {
+      row.data.ready = null;
+      row.data.runtime = {
+        ...row.data.runtime,
+        game: { ...row.data.runtime.game, winner: 'draw' },
+        reason: 'technical',
+        animationUntil: now,
+        revision: row.data.runtime.revision + 1,
+      };
+      await persist(client, row, now);
+      return row;
+    }
+  }
+  if (row.character && row.data.rulesClock?.pausedAt != null) return row;
   const wallNow = now;
   now = matchTime(row, now);
   const ready = row.data.ready;
@@ -163,10 +183,20 @@ export async function assertNewGamesFree(client: PoolClient, user: string, now: 
         matchId: row.id,
       });
   }
-  const local = await client.query(
+  const local = await client.query<{ session_id: string }>(
     'select session_id from bar_local_card_sessions where user_id=$1 and expires_at>$2',
     [user, new Date(now)],
   );
-  if (local.rows.length)
-    throw new AppError('bar_game_busy', 'Сначала заверши текущую партию в карты.', 409);
+  if (local.rows.length) {
+    const access = await client.query<{ novice: boolean }>(
+      'select not (amateur_onboarding_completed or level >= 2) as novice from users where id=$1',
+      [user],
+    );
+    if (access.rows[0]?.novice === true) {
+      for (const session of local.rows) {
+        await refundVisitorReceipt(client, user, session.session_id, 'game');
+        await client.query('delete from bar_local_card_sessions where user_id=$1 and session_id=$2', [user, session.session_id]);
+      }
+    } else throw new AppError('bar_game_busy', 'Сначала заверши текущую партию в карты.', 409);
+  }
 }

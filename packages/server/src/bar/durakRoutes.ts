@@ -26,7 +26,7 @@ const action = z.discriminatedUnion('type', [
 export const durakRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolean }> = async (app, options) => {
   const auth = { preHandler: [app.authenticate] };
   const mariaAccess = { preHandler: [app.authenticate, async (req: FastifyRequest) => {
-    const { rows } = await app.pg.query<{ completed:boolean }>('select (amateur_onboarding_completed or amateur_access_preserved) as completed from users where id=$1',[req.user.id]);
+    const { rows } = await app.pg.query<{ completed:boolean }>('select (amateur_onboarding_completed or level >= 2) as completed from users where id=$1',[req.user.id]);
     if (rows[0]?.completed !== true) throw new AppError('bar_character_unavailable','Этот собеседник пока недоступен.',403);
   }] };
   app.post('/bar/cards/maria', mariaAccess, req => startMariaMatch(app.pg, req.user.id));
