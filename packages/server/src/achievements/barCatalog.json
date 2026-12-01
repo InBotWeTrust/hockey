@@ -1092,6 +1092,188 @@
     ]
   },
   {
+    "id": "bar-56-character",
+    "number": 56,
+    "title": "Поймал удар · Вероника",
+    "description": "Поймай ритм у стола: один точный удар за другим, и шары уходят в лузы. Продолжай подход, пока кий слушается руки.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "character",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-scoring-run-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 3,
+        "requirement": "Забить 3 обычных шара за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 3,
+        "experience": 3
+      },
+      {
+        "level": 2,
+        "target": 4,
+        "requirement": "Забить 4 обычных шара за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 5,
+        "experience": 5
+      },
+      {
+        "level": 3,
+        "target": 5,
+        "requirement": "Забить 5 обычных шаров за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 8,
+        "experience": 8
+      },
+      {
+        "level": 4,
+        "target": 6,
+        "requirement": "Забить 6 обычных шаров за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 12,
+        "experience": 12
+      },
+      {
+        "level": 5,
+        "target": 7,
+        "requirement": "Забить 7 обычных шаров за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 20,
+        "experience": 20
+      }
+    ]
+  },
+  {
+    "id": "bar-56-online",
+    "number": 56,
+    "title": "Поймал удар · Онлайн",
+    "description": "Поймай ритм у стола: один точный удар за другим, и шары уходят в лузы. Продолжай подход, пока кий слушается руки.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "online",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-scoring-run-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 3,
+        "requirement": "Забить 3 обычных шара за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 3,
+        "experience": 3
+      },
+      {
+        "level": 2,
+        "target": 4,
+        "requirement": "Забить 4 обычных шара за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 5,
+        "experience": 5
+      },
+      {
+        "level": 3,
+        "target": 5,
+        "requirement": "Забить 5 обычных шаров за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 8,
+        "experience": 8
+      },
+      {
+        "level": 4,
+        "target": 6,
+        "requirement": "Забить 6 обычных шаров за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 12,
+        "experience": 12
+      },
+      {
+        "level": 5,
+        "target": 7,
+        "requirement": "Забить 7 обычных шаров за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 20,
+        "experience": 20
+      }
+    ]
+  },
+  {
+    "id": "bar-57-character",
+    "number": 57,
+    "title": "Два одним ударом · Вероника",
+    "description": "Один удар — сразу два шара уходят в лузы. Найди позицию, в которой биток сделает двойную работу.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "character",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-double-shot-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 1,
+        "requirement": "Забить не менее двух своих обычных шаров одним ударом без фола. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 5,
+        "experience": 5
+      }
+    ]
+  },
+  {
+    "id": "bar-57-online",
+    "number": 57,
+    "title": "Два одним ударом · Онлайн",
+    "description": "Один удар — сразу два шара уходят в лузы. Найди позицию, в которой биток сделает двойную работу.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "online",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-double-shot-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 1,
+        "requirement": "Забить не менее двух своих обычных шаров одним ударом без фола. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 5,
+        "experience": 5
+      }
+    ]
+  },
+  {
+    "id": "bar-58-character",
+    "number": 58,
+    "title": "Три одним ударом · Вероника",
+    "description": "Три шара исчезают со стола после одного удара. Рассчитай траекторию и собери красивую комбинацию.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "character",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-triple-shot-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 1,
+        "requirement": "Забить не менее трёх своих обычных шаров одним ударом без фола. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 10,
+        "experience": 10
+      }
+    ]
+  },
+  {
+    "id": "bar-58-online",
+    "number": 58,
+    "title": "Три одним ударом · Онлайн",
+    "description": "Три шара исчезают со стола после одного удара. Рассчитай траекторию и собери красивую комбинацию.",
+    "game": "billiards",
+    "gameLabel": "Бильярд",
+    "character": "Вероника",
+    "mode": "online",
+    "amateurOnly": false,
+    "photoUrl": "/achievements/bar/pool-triple-shot-v1.webp",
+    "levels": [
+      {
+        "level": 1,
+        "target": 1,
+        "requirement": "Забить не менее трёх своих обычных шаров одним ударом без фола. Биток, восьмёрка и шары соперника не считаются.",
+        "stars": 10,
+        "experience": 10
+      }
+    ]
+  },
+  {
     "id": "bar-12-character",
     "number": 12,
     "title": "Реванш в бильярд · Вероника",

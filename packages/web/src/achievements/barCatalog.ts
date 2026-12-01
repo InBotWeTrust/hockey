@@ -113,6 +113,15 @@ const requirements: Record<number, (v: number, i: number) => string> = {
   41: () => 'Выиграть партию, ни разу не взяв карты со стола.',
   42: () =>
     'Начать атакующий розыгрыш с шестью картами на руках и выложить все шесть за этот розыгрыш.',
+  57: () =>
+    'Забить не менее двух своих обычных шаров одним ударом без фола. Биток, восьмёрка и шары соперника не считаются.',
+  58: () =>
+    'Забить не менее трёх своих обычных шаров одним ударом без фола. Биток, восьмёрка и шары соперника не считаются.',
+  56: (v) =>
+    'Забить ' +
+    v +
+    (v < 5 ? ' обычных шара' : ' обычных шаров') +
+    ' за один подход без фола и передачи хода. Биток, восьмёрка и шары соперника не считаются.',
   55: () =>
     'Законно выиграть партию с первого собственного подхода к столу, не передав ход сопернику.',
   54: () => 'Купить или продлить клубную карту после запуска заданий.',
@@ -120,7 +129,9 @@ const requirements: Record<number, (v: number, i: number) => string> = {
 export const barAchievementDefinitions: BarDefinition[] = barAchievementSpecs
   .flatMap((spec) => {
     const game = games.find(
-      (g) => (spec.n >= g.first && spec.n <= g.last) || (spec.n === 55 && g.id === 'billiards'),
+      (g) =>
+        (spec.n >= g.first && spec.n <= g.last) ||
+        ([55, 56, 57, 58].includes(spec.n) && g.id === 'billiards'),
     );
     const character = game?.character ?? acquaintances[spec.n - 45] ?? '';
     const modes: BarDefinition['mode'][] =
@@ -186,65 +197,68 @@ export const barAchievementDefinitions: BarDefinition[] = barAchievementSpecs
     });
   })
   .sort((a, b) => {
+    const extraPoolOrder: Record<number, number> = { 55: 11.5, 56: 11.6, 57: 11.7, 58: 11.8 };
     const priority = (number: number) => (number === 54 ? 0 : number >= 45 && number <= 53 ? 1 : 2);
     return (
       priority(a.number) - priority(b.number) ||
-      (a.number === 55 ? 11.5 : a.number) - (b.number === 55 ? 11.5 : b.number)
+      (extraPoolOrder[a.number] ?? a.number) - (extraPoolOrder[b.number] ?? b.number)
     );
   });
 export function buildBarAchievements(level: PreviewLevel): AchievementDto[] {
-  return barAchievementDefinitions.map((def, index) => {
-    const first = def.levels[0]!;
-    const stage = {
-      current: 1,
-      total: def.levels.length,
-      requirement: first.requirement,
-      progressValue: 0,
-      targetValue:
-        cumulative.has(def.number) || streaks.has(def.number) || def.number === 44
-          ? first.target
-          : 1,
-      history: [],
-    };
-    if (level === 'beginner' && def.amateurOnly)
+  return barAchievementDefinitions
+    .filter((def) => def.number !== 53)
+    .map((def, index) => {
+      const first = def.levels[0]!;
+      const stage = {
+        current: 1,
+        total: def.levels.length,
+        requirement: first.requirement,
+        progressValue: 0,
+        targetValue:
+          cumulative.has(def.number) || streaks.has(def.number) || def.number === 44
+            ? first.target
+            : 1,
+        history: [],
+      };
+      if (level === 'beginner' && def.amateurOnly)
+        return {
+          id: 'bar-locked-' + index,
+          title: 'Неизвестное задание',
+          photoUrl: '/profile/achievements-card-art.png',
+          description: 'Доступно со статуса «Любитель»',
+          requirement: 'Доступно со статуса «Любитель»',
+          category: 'bar',
+          availability: 'active',
+          futureTag: null,
+          rewardCurrency: 0,
+          rewardStars: 0,
+          rewardExperience: 0,
+          status: 'locked',
+          isUnlocked: false,
+          isClaimable: false,
+          accessRequirement: 'amateur',
+          barGroup: def.game,
+          stage: { ...stage, requirement: 'Доступно со статуса «Любитель»', targetValue: 0 },
+          bar: { mode: def.mode },
+        };
       return {
-        id: 'bar-locked-' + index,
-        title: 'Неизвестное задание',
-        photoUrl: '/profile/achievements-card-art.png',
-        description: 'Доступно со статуса «Любитель»',
-        requirement: 'Доступно со статуса «Любитель»',
+        id: def.id,
+        title: def.title,
+        photoUrl: def.photoUrl,
+        description: def.description,
+        requirement: first.requirement,
         category: 'bar',
         availability: 'active',
         futureTag: null,
         rewardCurrency: 0,
-        rewardStars: 0,
-        rewardExperience: 0,
+        rewardStars: first.stars,
+        rewardExperience: first.experience,
         status: 'locked',
-        isUnlocked: false,
+        isUnlocked: true,
         isClaimable: false,
-        accessRequirement: 'amateur',
-        barGroup: def.game,
-        stage: { ...stage, requirement: 'Доступно со статуса «Любитель»', targetValue: 0 },
-        bar: { mode: def.mode },
+        stage,
+        levels: def.levels,
+        bar: { mode: def.mode, game: def.game, gameLabel: def.gameLabel, character: def.character },
       };
-    return {
-      id: def.id,
-      title: def.title,
-      photoUrl: def.photoUrl,
-      description: def.description,
-      requirement: first.requirement,
-      category: 'bar',
-      availability: 'active',
-      futureTag: null,
-      rewardCurrency: 0,
-      rewardStars: first.stars,
-      rewardExperience: first.experience,
-      status: 'locked',
-      isUnlocked: true,
-      isClaimable: false,
-      stage,
-      levels: def.levels,
-      bar: { mode: def.mode, game: def.game, gameLabel: def.gameLabel, character: def.character },
-    };
-  });
+    });
 }
