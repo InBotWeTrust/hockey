@@ -20,9 +20,7 @@ export function BarIdentityPanel({ profile, characterId, actions, onAction, onTa
  },[expanded]);
  return <>
   <div className="bar-identity-row">
-   <button className="bar-identity" aria-label={`О персонаже: ${profile.name}`} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
-    <span className="bar-identity__text"><span className="bar-identity__name" role="heading" aria-level={2}>{profile.name}</span>{profile.role&&<span className="bar-identity__role">{profile.role}</span>}</span>
-   </button>
+   <span className="bar-identity__name" title={profile.name}>{profile.name}</span>
    <div className="bar-identity__icon-actions">
     <button className="icon-btn" aria-label="Подробнее" title="Подробнее" onClick={()=>setExpanded(true)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 8a4 4 0 0 1 8 0c0 3-4 3-4 6"/><path d="M12 18h.01"/></svg></button>
     {onTalk&&<button className="icon-btn" aria-label={conversationStarted?'Продолжить разговор':'Разговор'} title="Разговор" onClick={onTalk}><MessageCircle size={19} strokeWidth={1.5}/></button>}

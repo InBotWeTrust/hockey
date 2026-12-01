@@ -82,6 +82,13 @@ it('resumes an interrupted tour without treating entry as play', async () => {
   fireEvent.click(resume);
   expect(screen.getByText('3/13')).toBeVisible();
 });
+it('dismisses the full tour when entering a viewed place from the dock', async () => {
+  const t = setup({ viewed: ['bank'], lastLocation: 'bank' }, true);
+  await screen.findByText('6/13');
+  fireEvent.click(screen.getByRole('button', { name: 'Выбрать Банк' }));
+  expect(t.navigate).toHaveBeenCalledWith('/inventory?tab=bank');
+  await waitFor(() => expect(t.api.action).toHaveBeenCalledWith({ action: 'dismiss' }));
+});
 it('suppresses automatic guidance after play but permits manual review', async () => {
   const t = setup({ gameStarted: true, eligible: false });
   await waitFor(() => expect(t.api.open).toHaveBeenCalled());
