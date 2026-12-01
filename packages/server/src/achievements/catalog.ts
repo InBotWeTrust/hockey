@@ -1,3 +1,4 @@
+import {DUEL_FORMAT_DEFINITIONS} from './duelFormatCatalog.js';
 import { BAR_DEFINITIONS } from './barCatalog.js';
 export const ACHIEVEMENT_CATEGORIES = [
   'career',
@@ -895,6 +896,7 @@ const FAN_ACHIEVEMENT_SEEDS:AchievementSeed[] = [
 ].map(([threshold,title,reward],index)=>({id:`fans-${threshold}`,photoUrl:`/achievements/fans-${threshold}.webp`,title:String(title),description:'Трибуны поддерживают тебя.',requirement:`Набрать ${threshold} ${Number(threshold)===1?'болельщика':'болельщиков'}.`,category:'career',availability:'hidden',futureTag:null,rewardCurrency:0,rewardStars:Number(reward),rewardExperience:Number(reward),rewardTokens:0,sortOrder:30001+index}));
 
 export const ACHIEVEMENT_SEEDS: AchievementSeed[] = [...ACHIEVEMENT_SEED_DEFINITIONS,...FAN_ACHIEVEMENT_SEEDS,
+...DUEL_FORMAT_DEFINITIONS.map((d,i):AchievementSeed=>({id:d.id,photoUrl:d.photoUrl,title:d.title,description:d.description,requirement:d.levels[0]!.requirement,category:"duel",availability:"active",futureTag:null,rewardCurrency:0,rewardStars:d.levels[0]!.stars,rewardExperience:d.levels[0]!.stars,rewardTokens:0,sortOrder:4000+i})),
 ...BAR_DEFINITIONS.map((d,i):AchievementSeed=>({id:d.id,photoUrl:d.photoUrl,title:d.title,description:d.description,requirement:d.levels[0]!.requirement,category:'bar',availability:'active',futureTag:null,rewardCurrency:0,rewardStars:d.levels[0]!.stars,rewardExperience:d.levels[0]!.experience,rewardTokens:0,sortOrder:31000+i})),
 {id:'fans-support',photoUrl:'/achievements/fans-1.webp',title:'Болельщики',description:'Трибуны поддерживают тебя.',requirement:'Набрать 1 болельщика.',category:'career' as const,availability:'active' as const,futureTag:null,rewardCurrency:0,rewardStars:0,rewardExperience:0,rewardTokens:0,sortOrder:30000}].map(
   (achievement) => ({
