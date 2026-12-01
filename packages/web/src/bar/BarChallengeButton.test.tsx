@@ -1,6 +1,6 @@
-import { useBarNovice } from './useBarNovice.js';
+import * as barNovice from './useBarNovice.js';
 vi.mock('./useBarNovice.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./useBarNovice.js')>()),
+  ...(await importOriginal<typeof barNovice>()),
   useBarNovice: vi.fn(() => false),
 }));
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -15,7 +15,7 @@ vi.mock('./games/api.js', () => ({
 vi.mock('../api/apiFetch.js', () => ({ apiFetch: vi.fn().mockResolvedValue({ roomId: 'room' }) }));
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(useBarNovice).mockReturnValue(false);
+  vi.mocked(barNovice.useBarNovice).mockReturnValue(false);
 });
 function open() {
   render(
@@ -92,7 +92,7 @@ it('confirms a bar invitation without reporting an unavailable duel', async () =
 });
 
 it('conceals locked game names and artwork for a novice', () => {
-  vi.mocked(useBarNovice).mockReturnValue(true);
+  vi.mocked(barNovice.useBarNovice).mockReturnValue(true);
   open();
   expect(screen.getAllByRole('button', { name: 'Недоступно' })).toHaveLength(3);
   for (const name of ['Карты', 'Шашки', 'Морской бой'])
