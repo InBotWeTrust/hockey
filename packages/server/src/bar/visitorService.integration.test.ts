@@ -32,13 +32,13 @@ const user = '00000000-0000-4000-8000-000000000001';
 describe.skipIf(!enabled)('visitor SQL transactions in an isolated schema', () => {
   beforeAll(async () => {
     await admin.query(`create schema ${schema}`);
-    await installInactiveBarAchievementSchema(pool);
     await pool.query(
       `create table users(id uuid primary key,timezone text,xp integer); create table user_currency_account(user_id uuid primary key,balance integer,reserved_balance integer default 0,updated_at timestamptz); create table currency_ledger(user_id uuid,reason text,available_delta integer,reserved_delta integer,balance_after integer,reserved_after integer,metadata jsonb)`,
     );
     await pool.query(
       `create table bar_game_matches(id uuid primary key,data jsonb,ended_at timestamptz); create table bar_conversations(user_id uuid,character_id text,revision integer default 0,turns jsonb default '[]',pending_id uuid,pending_until timestamptz,primary key(user_id,character_id)); create table bar_memory_settings(user_id uuid,character_id text,enabled boolean default false,primary key(user_id,character_id)); create table bar_conflicts(user_id uuid,day date,intervening boolean,blocked_until timestamptz); create table bar_oleg_fights(id uuid,user_id uuid,status text,acknowledged boolean,created_at timestamptz)`,
     );
+    await installInactiveBarAchievementSchema(pool);
     // Match the real ledger constraint instead of accepting every purchase reason.
     await pool.query(
       await readFile(new URL('../../db/migrations/226_bar_ochko_history.sql', import.meta.url), 'utf8'),
