@@ -2,6 +2,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { createDefaultBarLayout } from '@hockey/game-core';
 import { BarIdentityPanel } from './BarIdentityPanel.js';
+it('keeps details, conversation and games without repeating the selected character heading',()=>{
+ const action=vi.fn(),talk=vi.fn();
+ render(<BarIdentityPanel profile={createDefaultBarLayout().profiles.grigory} characterId="grigory" actions={['cards']} onAction={action} onTalk={talk}/>);
+ expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Разговор'}));expect(talk).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('button',{name:'Игры'}));expect(action).toHaveBeenCalledWith('cards');
+ fireEvent.click(screen.getByRole('button',{name:'Подробнее'}));
+ expect(screen.getByRole('heading',{name:'Григорий'})).toBeVisible();
+ expect(screen.getByText('Заливщик льда · 41 год')).toBeVisible();
+});
 it('opens authored details with correct age and closes on Escape',()=>{
  render(<BarIdentityPanel profile={createDefaultBarLayout().profiles.grigory} characterId="grigory" actions={['cards']} onAction={vi.fn()}/>);
  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -359,7 +359,7 @@
   }
 }
 
-.bar-identity-row { display: flex; align-items: center; gap: 12px; }
+.bar-identity-row { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .bar-identity-row .bar-identity { flex: 1; min-width: 0; }
 .bar-space .bar-identity__toggle { width: 32px; height: 32px; flex: 0 0 32px; }
 .bar-identity__expanded {

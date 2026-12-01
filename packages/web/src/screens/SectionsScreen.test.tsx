@@ -317,7 +317,7 @@ describe('SectionsScreen', () => {
     }), { headers: { 'Content-Type': 'application/json' } })) });
     renderSections();
     const plaque = await screen.findByRole('button', { name: /Путь в Любители.*42\/100/ });
-    expect(screen.getByRole('heading', { name: 'Дворовый каток' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Выбрать Дворовый каток' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(plaque);
     expect(screen.getByTestId('location')).toHaveTextContent('/daily');
   });
@@ -344,7 +344,7 @@ describe('SectionsScreen', () => {
     mockSectionsApi();
     const attention=vi.spyOn(adminApi,'fetchAdminAttention');
     renderSections();
-    await screen.findByRole('heading',{name:'Стадион «Центральный»'});
+    await screen.findByRole('button',{name:'Выбрать Стадион «Центральный»'});
     expect(screen.queryByRole('button',{name:'Открыть админку'})).not.toBeInTheDocument();
     expect(attention).not.toHaveBeenCalled();
   });
