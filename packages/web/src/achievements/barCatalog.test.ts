@@ -6,12 +6,12 @@ it('defines four foul comeback levels', () => {
 });
 describe('bar achievement catalogue', () => {
   it('contains every separate mode and reward stage from the agreed list', () => {
-    expect(barAchievementDefinitions).toHaveLength(95);
-    expect(new Set(barAchievementDefinitions.map((x) => x.id)).size).toBe(95);
-    expect(barAchievementDefinitions.reduce((n, x) => n + x.levels.length, 0)).toBe(274);
+    expect(barAchievementDefinitions).toHaveLength(97);
+    expect(new Set(barAchievementDefinitions.map((x) => x.id)).size).toBe(97);
+    expect(barAchievementDefinitions.reduce((n, x) => n + x.levels.length, 0)).toBe(276);
     expect(
       barAchievementDefinitions.reduce((n, x) => n + x.levels.reduce((s, l) => s + l.stars, 0), 0),
-    ).toBe(10413);
+    ).toBe(10463);
   });
   it('redacts inaccessible characters before the UI receives beginner cards', () => {
     const cards = buildBarAchievements('beginner');

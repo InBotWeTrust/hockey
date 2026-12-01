@@ -130,6 +130,59 @@ describe('non-Durak achievement observations', () => {
     expect(result.qualifiers[0]).toMatchObject({ 17: 2, 18: 1 });
   });
 
+  it.each([0, 1] as const)('awards a legal first-visit runout to player %i', (winner) => {
+    const rack = runtime({
+      kind: 'billiards',
+      turn: 0,
+      winner: null,
+      groups: [null, null],
+      break: true,
+      ballInHand: false,
+      lastFoul: false,
+      balls: Array.from({ length: 16 }, (_, id) => ({ id, x: 0, y: 0, pocketed: false })),
+    });
+    const playing = {
+      ...runtime({
+        ...rack.game,
+        break: false,
+        turn: winner,
+        groups: ['solids', 'stripes'],
+      } as Runtime['game']),
+      feedback: { type: 'shot' as const, actor: 0 as const, foul: false, pocketed: [] },
+    };
+    const first = observeNonDurakTransition(rack, playing);
+    const win = {
+      ...runtime({ ...playing.game, winner, turn: winner === 0 ? 1 : 0 }),
+      reason: 'played' as const,
+      feedback: { type: 'shot' as const, actor: winner, foul: false, pocketed: [8] },
+    };
+    expect(observeNonDurakTransition(playing, win, first.telemetry).qualifiers[winner][55]).toBe(1);
+    const handedOff = runtime({ ...playing.game, turn: winner === 0 ? 1 : 0 });
+    const lostVisit = observeNonDurakTransition(playing, handedOff, first.telemetry);
+    expect(
+      observeNonDurakTransition(playing, win, lostVisit.telemetry).qualifiers[winner][55],
+    ).toBeUndefined();
+    for (const invalid of [
+      { ...win, reason: 'surrender' as Runtime['reason'] },
+      { ...win, feedback: { ...win.feedback, foul: true } },
+      { ...win, feedback: { ...win.feedback, actor: (winner === 0 ? 1 : 0) as 0 | 1 } },
+    ])
+      expect(
+        observeNonDurakTransition(playing, invalid, first.telemetry).qualifiers[winner][55],
+      ).toBeUndefined();
+    // Old in-progress matches cannot prove that this was the first visit.
+    expect(observeNonDurakTransition(playing, win).qualifiers[winner][55]).toBeUndefined();
+    const foul = {
+      ...playing,
+      game: { ...playing.game },
+      feedback: { ...playing.feedback, actor: winner, foul: true },
+    };
+    const fouled = observeNonDurakTransition(playing, foul, first.telemetry);
+    expect(
+      observeNonDurakTransition(playing, win, fouled.telemetry).qualifiers[winner][55],
+    ).toBeUndefined();
+  });
+
   it('requires a legal played pool win after the player fouled', () => {
     const base = runtime({
       kind: 'billiards',
