@@ -63,13 +63,13 @@ function mockAchievementsApi(achievements: AchievementDto[], unclaimedCount = 0)
   });
 }
 
-function renderAchievements(panorama=false): void {
+function renderAchievements(panorama=false, route='/achievements'): void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/achievements']}>
+      <MemoryRouter initialEntries={[route]}>
         {panorama ? <VenuePanorama level="amateur" owner="test"><AchievementsScreen/></VenuePanorama> : <AchievementsScreen />}
       </MemoryRouter>
     </QueryClientProvider>,
@@ -118,6 +118,41 @@ describe('AchievementsScreen', () => {
     });
     vi.spyOn(globalThis, 'fetch');
     mockAchievementsApi([]);
+  });
+
+  it.each([['duel','Дуэли'],['tournament','Турниры']] as const)('keeps the %s tab open while its beginner tasks are unavailable', async (category,label) => {
+    useAuthStore.setState({user:{id:'u1',displayName:'Новичок',competitionLevel:'beginner'}});
+    mockAchievementsApi([makeAchievement({id:'restricted',title:'Неизвестное задание',category,accessRequirement:'amateur'})]);
+    renderAchievements();
+    const tab = await screen.findByRole('tab',{name:label});
+    expect(tab).not.toBeDisabled();
+    fireEvent.click(tab);
+    const task=screen.getByRole('button',{name:'Неизвестное задание. Доступно со статуса Любитель'});
+    expect(task).toBeDisabled();
+    fireEvent.click(task);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('shows a one-time hockey feat without an artificial level 1 of 1', async () => {
+    mockAchievementsApi([makeAchievement({id:'duel-sniper-jeweler',title:'Ювелир',category:'duel',rewardStars:10,rewardExperience:10,
+      description:'Два точных броска за одну дуэль.',stage:{current:1,total:1,requirement:'Дважды забить гол стоимостью 2 очка за одну игру.',progressValue:1,targetValue:2,history:[]}})]);
+    renderAchievements();
+    const open=await screen.findByRole('button',{name:'Ювелир. Открыть подробности'});
+    expect(screen.queryByText('Уровень 1 из 1')).not.toBeInTheDocument();
+    fireEvent.click(open);
+    const details=within(screen.getByRole('dialog',{name:'Ювелир'}));
+    expect(details.getByText('Задание')).toBeInTheDocument();
+    expect(details.queryByText(/Текущий уровень|Задание для уровня/)).not.toBeInTheDocument();
+    expect(details.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('keeps the claimable deep link while the catalogue loads', async () => {
+    mockAchievementsApi([
+      makeAchievement({id:'ready',title:'Ready reward',status:'completed_unclaimed',isClaimable:true}),
+      makeAchievement({id:'locked',title:'Locked reward',status:'locked',isClaimable:false}),
+    ],1);
+    renderAchievements(false,'/achievements?filter=claimable');
+    expect(await screen.findByRole('tab',{name:/Забрать/,selected:true})).toBeInTheDocument();
+    expect(screen.queryByText('Locked reward')).not.toBeInTheDocument();
   });
 
   it('moves page tabs and their reward attention into panorama circles',async()=>{
@@ -235,7 +270,7 @@ describe('AchievementsScreen', () => {
     const artwork = details.getByRole('img', { name: 'Первая шайба' });
     const description = details.getByText('Условие');
     expect(artwork).toHaveAttribute('src', '/achievements/first-goal.webp?v=20260906-hd1');
-    expect(details.queryByText('Описание')).toBeNull();
+    expect(details.getByText('Описание')).toBeInTheDocument();
     expect(
       artwork.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
@@ -258,11 +293,10 @@ describe('AchievementsScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Первая шайба.*Открыть подробности/ }));
     const dialog = screen.getByRole('dialog', { name: 'Первая шайба' });
-    expect(within(dialog).queryByText('Описание')).toBeNull();
+    expect(within(dialog).getByText('Описание')).toBeInTheDocument();
     expect(within(dialog).queryByText('Что сделать')).toBeNull();
-    expect(within(dialog).getByText('Забросить первую шайбу в игре.')).toHaveClass(
-      'achievement-details-modal__description',
-    );
+    expect(within(dialog).getByText('Задание')).toBeInTheDocument();
+    expect(within(dialog).getByText('Забросить первую шайбу в игре.')).toBeInTheDocument();
     expect(within(dialog).queryByRole('progressbar')).toBeNull();
     expect(within(dialog).queryByText('0 из 1')).toBeNull();
   });
@@ -340,6 +374,12 @@ describe('AchievementsScreen', () => {
     ]);
     renderAchievements();
 
+    const finishedCard = (await screen.findByText('Легенда льда')).closest('article')!;
+    expect(within(finishedCard).queryByRole('progressbar')).toBeNull();
+    expect(within(finishedCard).getByText('Уровень 3 из 3')).toHaveClass('training-exercise-card__stage--complete');
+    expect(within(finishedCard).getByText('Все уровни пройдены')).toBeInTheDocument();
+    expect(finishedCard.querySelector('.achievement-card__thumbnail .achievement-card__status--claimed')).not.toBeNull();
+
     fireEvent.click(await screen.findByRole('button', { name: /Легенда льда.*Открыть подробности/ }));
     const details = within(screen.getByRole('dialog', { name: 'Легенда льда' }));
     expect(details.getByText('Текущий уровень — 3/3')).toHaveClass('achievement-details-modal__level');
@@ -347,6 +387,21 @@ describe('AchievementsScreen', () => {
     expect(details.getByText('Задание для уровня 3')).toBeInTheDocument();
     expect(details.queryByText('Все уровни пройдены')).toBeNull();
     expect(details.queryByText(/Далее — уровень/)).toBeNull();
+  });
+
+  it.each(['locked', 'completed_unclaimed'] as const)('keeps the last level visible while its reward is not claimed (%s)', async status => {
+    mockAchievementsApi([makeAchievement({
+      id: 'last-level', title: 'Контроль ритма', status, isUnlocked: true,
+      isClaimable: status === 'completed_unclaimed',
+      stage: { current: 8, total: 8, requirement: 'Забить 90 голов', progressValue: status === 'locked' ? 50 : 90, targetValue: 90, history: [] },
+    })]);
+    renderAchievements();
+    const card = (await screen.findByText('Контроль ритма')).closest('article')!;
+    expect(within(card).getByText('Уровень 8 из 8')).toHaveClass('training-exercise-card__stage--available');
+    expect(within(card).getByRole('progressbar')).toBeInTheDocument();
+    expect(within(card).queryByText('Все уровни пройдены')).toBeNull();
+    expect(card.querySelector('.achievement-card__status--claimed')).toBeNull();
+    if (status === 'completed_unclaimed') expect(within(card).getByRole('button', { name: 'Забрать награду' })).toBeInTheDocument();
   });
 
   it('uses the same list layout for one-off achievements and only shows stage UI for chains', async () => {
@@ -533,6 +588,20 @@ describe('AchievementsScreen', () => {
     expect(screen.getByText('Призёр регулярки')).toBeInTheDocument();
   });
 
+  it('floors fractional progress in both the card and the modal', async () => {
+    mockAchievementsApi([makeAchievement({
+      id: 'ice-hand', title: 'Ледяная рука',
+      stage: { current: 1, total: 7, requirement: 'Точность 90%',
+        progressValue: 87.778, targetValue: 90, history: [] },
+    })]);
+    renderAchievements();
+    const title = await screen.findByText('Ледяная рука');
+    expect(screen.getByText('87 / 90')).toBeInTheDocument();
+    expect(screen.queryByText(/87,778/)).not.toBeInTheDocument();
+    fireEvent.click(title);
+    expect(within(screen.getByRole('dialog')).getByText('87 / 90')).toBeInTheDocument();
+  });
+
   it('uses clear achievement statuses without changing catalogue order', async () => {
     mockAchievementsApi([
       makeAchievement({
@@ -564,8 +633,8 @@ describe('AchievementsScreen', () => {
     const readyTitle = await screen.findByText('Награда ждёт');
     const lockedTitle = screen.getByText('Обычная цель');
     expect(lockedTitle.compareDocumentPosition(readyTitle)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByText('Получено')).toBeInTheDocument();
-    expect(screen.getByText('Скоро')).toBeInTheDocument();
+    expect(screen.getByText('Получено')).toHaveClass('training-exercise-card__stage--complete');
+    expect(screen.getByText('Скоро')).toHaveClass('training-exercise-card__stage--locked');
     expect(screen.getAllByText('Не получено').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole('tab', { name: 'Забрать' })).toBeInTheDocument();
     expect(screen.queryByText('Закрыто')).toBeNull();

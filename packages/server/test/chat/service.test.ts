@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
 import { hasIntegrationEnv, createTestPool, resetDatabase } from '../helpers/testDb.js';
 import { applyMigrations } from '../../src/db/migrations.js';
 import { getMyChats, searchUsers, getUserPublicProfile } from '../../src/chat/service.js';
@@ -40,7 +40,7 @@ describe.skipIf(!hasIntegrationEnv)('chat service', () => {
   });
 
   it('serves stored public counters matching the full catalogue without write queries', async () => {
-    await pool.query('update users set lifetime_goals_total=500, lifetime_shots_total=1000 where id=$1', [userA]);
+    await pool.query('update users set level=2, amateur_onboarding_completed=true, lifetime_goals_total=500, lifetime_shots_total=1000 where id=$1', [userA]);
     const full = await getUserPublicProfile(pool, userA);
     const expected = full!.achievements.reduce((summary, achievement) => {
       const total = achievement.stage?.total ?? 1;
