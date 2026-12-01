@@ -58,7 +58,7 @@
   inset: auto 0 0;
   z-index: 3;
   margin: 0 12px var(--navigation-bottom);
-  padding: 14px 16px 0;
+  padding: 0 16px;
   min-width: 0;
   border: 1px solid var(--liquid-border);
   border-radius: 26px;
@@ -67,23 +67,6 @@
   backdrop-filter: var(--liquid-blur);
   -webkit-backdrop-filter: var(--liquid-blur);
   color: var(--liquid-ink);
-}
-.section-scene__identity {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0;
-  gap: 8px;
-}
-.section-scene__identity strong {
-  font-size: 18px;
-  line-height: 1.2;
-  font-weight: 800;
-}
-.section-scene__identity > span {
-  font-size: 11px;
-  opacity: 0.6;
-  font-variant-numeric: tabular-nums;
 }
 .section-scene__dock {
   display: flex;

@@ -38,7 +38,7 @@ it('renders identity, safe actions and stable navigation', () => {
   const view = render(
     <BarScene layout={layout} activeSlotId="bar-3" onSelectSlot={select} onAction={action} />,
   );
-  expect(screen.getByRole('heading', { name: 'Мария' })).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page');
   fireEvent.click(screen.getByRole('button', { name: 'Игры' }));
   expect(action).toHaveBeenCalledWith('cards', 'maria');
   fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
@@ -48,7 +48,7 @@ it('renders identity, safe actions and stable navigation', () => {
   view.rerender(
     <BarScene layout={moved} activeSlotId="bar-6" onSelectSlot={select} onAction={action} />,
   );
-  expect(screen.getByRole('heading', { name: 'Мария' })).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page');
 });
 it('shows Veronika with conversation and her assigned game', () => {
   render(
@@ -60,7 +60,7 @@ it('shows Veronika with conversation and her assigned game', () => {
       onTalk={vi.fn()}
     />,
   );
-  expect(screen.getByRole('heading', { name: 'Вероника' })).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
   expect(screen.getByRole('button', { name: 'Разговор' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Игры' })).toBeInTheDocument();
 });

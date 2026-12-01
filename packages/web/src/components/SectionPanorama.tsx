@@ -241,12 +241,6 @@ export function SectionPanorama({
         </div>
       </motion.div>
       <section ref={panel} className="section-scene__panel" aria-label={`Навигация: ${label}`}>
-        <div className="section-scene__identity">
-          <strong>{pages[index]?.label}</strong>
-          <span>
-            {index + 1} / {pages.length}
-          </span>
-        </div>
         <div className="section-scene__navigation">
           <MapExitLink className="section-scene__exit">
             <span>

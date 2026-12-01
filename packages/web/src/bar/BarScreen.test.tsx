@@ -158,12 +158,12 @@ it('opens the bar at the manager and pages to the online terminal', () => {
       </Routes>
     </MemoryRouter>,
   );
-  expect(screen.getByRole('heading', {name:'Вероника'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
   expect(
     screen.getByRole('navigation', { name: 'Места в баре' }).querySelectorAll('button'),
   ).toHaveLength(10);
   fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
-  expect(screen.getByRole('heading', {name:'Играть онлайн'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Играть онлайн'})).toHaveAttribute('aria-current','page');
   fireEvent.click(screen.getByRole('button', { name: 'Играть онлайн' }));
   expect(screen.queryByRole('tab', {name:'Карты'})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', {name:'Найти соперников'}));

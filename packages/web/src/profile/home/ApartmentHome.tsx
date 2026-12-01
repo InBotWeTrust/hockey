@@ -469,9 +469,6 @@ export function ApartmentHome({
         className="section-scene__panel home-apartment__navigation"
         aria-label="Навигация: Квартира"
       >
-        <div className="section-scene__identity">
-          <strong>{panelOpen ? page.title : 'Квартира'}</strong>
-        </div>
         <div className="section-scene__navigation">
           <MapExitLink className="section-scene__exit">
             <span><ArrowLeft size={22} aria-hidden="true" /></span>

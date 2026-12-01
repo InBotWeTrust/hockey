@@ -212,18 +212,20 @@ it('switches the open interface from the dock and only collapses on repeated sel
   expect(screen.queryByRole('region', { name: 'Настройки' })).not.toBeInTheDocument();
 });
 
-it('uses the active section as the dock heading and restores Apartment when closed', () => {
+it('switches apartment sections without repeating their headings in the dock', () => {
   const view = setup();
   const title = () =>
     view.container.querySelector('.home-apartment__navigation .section-scene__identity strong');
-  expect(title()).toHaveTextContent('Квартира');
+  expect(title()).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: 'Награды' }));
-  expect(title()).toBeVisible();
-  expect(title()).toHaveTextContent('Награды');
+  expect(title()).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Награды' })).toHaveAttribute('aria-selected', 'true');
   fireEvent.click(screen.getByRole('tab', { name: 'Друзья' }));
-  expect(title()).toHaveTextContent('Друзья');
+  expect(title()).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Друзья' })).toHaveAttribute('aria-selected', 'true');
   fireEvent.click(screen.getByRole('tab', { selected: true }));
-  expect(title()).toHaveTextContent('Квартира');
+  expect(title()).toBeNull();
+  expect(screen.queryByRole('tab', { selected: true })).toBeNull();
   expect(
     view.container.querySelector('.home-apartment__navigation .section-scene__identity > span'),
   ).toBeNull();
