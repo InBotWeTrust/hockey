@@ -130,6 +130,33 @@ describe('non-Durak achievement observations', () => {
     expect(result.qualifiers[0]).toMatchObject({ 17: 2, 18: 1 });
   });
 
+  it('does not count an unassigned break as own-group scoring', () => {
+    const before = runtime({
+      kind: 'billiards',
+      turn: 0,
+      winner: null,
+      groups: [null, null],
+      break: true,
+      ballInHand: false,
+      lastFoul: false,
+      balls: Array.from({ length: 16 }, (_, id) => ({ id, x: 0, y: 0, pocketed: false })),
+    });
+    if (before.game.kind !== 'billiards') throw new Error('pool fixture');
+    const after = {
+      ...runtime({
+        ...before.game,
+        break: false,
+        balls: before.game.balls.map((b) => ({ ...b, pocketed: [1, 2, 9].includes(b.id) })),
+      }),
+      feedback: { type: 'shot' as const, actor: 0 as const, foul: false, pocketed: [1, 2, 9] },
+    };
+    const observed = observeNonDurakTransition(before, after);
+    expect(observed.qualifiers[0][56]).toBeUndefined();
+    expect(observed.qualifiers[0][57]).toBeUndefined();
+    expect(observed.qualifiers[0][58]).toBeUndefined();
+    expect(observed.telemetry.poolVisitBalls[0]).toBe(0);
+  });
+
   it.each([0, 1] as const)(
     'awards two and three balls from a single legal shot for player %i',
     (player) => {

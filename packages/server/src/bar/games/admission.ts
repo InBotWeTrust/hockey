@@ -93,10 +93,10 @@ export function matchTime(row: MatchRow, now: number): number {
 }
 export async function reconcile(client: PoolClient, row: MatchRow, now: number): Promise<MatchRow> {
   if (row.ended_at) return row;
-  if (row.character && hiddenNoviceCharacters.has(row.character)) {
+  if (hiddenNoviceCharacters.has(row.character ?? '') || ['checkers', 'battleship'].includes(row.kind)) {
     const access = await client.query<{ novice: boolean }>(
-      'select not (amateur_onboarding_completed or amateur_access_preserved) as novice from users where id=$1',
-      [row.player_a],
+      'select bool_or(not (amateur_onboarding_completed or amateur_access_preserved)) as novice from users where id=any($1::uuid[])',
+      [[row.player_a, ...(row.player_b ? [row.player_b] : [])]],
     );
     if (access.rows[0]?.novice === true) {
       // The restriction makes the old game unreachable. Preserve its history and return paid resources.

@@ -117,7 +117,8 @@ export function observeNonDurakTransition(
             pocketed.has(ball.id) &&
             before.game.kind === 'billiards' &&
             before.game.balls.some((old) => old.id === ball.id && !old.pocketed) &&
-            (group === null || (ball.id < 8 ? 'solids' : 'stripes') === group),
+            group !== null &&
+            (ball.id < 8 ? 'solids' : 'stripes') === group,
         ).length;
         add(qualifiers[actor], 57, newlyPocketed >= 2 ? 1 : 0);
         add(qualifiers[actor], 58, newlyPocketed >= 3 ? 1 : 0);

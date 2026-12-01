@@ -1,10 +1,11 @@
 import { durakTable } from '@hockey/game-core';
-import { commandCardRoom, readCardRoom } from '../../src/bar/durakRooms.js';
+import { commandCardRoom, readCardRoom, joinCardRoom } from '../../src/bar/durakRooms.js';
+import { assertNewGamesFree } from '../../src/bar/games/admission.js';
 import { actGame } from '../../src/bar/games/service.js';
 import { createMatch } from '@hockey/game-core';
 import { durak } from '@hockey/game-core';
 import { createDurakAchievementTelemetry } from '../../src/bar/durakAchievementAdapter.js';
-import { startMariaMatch, getMariaMatch } from '../../src/bar/durakService.js';
+import { startMariaMatch, getMariaMatch, assertFree } from '../../src/bar/durakService.js';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
@@ -99,6 +100,52 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
       (await pool.query("select availability from achievements where id='bar-53-social'")).rows[0],
     ).toEqual({ availability: 'hidden' });
   });
+  it('releases a paused legacy restricted NPC game for a novice', async () => {
+    const id = await user(false),
+      matchId = randomUUID();
+    const now = at.getTime();
+    const runtime = createMatch('checkers', 0, now, true, 1);
+    await pool.query(
+      `insert into bar_game_matches(id,kind,player_a,character,data) values($1,'checkers',$2,'arsenich',$3)`,
+      [
+        matchId,
+        id,
+        JSON.stringify({
+          runtime,
+          ready: null,
+          starter: 0,
+          rulesClock: { elapsed: 0, pausedAt: now },
+        }),
+      ],
+    );
+    await transaction((c) => assertNewGamesFree(c, id, now));
+    const stored = (
+      await pool.query('select ended_at,data from bar_game_matches where id=$1', [matchId])
+    ).rows[0];
+    expect(stored.ended_at).not.toBeNull();
+    expect(stored.data.runtime.reason).toBe('technical');
+  });
+
+  it('releases a legacy waiting card room before starting an accessible game', async () => {
+    const id = await user(true);
+    await joinCardRoom(pool, id, 2, false);
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1',[id]);
+    await transaction(c => assertFree(c, id, Date.now()));
+    expect((await pool.query('select 1 from bar_card_room_players where user_id=$1',[id])).rowCount).toBe(0);
+  });
+
+  it('releases a legacy online restricted match when its second player is a novice', async () => {
+    const amateur = await user(true), novice = await user(false), matchId = randomUUID();
+    const now = at.getTime();
+    const runtime = createMatch('checkers', 0, now, false, 1);
+    await pool.query(`insert into bar_game_matches(id,kind,player_a,player_b,character,data) values($1,'checkers',$2,$3,null,$4)`,
+      [matchId,amateur,novice,JSON.stringify({runtime,ready:null,starter:0})]);
+    await transaction(c => assertNewGamesFree(c, novice, now));
+    const stored = (await pool.query('select ended_at,data from bar_game_matches where id=$1',[matchId])).rows[0];
+    expect(stored.ended_at).not.toBeNull();
+    expect(stored.data.runtime.reason).toBe('technical');
+  });
+
   it('pays a first-visit clearance once per mode with no historical progress', async () => {
     const id = await user(false);
     for (const mode of ['character', 'online'] as const) {
