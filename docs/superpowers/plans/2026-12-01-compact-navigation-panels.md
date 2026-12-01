@@ -35,3 +35,9 @@
 - Browser: actual production components through fixture-only `section-panoramas-qa.html`, at 360x800. Map collapse/reopen and badges, apartment awards switching, bar details dialog, tasks/challenges and shop switching checked; light and dark viewed. Wide viewport attempt timed out, so wide-layout visual acceptance remains unconfirmed. Temporary viewport override reset.
 - No live account/auth mutations, push, CI or deployment.
 - Final web typecheck, ESLint of all changed TS/TSX, production build and `git diff --check` passed.
+
+## Approved bar follow-up
+
+The bar keeps the selected name in the unused left side of the existing action row. Only the name is shown, without role/description; section entries use their profile name. The row stays one line, truncating oversized names while preserving action buttons. The page title stays unchanged.
+
+Verification: two name/switching assertions observed RED before implementation; all 37 tests in BarIdentityPanel, BarScene and BarPanorama then passed. Web typecheck, focused ESLint and diff check passed. At 360x800, character name and online section name viewed in both themes; no row was added. No deployment performed.
