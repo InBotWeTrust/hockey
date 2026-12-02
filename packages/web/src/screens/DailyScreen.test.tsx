@@ -620,6 +620,64 @@ describe('arena level presentation', () => {
 });
 
 describe('DailyScreen', () => {
+  it('updates the Mix break countdown across second boundaries between polls', async () => {
+    vi.useFakeTimers();
+    const now = Date.now();
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now() - now);
+    let props: PlayViewModule.PlayViewProps<AmateurDuelMatchState> | undefined;
+    vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(value => {
+      props = value as PlayViewModule.PlayViewProps<AmateurDuelMatchState>;
+      return <div />;
+    });
+    const snapshot: AmateurDuelMatchState = {
+      ...settledDuelMatch, status: 'active', outcome: null, settled_at: null,
+      rules: {...settledDuelMatch.rules, duelKind: 'express_plus', totalPeriods: 2, breakDurationMs: 60000},
+      server_now: new Date(now).toISOString(), received_at_performance_ms: 0,
+      starts_at: new Date(now - 100000).toISOString(), ends_at: new Date(now + 600000).toISOString(),
+      period_started_at: null, period_ends_at: null, break_ends_at: new Date(now + 59200).toISOString(),
+      me: {...settledDuelMatch.me, state: 'break_active', current_period: 1},
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(JSON.stringify(
+      String(input).includes('/matches/') ? {match: snapshot} : {sticks: [], skates: [], nutrition: [], inventory: [], items: []}),
+      {status: 200, headers: {'content-type': 'application/json'}}));
+    renderWith(['/?view=amateur&match=match-1&play=1']);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(props!.timer).toBe('00:59');
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(props!.timer).toBe('00:58');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(props!.timer).toBe('00:57');
+  });
+
+  it.each(['break_active', 'completed', 'settled'] as const)('keeps the final Mix shot on the ice when polling confirms %s before puck contact', async(transition)=>{
+    let props: PlayViewModule.PlayViewProps<AmateurDuelMatchState> | undefined;
+    vi.spyOn(PlayViewModule,'PlayView').mockImplementation(value=>{
+      props=value as PlayViewModule.PlayViewProps<AmateurDuelMatchState>;
+      return <div data-testid="mix-last-shot"/>;
+    });
+    const now=Date.now();
+    const snapshot:AmateurDuelMatchState={...settledDuelMatch,status:'active',outcome:null,settled_at:null,state_revision:1,
+      rules:{...settledDuelMatch.rules,duelKind:'express_plus',totalPeriods:2,breakDurationMs:60000},
+      server_now:new Date(now).toISOString(),starts_at:new Date(now-100000).toISOString(),ends_at:new Date(now+600000).toISOString(),
+      period_started_at:new Date(now-100000).toISOString(),period_ends_at:new Date(now+80000).toISOString(),
+      current_period_shots:29,current_period_goals:28,
+      me:{...settledDuelMatch.me,state:'period_active',current_period:transition === 'break_active' ? 1 : 2,current_period_shots:29,current_period_goals:28,shots_taken:29,goals:28}};
+    vi.spyOn(globalThis,'fetch').mockImplementation(async input=>new Response(JSON.stringify(
+      String(input).includes('/matches/')?{match:snapshot}:{sticks:[],skates:[],nutrition:[],inventory:[],items:[]}),
+      {status:200,headers:{'content-type':'application/json'}}));
+    renderWith(['/?view=amateur&match=match-1&play=1']);await screen.findByTestId('mix-last-shot');
+    act(()=>{props!.onShotSubmissionCountChange?.(1);props!.onShotResolved?.({shotIndex:30,result:{type:'goal'}} as Parameters<NonNullable<PlayViewModule.PlayViewProps<AmateurDuelMatchState>['onShotResolved']>>[0]);});
+    act(()=>useAmateurDuelStore.getState().applyState({...snapshot,state_revision:2,status:transition === 'settled' ? 'settled' : 'active',period_started_at:null,period_ends_at:null,
+      break_ends_at:transition === 'break_active' ? new Date(now+60000).toISOString() : null,current_period_shots:0,current_period_goals:0,
+      me:{...snapshot.me,state:transition === 'break_active' ? 'break_active' : 'completed',current_period_shots:0,current_period_goals:0,shots_taken:30,goals:29}}));
+    expect(props!.active).toBe(true);
+    expect(props!.periodNumber).toBe(snapshot.me.current_period);
+    expect(props!.timerLabel).not.toBe('Перерыв');
+    act(()=>{props!.onShotSubmissionCountChange?.(0);props!.onResultVisibilityChange?.(false);});
+    expect(props!.active).toBe(false);
+    if (transition === 'break_active') expect(props!.timerLabel).toBe('Перерыв');
+  });
+
   it('samples continuous duel time at the tap, without waiting for another React render', async () => {
     const now = Date.now();
     let monotonic = 1000;
