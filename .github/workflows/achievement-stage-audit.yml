@@ -29,6 +29,14 @@ jobs:
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/id_ed25519 "$USER@$HOST" \
             'docker exec -i ultimate-hockey-postgres-1 psql -XAt -v ON_ERROR_STOP=1 -U hockey -d hockey' \
             < deploy/achievement-stage-audit.sql
+      - name: Read deployed image tags and migration version
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/id_ed25519 "$USER@$HOST" \
+            "docker ps --format '{{.Names}}|{{.Image}}' | grep -E '^ultimate-hockey-(server|web)(-dev)?-1[|]'; docker exec ultimate-hockey-postgres-1 psql -XAt -U hockey -d hockey -c \"select 'latest_migration',max(name) from _migrations\""
       - uses: pnpm/action-setup@v4
         with:
           version: 10

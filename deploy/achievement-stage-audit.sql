@@ -47,4 +47,27 @@ and not exists(select 1 from currency_ledger l where l.user_id=s.user_id and l.r
  and l.available_delta=coalesce((s.reward_snapshot->>'currency')::int,0)
  and coalesce((l.metadata->>'stars')::int,0)=coalesce((s.reward_snapshot->>'stars')::int,0)
  and coalesce((l.metadata->>'experience')::int,0)=coalesce((s.reward_snapshot->>'experience')::int,0));
+
+-- Counts by game only: never emit player IDs or match IDs.
+with affected as (
+ select distinct user_id,achievement_id from user_achievement_stages
+ where stage_number>1 and completed_at=opened_at
+   and achievement_id ~ '^bar-(3|9|11|56|15|17|23|33|38|40)-'
+), first_stage as (
+ select a.*,s.claimed_at,s.completed_at from affected a join user_achievement_stages s
+ on s.user_id=a.user_id and s.achievement_id=a.achievement_id and s.stage_number=1
+), later as (
+ select s.achievement_id,coalesce(m.kind,case when maria.id is not null then 'durak' else 'unknown' end) as game,
+ substring(e.event_key from '([0-9a-f]{8}-[0-9a-f-]{27,})') as source,
+ coalesce(m.ended_at,maria.ended_at) is not null as finished
+ from first_stage s join bar_achievement_events e on e.user_id=s.user_id and e.occurred_at>s.claimed_at
+ left join bar_game_matches m on m.id::text=substring(e.event_key from '([0-9a-f]{8}-[0-9a-f-]{27,})')
+ left join bar_maria_matches maria on maria.id::text=substring(e.event_key from '([0-9a-f]{8}-[0-9a-f-]{27,})')
+ where (e.event_key like 'feat:%' or e.event_key like 'result:%')
+ and not exists(select 1 from bar_achievement_events original where original.user_id=s.user_id
+   and original.occurred_at=s.completed_at
+   and substring(original.event_key from '([0-9a-f]{8}-[0-9a-f-]{27,})')=
+     substring(e.event_key from '([0-9a-f]{8}-[0-9a-f-]{27,})'))
+) select 'later_bar_games',achievement_id,game,finished,count(distinct source)
+ from later group by achievement_id,game,finished order by achievement_id,game,finished;
 commit;
