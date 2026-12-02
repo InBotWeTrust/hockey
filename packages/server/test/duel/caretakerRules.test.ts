@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {acceleratedReadyAt,applyCaretakerInput,initialProgress} from '../../src/duel/daily/caretakerRules.js';
-it('caps remaining break at two minutes and saves at least 45 seconds',()=>{
- for(const [remaining,expected] of [[900,120],[165,120],[135,90],[121,76],[120,0],[90,0],[0,0]]){
+it('caps remaining break at one minute and saves at least 45 seconds',()=>{
+ for(const [remaining,expected] of [[900,60],[165,60],[105,60],[90,45],[70,25],[61,16],[60,0],[50,0],[0,0]]){
   const now=300000;
   expect(acceleratedReadyAt(0,now+remaining*1000,now)).toBe(now+expected*1000);
  }

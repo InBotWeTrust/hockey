@@ -196,6 +196,6 @@ export function stepDrift(previous: DriftState, control: DriftControl): DriftSta
 // Completion shortens the remaining break, with at least a 45-second saving.
 export function caretakerBreakReadyAt(original: number, completed: number): number {
   const remaining = original - completed;
-  if (remaining <= 120000) return Math.min(original, completed);
-  return completed + Math.min(120000, remaining - 45000);
+  if (remaining <= 60000) return Math.min(original, completed);
+  return completed + Math.min(60000, remaining - 45000);
 }
