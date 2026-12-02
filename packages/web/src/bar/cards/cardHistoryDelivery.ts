@@ -1,3 +1,4 @@
+import { refreshAchievementProgress } from '../../achievements/refreshProgress.js';
 import { useEffect } from 'react';
 import { useAuthStore } from '../../auth/authStore.js';
 import { getApiBaseUrl } from '../../platform/runtime.js';
@@ -17,6 +18,7 @@ function box() {
       if (!response.ok) throw new Error('card_history_delivery_failed');
       const result = await response.json() as { saved?: boolean };
       if (result.saved !== true) throw new Error('card_history_not_acknowledged');
+      if (useAuthStore.getState().user?.id === owner) refreshAchievementProgress();
     });
   return outbox;
 }

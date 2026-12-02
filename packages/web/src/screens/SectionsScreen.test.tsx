@@ -1,3 +1,6 @@
+import { BottomNav } from '../components/BottomNav.js';
+import { queryClient as appClient } from '../app/queryClient.js';
+import { apiFetch } from '../api/apiFetch.js';
 import { useCardInvites } from '../bar/cards/cardInvites.js';
 import { useGameInvites } from '../bar/games/gameInviteStore.js';
 import { GameInvites } from '../bar/games/GameInvites.js';
@@ -8,7 +11,7 @@ import { chatKeys } from '../lib/queryKeys.js';
 import type { AchievementDto } from '../api/achievements.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RegularSeasonPodiumCongratulation } from '../api/tournament.js';
 import type { WeeklyChallenge } from '../api/weeklyChallenge.js';
@@ -74,6 +77,12 @@ function renderSections(): QueryClient {
     </QueryClientProvider>,
   );
   return client;
+}
+
+function ProgressNavigationFlow(): JSX.Element {
+  const location = useLocation(), navigate = useNavigate();
+  return <><BottomNav />{location.pathname === '/sections' ? <SectionsScreen /> :
+    <button onClick={() => navigate('/sections')}>Вернуться на карту</button>}</>;
 }
 
 function LocationProbe(): JSX.Element {
@@ -308,6 +317,50 @@ describe('SectionsScreen', () => {
     vi.restoreAllMocks();
     useDailyStore.setState({ data: null, loading: false, error: null, inFlight: false });
     useTrainingSessionStore.setState({ data: null, loading: false, error: null, inFlight: false });
+  });
+
+  it.each([
+    ['/bar/games/match/pool', '/bar/games/matches/pool'],
+    ['/?view=daily', '/duel/daily/shot'],
+    ['/?view=training&play=1', '/duel/training/shot'],
+    ['/?view=amateur&match=duel&play=1', '/duel/amateur/matches/duel/shot'],
+    ['/?view=classic&tournament=cup', '/tournaments/cup/classic/shot'],
+  ])('updates the map badge after playing at %s without visiting tasks', async (route, path) => {
+    appClient.clear();
+    appClient.setQueryData(['achievements'], { achievements: [], unclaimedCount: 0 });
+    appClient.setQueryData(['weekly-challenge', 'current'], { challenge: null });
+    mockSectionsApi({ achievementsUnclaimedCount: 1 });
+    const view = render(<QueryClientProvider client={appClient}><MemoryRouter initialEntries={[route]}><ProgressNavigationFlow /></MemoryRouter></QueryClientProvider>);
+    try {
+      await act(async () => { await apiFetch(path, { method: 'POST', body: '{}' }); });
+      // Do not fetch the full catalogue after every shot while a game is open.
+      expect(appClient.getQueryData(['achievements'])).toMatchObject({ unclaimedCount: 0 });
+      fireEvent.click(screen.getByText('Вернуться на карту'));
+      expect(await screen.findByLabelText('Задания и челленджи: 1')).toHaveTextContent('1');
+      expect(screen.queryByRole('heading', { name: 'Задания' })).toBeNull();
+    } finally { view.unmount(); appClient.clear(); }
+  });
+
+  it('updates the visible map when the game response arrives after leaving the bar', async () => {
+    appClient.clear();
+    appClient.setQueryData(['achievements'], { achievements: [], unclaimedCount: 0 });
+    appClient.setQueryData(['weekly-challenge', 'current'], { challenge: null });
+    mockSectionsApi({ achievementsUnclaimedCount: 0 });
+    const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+    const pending = deferredResponse();
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).endsWith('/bar/games/matches/pool') ? pending.promise : normalFetch(input, init));
+    const view = render(<QueryClientProvider client={appClient}><MemoryRouter initialEntries={['/bar/games/match/pool']}><ProgressNavigationFlow /></MemoryRouter></QueryClientProvider>);
+    try {
+      const acknowledgement = apiFetch('/bar/games/matches/pool', { method: 'POST', body: '{}' });
+      fireEvent.click(screen.getByText('Вернуться на карту'));
+      await screen.findByLabelText('Карта района');
+      await waitFor(() => expect(appClient.getQueryState(['achievements'])?.fetchStatus).toBe('idle'));
+      expect(screen.queryByLabelText('Задания и челленджи: 1')).toBeNull();
+      mockSectionsApi({ achievementsUnclaimedCount: 1 });
+      await act(async () => { pending.resolve(jsonResponse({})); await acknowledgement; });
+      expect(await screen.findByLabelText('Задания и челленджи: 1')).toHaveTextContent('1');
+    } finally { view.unmount(); appClient.clear(); }
   });
 
   it('renders daily-only qualification even when lifetime goals already exceed the threshold', async () => {
