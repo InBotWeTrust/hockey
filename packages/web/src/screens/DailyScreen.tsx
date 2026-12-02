@@ -3397,7 +3397,18 @@ export function AmateurDuelPlayView({
   const showAmateurRestriction = (): void => {
     guardAmateurMutation(amateurAccess, () => undefined);
   };
-  const match = useAmateurDuelStore((s) => s.match);
+  const liveMatch = useAmateurDuelStore((s) => s.match);
+  const [shotAnimationActive, setShotAnimationActive] = useState(false);
+  const lastActiveMatchRef = useRef<AmateurDuelMatchState | null>(null);
+  // Polling can confirm quota/timeout before the local puck reaches the goal.
+  // Hold only this rink's presentation; the store keeps the authoritative state.
+  const previousActive = lastActiveMatchRef.current;
+  const holdFinalShot = shotAnimationActive && previousActive?.id === matchId &&
+    liveMatch?.id === matchId && (liveMatch.me.state !== 'period_active' ||
+      liveMatch.me.current_period !== previousActive.me.current_period || liveMatch.status !== 'active');
+  const match = holdFinalShot ? previousActive : liveMatch;
+  if (liveMatch?.id === matchId && liveMatch.status === 'active' && liveMatch.me.state === 'period_active')
+    lastActiveMatchRef.current = liveMatch;
   const loading = useAmateurDuelStore((s) => s.loading);
   const error = useAmateurDuelStore((s) => s.error);
   const inFlight = useAmateurDuelStore((s) => s.inFlight);
@@ -3420,7 +3431,6 @@ export function AmateurDuelPlayView({
   const optimisticAddShot = useAmateurDuelStore((s) => s.optimisticAddShot);
   const submitShot = useAmateurDuelStore((s) => s.submitShot);
   const [shotRequestActive, setShotRequestActive] = useState(false);
-  const [shotAnimationActive, setShotAnimationActive] = useState(false);
   const rhythmPendingShotRef=useRef<{index:number;travel:number;boardContacts?:number;goal:boolean}|null>(null);
   const rhythmLocalShotsRef = useRef<Array<NonNullable<AmateurDuelMatchState['me']['rhythm_shots']>[number] & {index:number}>>([]);
   const [rhythmNoticeExpiry,setRhythmNoticeExpiry]=useState<{matchId:string;index:number;goalTravel:number;travel:number;boardContacts?:number}|null>(null);
@@ -3511,7 +3521,9 @@ export function AmateurDuelPlayView({
   }, [matchId]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), match?.fight?.status === 'offered' || match?.fight_paused_at || match?.me.fight_aid_until || match?.me.recovery_until ? 50 : match?.rules.duelKind === 'marathon' && match?.me.state === 'period_active' ? 100 : 1000);
+    // Sample intermissions between polling responses too, so a response does not
+    // become an extra, irregular second tick on the scoreboard.
+    const id = window.setInterval(() => setNow(Date.now()), match?.fight?.status === 'offered' || match?.fight_paused_at || match?.me.fight_aid_until || match?.me.recovery_until ? 50 : match?.rules.duelKind === 'marathon' && match?.me.state === 'period_active' ? 100 : match?.me.state === 'break_active' ? 250 : 1000);
     return () => window.clearInterval(id);
   }, [match?.fight?.status, match?.fight_paused_at, match?.me.fight_aid_until, match?.me.recovery_until, match?.rules.duelKind, match?.me.state]);
 
