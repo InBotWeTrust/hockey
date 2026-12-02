@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -21,10 +21,12 @@ function LocationProbe(): JSX.Element {
   );
 }
 
-function renderToast(suppressed = false): ReturnType<typeof render> {
-  const client = new QueryClient({
+function renderToast(
+  suppressed = false,
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  }),
+): ReturnType<typeof render> {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/chat/direct']}>
@@ -65,8 +67,17 @@ function emitInvite(matchId = '11111111-1111-1111-1111-111111111111'): void {
 }
 
 describe('DuelInviteToast', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(amateurDuelApi, 'fetchAmateurMatch').mockResolvedValue({
+      match: {
+        status: 'invited',
+        me: { state: 'invited' },
+      } as amateurDuelApi.AmateurDuelMatchState,
+    });
     useAuthStore.setState({
       accessToken: 'TOKEN',
       refreshToken: null,
@@ -101,7 +112,8 @@ describe('DuelInviteToast', () => {
 
     renderToast();
     emitInvite();
-    fireEvent.click(await screen.findByRole('button', { name: label }));
+    await waitFor(() => expect(screen.getByRole('button', { name: label })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: label }));
 
     expect(method === 'acceptAmateurDuel' ? accept : decline).not.toHaveBeenCalled();
     expect(useAmateurAccessToastStore.getState().toast).toMatchObject({
@@ -123,6 +135,7 @@ describe('DuelInviteToast', () => {
     emitInvite(matchId);
 
     expect(screen.getByText('Дима вызывает на дуэль')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Принять' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Принять' }));
 
     await waitFor(() => expect(accept).toHaveBeenCalledWith(matchId));
@@ -144,7 +157,8 @@ describe('DuelInviteToast', () => {
     renderToast();
     emitInvite();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Отклонить' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Отклонить' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Отклонить' }));
 
     await waitFor(() =>
       expect(decline).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111'),
@@ -152,39 +166,80 @@ describe('DuelInviteToast', () => {
     expect(screen.getByLabelText('location')).toHaveTextContent('/chat/direct');
   });
 
-  it('hides an invite toast after 15 seconds and highlights actions with red and green', async () => {
-    vi.spyOn(amateurDuelApi, 'acceptAmateurDuel').mockResolvedValue({
-      match: {} as Awaited<ReturnType<typeof amateurDuelApi.acceptAmateurDuel>>['match'],
-    });
-    vi.spyOn(amateurDuelApi, 'declineAmateurDuel').mockResolvedValue({
-      match: {} as Awaited<ReturnType<typeof amateurDuelApi.declineAmateurDuel>>['match'],
-    });
-
+  it('hides an invite toast after 10 seconds and highlights actions with red and green', () => {
+    vi.useFakeTimers();
     renderToast();
-    let hideToast: (() => void) | null = null;
-    const setTimeoutSpy = vi.spyOn(window, 'setTimeout').mockImplementation((handler, timeout) => {
-      if (timeout === 15_000 && typeof handler === 'function') {
-        hideToast = handler as () => void;
-      }
-      return 1 as unknown as ReturnType<typeof window.setTimeout>;
-    });
     emitInvite();
-
-    expect(screen.getByText('Дима вызывает на дуэль')).toBeInTheDocument();
-    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 15_000);
     expect(screen.getByRole('button', { name: 'Отклонить' })).toHaveStyle({
       background: '#dc2626',
     });
-    expect(screen.getByRole('button', { name: 'Принять' })).toHaveStyle({
-      background: '#16a34a',
-    });
-
-    act(() => {
-      hideToast?.();
-    });
+    expect(screen.getByRole('button', { name: 'Принять' })).toHaveStyle({ background: '#16a34a' });
+    act(() => vi.advanceTimersByTime(9999));
+    expect(screen.getByText('Дима вызывает на дуэль')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
     expect(screen.queryByText('Дима вызывает на дуэль')).not.toBeInTheDocument();
   });
-
+  it('does not show an already cancelled invitation even before its reply deadline', async () => {
+    vi.mocked(amateurDuelApi.fetchAmateurMatch).mockResolvedValue({
+      match: {
+        status: 'cancelled',
+        me: { state: 'invited' },
+      } as amateurDuelApi.AmateurDuelMatchState,
+    });
+    renderToast();
+    emitInvite();
+    await waitFor(() => expect(amateurDuelApi.fetchAmateurMatch).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Принять' })).not.toBeInTheDocument(),
+    );
+  });
+  it('does not restart the ten-second lifetime when the same message is delivered again', () => {
+    vi.useFakeTimers();
+    renderToast();
+    emitInvite();
+    act(() => vi.advanceTimersByTime(9000));
+    emitInvite();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByText('Дима вызывает на дуэль')).not.toBeInTheDocument();
+  });
+  it('keeps the original deadline while gameplay suppresses a previously displayed toast', () => {
+    vi.useFakeTimers();
+    const client = new QueryClient();
+    const view = renderToast(false, client);
+    emitInvite();
+    // Keep component identity and wrapper structure unchanged across the transition.
+    const sameTree = (suppressed: boolean) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/chat/direct']}>
+          <LocationProbe />
+          <DuelInviteToast suppressed={suppressed} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    act(() => vi.advanceTimersByTime(6000));
+    view.rerender(sameTree(true));
+    act(() => vi.advanceTimersByTime(5000));
+    view.rerender(sameTree(false));
+    expect(screen.queryByText('Дима вызывает на дуэль')).not.toBeInTheDocument();
+  });
+  it('closes the visible toast when its status is refreshed after cancellation', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderToast(false, client);
+    emitInvite();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Принять' })).toBeEnabled());
+    vi.mocked(amateurDuelApi.fetchAmateurMatch).mockResolvedValue({
+      match: {
+        status: 'cancelled',
+        me: { state: 'invited' },
+      } as amateurDuelApi.AmateurDuelMatchState,
+    });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['amateur-duel', 'invite-status'] });
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('Дима вызывает на дуэль')).not.toBeInTheDocument(),
+    );
+  });
   it('keeps an incoming invite hidden during gameplay and shows it after gameplay ends', () => {
     const view = renderToast(true);
 

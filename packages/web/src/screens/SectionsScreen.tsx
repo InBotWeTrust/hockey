@@ -115,6 +115,8 @@ export function SectionsScreen(): JSX.Element {
   const achievementsQuery = useQuery({
     queryKey: achievementKeys.all,
     queryFn: fetchAchievements,
+    // Returning to the map also discovers rewards settled while this screen was absent.
+    refetchOnMount: 'always',
   });
   const bonusGamesQuery = useQuery({
     queryKey: ['bonus-games'],

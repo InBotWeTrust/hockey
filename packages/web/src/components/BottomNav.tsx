@@ -131,6 +131,8 @@ export function BottomNav({ preview = false }: { preview?: boolean } = {}): JSX.
   const location = useLocation();
   const navigate = useNavigate();
   const isDemo = location.pathname === '/demo';
+  const observeProgress = Boolean(user) && !isDemo && !isBarRoute(location.pathname) &&
+    !isOpenRinkRoute(location);
   const lastSectionsRouteRef = useRef(
     readRememberedRoute(LAST_SECTIONS_ROUTE_KEY, DEFAULT_SECTIONS_ROUTE),
   );
@@ -143,12 +145,12 @@ export function BottomNav({ preview = false }: { preview?: boolean } = {}): JSX.
   const { data: weeklyChallenge } = useQuery({
     queryKey: weeklyChallengeKeys.current,
     queryFn: fetchWeeklyChallenge,
-    enabled: Boolean(user) && !isDemo,
+    enabled: observeProgress,
   });
   const { data: achievements } = useQuery({
     queryKey: achievementKeys.all,
     queryFn: fetchAchievements,
-    enabled: Boolean(user) && !isDemo,
+    enabled: observeProgress,
   });
   const { data: adminAttention } = useQuery({
     queryKey: ['admin', 'attention'],

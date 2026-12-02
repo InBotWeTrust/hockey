@@ -1,9 +1,9 @@
 import { assertAmateurAchievementAccess } from './amateurAccess.js';
-import {DUEL_FORMAT_IDS} from './duelFormatCatalog.js';
-import {refreshDuelFormatAchievementStages} from './duelFormatProgress.js';
-import {assertBarAchievementAccess} from './barAccess.js';
-import {BAR_IDS} from './barCatalog.js';
-import {refreshBarAchievementStages} from './barProgress.js';
+import { DUEL_FORMAT_IDS } from './duelFormatCatalog.js';
+import { refreshDuelFormatAchievementStages } from './duelFormatProgress.js';
+import { assertBarAchievementAccess } from './barAccess.js';
+import { BAR_IDS } from './barCatalog.js';
+import { refreshBarAchievementStages } from './barProgress.js';
 import type { PoolClient } from 'pg';
 import { AppError } from '../plugins/errors.js';
 import { observeCareerExperience } from './service.js';
@@ -14,6 +14,10 @@ const CUMULATIVE_STAGE_IDS = new Set([
   'career-goals',
   'career-experience',
   'career-streak',
+  'stable-student',
+  'hunter-streak',
+  'dangerous-host',
+  'dangerous-guest',
   'monthly-top-1',
   'monthly-top-3',
   'regular-season-champion',
@@ -57,8 +61,8 @@ export async function claimCurrentAchievementStage(
   );
   if (lockedUser.rowCount === 0) throw new AppError('not_found', 'user not found', 404);
 
-  await assertAmateurAchievementAccess(client,userId,achievementId);
-  await assertBarAchievementAccess(client,userId,achievementId);
+  await assertAmateurAchievementAccess(client, userId, achievementId);
+  await assertBarAchievementAccess(client, userId, achievementId);
   const stageResult = await client.query<ClaimableStageRow>(
     `select user_stage.achievement_id, user_stage.stage_number, user_stage.completed_at,
             achievement.title, stage.reward_currency, stage.reward_stars,
@@ -196,22 +200,6 @@ export async function claimCurrentAchievementStage(
     [userId, achievementId, stage.stage_number, now, CUMULATIVE_STAGE_IDS.has(achievementId)],
   );
   const openedStage = opened.rows[0];
-  const seriesKey = {
-    'hunter-streak': 'duel_win_streak',
-    'dangerous-host': 'duel_host_win_streak',
-    'dangerous-guest': 'duel_guest_win_streak',
-    'stable-student': 'training_40_of_50_streak',
-  }[achievementId];
-  if (openedStage !== undefined && seriesKey !== undefined) {
-    // Keep replay markers: a delayed delivery of the last result must not
-    // become the first win/training of the new stage.
-    await client.query(
-      `update achievement_progress
-      set state=jsonb_set(state,'{count}','0'::jsonb),updated_at=$3
-      where user_id=$1 and key=$2`,
-      [userId, seriesKey, now],
-    );
-  }
   if (openedStage !== undefined && satisfiesTarget(openedStage.progress, openedStage.target)) {
     await client.query(
       `update user_achievement_stages set completed_at = $4, completion_context = $5::jsonb
@@ -226,8 +214,9 @@ export async function claimCurrentAchievementStage(
     );
   }
 
-  if (DUEL_FORMAT_IDS.has(achievementId)) await refreshDuelFormatAchievementStages(client,userId,now);
-  if (BAR_IDS.has(achievementId)) await refreshBarAchievementStages(client,userId,now);
+  if (DUEL_FORMAT_IDS.has(achievementId))
+    await refreshDuelFormatAchievementStages(client, userId, now);
+  if (BAR_IDS.has(achievementId)) await refreshBarAchievementStages(client, userId, now);
 
   if (rewards.experience > 0) {
     await observeCareerExperience(client, userId, {
