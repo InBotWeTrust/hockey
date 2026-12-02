@@ -115,6 +115,9 @@ describe('ChatRoomScreen', () => {
     vi.spyOn(api, 'markChatAsRead').mockResolvedValue(undefined);
     vi.spyOn(api, 'fetchChatList').mockResolvedValue([]);
     vi.spyOn(amateurDuelApi, 'fetchAmateurMatches').mockResolvedValue({ matches: [] });
+    vi.spyOn(amateurDuelApi, 'fetchAmateurMatch').mockResolvedValue({
+      match: {status:'invited',me:{state:'invited'}} as amateurDuelApi.AmateurDuelMatchState,
+    });
     vi.spyOn(api, 'fetchUserProfile').mockResolvedValue({
       id: OTHER_ID,
       displayName: 'Иван',
@@ -374,6 +377,43 @@ describe('ChatRoomScreen', () => {
           challengerName: 'Иван',
           startsAt: '2026-05-04T10:00:00.000Z',
           endsAt: '2026-05-04T10:15:00.000Z',
+          totalPeriods: 1,
+          shotsPerPeriod: 30,
+          periodDurationMs: 180_000,
+          breakDurationMs: 0,
+          stakeAmount: 0,
+          entryFeeAmount: 0,
+          bankAmount: 0,
+        },
+      },
+    ]);
+
+    renderRoom('c1');
+
+    expect(await screen.findByText('Вызов уже недоступен')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Принять' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Отклонить' })).not.toBeInTheDocument();
+  });
+
+  it('does not restore actions for a cancelled invite missing from recent matches', async () => {
+    vi.mocked(amateurDuelApi.fetchAmateurMatch).mockResolvedValue({
+      match: {
+        status: 'cancelled',
+        me: { state: 'invited' },
+      } as amateurDuelApi.AmateurDuelMatchState,
+    });
+    vi.mocked(api.fetchMessages).mockResolvedValue([
+      {
+        ...msgFromOther,
+        id: 'expired-duel-invite',
+        content: 'Иван вызывает вас на дуэль «Экспресс».',
+        metadata: {
+          type: 'amateur_duel_invite',
+          matchId: '22222222-2222-2222-2222-222222222222',
+          templateTitle: 'Экспресс',
+          challengerName: 'Иван',
+          startsAt: '2030-05-04T10:00:00.000Z',
+          endsAt: '2030-05-04T10:15:00.000Z',
           totalPeriods: 1,
           shotsPerPeriod: 30,
           periodDurationMs: 180_000,

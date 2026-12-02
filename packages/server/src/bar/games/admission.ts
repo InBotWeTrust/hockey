@@ -51,14 +51,14 @@ export async function persist(client: PoolClient, row: MatchRow, now: number, be
     if (startedAt !== null && startedAt !== undefined) {
       const progressModule = '../../achievements/' + 'barProgress.js';
       const { observeBarFeats } = await import(progressModule) as {
-        observeBarFeats: (db: PoolClient, userId: string, eventKey: string, occurredAt: Date, qualifiers: Record<number, number>, mode: 'character' | 'online') => Promise<void>;
+        observeBarFeats: (db: PoolClient, userId: string, eventKey: string, occurredAt: Date, qualifiers: Record<number, number>, mode: 'character' | 'online', source: { key: string; startedAt: Date }) => Promise<void>;
       };
       const mode = row.character ? 'character' as const : 'online' as const;
       for (let index = 0; index < observations.length; index++) for (const player of [0, 1] as const) {
         const userId = player === 0 ? row.player_a : row.player_b;
         const revision = observedTransitions[index]![1].revision;
         const terminal = observedTransitions[index]![1].game.winner !== null;
-        if (userId && (!terminal || observedTransitions[index]![1].reason === 'played')) await observeBarFeats(client, userId, `${row.id}:${revision}`, new Date(now), observations[index]!.qualifiers[player], mode);
+        if (userId && (!terminal || observedTransitions[index]![1].reason === 'played')) await observeBarFeats(client, userId, `${row.id}:${revision}`, new Date(now), observations[index]!.qualifiers[player], mode, { key: row.id, startedAt: new Date(startedAt) });
       }
       if (ended) {
         const { recordBarGameResult } = await import(progressModule) as {
