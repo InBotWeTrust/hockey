@@ -1,3 +1,4 @@
+import { refreshAchievementProgressAfterResponse } from '../achievements/refreshProgress.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { getApiBaseUrl } from '../platform/runtime.js';
 
@@ -88,10 +89,10 @@ function localizeServerError(message: string, code: string): string {
   );
 }
 
-let refreshInFlight: Promise<string | null> | null = null;
+const refreshInFlight = new Map<string, Promise<string | null>>();
 
 export function __resetRefreshStateForTests(): void {
-  refreshInFlight = null;
+  refreshInFlight.clear();
 }
 
 async function parseError(res: Response): Promise<ApiError> {
@@ -127,7 +128,9 @@ async function parseError(res: Response): Promise<ApiError> {
 }
 
 async function runRefresh(): Promise<string | null> {
-  const refreshToken = useAuthStore.getState().refreshToken;
+  const auth = useAuthStore.getState();
+  const owner = auth.user?.id;
+  const refreshToken = auth.refreshToken;
   if (!refreshToken) return null;
 
   const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
@@ -138,7 +141,7 @@ async function runRefresh(): Promise<string | null> {
   if (!res.ok) return null;
   const body = (await res.json()) as { accessToken: string; refreshToken: string };
   const prev = useAuthStore.getState();
-  if (!prev.user) return null;
+  if (!prev.user || prev.user.id !== owner || prev.refreshToken !== refreshToken) return null;
   useAuthStore.getState().setSession({
     accessToken: body.accessToken,
     refreshToken: body.refreshToken,
@@ -148,12 +151,15 @@ async function runRefresh(): Promise<string | null> {
 }
 
 async function refreshOnce(): Promise<string | null> {
-  if (!refreshInFlight) {
-    refreshInFlight = runRefresh().finally(() => {
-      refreshInFlight = null;
-    });
-  }
-  return refreshInFlight;
+  const { user, refreshToken } = useAuthStore.getState();
+  const key = JSON.stringify([user?.id, refreshToken]);
+  const existing = refreshInFlight.get(key);
+  if (existing) return existing;
+  const promise: Promise<string | null> = runRefresh().finally(() => {
+    if (refreshInFlight.get(key) === promise) refreshInFlight.delete(key);
+  });
+  refreshInFlight.set(key, promise);
+  return promise;
 }
 
 export async function refreshAccessToken(): Promise<string | null> {
@@ -182,10 +188,18 @@ async function rawRequest(
 
 export async function apiFetch<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const token = useAuthStore.getState().accessToken;
+  const owner = useAuthStore.getState().user?.id;
   let res = await rawRequest(path, init, token);
 
   if (res.status === 401 && useAuthStore.getState().refreshToken) {
+    const beforeRefresh = useAuthStore.getState();
+    if (beforeRefresh.user?.id !== owner) throw await parseError(res);
     const newToken = await refreshOnce();
+    const afterRefresh = useAuthStore.getState();
+    if (afterRefresh.user?.id !== owner ||
+        (!newToken && afterRefresh.refreshToken !== beforeRefresh.refreshToken)) {
+      throw await parseError(res);
+    }
     if (!newToken) {
       useAuthStore.getState().clearSession();
       throw await parseError(res);
@@ -194,6 +208,9 @@ export async function apiFetch<T = unknown>(path: string, init?: RequestInit): P
   }
 
   if (!res.ok) throw await parseError(res);
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const body = res.status === 204 ? undefined : await res.json() as T;
+  if (useAuthStore.getState().user?.id === owner) {
+    refreshAchievementProgressAfterResponse(path, init?.method ?? 'GET', body, owner);
+  }
+  return body as T;
 }

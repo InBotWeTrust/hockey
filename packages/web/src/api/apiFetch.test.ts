@@ -379,4 +379,80 @@ describe('apiFetch', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(useAuthStore.getState().accessToken).toBe('AT2');
   });
+  it('does not replay a late 401 from a previous player using the current player session', async () => {
+    useAuthStore.setState({ user: { id: 'a', displayName: 'A' }, accessToken: 'AT1', refreshToken: 'RT1' });
+    let resolve!: (response: Response) => void;
+    const pending = new Promise<Response>(done => { resolve = done; });
+    const send = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(mockJson({ accessToken: 'BT2', refreshToken: 'BR2' }))
+      .mockResolvedValue(mockJson({}));
+    const request = apiFetch('/duel/daily/shot', { method: 'POST', body: '{}' });
+    useAuthStore.setState({ user: { id: 'b', displayName: 'B' }, accessToken: 'BT1', refreshToken: 'BR1' });
+    resolve(mockJson({ error: { code: 'unauthorized' } }, { status: 401 }));
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'BT1', refreshToken: 'BR1', user: { id: 'b' } });
+  });
+  it('does not overwrite a new player session when an old refresh finishes', async () => {
+    useAuthStore.setState({ user: { id: 'a', displayName: 'A' }, accessToken: 'AT1', refreshToken: 'RT1' });
+    let resolve!: (response: Response) => void;
+    const pending = new Promise<Response>(done => { resolve = done; });
+    const send = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(mockJson({ error: { code: 'unauthorized' } }, { status: 401 }))
+      .mockReturnValueOnce(pending).mockResolvedValue(mockJson({}));
+    const request = apiFetch('/duel/daily/shot', { method: 'POST', body: '{}' });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    useAuthStore.setState({ user: { id: 'b', displayName: 'B' }, accessToken: 'BT1', refreshToken: 'BR1' });
+    resolve(mockJson({ accessToken: 'AT2', refreshToken: 'RT2' }));
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'BT1', refreshToken: 'BR1', user: { id: 'b' } });
+  });
+  it('does not share refresh promises across different player sessions', async () => {
+    let resolveA!: (response: Response) => void, resolveB!: (response: Response) => void;
+    const send = vi.spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(new Promise(done => { resolveA = done; }))
+      .mockReturnValueOnce(new Promise(done => { resolveB = done; }));
+    useAuthStore.setState({ user: { id: 'a', displayName: 'A' }, accessToken: 'AT1', refreshToken: 'RT1' });
+    const a = refreshAccessToken();
+    useAuthStore.setState({ user: { id: 'b', displayName: 'B' }, accessToken: 'BT1', refreshToken: 'BR1' });
+    const b = refreshAccessToken();
+    try {
+      expect(send).toHaveBeenCalledTimes(2);
+      resolveB(mockJson({ accessToken: 'BT2', refreshToken: 'BR2' }));
+      expect(await b).toBe('BT2');
+      resolveA(mockJson({ accessToken: 'AT2', refreshToken: 'RT2' }));
+      expect(await a).toBeNull();
+      expect(useAuthStore.getState()).toMatchObject({ accessToken: 'BT2', refreshToken: 'BR2', user: { id: 'b' } });
+    } finally { resolveA(mockJson({ accessToken: 'AT2', refreshToken: 'RT2' })); resolveB?.(mockJson({ accessToken: 'BT2', refreshToken: 'BR2' })); }
+  });
+
+  it('returns no refreshed token for an empty session', async () => {
+    await expect(refreshAccessToken()).resolves.toBeNull();
+  });
+
+  it('reuses the original refresh when switching A to B and back to A before it finishes', async () => {
+    let resolveA!: (response: Response) => void, resolveB!: (response: Response) => void;
+    const send = vi.spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(new Promise(done => { resolveA = done; }))
+      .mockReturnValueOnce(new Promise(done => { resolveB = done; }))
+      .mockResolvedValue(mockJson({ error: 'unauthorized' }, { status: 401 }));
+    const userA = { id: 'a', displayName: 'A' }, userB = { id: 'b', displayName: 'B' };
+    useAuthStore.setState({ user: userA, accessToken: 'AT1', refreshToken: 'RT1' });
+    const first = refreshAccessToken();
+    useAuthStore.setState({ user: userB, accessToken: 'BT1', refreshToken: 'BR1' });
+    const other = refreshAccessToken();
+    useAuthStore.setState({ user: userA, accessToken: 'AT1', refreshToken: 'RT1' });
+    const resumed = refreshAccessToken();
+    try {
+      expect(send).toHaveBeenCalledTimes(2);
+      resolveA(mockJson({ accessToken: 'AT2', refreshToken: 'RT2' }));
+      expect(await first).toBe('AT2');
+      expect(await resumed).toBe('AT2');
+      resolveB(mockJson({ accessToken: 'BT2', refreshToken: 'BR2' }));
+      expect(await other).toBeNull();
+      expect(useAuthStore.getState()).toMatchObject({ accessToken: 'AT2', user: { id: 'a' } });
+    } finally { resolveA(mockJson({ accessToken: 'AT2', refreshToken: 'RT2' })); resolveB(mockJson({ accessToken: 'BT2', refreshToken: 'BR2' })); }
+  });
+
 });
