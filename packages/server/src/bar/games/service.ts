@@ -1,3 +1,4 @@
+import { assertBarGameAccess } from '../gameAccess.js';
 import {BAR_INVITATION_MS} from '../invitationDeadline.js';
 import { createBarInviteMessage } from '../inviteChat.js';
 import { admitVisitorGame } from '../visitorService.js';
@@ -131,6 +132,8 @@ async function create(
   id: string = randomUUID(),
   starter: 0 | 1 = randomInt(2) as 0 | 1,
 ) {
+  await assertBarGameAccess(c, a, kind);
+  if (b) await assertBarGameAccess(c, b, kind);
   await assertFree(c, a, now);
   if (b) await assertFree(c, b, now);
   if (character) await admitVisitorGame(c, a, character, id, now);
@@ -142,6 +145,7 @@ async function create(
     character,
     data: {
       runtime: createMatch(kind, starter, kind === 'armwrestling' && character ? now + 3000 : now, character !== null, randomInt(0x100000000)),
+      achievementStartedAt: character && kind !== 'battleship' ? now : null,
       starter,
       ready: character && kind!=='battleship'
         ? null
@@ -207,6 +211,7 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
     const row = await load(c, user, id, now, (r) => {
       storedRevision = r.data.runtime.revision;
     });
+    const beforeRuntime = row.data.runtime;
     const payload = JSON.stringify(input);
     const receipt = await c.query<{ user_id: string; payload: string }>(
       'select * from bar_game_commands where match_id=$1 and request_id=$2',
@@ -272,7 +277,7 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
           throw conflict();
         }
     }
-    await persist(c, row, now);
+    await persist(c, row, now, beforeRuntime);
     await c.query(
       'insert into bar_game_commands(match_id,request_id,user_id,payload) values($1,$2,$3,$4)',
       [id, input.requestId, user, payload],
@@ -347,7 +352,7 @@ export const queueGame = (pool: Pool, user: string, kind: BarGameId, cancel = fa
     }
     await assertFree(c, user, now);
     const candidates = await c.query<{ user_id: string }>(
-      'select user_id from bar_game_queue where kind=$1 and user_id<>$2 order by created_at,user_id',
+      "select q.user_id from bar_game_queue q join users u on u.id=q.user_id where q.kind=$1 and q.user_id<>$2 and (q.kind not in ('checkers','battleship') or u.amateur_onboarding_completed or u.amateur_access_preserved) order by q.created_at,q.user_id",
       [kind, user],
     );
     for (const candidate of candidates.rows) {

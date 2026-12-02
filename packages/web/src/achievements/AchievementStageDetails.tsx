@@ -1,3 +1,4 @@
+import { formatAchievementProgress } from './formatProgress.js';
 import { highestCompletedLevel } from './progressSummary.js';
 
 interface AchievementStage {
@@ -24,7 +25,8 @@ export function AchievementLevelBadge({
 }: {
   stage: AchievementStage;
   status: 'locked' | 'completed_unclaimed' | 'claimed' | undefined;
-}): JSX.Element {
+}): JSX.Element | null {
+  if (stage.total <= 1) return null;
   return (
     <span className="achievement-details-modal__level">
       Текущий уровень — {completedLevelCount(stage, status)}/{stage.total}
@@ -38,21 +40,20 @@ export function AchievementStageDetails({
   stage: AchievementStage;
   status: 'locked' | 'completed_unclaimed' | 'claimed' | undefined;
 }): JSX.Element {
+  const singleTask = stage.total <= 1;
   const progressPercent =
     stage.targetValue > 0
       ? Math.min(100, Math.max(0, (stage.progressValue / stage.targetValue) * 100))
       : 0;
-  const formatNumber = (value: number): string =>
-    new Intl.NumberFormat('ru-RU').format(value).replaceAll('\u00a0', ' ');
 
   return (
     <div className="achievement-stage-details">
       <div className="achievement-stage-details__current">
-        <strong>Задание для уровня {stage.current}</strong>
+        <strong>{singleTask ? 'Задание' : `Задание для уровня ${stage.current}`}</strong>
         <span>{stage.requirement}</span>
       </div>
 
-      {stage.targetValue > 0 && (
+      {!singleTask && stage.targetValue > 0 && (
         <div
           className="achievement-card__stage-progress"
           role="progressbar"
@@ -66,11 +67,10 @@ export function AchievementStageDetails({
             style={{ width: `${progressPercent}%` }}
           />
           <strong>
-            {formatNumber(stage.progressValue)} / {formatNumber(stage.targetValue)}
+            {formatAchievementProgress(stage.progressValue)} / {formatAchievementProgress(stage.targetValue)}
           </strong>
         </div>
       )}
-
     </div>
   );
 }

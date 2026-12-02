@@ -47,7 +47,6 @@ import { MandatoryAndroidUpdateModal } from '../components/MandatoryAndroidUpdat
 import { prepareInitialPlayerExperience } from './playerStartup.js';
 import { MARKSMANSHIP_CONSTRUCTOR_ENABLED } from './devOnlyFeatures.js';
 import { InviteScreen } from '../screens/InviteScreen.js';
-import { DestinationIntroductionGate } from '../arsenich/DestinationIntroductionGate.js';
 
 function loadDailyScreen() {
   return import('../screens/DailyScreen.js');
@@ -57,6 +56,9 @@ const DailyScreen = lazy(() => loadDailyScreen().then((module) => ({ default: mo
 const DemoScreen = lazy(() =>
   import('../screens/DailyScreen.js').then((module) => ({ default: module.DemoScreen })),
 );
+const BarAchievementsPreviewScreen = import.meta.env.DEV
+  ? lazy(() => import('../achievements/BarAchievementsPreviewScreen.js').then(module => ({default:module.BarAchievementsPreviewScreen})))
+  : null;
 const BeginnerOnboardingPreviewScreen = import.meta.env.DEV
   ? lazy(() => import('../onboarding/BeginnerOnboardingPreviewScreen.js').then((module) => ({
       default: module.BeginnerOnboardingPreviewScreen,
@@ -385,7 +387,6 @@ function AppScene(): JSX.Element {
       <CardInviteToast suppressed={isOpenRinkRoute(location)||location.pathname==='/sections'} />
       <AmateurAccessToast />
       <WeeklyChallengeStartModal enabled={weeklyStartModalEnabled} />
-      {user !== null && location.pathname !== '/admin' && <DestinationIntroductionGate />}
       {androidReleaseAccess && <MandatoryAndroidUpdateModal />}
       {androidReleaseAccess && <AndroidUpdateBanner />}
       <div
@@ -703,6 +704,9 @@ function AppFrame(): JSX.Element {
     location.pathname === '/auth/vk/callback' ||
     location.pathname === '/mobile-auth/telegram';
 
+  if (BarAchievementsPreviewScreen && location.pathname === '/dev/bar-achievements') {
+    return <Suspense fallback={<RouteLoading />}><BarAchievementsPreviewScreen /></Suspense>;
+  }
   if (BeginnerOnboardingPreviewScreen && location.pathname === '/dev/beginner-onboarding') {
     return <Suspense fallback={<RouteLoading />}><BeginnerOnboardingPreviewScreen /></Suspense>;
   }

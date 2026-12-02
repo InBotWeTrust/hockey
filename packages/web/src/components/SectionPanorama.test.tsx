@@ -7,6 +7,17 @@ const pages = ['Клюшки', 'Коньки', 'Питание'].map((label, i) 
   image: '/thumb.webp',
 }));
 beforeEach(() => sessionStorage.clear());
+it('keeps the page heading and selection while omitting duplicate dock identity', () => {
+  const change = vi.fn();
+  const view = render(<SectionPanorama label="Магазин" pages={pages} selected="0" onSelect={change} panorama="/shop.webp" storageKey="compact">
+    <h1>Клюшки</h1>
+  </SectionPanorama>);
+  expect(screen.getByRole('heading', { name: 'Клюшки', level: 1 })).toBeVisible();
+  expect(view.container.querySelector('.section-scene__identity')).toBeNull();
+  expect(screen.getByRole('link', { name: 'На карту' })).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Коньки' }));
+  expect(change).toHaveBeenCalledWith('1');
+});
 it('keeps circle navigation visible and delegates selection without submitting content', () => {
   const change = vi.fn();
   render(

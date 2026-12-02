@@ -8,6 +8,7 @@ import {
   ACHIEVEMENT_STAGE_DEFINITIONS,
   TIERED_ACHIEVEMENT_IDS,
 } from '../../src/achievements/stageCatalog.js';
+import { ACHIEVEMENT_SEEDS } from '../../src/achievements/catalog.js';
 import { observeAchievementStage } from '../../src/achievements/stageProgress.js';
 import { claimCurrentAchievementStage } from '../../src/achievements/claimStage.js';
 import { createTestPool, hasIntegrationEnv, resetDatabase } from '../helpers/testDb.js';
@@ -26,12 +27,12 @@ describe.skipIf(!hasIntegrationEnv)('every enabled achievement ladder', () => {
     await pool?.end();
   });
 
-  it.each([...TIERED_ACHIEVEMENT_IDS])(
+  it.each([...TIERED_ACHIEVEMENT_IDS].filter(id => ACHIEVEMENT_SEEDS.some(seed => seed.id === id && seed.availability === 'active')))(
     '%s enforces every threshold and pays each level exactly once',
     async (achievementId) => {
       const userId = randomUUID();
       await pool.query(
-        "insert into users(id,display_name,timezone) values($1,'Ladder test','UTC')",
+        "insert into users(id,display_name,timezone,amateur_onboarding_completed,level) values($1,'Ladder test','UTC',true,2)",
         [userId],
       );
       const stages = ACHIEVEMENT_STAGE_DEFINITIONS.filter(

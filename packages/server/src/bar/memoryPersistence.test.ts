@@ -1,3 +1,4 @@
+import { installInactiveBarAchievementSchema } from './achievementTestSchema.js';
 import { randomUUID } from 'node:crypto';
 import { SqlDialoguePrivacy } from './dialoguePrivacy.js';
 import { readFile } from 'node:fs/promises';
@@ -22,6 +23,7 @@ describe.skipIf(!url)('dedicated bar memory database', () => {
     await pool.query("create table users(id uuid primary key,timezone text default 'UTC'); create table bar_conflicts(user_id uuid,day date,intervening boolean,blocked_until timestamptz); create table bar_oleg_fights(id uuid,user_id uuid,status text,acknowledged boolean,created_at timestamptz)");
     for (const file of ['199_bar_conversations.sql', '200_bar_character_memory.sql', '201_bar_dialogue_privacy.sql','229_bar_visitor_card.sql'])
       await pool.query(await readFile(new URL(`../../db/migrations/${file}`, import.meta.url), 'utf8'));
+    await installInactiveBarAchievementSchema(pool);
   });
   beforeEach(async () => {
     await pool.query('truncate users cascade; truncate bar_character_stories');

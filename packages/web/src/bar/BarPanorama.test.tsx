@@ -1,6 +1,6 @@
 import { it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act,waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter,Routes,Route,useNavigate } from 'react-router-dom';
 import { createDefaultBarLayout, type BarLayoutSnapshot } from '@hockey/game-core';
 import { BarPanorama } from './BarPanorama.js';
 import { fetchBarLayout } from './layoutApi.js';
@@ -30,18 +30,18 @@ it('shows Timofey handshake on entry, restores neutral, and does not greet again
   data.layout.profiles.oleg.composition='/bar/cards/oleg-composition-v1.webp';
   vi.mocked(fetchBarLayout).mockResolvedValue(data);
   const view=render(<MemoryRouter><BarPanorama/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Тимофей'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Тимофей'})).toHaveAttribute('aria-current','page'));
   await waitFor(()=>expect(view.container.querySelector('img[data-current][src="/bar/greetings/timofey-v1.webp"]')).not.toBeNull());
   await waitFor(()=>expect(view.container.querySelector('img[data-current][src="/bar/emotions/timofey/neutral-v1.webp"]')).not.toBeNull(),{timeout:3500});
   fireEvent.click(screen.getByRole('button',{name:/^Олег$/}));
-  await screen.findByRole('heading',{name:'Олег'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Олег'})).toHaveAttribute('aria-current','page'));
   fireEvent.click(screen.getByRole('button',{name:/^Тимофей$/}));
-  await screen.findByRole('heading',{name:'Тимофей'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Тимофей'})).toHaveAttribute('aria-current','page'));
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1600));});
   expect(view.container.querySelector('img[data-current][src="/bar/greetings/timofey-v1.webp"]')).toBeNull();
   view.unmount();
   render(<MemoryRouter><BarPanorama/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Тимофей'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Тимофей'})).toHaveAttribute('aria-current','page'));
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1600));});
   expect(document.querySelector('img[data-current][src="/bar/greetings/timofey-v1.webp"]')).toBeNull();
  }finally{vi.stubGlobal('Image',image);}
@@ -72,7 +72,7 @@ it('offers a continued conversation from server history after entering the bar',
       <BarPanorama />
     </MemoryRouter>,
   );
-  await screen.findByRole('heading', { name: 'Мария' });
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page'));
   fireEvent.click(await screen.findByRole('button', { name: /^(Разговор|Продолжить разговор)$/ }));
   expect(await screen.findByRole('dialog', { name: 'Разговор: Мария' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'О персонаже: Мария' })).not.toBeInTheDocument();
@@ -89,7 +89,7 @@ it('uses saved default when no page has been selected', async () => {
       <BarPanorama />
     </MemoryRouter>,
   );
-  expect(await screen.findByRole('heading', { name: 'Мария' })).toBeInTheDocument();
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page'));
 });
 it('does not reset a selected stable slot on delayed reordered data', async () => {
   let resolve: (s: BarLayoutSnapshot) => void = () => {};
@@ -110,7 +110,7 @@ it('does not reset a selected stable slot on delayed reordered data', async () =
   data.layout.slots.reverse();
   data.layout.defaultSlotId = 'bar-1';
   await act(async () => resolve(data));
-  expect(screen.getByRole('heading', { name: 'Мария' })).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page');
 });
 it('retains usable defaults on error and retries the read', async () => {
   vi.mocked(fetchBarLayout)
@@ -122,7 +122,7 @@ it('retains usable defaults on error and retries the read', async () => {
     </MemoryRouter>,
   );
   await screen.findByText('Не удалось загрузить расстановку.');
-  expect(screen.getByRole('heading',{name:'Вероника'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
   await act(async () => {});
   expect(fetchBarLayout).toHaveBeenCalledTimes(2);
@@ -132,7 +132,7 @@ it('restores the selected character and keeps conversation controls available', 
   sessionStorage.setItem('bar-active-slot', 'bar-1');
   vi.mocked(fetchBarLayout).mockResolvedValue(fixture());
   render(<MemoryRouter><BarPanorama /></MemoryRouter>);
-  expect(await screen.findByRole('heading', { name: 'Дарья' })).toBeInTheDocument();
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Дарья'})).toHaveAttribute('aria-current','page'));
   expect(screen.getByRole('button', { name: 'Разговор' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Игры' })).toBeInTheDocument();
 });
@@ -140,7 +140,7 @@ it('opens the existing card game with Maria', async () => {
   const data = fixture(); data.layout.defaultSlotId='bar-3';
   vi.mocked(fetchBarLayout).mockResolvedValue(data);
   render(<MemoryRouter><BarPanorama /></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Мария'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page'));
   fireEvent.click(screen.getByRole('button',{name:'Игры'}));
   expect(screen.getByRole('dialog')).toHaveTextContent('Дурак с Марией');
   expect(screen.getByRole('button',{name:'Играть'})).toBeInTheDocument();
@@ -170,7 +170,7 @@ it('does not overwrite a newer conversation emotion with a delayed entry read',a
  });
  try{
   const view=render(<MemoryRouter><BarPanorama/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Мария'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page'));
   fireEvent.click(screen.getByRole('button',{name:/^(Разговор|Продолжить разговор)$/}));
   await screen.findByText('Бывает.');
   await waitFor(()=>expect(view.container.querySelector('img[src="/bar/emotions/maria/empathy-v1.webp"]')).not.toBeNull());
@@ -185,13 +185,13 @@ it('greets again after selecting back from an opened conversation at the same re
   const data=fixture();data.layout.defaultSlotId='bar-3';data.layout.profiles.maria.composition='/bar/cards/maria-selection-v1.webp';
   vi.mocked(fetchBarLayout).mockResolvedValue(data);
   const view=render(<MemoryRouter><BarPanorama/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Мария'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page'));
 
   fireEvent.click(screen.getByRole('button',{name:/^(Разговор|Продолжить разговор)$/}));
   await screen.findByText('Привет!');
   fireEvent.click(screen.getByRole('button',{name:'Закрыть разговор'}));
   fireEvent.click(await screen.findByRole('button',{name:/^Арсенич$/}));
-  await screen.findByRole('heading',{name:'Арсенич'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Арсенич'})).toHaveAttribute('aria-current','page'));
   fireEvent.click(screen.getByRole('button',{name:/^Мария$/}));
   await waitFor(()=>expect(view.container.querySelector('svg[data-current][data-frame="/bar/emotions/maria/greeting-v1.webp"]')).not.toBeNull());
  }finally{vi.stubGlobal('Image',image);}
@@ -274,10 +274,10 @@ it('remembers the selected bar page after restarting the session',async()=>{
   const view=render(<MemoryRouter><BarPanorama/></MemoryRouter>);
   await screen.findByRole('button',{name:/^Олег$/});
   fireEvent.click(screen.getByRole('button',{name:/^Олег$/}));
-  await screen.findByRole('heading',{name:'Олег'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Олег'})).toHaveAttribute('aria-current','page'));
   view.unmount();sessionStorage.clear();
   render(<MemoryRouter><BarPanorama/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Олег'});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Олег'})).toHaveAttribute('aria-current','page'));
  }finally{vi.stubGlobal('Image',image);}
 });
 
@@ -289,4 +289,29 @@ it('returns an outgoing game to the online terminal with the requested game sele
  expect(screen.getByRole('tab',{name:'Очко'})).toHaveAttribute('aria-selected','true');
  expect(screen.getByRole('heading',{name:'Бар «4-й период»'})).toBeVisible();
  view.unmount();lobby.mockRestore();
+});
+
+it('keeps the clicked game location after closing its launch and after remounting the bar',async()=>{
+ vi.stubEnv('VITE_BAR_MAP_ENABLED','true');
+ try{
+  const data=fixture();data.layout.defaultSlotId='bar-6';vi.mocked(fetchBarLayout).mockResolvedValue(data);
+  const view=render(<MemoryRouter><BarPanorama/></MemoryRouter>);await waitFor(()=>expect(screen.getByRole('button',{name:'Олег'})).toHaveAttribute('aria-current','page'));
+  fireEvent.click(screen.getByRole('button',{name:'Играть в дартс с Дарьей'}));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Дартс с Дарьей');
+  fireEvent.click(screen.getByRole('button',{name:/^Закрыть$/}));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'Дарья'})).toHaveAttribute('aria-current','page');
+  view.unmount();render(<MemoryRouter><BarPanorama/></MemoryRouter>);await waitFor(()=>expect(screen.getByRole('button',{name:'Дарья'})).toHaveAttribute('aria-current','page'));
+ }finally{vi.unstubAllEnvs();}
+});
+it('saves the target synchronously before routing away and restores it on return',async()=>{
+ vi.stubEnv('VITE_BAR_MAP_ENABLED','true');
+ try{
+  const data=fixture();data.layout.defaultSlotId='bar-3';vi.mocked(fetchBarLayout).mockResolvedValue(data);
+  const Broadcast=()=>{const navigate=useNavigate();return <button onClick={()=>navigate('/bar')}>Вернуться в бар</button>};
+  render(<MemoryRouter initialEntries={['/bar']}><Routes><Route path="/bar" element={<BarPanorama/>}/><Route path="/bar/broadcasts" element={<Broadcast/>}/></Routes></MemoryRouter>);
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page'));fireEvent.click(screen.getByRole('button',{name:'Открыть трансляции'}));
+  const back=await screen.findByRole('button',{name:'Вернуться в бар'});const target=data.layout.slots.find(s=>s.occupantId==='broadcasts')!;
+  expect(localStorage.getItem('section-scroll:guest:bar:selected')).toBe(target.id);fireEvent.click(back);
+  await waitFor(()=>expect(screen.getByRole('button',{name:data.layout.profiles.broadcasts.name})).toHaveAttribute('aria-current','page'));
+ }finally{vi.unstubAllEnvs();}
 });

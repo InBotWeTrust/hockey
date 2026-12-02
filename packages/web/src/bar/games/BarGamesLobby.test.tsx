@@ -1,3 +1,4 @@
+import { fetchBarLayout } from '../layoutApi.js';
 import * as cardApi from '../cards/onlineApi.js';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -5,6 +6,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { BarGamesLobby, NewGameLobby } from './BarGamesLobby.js';
 import { createMatch } from '@hockey/game-core';
 import { gameApi } from './api.js';
+vi.mock('../layoutApi.js', () => ({
+  fetchBarLayout: vi.fn().mockResolvedValue({ novice: false }),
+}));
 vi.mock('./api.js', () => ({
   gameApi: {
     lobby: vi.fn(),
@@ -130,52 +134,113 @@ it('shows the opponent in a clickable active-match card and stays in the lobby u
   expect(screen.getByTestId('location')).toHaveTextContent('/bar/games/match/active');
 });
 
-it('retains challenge mode while switching games',async()=>{
- vi.mocked(gameApi.lobby).mockResolvedValue(empty);
- vi.mocked(gameApi.players).mockResolvedValue([]);
- render(<MemoryRouter><BarGamesLobby initial="darts" embedded/></MemoryRouter>);
- fireEvent.click(screen.getByRole('tab',{name:'Вызвать'}));
- fireEvent.click(screen.getByRole('tab',{name:'Шашки'}));
- expect(screen.getByRole('tab',{name:'Вызвать'})).toHaveAttribute('aria-selected','true');
- expect(screen.getByRole('textbox',{name:'Имя игрока'})).toBeVisible();
+it('retains challenge mode while switching games', async () => {
+  vi.mocked(gameApi.lobby).mockResolvedValue(empty);
+  vi.mocked(gameApi.players).mockResolvedValue([]);
+  render(
+    <MemoryRouter>
+      <BarGamesLobby initial="darts" embedded />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Шашки' }));
+  expect(screen.getByRole('tab', { name: 'Вызвать' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('textbox', { name: 'Имя игрока' })).toBeVisible();
 });
 
-it('shows online presence beside quick-pick avatars in other games',async()=>{
- vi.mocked(gameApi.lobby).mockResolvedValue(empty);
- vi.mocked(gameApi.players).mockResolvedValue([{userId:'online',displayName:'Online player',avatarUrl:null,lastSeenAt:new Date().toISOString()}]);
- render(<MemoryRouter><NewGameLobby kind="darts"/></MemoryRouter>);
- fireEvent.click(screen.getByRole('tab',{name:'Вызвать'}));
- expect(await screen.findByLabelText('В сети: Online player')).toBeVisible();
+it('shows online presence beside quick-pick avatars in other games', async () => {
+  vi.mocked(gameApi.lobby).mockResolvedValue(empty);
+  vi.mocked(gameApi.players).mockResolvedValue([
+    {
+      userId: 'online',
+      displayName: 'Online player',
+      avatarUrl: null,
+      lastSeenAt: new Date().toISOString(),
+    },
+  ]);
+  render(
+    <MemoryRouter>
+      <NewGameLobby kind="darts" />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
+  expect(await screen.findByLabelText('В сети: Online player')).toBeVisible();
 });
 
-it('preserves the meeting mode across cards and other games',async()=>{
- vi.mocked(gameApi.lobby).mockResolvedValue(empty);
- vi.mocked(gameApi.players).mockResolvedValue([]);
- vi.spyOn(cardApi,'lobby').mockResolvedValue({matchId:null,searching:false,invites:[]});
- vi.spyOn(cardApi,'searchPlayers').mockResolvedValue([]);
- render(<MemoryRouter><BarGamesLobby initial="darts" embedded/></MemoryRouter>);
- expect(screen.getByText('Выбор игры · 7')).toBeVisible();
- fireEvent.click(screen.getByRole('tab',{name:'Вызвать'}));
- fireEvent.click(screen.getByRole('tab',{name:'Карты'}));
- await waitFor(()=>expect(cardApi.lobby).toHaveBeenCalled());
- expect(screen.getByRole('tab',{name:'Вызвать'})).toHaveAttribute('aria-selected','true');
- fireEvent.click(screen.getByRole('tab',{name:'Бильярд'}));
- expect(screen.getByRole('tab',{name:'Вызвать'})).toHaveAttribute('aria-selected','true');
- fireEvent.click(screen.getByRole('tab',{name:'Найти'}));
- fireEvent.click(screen.getByRole('tab',{name:'Карты'}));
- expect(screen.getByRole('tab',{name:'Найти'})).toHaveAttribute('aria-selected','true');
+it('preserves the meeting mode across cards and other games', async () => {
+  vi.mocked(gameApi.lobby).mockResolvedValue(empty);
+  vi.mocked(gameApi.players).mockResolvedValue([]);
+  vi.spyOn(cardApi, 'lobby').mockResolvedValue({ matchId: null, searching: false, invites: [] });
+  vi.spyOn(cardApi, 'searchPlayers').mockResolvedValue([]);
+  render(
+    <MemoryRouter>
+      <BarGamesLobby initial="darts" embedded />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Выбор игры · 7')).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Карты' }));
+  await waitFor(() => expect(cardApi.lobby).toHaveBeenCalled());
+  expect(screen.getByRole('tab', { name: 'Вызвать' })).toHaveAttribute('aria-selected', 'true');
+  fireEvent.click(screen.getByRole('tab', { name: 'Бильярд' }));
+  expect(screen.getByRole('tab', { name: 'Вызвать' })).toHaveAttribute('aria-selected', 'true');
+  fireEvent.click(screen.getByRole('tab', { name: 'Найти' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Карты' }));
+  expect(screen.getByRole('tab', { name: 'Найти' })).toHaveAttribute('aria-selected', 'true');
 });
 
-it('shows an outgoing two-player invite without redundant size and cancels from the right-hand icon',async()=>{
- const {useAuthStore}=await import('../../auth/authStore.js');
- useAuthStore.setState({user:{id:'me'} as never});
- vi.mocked(gameApi.lobby).mockResolvedValue({...empty,invites:[{id:'out',matchId:null,kind:'ochko',senderId:'me',receiverId:'other',senderName:'Я',receiverName:'Анна',status:'pending',expiresAt:Date.now()+60000}]});
- vi.mocked(gameApi.respond).mockResolvedValue({matchId:null});
- render(<MemoryRouter><NewGameLobby kind="ochko"/></MemoryRouter>);
- await screen.findByText('Анна');
- expect(screen.queryByText(/2 игрока/)).toBeNull();
- const cancel=screen.getByRole('button',{name:'Отменить приглашение'});
- expect(cancel).toHaveClass('icon-btn');fireEvent.click(cancel);
- await waitFor(()=>expect(gameApi.respond).toHaveBeenCalledWith('out','cancel'));
- useAuthStore.setState({user:null});
+it('shows an outgoing two-player invite without redundant size and cancels from the right-hand icon', async () => {
+  const { useAuthStore } = await import('../../auth/authStore.js');
+  useAuthStore.setState({ user: { id: 'me' } as never });
+  vi.mocked(gameApi.lobby).mockResolvedValue({
+    ...empty,
+    invites: [
+      {
+        id: 'out',
+        matchId: null,
+        kind: 'ochko',
+        senderId: 'me',
+        receiverId: 'other',
+        senderName: 'Я',
+        receiverName: 'Анна',
+        status: 'pending',
+        expiresAt: Date.now() + 60000,
+      },
+    ],
+  });
+  vi.mocked(gameApi.respond).mockResolvedValue({ matchId: null });
+  render(
+    <MemoryRouter>
+      <NewGameLobby kind="ochko" />
+    </MemoryRouter>,
+  );
+  await screen.findByText('Анна');
+  expect(screen.queryByText(/2 игрока/)).toBeNull();
+  const cancel = screen.getByRole('button', { name: 'Отменить приглашение' });
+  expect(cancel).toHaveClass('icon-btn');
+  fireEvent.click(cancel);
+  await waitFor(() => expect(gameApi.respond).toHaveBeenCalledWith('out', 'cancel'));
+  useAuthStore.setState({ user: null });
+});
+
+it('redacts and disables restricted online games for novices', async () => {
+  vi.mocked(fetchBarLayout).mockResolvedValueOnce({ novice: true } as Awaited<
+    ReturnType<typeof fetchBarLayout>
+  >);
+  render(
+    <MemoryRouter>
+      <BarGamesLobby initial="cards" embedded />
+    </MemoryRouter>,
+  );
+  expect(screen.getAllByRole('tab', { name: 'Недоступно' })).toHaveLength(3);
+  for (const name of ['Карты', 'Шашки', 'Морской бой'])
+    expect(screen.queryByRole('tab', { name })).not.toBeInTheDocument();
+  for (const tab of screen.getAllByRole('tab', { name: 'Недоступно' })) expect(tab).toBeDisabled();
+  expect(screen.getByRole('tab', { name: 'Дартс' })).toHaveAttribute('aria-selected', 'true');
+  expect(
+    screen
+      .getAllByRole('tab')
+      .slice(0, 7)
+      .map((tab) => tab.textContent),
+  ).toEqual(['Дартс', 'Бильярд', 'Очко', 'Армрестлинг', 'Недоступно', 'Недоступно', 'Недоступно']);
 });
