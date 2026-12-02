@@ -1,0 +1,30 @@
+name: Achievement Stage Audit
+on:
+  push:
+    branches: [feature/bar-achievements-local-preview]
+    paths:
+      - .github/workflows/achievement-stage-audit.yml
+      - deploy/achievement-stage-audit.sql
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only production stage audit
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/id_ed25519 "$USER@$HOST" \
+            'docker exec -i ultimate-hockey-postgres-1 psql -XAt -v ON_ERROR_STOP=1 -U hockey -d hockey' \
+            < deploy/achievement-stage-audit.sql
