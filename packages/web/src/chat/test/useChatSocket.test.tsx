@@ -210,6 +210,25 @@ describe('useChatSocket dispatch', () => {
     vi.unstubAllGlobals();
   });
 
+  it('revalidates invitation status when a cancellation DM arrives, including unstructured older notifications', async () => {
+    const prefix = ['amateur-duel', 'invite-status'];
+    qc.setQueryDefaults([...prefix, 'cancelled'], { meta: { duelInviteChatId: 'c1' } });
+    qc.setQueryDefaults([...prefix, 'unrelated'], { meta: { duelInviteChatId: 'c2' } });
+    qc.setQueryData([...prefix, 'cancelled'], { match: { status: 'invited' } });
+    qc.setQueryData([...prefix, 'unrelated'], { match: { status: 'invited' } });
+    await act(async () =>
+      MockWebSocket.instances[0]!.fireMessage({
+        v: 1,
+        event: {
+          type: 'message:new',
+          chatId: 'c1',
+          message: { ...fixtureMsg('cancel-dm', 'c1', OTHER), content: 'Other отменил дуэль.' },
+        },
+      }),
+    );
+    expect(qc.getQueryState([...prefix, 'cancelled'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState([...prefix, 'unrelated'])?.isInvalidated).toBe(false);
+  });
   it.each([null, 'c1'])('refreshes persistent duel notifications on an incoming invite while chat %s is open', async activeChatId => {
     useChatStore.setState({ activeChatId });
     const invalidate = vi.spyOn(qc, 'invalidateQueries');

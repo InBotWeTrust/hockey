@@ -1,3 +1,4 @@
+import { useDuelInviteMatch, isDuelInviteMissing } from '../useDuelInviteMatch.js';
 import { scheduleChatRefresh } from '../chatRefresh.js';
 import {useAmateurAccess} from '../../amateur/useAmateurAccess.js';
 import {
@@ -291,6 +292,7 @@ function DuelInviteMetric({ label, value }: { label: string; value: string }): J
 }
 
 function DuelInviteActions({
+  chatId,
   invite,
   resolution,
   pending,
@@ -298,6 +300,7 @@ function DuelInviteActions({
   onAccept,
   onDecline,
 }: {
+  chatId: string;
   invite: AmateurDuelInviteMessageMetadata;
   resolution: DuelInviteResolution | undefined;
   pending: boolean;
@@ -305,14 +308,21 @@ function DuelInviteActions({
   onAccept: () => void;
   onDecline: () => void;
 }): JSX.Element {
+  const matchQuery = useDuelInviteMatch(invite.matchId, chatId, resolution === undefined);
+  const effectiveResolution =
+    resolution ??
+    (isDuelInviteMissing(matchQuery.error)
+      ? 'unavailable'
+      : resolveDuelInvite(invite, matchQuery.data?.match));
+  const checking = resolution === undefined && (matchQuery.isFetching || !matchQuery.data);
   const status =
-    resolution === 'accepted'
+    effectiveResolution === 'accepted'
       ? 'Дуэль принята'
-      : resolution === 'completed'
+      : effectiveResolution === 'completed'
         ? 'Дуэль завершена'
-        : resolution === 'declined'
+        : effectiveResolution === 'declined'
           ? 'Вы отклонили'
-          : resolution === 'unavailable'
+          : effectiveResolution === 'unavailable'
             ? 'Вызов уже недоступен'
             : null;
 
@@ -358,7 +368,7 @@ function DuelInviteActions({
           <button
             type="button"
             className="btn"
-            disabled={pending || lock?.blocked === true}
+            disabled={pending || checking || lock?.blocked === true}
             onClick={onAccept}
             style={{
               minHeight: 36,
@@ -375,7 +385,7 @@ function DuelInviteActions({
           <button
             type="button"
             className="btn"
-            disabled={pending}
+            disabled={pending || checking}
             onClick={onDecline}
             style={{
               minHeight: 36,
@@ -1492,6 +1502,7 @@ export function ChatRoomScreen(): JSX.Element {
           const inviteActionSlot =
             duelInvite && !isOwn && !m.isDeleted ? (
               <DuelInviteActions
+                chatId={chatId}
                 invite={duelInvite}
                 lock={
                   duelInviteMatchById.get(duelInvite.matchId)?.duel_lock ??

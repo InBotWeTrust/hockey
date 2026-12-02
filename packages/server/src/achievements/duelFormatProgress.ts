@@ -6,7 +6,7 @@ import {
   isCompletedDuelFormat,
   type DuelFormatShot,
 } from './duelFormatObservations.js';
-import { openFirstAchievementStages } from './stageProgress.js';
+import { openFirstAchievementStages, observeAchievementStage } from './stageProgress.js';
 
 async function setTotal(client: PoolClient, userId: string, id: string, value: number, at: Date) {
   if (!DUEL_FORMAT_IDS.has(id) || !Number.isSafeInteger(value) || value <= 0) return;
@@ -29,6 +29,7 @@ export async function refreshDuelFormatAchievementStages(
     from achievement_stages definition,duel_format_achievement_totals totals
     where player.user_id=$1 and totals.user_id=$1 and totals.achievement_id=player.achievement_id
       and definition.achievement_id=player.achievement_id and definition.stage_number=player.stage_number
+      and (player.achievement_id ~ '^duel-format-.*-(wins|streak)$' or player.achievement_id='duel-universal')
       and definition.is_enabled and player.completed_at is null and player.claimed_at is null`,
     [userId, at],
   );
@@ -50,8 +51,9 @@ export async function recordDuelFormatAchievements(client: PoolClient, matchId: 
     winner_user_id: string | null;
     settled_reason: string | null;
     settled_at: Date;
+    created_at: Date;
   }>(
-    `select m.duel_kind,m.rules_snapshot,m.winner_user_id,m.settled_reason,m.settled_at
+    `select m.duel_kind,m.rules_snapshot,m.winner_user_id,m.settled_reason,m.settled_at,m.created_at
     from amateur_duel_match m cross join duel_format_achievement_launch launch
     where m.id=$1 and launch.singleton and m.status='settled'
       and m.created_at>=launch.started_at and m.settled_at>=launch.started_at`,
@@ -170,8 +172,16 @@ export async function recordDuelFormatAchievements(client: PoolClient, matchId: 
       match.settled_at,
     );
     if (eligible)
-      for (const [id, value] of Object.entries(feats[player.user_id] ?? {}))
+      for (const [id, value] of Object.entries(feats[player.user_id] ?? {})) {
         await setTotal(client, player.user_id, id, value, match.settled_at);
+        await observeAchievementStage(client, player.user_id, id, {
+          eventKey: `duel:${matchId}`,
+          occurredAt: match.settled_at,
+          source: { key: `duel:${matchId}`, startedAt: match.created_at },
+          progress: { total: value },
+          context: { source: 'duel_format_result' },
+        });
+      }
     const minimum = await client.query<{ total: number }>(
       `select min(coalesce(state.wins,0))::int as total
       from unnest($2::text[]) as variant(key) left join duel_format_achievement_state state on state.format=variant.key and state.user_id=$1`,

@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/achievement-stage-audit.yml
       - deploy/achievement-stage-audit.sql
+      - deploy/achievement-stage-replay-audit.ts
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,3 +29,22 @@ jobs:
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/id_ed25519 "$USER@$HOST" \
             'docker exec -i ultimate-hockey-postgres-1 psql -XAt -v ON_ERROR_STOP=1 -U hockey -d hockey' \
             < deploy/achievement-stage-audit.sql
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Bundle read-only replay audit
+        run: pnpm dlx esbuild@0.21.5 deploy/achievement-stage-replay-audit.ts --bundle --platform=node --format=esm --external:pg --outfile=/tmp/achievement-stage-replay-audit.mjs
+      - name: Dry-run exact stage replay without publishing private evidence
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/id_ed25519 "$USER@$HOST" \
+            'docker exec -i -w /app/packages/server ultimate-hockey-server-1 node --input-type=module' \
+            < /tmp/achievement-stage-replay-audit.mjs

@@ -1047,9 +1047,9 @@ async function updateCountProgress(
          from amateur_duel_match m join amateur_duel_participant p on p.match_id=m.id and p.user_id=$1
         where m.status='settled'
           and m.settled_at <= (select settled_at from amateur_duel_match where id=$2)
-          and m.settled_at >= coalesce((select opened_at from user_achievement_stages
+          and ($4<>'training_before_duel_wins' or m.settled_at >= coalesce((select opened_at from user_achievement_stages
             where user_id=$1 and achievement_id=$3 and stage_number>1 and claimed_at is null
-            order by stage_number desc limit 1),'-infinity'::timestamptz)
+            order by stage_number desc limit 1),'-infinity'::timestamptz))
           and ($4<>'duel_host_win_streak' or p.side='challenger')
           and ($4<>'duel_guest_win_streak' or p.side='opponent')
           and ($4<>'training_before_duel_wins' or m.settled_at >= coalesce((
@@ -1136,9 +1136,6 @@ async function incrementTraining40Of50Streak(
             count(s.id)::int as shots,count(s.id) filter(where s.server_result='goal')::int as goals
        from training_session t left join shot_session s on s.training_session_id=t.id and s.mode='training'
       where t.user_id=$1 and t.state='closed' and t.day_date<=$2::date
-        and t.closed_at>=coalesce((select opened_at from user_achievement_stages
-          where user_id=$1 and achievement_id='stable-student' and stage_number>1 and claimed_at is null
-          order by stage_number desc limit 1),'-infinity'::timestamptz)
       group by t.id order by t.day_date desc`,
     [userId, dayDate],
   );

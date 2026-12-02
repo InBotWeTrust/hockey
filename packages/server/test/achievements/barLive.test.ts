@@ -129,19 +129,27 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
   it('releases a legacy waiting card room before starting an accessible game', async () => {
     const id = await user(true);
     await joinCardRoom(pool, id, 2, false);
-    await pool.query('update users set amateur_onboarding_completed=false where id=$1',[id]);
-    await transaction(c => assertFree(c, id, Date.now()));
-    expect((await pool.query('select 1 from bar_card_room_players where user_id=$1',[id])).rowCount).toBe(0);
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1', [id]);
+    await transaction((c) => assertFree(c, id, Date.now()));
+    expect(
+      (await pool.query('select 1 from bar_card_room_players where user_id=$1', [id])).rowCount,
+    ).toBe(0);
   });
 
   it('releases a legacy online restricted match when its second player is a novice', async () => {
-    const amateur = await user(true), novice = await user(false), matchId = randomUUID();
+    const amateur = await user(true),
+      novice = await user(false),
+      matchId = randomUUID();
     const now = at.getTime();
     const runtime = createMatch('checkers', 0, now, false, 1);
-    await pool.query(`insert into bar_game_matches(id,kind,player_a,player_b,character,data) values($1,'checkers',$2,$3,null,$4)`,
-      [matchId,amateur,novice,JSON.stringify({runtime,ready:null,starter:0})]);
-    await transaction(c => assertNewGamesFree(c, novice, now));
-    const stored = (await pool.query('select ended_at,data from bar_game_matches where id=$1',[matchId])).rows[0];
+    await pool.query(
+      `insert into bar_game_matches(id,kind,player_a,player_b,character,data) values($1,'checkers',$2,$3,null,$4)`,
+      [matchId, amateur, novice, JSON.stringify({ runtime, ready: null, starter: 0 })],
+    );
+    await transaction((c) => assertNewGamesFree(c, novice, now));
+    const stored = (
+      await pool.query('select ended_at,data from bar_game_matches where id=$1', [matchId])
+    ).rows[0];
     expect(stored.ended_at).not.toBeNull();
     expect(stored.data.runtime.reason).toBe('technical');
   });
@@ -171,7 +179,7 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
       (await pool.query('select xp,experience from users where id=$1', [id])).rows[0],
     ).toMatchObject({ xp: 50, experience: 50 });
   });
-  it('retains the best pool visit and pays each scoring-run stage once per mode', async () => {
+  it('requires a fresh pool visit for each scoring-run stage in each mode', async () => {
     const id = await user(false);
     for (const mode of ['character', 'online'] as const) {
       const achievement = 'bar-56-' + mode;
@@ -179,7 +187,11 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
       await transaction((c) => observeBarFeats(c, id, randomUUID(), at, { 56: 5 }, mode));
       // A shorter later visit does not discard an already achieved peak.
       await transaction((c) => observeBarFeats(c, id, randomUUID(), at, { 56: 1 }, mode));
-      for (const stars of [3, 5, 8, 12, 20]) {
+      for (const [index, stars] of [3, 5, 8, 12, 20].entries()) {
+        if (index > 0) {
+          expect((await card(id, achievement)).isClaimable).toBe(false);
+          await transaction((c) => observeBarFeats(c, id, randomUUID(), at, { 56: 5 }, mode));
+        }
         expect((await card(id, achievement)).isClaimable).toBe(true);
         await transaction(async (c) => {
           const reward = await claimCurrentAchievementStage(c, id, achievement, at);
@@ -226,12 +238,13 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
       (await pool.query('select xp,experience from users where id=$1', [id])).rows[0],
     ).toMatchObject({ xp: 30, experience: 30 });
   });
-  it('keeps exact pool margins separate and retains future conditions until their stage opens', async () => {
+  it('requires a fresh exact pool margin after each stage opens', async () => {
     const id = await user();
     const observe = async (level: number) =>
       transaction((c) => observeBarFeats(c, id, randomUUID(), at, { 9: level }, 'character'));
     await observe(4);
     expect((await card(id, 'bar-9-character')).isClaimable).toBe(false);
+    expect((await card(id, 'bar-9-character')).stage?.progressValue).toBe(0);
     await observe(1);
     expect((await card(id, 'bar-9-character')).isClaimable).toBe(true);
     await transaction(async (c) => {
@@ -245,6 +258,8 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
         await claimCurrentAchievementStage(c, id, 'bar-9-character', at);
       });
     }
+    expect((await card(id, 'bar-9-character')).isClaimable).toBe(false);
+    await observe(4);
     expect((await card(id, 'bar-9-character')).isClaimable).toBe(true);
   });
   it('deduplicates results and pays each claimed stage once, retaining progress while waiting', async () => {
