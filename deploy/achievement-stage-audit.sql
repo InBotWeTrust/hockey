@@ -18,4 +18,33 @@ where table_schema='public' and table_name in ('achievement_stage_events','curre
  'user_achievement_stages','bar_game_matches','bar_game_commands','duel_format_achievement_totals')
 order by table_name,ordinal_position;
 select 'observed_events',count(*) from achievement_stage_events;
+
+-- Output is limited to achievement IDs, stage numbers and aggregated counts.
+-- Player IDs and source match IDs appear only in predicates, never in output columns.
+select 'bar_source_evidence', s.achievement_id, s.stage_number,
+ count(*) as stages,
+ count(*) filter(where s.completed_at=s.opened_at) as instant,
+ count(*) filter(where exists(select 1 from bar_achievement_events e
+   where e.user_id=s.user_id and e.occurred_at=s.completed_at and e.event_key like 'feat:%')) as fresh_events,
+ count(*) filter(where exists(select 1 from bar_achievement_events current_event
+   join bar_achievement_events previous_event on previous_event.user_id=current_event.user_id
+   and substring(previous_event.event_key from '([0-9a-f]{8}-[0-9a-f-]{27,})')=
+       substring(current_event.event_key from '([0-9a-f]{8}-[0-9a-f-]{27,})')
+   join user_achievement_stages previous_stage on previous_stage.user_id=s.user_id
+     and previous_stage.achievement_id=s.achievement_id and previous_stage.stage_number=s.stage_number-1
+     and previous_stage.completed_at=previous_event.occurred_at
+   where current_event.user_id=s.user_id and current_event.occurred_at=s.completed_at
+     and current_event.event_key like 'feat:%' and previous_event.event_key like 'feat:%')) as same_game_as_previous
+from user_achievement_stages s
+where s.achievement_id in ('bar-11-character','bar-23-character','bar-33-character','bar-56-character','bar-40-character')
+ and s.completed_at is not null
+group by s.achievement_id,s.stage_number order by s.achievement_id,s.stage_number;
+select 'snapshot_ledger_disagreement',count(*) from user_achievement_stages s
+where s.claimed_at is not null and s.achievement_id in ('duel-sniper-arsenal','duel-marathon-4-tempo',
+ 'duel-rhythm-wave','duel-rhythm-recovery','bar-11-character','bar-23-character','bar-33-character','bar-56-character','bar-40-character')
+and not exists(select 1 from currency_ledger l where l.user_id=s.user_id and l.reason='achievement_reward'
+ and l.metadata->>'achievement_id'=s.achievement_id and (l.metadata->>'stage_number')::int=s.stage_number
+ and l.available_delta=coalesce((s.reward_snapshot->>'currency')::int,0)
+ and coalesce((l.metadata->>'stars')::int,0)=coalesce((s.reward_snapshot->>'stars')::int,0)
+ and coalesce((l.metadata->>'experience')::int,0)=coalesce((s.reward_snapshot->>'experience')::int,0));
 commit;
