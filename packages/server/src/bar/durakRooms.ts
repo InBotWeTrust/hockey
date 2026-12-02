@@ -86,7 +86,7 @@ async function observeRoom(client:PoolClient,id:string,data:Room,before:durakTab
   for(let p=0;p<data.seats.length;p++) {
     const won=after.status[p]==='won'&&action!==null;
     const q=telemetry.participated[p]?qualifiersForDurakPlayer(telemetry,p,won):{};
-    await observeBarFeats(client,data.seats[p]!,`room:${id}:${after.revision}:${p}`,new Date(now),q,'online');
+    await observeBarFeats(client,data.seats[p]!,`room:${id}:${after.revision}:${p}`,new Date(now),q,'online',{key:`room:${id}`,startedAt:new Date(data.achievementStartedAt)});
   }
   for(let p=0;p<data.seats.length;p++) {
     if(before.status[p]!=='playing'||after.status[p]==='playing')continue;

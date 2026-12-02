@@ -78,7 +78,7 @@ async function save(
 }
 async function publishCardProgress(client:PoolClient,match:Match,game:Match['state'],now:number,eligible=true) {
   if(!game.telemetry)return;
-  for(const p of [0,1] as const)await observeBarFeats(client,p===0?match.player_a:match.player_b,`${match.id}:${game.revision}:${p}`,new Date(now),game.telemetry.participated[p]?qualifiersForDurakPlayer(game.telemetry,p,eligible&&game.result===p):{},'online');
+  for(const p of [0,1] as const)await observeBarFeats(client,p===0?match.player_a:match.player_b,`${match.id}:${game.revision}:${p}`,new Date(now),game.telemetry.participated[p]?qualifiersForDurakPlayer(game.telemetry,p,eligible&&game.result===p):{},'online',{key:match.id,startedAt:match.created_at});
   if(game.result!==null)await recordBarGameResult(client,{eventId:match.id,game:'durak',startedAt:match.created_at,occurredAt:new Date(now),mode:'online',eligible,participants:([0,1] as const).map(p=>({userId:p===0?match.player_a:match.player_b,opponentId:p===0?match.player_b:match.player_a,won:game.result===p,eligible:game.telemetry!.participated[p]===true,outcome:game.result==='draw'?'draw':game.result===p?'win':'loss',qualifiers:qualifiersForDurakPlayer(game.telemetry!,p,eligible&&game.result===p)}))});
 }
 async function reconcile(client: PoolClient, match: Match, now: number): Promise<Match> {
@@ -446,7 +446,7 @@ async function reconcileMaria(client: PoolClient, row: MariaMatch, now: number) 
     const next = durak.applyAction(game, actor, action);
     observeDurakGameTransition(row.state.telemetry, game, next, actor, action);
     game = next; deadline += mariaDuration(game);
-    await observeBarFeats(client,row.user_id,`${row.id}:${next.revision}`,new Date(now),row.state.telemetry.participated[0]?qualifiersForDurakPlayer(row.state.telemetry,0,next.result===0):{},'character');
+    await observeBarFeats(client,row.user_id,`${row.id}:${next.revision}`,new Date(now),row.state.telemetry.participated[0]?qualifiersForDurakPlayer(row.state.telemetry,0,next.result===0):{},'character',{key:row.id,startedAt:row.started_at});
   }
   if (game !== row.state.game) {
     row.state.game = game; row.deadline_at = game.result === null ? new Date(deadline) : null; row.ended_at = game.result === null ? null : new Date(now);
@@ -482,7 +482,7 @@ export async function getMariaMatch(pool: Pool, user: string, id: string, comman
       if(next===before) throw new AppError('card_invalid_move','Этой картой сейчас нельзя ходить.',400);
       if(command.action!=='surrender')observeDurakGameTransition(row.state.telemetry,before,next,0,command.action);
       row.state.game=next; await saveMaria(client,row,now,command.action==='surrender');
-      await observeBarFeats(client,user,`${row.id}:${next.revision}`,new Date(now),qualifiersForDurakPlayer(row.state.telemetry,0,row.state.game.result===0),'character');
+      await observeBarFeats(client,user,`${row.id}:${next.revision}`,new Date(now),qualifiersForDurakPlayer(row.state.telemetry,0,row.state.game.result===0),'character',{key:row.id,startedAt:row.started_at});
       if(next.result !== null) await recordBarGameResult(client,{eventId:row.id,game:'durak',occurredAt:new Date(now),startedAt:row.started_at,mode:'character',eligible:row.state.telemetry.participated[0]===true,participants:[{userId:user,opponentId:'maria',won:next.result===0,eligible:command.action!=='surrender',outcome:next.result==='draw'?'draw':next.result===0?'win':'loss',qualifiers:qualifiersForDurakPlayer(row.state.telemetry,0,row.state.game.result===0)}]});
     }
     return mariaView(row,now);

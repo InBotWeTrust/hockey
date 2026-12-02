@@ -1,3 +1,4 @@
+import { searchBarPlayers } from './playerSearch.js';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../plugins/errors.js';
@@ -95,21 +96,7 @@ export const durakRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolean 
   app.delete('/bar/cards/queue', auth, (req) => queueCards(app.pg, req.user.id, true));
   app.get('/bar/cards/players', auth, async (req) => {
     const { q } = z.object({ q: z.string().trim().max(100).default('') }).parse(req.query);
-    const result = await app.pg.query<{
-      id: string;
-      display_name: string;
-      avatar_url: string | null;
-      last_seen_at: Date | null;
-    }>(
-      "select id,display_name,avatar_url,last_seen_at from users where id<>$1 and account_kind='player' and blocked_at is null and ($2='' or display_name ilike '%'||$2||'%') and not exists(select 1 from bar_card_room_players p where p.user_id=users.id) and not exists(select 1 from bar_card_matches m where m.ended_at is null and (m.player_a=users.id or m.player_b=users.id)) order by last_seen_at desc nulls last,display_name,id limit 20",
-      [req.user.id, q],
-    );
-    return result.rows.map((row) => ({
-      userId: row.id,
-      displayName: row.display_name,
-      avatarUrl: row.avatar_url,
-      lastSeenAt: row.last_seen_at?.toISOString() ?? null,
-    }));
+    return searchBarPlayers(app.pg, req.user.id, q);
   });
   app.post('/bar/cards/invites', auth, (req) =>
     inviteCards(

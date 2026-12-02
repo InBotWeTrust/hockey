@@ -1,3 +1,4 @@
+import { reconcileAchievementStages } from '../../src/ops/achievementStageReconciliation.js';
 import { DUEL_FORMAT_DEFINITIONS } from '../../src/achievements/duelFormatCatalog.js';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -133,6 +134,68 @@ describe.skipIf(!hasIntegrationEnv)('live duel format progress and rewards', () 
     await evaluateDuelSettledAchievements(pool, e);
     return e;
   }
+  it('uses a seven-technique sniper game for only one arsenal stage', async () => {
+    const a = await user(),
+      b = await user();
+    const shots = [
+      'ordinary',
+      'precise',
+      'complex',
+      'edge',
+      'corner',
+      'super_precise',
+      'behind_goalie',
+    ].map((technique) => ({ technique }));
+    const first = await play(a, b, { kind: 'sniper', shots: [shots, [{}]] });
+    expect((await card(a, 'duel-sniper-arsenal'))?.isClaimable).toBe(true);
+    await tx((c) => claimCurrentAchievementStage(c, a, 'duel-sniper-arsenal', new Date()));
+    expect((await card(a, 'duel-sniper-arsenal'))?.isClaimable).toBe(false);
+    await evaluateDuelSettledAchievements(pool, first);
+    expect((await card(a, 'duel-sniper-arsenal'))?.isClaimable).toBe(false);
+    await play(a, b, { kind: 'sniper', shots: [shots, [{}]] });
+    expect((await card(a, 'duel-sniper-arsenal'))?.isClaimable).toBe(true);
+  });
+  it('rebases a later genuine sniper game when reversing an automatic level', async () => {
+    const a = await user(),
+      b = await user();
+    const shots = [
+      'ordinary',
+      'precise',
+      'complex',
+      'edge',
+      'corner',
+      'super_precise',
+      'behind_goalie',
+    ].map((technique) => ({ technique }));
+    await play(a, b, { kind: 'sniper', shots: [shots, [{}]] });
+    await tx((c) => claimCurrentAchievementStage(c, a, 'duel-sniper-arsenal', new Date()));
+    await pool.query(
+      "update user_achievement_stages set progress='{\"total\":7}',completed_at=opened_at where user_id=$1 and achievement_id='duel-sniper-arsenal' and stage_number=2",
+      [a],
+    );
+    await tx((c) => claimCurrentAchievementStage(c, a, 'duel-sniper-arsenal', new Date()));
+    await play(a, b, { kind: 'sniper', shots: [shots, [{}]] });
+    await tx((c) => claimCurrentAchievementStage(c, a, 'duel-sniper-arsenal', new Date()));
+    const runId = randomUUID();
+    const dry = await reconcileAchievementStages(pool, { mode: 'dry-run', runId });
+    expect(dry.report).toMatchObject({ users: 1, chains: 1, removedClaims: 1 });
+    await reconcileAchievementStages(pool, {
+      mode: 'apply',
+      runId,
+      expectedHash: (dry.report as { hash: string }).hash,
+      backupMarker: 'local-test-backup',
+    });
+    expect((await card(a, 'duel-sniper-arsenal'))?.stage).toMatchObject({ current: 3 });
+    expect((await card(a, 'duel-sniper-arsenal'))?.isClaimable).toBe(false);
+    expect(
+      (
+        await pool.query(
+          "select count(*)::int as n from user_achievement_stages where user_id=$1 and achievement_id='duel-sniper-arsenal' and claimed_at is not null",
+          [a],
+        )
+      ).rows[0].n,
+    ).toBe(2);
+  });
   it('seeds 25 cards and excludes matches created before launch', async () => {
     const a = await user(),
       b = await user();

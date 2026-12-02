@@ -4,6 +4,9 @@ type Queryable = Pool | PoolClient;
 
 export interface StageObservation {
   eventKey: string;
+  /** Stable match identity across revisions and final settlement. */
+  source?: { key: string; startedAt: Date };
+  exactTotal?: boolean;
   occurredAt: Date;
   /** Expensive observations run only for a new event on an unfinished stage. */
   progress: Record<string, number | string | boolean> |
@@ -139,6 +142,16 @@ export async function observeAchievementStage(
       return { completed: false, stageNumber: active.stage_number };
     }
 
+    if (observation.source) {
+      if (active.stage_number > 1 && observation.source.startedAt < active.opened_at)
+        return { completed: false, stageNumber: active.stage_number };
+      const used = await client.query(
+        `select 1 from user_achievement_stages where user_id=$1 and achievement_id=$2
+           and stage_number<>$3 and completion_context->>'sourceKey'=$4 and completed_at is not null`,
+        [userId, achievementId, active.stage_number, observation.source.key],
+      );
+      if (used.rowCount) return { completed: false, stageNumber: active.stage_number };
+    }
     const event = await client.query(
       `insert into achievement_stage_events
          (user_id, achievement_id, event_key, stage_number, occurred_at)
@@ -158,10 +171,12 @@ export async function observeAchievementStage(
         : mergeAchievementStageProgress(active.progress ?? {}, observedProgress);
     // A single game must satisfy all of its qualifiers. Independent maxima
     // from different games are useful for display, but are not a valid result.
-    const completed = satisfiesTarget(
-      observation.progressMode === 'increment' ? displayProgress : observedProgress,
-      active.target,
-    );
+    const completed =
+      (!observation.exactTotal || observedProgress.total === active.target.total) &&
+      satisfiesTarget(
+        observation.progressMode === 'increment' ? displayProgress : observedProgress,
+        active.target,
+      );
     await client.query(
       `update user_achievement_stages
           set progress = $4::jsonb,
@@ -175,7 +190,11 @@ export async function observeAchievementStage(
         JSON.stringify(displayProgress),
         completed,
         observation.occurredAt,
-        JSON.stringify(observation.context ?? {}),
+        JSON.stringify({
+          ...observation.context,
+          eventKey: observation.eventKey,
+          ...(observation.source ? { sourceKey: observation.source.key } : {}),
+        }),
       ],
     );
 

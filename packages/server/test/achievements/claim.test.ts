@@ -81,9 +81,10 @@ describe.skipIf(!hasIntegrationEnv)('achievement claim routes', () => {
     ['dangerous-host', 'duel_host_win_streak'],
     ['dangerous-guest', 'duel_guest_win_streak'],
     ['stable-student', 'training_40_of_50_streak'],
-  ])('starts a fresh internal series after claiming %s', async (achievementId, key) => {
+  ])('retains the ongoing internal series after claiming %s', async (achievementId, key) => {
     const userId = await createUser(app);
-    if (key.startsWith('duel_')) await app.pg.query('update users set level=2 where id=$1',[userId]);
+    if (key.startsWith('duel_'))
+      await app.pg.query('update users set level=2 where id=$1', [userId]);
     await openFirstAchievementStages(app.pg, userId, new Date('2026-09-13T10:00Z'));
     await app.pg.query(
       `update user_achievement_stages set completed_at=now(),progress='{"wins":9,"days":9}'
@@ -108,7 +109,7 @@ describe.skipIf(!hasIntegrationEnv)('achievement claim routes', () => {
       ])
     ).rows[0].state;
     expect(progress).toMatchObject({
-      count: 0,
+      count: 9,
       lastMatchId: 'last',
       lastTrainingSessionId: 'last-training',
     });
