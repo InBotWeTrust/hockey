@@ -1,3 +1,4 @@
+import { DUEL_INVITE_STATUS_KEY } from './useDuelInviteMatch.js';
 import { scheduleChatRefresh, cancelChatRefresh } from './chatRefresh.js';
 import { applyBarInviteEvent } from '../bar/inviteEvents.js';
 import { useEffect, useRef, useState } from 'react';
@@ -235,6 +236,12 @@ export function useChatSocket(): ChatSocketStatus {
         }
         switch (event.type) {
           case 'message:new':
+            // Cancellation/acceptance notifications also arrive as ordinary DMs.
+            // Revalidate only invitations belonging to this conversation.
+            void qc.invalidateQueries({
+              queryKey: DUEL_INVITE_STATUS_KEY,
+              predicate: (query) => query.meta?.duelInviteChatId === event.chatId,
+            });
             event.message = applyBarInviteEvent(event.message, meId);
             applyMessageNewToChatList(
               qc,
@@ -282,6 +289,7 @@ export function useChatSocket(): ChatSocketStatus {
           firstOpenRef.current = false;
           // Closed chats must also reconcile edits/deletions after a missed WS interval.
           void qc.invalidateQueries({queryKey:['chat','messages'],refetchType:'none'});
+          if (!first) void qc.invalidateQueries({ queryKey: DUEL_INVITE_STATUS_KEY });
           if (!first) void qc.refetchQueries({ queryKey: chatKeys.list() });
           const active = useChatStore.getState().activeChatId;
           if (active) void qc.refetchQueries({ queryKey: chatKeys.messages(active) });

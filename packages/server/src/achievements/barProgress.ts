@@ -1,6 +1,12 @@
 import type { PoolClient } from 'pg';
-import { openFirstAchievementStages } from './stageProgress.js';
-import { advanceBarResult, BAR_GAME_CHAINS, BAR_IDS, type BarResultState } from './barCatalog.js';
+import { openFirstAchievementStages, observeAchievementStage } from './stageProgress.js';
+import {
+  advanceBarResult,
+  BAR_GAME_CHAINS,
+  BAR_IDS,
+  BAR_CUMULATIVE_NUMBERS,
+  type BarResultState,
+} from './barCatalog.js';
 export type BarMode = 'character' | 'online';
 export interface BarGameResult {
   eventId: string;
@@ -56,22 +62,9 @@ export async function refreshBarAchievementStages(client: PoolClient, user: stri
     from achievement_stages definition,bar_achievement_totals totals
     where player.user_id=$1 and player.achievement_id=totals.achievement_id and totals.user_id=$1
       and player.achievement_id=definition.achievement_id and player.stage_number=definition.stage_number
-      and player.achievement_id not in ('bar-9-character','bar-9-online')
+      and (substring(player.achievement_id from '^bar-([0-9]+)-')::int=any($3::int[]) or player.achievement_id like '%-social' or (select count(*) from achievement_stages d where d.achievement_id=player.achievement_id)=1)
       and player.claimed_at is null and player.completed_at is null and definition.is_enabled`,
-    [user, now],
-  );
-  await client.query(
-    `update user_achievement_stages player set
-      progress=jsonb_build_object('total',player.stage_number), completed_at=$2::timestamptz,
-      completion_context=jsonb_build_object('source','bar_events')
-    from bar_achievement_state observed, achievement_stages definition
-    where player.user_id=$1 and observed.user_id=$1
-      and observed.key='exact:' || player.achievement_id
-      and observed.state ? player.stage_number::text
-      and player.achievement_id in ('bar-9-character','bar-9-online')
-      and definition.achievement_id=player.achievement_id and definition.stage_number=player.stage_number
-      and definition.is_enabled and player.claimed_at is null and player.completed_at is null`,
-    [user, now],
+    [user, now, [...BAR_CUMULATIVE_NUMBERS]],
   );
 }
 async function feats(
@@ -80,6 +73,8 @@ async function feats(
   values: Record<number, number>,
   mode: BarMode,
   at: Date,
+  eventKey: string,
+  source?: { key: string; startedAt: Date },
 ) {
   for (const [number, level] of Object.entries(values)) {
     const id = `bar-${number}-${mode}`;
@@ -91,6 +86,15 @@ async function feats(
         [user, `exact:${id}`, JSON.stringify({ [level]: true })],
       );
     } else await setValue(client, user, id, level, at);
+    if (!BAR_CUMULATIVE_NUMBERS.has(Number(number)))
+      await observeAchievementStage(client, user, id, {
+        eventKey,
+        occurredAt: at,
+        progress: { total: level },
+        exactTotal: number === '9',
+        ...(source ? { source } : {}),
+        context: { source: 'bar_feat' },
+      });
   }
 }
 export async function observeBarFeats(
@@ -100,10 +104,11 @@ export async function observeBarFeats(
   occurredAt: Date,
   qualifiers: Record<number, number>,
   mode: BarMode,
+  source?: { key: string; startedAt: Date },
 ) {
   if (!Object.keys(qualifiers).length || !(await launched(client, occurredAt))) return;
   if (!(await beginEvent(client, user, `feat:${eventKey}`, occurredAt))) return;
-  await feats(client, user, qualifiers, mode, occurredAt);
+  await feats(client, user, qualifiers, mode, occurredAt, `feat:${eventKey}`, source);
   await refreshBarAchievementStages(client, user, occurredAt);
 }
 async function visit(client: PoolClient, user: string, at: Date) {
@@ -147,7 +152,15 @@ export async function recordBarGameResult(client: PoolClient, event: BarGameResu
     if (state.rematch)
       await setValue(client, p.userId, `bar-${chain[2]}-${mode}`, 1, event.occurredAt);
     if (eligible) {
-      await feats(client, p.userId, p.qualifiers, mode, event.occurredAt);
+      await feats(
+        client,
+        p.userId,
+        p.qualifiers,
+        mode,
+        event.occurredAt,
+        `result:${event.eventId}`,
+        { key: event.eventId, startedAt: event.startedAt },
+      );
       await visit(client, p.userId, event.occurredAt);
     }
     await refreshBarAchievementStages(client, p.userId, event.occurredAt);
