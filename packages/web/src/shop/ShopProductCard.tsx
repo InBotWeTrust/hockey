@@ -5,6 +5,7 @@ export function ShopProductCard({
   title,
   artworkUrl,
   description,
+  singleLineDescription = false,
   coinPrice,
   starPrice,
   canBuy,
@@ -12,10 +13,13 @@ export function ShopProductCard({
   isBuying,
   onDetails,
   onBuy,
+  actionLabel,
+  actionAriaLabel,
 }: {
   title: string;
   artworkUrl: string;
   description: string;
+  singleLineDescription?: boolean;
   coinPrice: number;
   starPrice: number;
   canBuy: boolean;
@@ -23,6 +27,8 @@ export function ShopProductCard({
   isBuying: boolean;
   onDetails: () => void;
   onBuy: () => void;
+  actionLabel?: string;
+  actionAriaLabel?: string;
 }): JSX.Element {
   return (
     <article
@@ -57,6 +63,10 @@ export function ShopProductCard({
         <img
           src={artworkUrl}
           alt=""
+          loading="lazy"
+          decoding="async"
+          width={94}
+          height={94}
           style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
         />
       </button>
@@ -96,10 +106,13 @@ export function ShopProductCard({
         </h2>
         <div
           style={{
-            minHeight: '2.4em',
+            minHeight: singleLineDescription ? '1.2em' : '2.4em',
             color: 'var(--muted)',
             fontWeight: 800,
             lineHeight: 1.2,
+            ...(singleLineDescription
+              ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+              : {}),
           }}
         >
           {description}
@@ -149,11 +162,11 @@ export function ShopProductCard({
         disabled={!canBuy || isBuying}
         onClick={onBuy}
         aria-label={
-          !coinAffordable && canBuy
+          actionAriaLabel ?? (!coinAffordable && canBuy
             ? `Выбрать способ покупки ${title}`
             : canBuy
               ? `Купить ${title} за ${numberText(coinPrice)} монет`
-              : `Не хватает монет на ${title}`
+              : `Не хватает монет на ${title}`)
         }
         style={{
           minWidth: 86,
@@ -164,7 +177,7 @@ export function ShopProductCard({
           cursor: !canBuy ? 'not-allowed' : undefined,
         }}
       >
-        {isBuying ? 'Покупка...' : canBuy ? 'Купить' : 'Не хватает'}
+        {isBuying ? 'Покупка...' : actionLabel ?? (canBuy ? 'Купить' : 'Не хватает')}
       </button>
     </article>
   );

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
 import {
   act,
   fireEvent,
@@ -447,6 +448,8 @@ describe('InventoryScreen', () => {
       expect(preloadArtwork).toHaveBeenCalledWith([
         '/section-panoramas/shop-v1.webp',
         ...Array.from({length:5},(_,i)=>`/section-panoramas/shop-${i}.webp`),
+        cosmeticArtworkUrl('/shop/cosmetics/uniforms/red-line/locker.webp'),
+        cosmeticArtworkUrl('/shop/cosmetics/arenas/toronto/cover.webp'),
         '/inventory/recovery-15.webp?v=20260911-locker-equipment-v2',
         '/inventory/recovery-30.webp?v=20260911-locker-equipment-v2',
         '/inventory/recovery-60.webp?v=20260911-locker-equipment-v2',
@@ -478,9 +481,9 @@ describe('InventoryScreen', () => {
 
   it('uses a bank-specific heading when switching between bank and history',async()=>{renderInventory('/inventory?tab=bank');expect(screen.getByRole('heading',{name:'Банк'})).toBeInTheDocument();fireEvent.click(screen.getByRole('tab',{name:'История'}));expect(screen.getByRole('heading',{name:'История'})).toBeInTheDocument();expect(screen.queryByRole('tab',{name:'Товары'})).toBeNull();});
 
-  it('delivers one shared panorama and five lightweight department thumbnails',()=>{const {container}=renderInventory();expect(container.querySelector('.section-scene__panorama img')).toHaveAttribute('src','/section-panoramas/shop-v1.webp');const images=container.querySelectorAll('.section-scene__dock img');expect(images).toHaveLength(5);for(const image of images)expect(image.getAttribute('src')).toMatch(/section-panoramas\/shop-\d.webp$/);});
+  it('delivers one shared panorama and seven department icons',()=>{const {container}=renderInventory();expect(container.querySelector('.section-scene__panorama img')).toHaveAttribute('src','/section-panoramas/shop-v1.webp');expect(container.querySelectorAll('.section-scene__dock img')).toHaveLength(0);expect(container.querySelectorAll('.section-scene__dock .section-scene__icon svg')).toHaveLength(7);});
 
-  it('keeps all department circles accessible when the current department is empty',async()=>{renderInventory();expect(await screen.findByText('В разделе пока нет товаров')).toBeInTheDocument();expect(screen.getAllByRole('tab')).toHaveLength(5);expect(screen.getByRole('link',{name:'На карту'})).toBeInTheDocument();});
+  it('keeps all department circles accessible when the current department is empty',async()=>{renderInventory();expect(await screen.findByText('В разделе пока нет товаров')).toBeInTheDocument();expect(screen.getAllByRole('tab')).toHaveLength(7);expect(screen.getByRole('link',{name:'На карту'})).toBeInTheDocument();});
 
   it('shows a category-local empty state and preserves the shop balance', async () => {
     mockInventoryFetch({
@@ -529,7 +532,7 @@ describe('InventoryScreen', () => {
     expect(await screen.findByLabelText('Монеты: 1 000')).toBeInTheDocument();
   });
 
-  it('opens the first shop department without the retired goods/bank tabs',async()=>{mockInventoryFetch(inventoryWithItems);renderInventory();expect(await screen.findByRole('heading',{name:'Клюшки'})).toBeInTheDocument();expect(screen.getAllByRole('tab')).toHaveLength(5);expect(screen.queryByRole('tab',{name:'Банк'})).toBeNull();});
+  it('opens the first shop department without the retired goods/bank tabs',async()=>{mockInventoryFetch(inventoryWithItems);renderInventory();expect(await screen.findByRole('heading',{name:'Клюшки'})).toBeInTheDocument();expect(screen.getAllByRole('tab')).toHaveLength(7);expect(screen.queryByRole('tab',{name:'Банк'})).toBeNull();});
 
   it('opens one category and hides the main shop tabs', async () => {
     mockInventoryFetch(inventoryWithItems);

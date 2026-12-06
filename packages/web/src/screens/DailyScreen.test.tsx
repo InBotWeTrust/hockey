@@ -75,6 +75,12 @@ import { useAmateurAccessToastStore } from '../amateur/amateurAccessStore.js';
 import { ApiError } from '../api/apiFetch.js';
 import { splitDuelResultRows } from '../components/duel/AmateurDuelHistoryTab.js';
 
+vi.mock('../api/cosmetics.js', () => ({
+  fetchCosmetics: vi.fn(async () => ({
+    products: [], selectedUniformId: null, selectedArenaId: null,
+    balances: { coins: 0, stars: 0 }, amateur: true,
+  })),
+}));
 vi.mock('../components/AdvancedTrainingPlay.js', () => ({
   AdvancedTrainingPlay: ({ exerciseKey }: { exerciseKey: string }) =>
     <div data-testid="retained-advanced-play">Упражнение: {exerciseKey}</div>,
@@ -3529,6 +3535,7 @@ describe('DailyScreen', () => {
   it('renders a regular amateur duel on the amateur daily rink', async () => {
     const waitingMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
+      arena: { ...settledDuelMatch.arena, artwork_url: '/sprites/arena-ice-court-v2.webp' },
       status: 'active',
       outcome: null,
       winner_user_id: null,
@@ -7916,6 +7923,7 @@ describe('DailyScreen', () => {
     const endsAt = new Date(Date.now() + 60 * 60_000).toISOString();
     const classicMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
+      arena: { ...settledDuelMatch.arena, artwork_url: '/sprites/arena-ice-court-v2.webp' },
       status: 'active',
       duel_kind: 'classic',
       outcome: null,

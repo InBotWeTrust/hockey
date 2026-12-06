@@ -1,0 +1,2757 @@
+{
+  "files": 290,
+  "unusedFiles": 34,
+  "before": 24376194,
+  "after": 19819816,
+  "excludedBytes": 7433044,
+  "filesDetail": [
+    {
+      "url": "/locker-room/v1/amateur.webp",
+      "before": 83288,
+      "after": 83288,
+      "width": 876,
+      "height": 1400,
+      "alpha": false,
+      "digest": "252751982aca"
+    },
+    {
+      "url": "/locker-room/v1/arena.webp",
+      "before": 8340,
+      "after": 8340,
+      "width": 642,
+      "height": 1024,
+      "alpha": true,
+      "digest": "2dd37dde23ac"
+    },
+    {
+      "url": "/locker-room/v1/beginner.webp",
+      "before": 205982,
+      "after": 205982,
+      "width": 876,
+      "height": 1400,
+      "alpha": false,
+      "digest": "28e6471bb902"
+    },
+    {
+      "url": "/locker-room/v1/nutrition-empty.webp",
+      "before": 6154,
+      "after": 6154,
+      "width": 642,
+      "height": 1024,
+      "alpha": true,
+      "digest": "da63c7af6d7b"
+    },
+    {
+      "url": "/locker-room/v1/nutrition.webp",
+      "before": 9076,
+      "after": 9076,
+      "width": 642,
+      "height": 1024,
+      "alpha": true,
+      "digest": "f995eb0fca45"
+    },
+    {
+      "url": "/locker-room/v1/professional.webp",
+      "before": 59532,
+      "after": 59532,
+      "width": 876,
+      "height": 1400,
+      "alpha": false,
+      "digest": "086eeb8e2546"
+    },
+    {
+      "url": "/locker-room/v1/recovery-empty.webp",
+      "before": 13868,
+      "after": 13868,
+      "width": 640,
+      "height": 1024,
+      "alpha": true,
+      "digest": "b78359a32512"
+    },
+    {
+      "url": "/locker-room/v1/recovery.webp",
+      "before": 15360,
+      "after": 15360,
+      "width": 641,
+      "height": 1024,
+      "alpha": true,
+      "digest": "4c1084806bf3"
+    },
+    {
+      "url": "/locker-room/v1/skates.webp",
+      "before": 15394,
+      "after": 15394,
+      "width": 640,
+      "height": 1024,
+      "alpha": true,
+      "digest": "2246539318bd"
+    },
+    {
+      "url": "/locker-room/v1/skates/bronze.webp",
+      "before": 18220,
+      "after": 18220,
+      "width": 641,
+      "height": 1024,
+      "alpha": true,
+      "digest": "807d1666f737"
+    },
+    {
+      "url": "/locker-room/v1/skates/gold.webp",
+      "before": 18090,
+      "after": 18090,
+      "width": 641,
+      "height": 1024,
+      "alpha": true,
+      "digest": "ebf639cb24e8"
+    },
+    {
+      "url": "/locker-room/v1/skates/silver.webp",
+      "before": 19328,
+      "after": 19328,
+      "width": 641,
+      "height": 1024,
+      "alpha": true,
+      "digest": "8c0be1445612"
+    },
+    {
+      "url": "/locker-room/v1/stick.webp",
+      "before": 14680,
+      "after": 14680,
+      "width": 640,
+      "height": 1024,
+      "alpha": true,
+      "digest": "f772f7549cc0"
+    },
+    {
+      "url": "/locker-room/v1/sticks/bronze.webp",
+      "before": 13284,
+      "after": 13284,
+      "width": 641,
+      "height": 1024,
+      "alpha": true,
+      "digest": "8716be3d7521"
+    },
+    {
+      "url": "/locker-room/v1/sticks/gold.webp",
+      "before": 14260,
+      "after": 14260,
+      "width": 641,
+      "height": 1024,
+      "alpha": true,
+      "digest": "6902bb0a6c26"
+    },
+    {
+      "url": "/locker-room/v1/sticks/silver.webp",
+      "before": 14614,
+      "after": 14614,
+      "width": 641,
+      "height": 1024,
+      "alpha": true,
+      "digest": "013065d283cc"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-parts-v6/gloves.webp",
+      "before": 19020,
+      "after": 19020,
+      "width": 320,
+      "height": 171,
+      "alpha": true,
+      "digest": "d681ce4968d1"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-parts-v6/jersey.webp",
+      "before": 116202,
+      "after": 116202,
+      "width": 715,
+      "height": 896,
+      "alpha": true,
+      "digest": "0dae7d109e5c"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-parts-v6/shorts.webp",
+      "before": 14378,
+      "after": 14378,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "9361d0fd6ccc"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-parts-v6/socks.webp",
+      "before": 14718,
+      "after": 14718,
+      "width": 256,
+      "height": 187,
+      "alpha": true,
+      "digest": "878c64dee146"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/amber/gloves-fa183c31e4db.webp",
+      "before": 18250,
+      "after": 18250,
+      "width": 320,
+      "height": 182,
+      "alpha": true,
+      "digest": "7400a87bb791"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/amber/helmet-3ef8737b33c5.webp",
+      "before": 21088,
+      "after": 21088,
+      "width": 256,
+      "height": 214,
+      "alpha": true,
+      "digest": "0fab011ddf31"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/amber/jersey-c8c8aadfec25.webp",
+      "before": 101704,
+      "after": 101704,
+      "width": 710,
+      "height": 896,
+      "alpha": true,
+      "digest": "ce92f56da851"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/amber/shorts-f8955b1318b0.webp",
+      "before": 12424,
+      "after": 12424,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "6e203029e689"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/amber/socks-8e8fdfb1fb59.webp",
+      "before": 15998,
+      "after": 15998,
+      "width": 256,
+      "height": 182,
+      "alpha": true,
+      "digest": "a7e9dc5fb259"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/aurora/gloves-112b527bea47.webp",
+      "before": 16632,
+      "after": 16632,
+      "width": 320,
+      "height": 182,
+      "alpha": true,
+      "digest": "0e60424fb923"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/aurora/helmet-e73892150c19.webp",
+      "before": 18058,
+      "after": 18058,
+      "width": 256,
+      "height": 214,
+      "alpha": true,
+      "digest": "cb417118c136"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/aurora/jersey-9b9a64510068.webp",
+      "before": 107770,
+      "after": 107770,
+      "width": 712,
+      "height": 896,
+      "alpha": true,
+      "digest": "ae7d4627dad6"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/aurora/shorts-5f5cfa759434.webp",
+      "before": 12622,
+      "after": 12622,
+      "width": 384,
+      "height": 166,
+      "alpha": true,
+      "digest": "832a1b9f2a23"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/aurora/socks-0d0efd21787b.webp",
+      "before": 17752,
+      "after": 17752,
+      "width": 256,
+      "height": 184,
+      "alpha": true,
+      "digest": "f691100bf8fa"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/default/gloves-4c6f864f59fa.webp",
+      "before": 18394,
+      "after": 18394,
+      "width": 320,
+      "height": 175,
+      "alpha": true,
+      "digest": "a87d5452b6e2"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/default/helmet-372d3cc07790.webp",
+      "before": 20566,
+      "after": 20566,
+      "width": 256,
+      "height": 217,
+      "alpha": true,
+      "digest": "2edd061df028"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/default/jersey-23c30bf5f90a.webp",
+      "before": 108290,
+      "after": 108290,
+      "width": 705,
+      "height": 896,
+      "alpha": true,
+      "digest": "85149dd14ac2"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/default/shorts-041096fca036.webp",
+      "before": 17670,
+      "after": 17670,
+      "width": 384,
+      "height": 166,
+      "alpha": true,
+      "digest": "5ada3a2c5925"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/default/socks-7be5c9101b3d.webp",
+      "before": 18744,
+      "after": 18744,
+      "width": 256,
+      "height": 185,
+      "alpha": true,
+      "digest": "bebe1692ee68"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/diagonal/gloves-a22718dccd73.webp",
+      "before": 14444,
+      "after": 14444,
+      "width": 320,
+      "height": 181,
+      "alpha": true,
+      "digest": "09b193678c4b"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/diagonal/helmet-da7747451ed7.webp",
+      "before": 19174,
+      "after": 19174,
+      "width": 256,
+      "height": 219,
+      "alpha": true,
+      "digest": "83885ce4a011"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/diagonal/jersey-2031dc562a87.webp",
+      "before": 101828,
+      "after": 101828,
+      "width": 720,
+      "height": 896,
+      "alpha": true,
+      "digest": "7dc07c6936ab"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/diagonal/shorts-8dec2f42b7c1.webp",
+      "before": 14240,
+      "after": 14240,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "57ab0475f048"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/diagonal/socks-b0bc14385812.webp",
+      "before": 15086,
+      "after": 15086,
+      "width": 256,
+      "height": 181,
+      "alpha": true,
+      "digest": "dde6efc58f3e"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/flame/gloves-7e126b7c2f7f.webp",
+      "before": 14528,
+      "after": 14528,
+      "width": 320,
+      "height": 172,
+      "alpha": true,
+      "digest": "4920d5a64505"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/flame/helmet-dd5c6c36e1c8.webp",
+      "before": 18712,
+      "after": 18712,
+      "width": 256,
+      "height": 213,
+      "alpha": true,
+      "digest": "72bb4f055bf2"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/flame/jersey-cb52cad9842b.webp",
+      "before": 74410,
+      "after": 74410,
+      "width": 716,
+      "height": 896,
+      "alpha": true,
+      "digest": "53c25d486af0"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/flame/shorts-374e66c44ff7.webp",
+      "before": 12568,
+      "after": 12568,
+      "width": 384,
+      "height": 166,
+      "alpha": true,
+      "digest": "e9f0280472c4"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/flame/socks-15a8fb035264.webp",
+      "before": 13516,
+      "after": 13516,
+      "width": 256,
+      "height": 179,
+      "alpha": true,
+      "digest": "67e1a8f9efa2"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/forest/gloves-4fdf52f96007.webp",
+      "before": 16020,
+      "after": 16020,
+      "width": 320,
+      "height": 178,
+      "alpha": true,
+      "digest": "1d9678edaa0f"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/forest/helmet-b8d65a38e986.webp",
+      "before": 20576,
+      "after": 20576,
+      "width": 256,
+      "height": 216,
+      "alpha": true,
+      "digest": "5581a1296cc2"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/forest/jersey-0f1c7a0b238a.webp",
+      "before": 112834,
+      "after": 112834,
+      "width": 710,
+      "height": 896,
+      "alpha": true,
+      "digest": "ce89905c5949"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/forest/shorts-b449e2d1bf2b.webp",
+      "before": 16460,
+      "after": 16460,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "b4fb3e6543b6"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/forest/socks-800caae61d72.webp",
+      "before": 15182,
+      "after": 15182,
+      "width": 256,
+      "height": 185,
+      "alpha": true,
+      "digest": "798a0f97718c"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/graphite/gloves-c11b30d19b49.webp",
+      "before": 14530,
+      "after": 14530,
+      "width": 320,
+      "height": 178,
+      "alpha": true,
+      "digest": "7419b14b8320"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/graphite/helmet-94509ce28919.webp",
+      "before": 17458,
+      "after": 17458,
+      "width": 256,
+      "height": 214,
+      "alpha": true,
+      "digest": "cf4ca6aa7b08"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/graphite/jersey-77b4fd741b59.webp",
+      "before": 126096,
+      "after": 126096,
+      "width": 726,
+      "height": 896,
+      "alpha": true,
+      "digest": "1c8045fae27b"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/graphite/shorts-8f1bfba24691.webp",
+      "before": 13414,
+      "after": 13414,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "f021f57c76a1"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/graphite/socks-82438db5edf3.webp",
+      "before": 10386,
+      "after": 10386,
+      "width": 256,
+      "height": 183,
+      "alpha": true,
+      "digest": "28ee42255c44"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/impulse/gloves-6bb17929bc47.webp",
+      "before": 18332,
+      "after": 18332,
+      "width": 320,
+      "height": 183,
+      "alpha": true,
+      "digest": "d7a55c9c6ad3"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/impulse/helmet-38deb7f11e64.webp",
+      "before": 20790,
+      "after": 20790,
+      "width": 256,
+      "height": 218,
+      "alpha": true,
+      "digest": "5b0a4caf4d49"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/impulse/jersey-fe04ba42bdcb.webp",
+      "before": 92022,
+      "after": 92022,
+      "width": 721,
+      "height": 896,
+      "alpha": true,
+      "digest": "93718a1389e7"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/impulse/shorts-66e31336b780.webp",
+      "before": 15420,
+      "after": 15420,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "367d79294955"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/impulse/socks-a5dd3c59c879.webp",
+      "before": 12436,
+      "after": 12436,
+      "width": 256,
+      "height": 187,
+      "alpha": true,
+      "digest": "1bfb41631319"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/obsidian/gloves-d1740e00c3e9.webp",
+      "before": 16138,
+      "after": 16138,
+      "width": 320,
+      "height": 178,
+      "alpha": true,
+      "digest": "8bb178050a18"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/obsidian/helmet-1f9c65efa961.webp",
+      "before": 18952,
+      "after": 18952,
+      "width": 256,
+      "height": 221,
+      "alpha": true,
+      "digest": "073e4c69679c"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/obsidian/jersey-70e83e5801dd.webp",
+      "before": 72112,
+      "after": 72112,
+      "width": 698,
+      "height": 896,
+      "alpha": true,
+      "digest": "0ffa7d9e67da"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/obsidian/shorts-4b3bbe7a42a2.webp",
+      "before": 11334,
+      "after": 11334,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "11f3bc3dbcbb"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/obsidian/socks-acddad01e26c.webp",
+      "before": 13602,
+      "after": 13602,
+      "width": 256,
+      "height": 184,
+      "alpha": true,
+      "digest": "a9acee4d6cc0"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/polar/gloves-320c1f2672cd.webp",
+      "before": 13226,
+      "after": 13226,
+      "width": 320,
+      "height": 177,
+      "alpha": true,
+      "digest": "166fd6ce5275"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/polar/helmet-f66cc844871f.webp",
+      "before": 18822,
+      "after": 18822,
+      "width": 256,
+      "height": 216,
+      "alpha": true,
+      "digest": "b9c5ace8a5bc"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/polar/jersey-34eda43f4eed.webp",
+      "before": 77640,
+      "after": 77640,
+      "width": 717,
+      "height": 896,
+      "alpha": true,
+      "digest": "2987fa942eb0"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/polar/shorts-10b8345787ac.webp",
+      "before": 15020,
+      "after": 15020,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "109306af7bea"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/polar/socks-f19040299bfb.webp",
+      "before": 16286,
+      "after": 16286,
+      "width": 256,
+      "height": 183,
+      "alpha": true,
+      "digest": "9f1affbb0284"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-line/gloves-f4a94f3f178a.webp",
+      "before": 18996,
+      "after": 18996,
+      "width": 320,
+      "height": 177,
+      "alpha": true,
+      "digest": "8d9a67024a2a"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-line/helmet-ff53798a5be9.webp",
+      "before": 20414,
+      "after": 20414,
+      "width": 256,
+      "height": 219,
+      "alpha": true,
+      "digest": "e917086b8bc9"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-line/jersey-e08ae51d9b20.webp",
+      "before": 107664,
+      "after": 107664,
+      "width": 723,
+      "height": 896,
+      "alpha": true,
+      "digest": "6816f080a2b7"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-line/shorts-465a113d67c0.webp",
+      "before": 14004,
+      "after": 14004,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "1fa7531bfb12"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-line/socks-2f6c00d98c2d.webp",
+      "before": 14970,
+      "after": 14970,
+      "width": 256,
+      "height": 182,
+      "alpha": true,
+      "digest": "4d7c79bc2154"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/gloves-31d785208cbb.webp",
+      "before": 16322,
+      "after": 16322,
+      "width": 320,
+      "height": 177,
+      "alpha": true,
+      "digest": "e08e43a7e00f"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp",
+      "before": 19992,
+      "after": 19992,
+      "width": 256,
+      "height": 215,
+      "alpha": true,
+      "digest": "f1e9e4da7982"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/jersey-e7241f35df7f.webp",
+      "before": 89124,
+      "after": 89124,
+      "width": 706,
+      "height": 896,
+      "alpha": true,
+      "digest": "0ea6b1817ef3"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/shorts-8ef70112ddc8.webp",
+      "before": 22142,
+      "after": 22142,
+      "width": 384,
+      "height": 164,
+      "alpha": true,
+      "digest": "591732567ea9"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/socks-734ec09a074a.webp",
+      "before": 14536,
+      "after": 14536,
+      "width": 256,
+      "height": 180,
+      "alpha": true,
+      "digest": "3433705c87f0"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/retro-1960/helmet-c502669ed0e7.webp",
+      "before": 21676,
+      "after": 21676,
+      "width": 256,
+      "height": 214,
+      "alpha": true,
+      "digest": "1941ce9c27b8"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/retro-1980/gloves-f694a867c1db.webp",
+      "before": 22742,
+      "after": 22742,
+      "width": 320,
+      "height": 178,
+      "alpha": true,
+      "digest": "529a45d137eb"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/retro-1980/helmet-98b2cd3bc8a7.webp",
+      "before": 21502,
+      "after": 21502,
+      "width": 256,
+      "height": 217,
+      "alpha": true,
+      "digest": "b3ec4b4f92db"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/retro-1980/jersey-b092e1123862.webp",
+      "before": 106186,
+      "after": 106186,
+      "width": 706,
+      "height": 896,
+      "alpha": true,
+      "digest": "aab2d5105a8f"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/retro-1980/shorts-243f199f2d55.webp",
+      "before": 18844,
+      "after": 18844,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "1fcc5aa59cf6"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/retro-1980/socks-a28e7ac87fad.webp",
+      "before": 16554,
+      "after": 16554,
+      "width": 256,
+      "height": 188,
+      "alpha": true,
+      "digest": "83af81db1e7d"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/start/gloves-4bc7282520a5.webp",
+      "before": 16856,
+      "after": 16856,
+      "width": 320,
+      "height": 179,
+      "alpha": true,
+      "digest": "e39c06a3bdc8"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/start/helmet-a878e796caa5.webp",
+      "before": 21112,
+      "after": 21112,
+      "width": 256,
+      "height": 221,
+      "alpha": true,
+      "digest": "02f7246f6d06"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/start/jersey-8087eab6d962.webp",
+      "before": 67442,
+      "after": 67442,
+      "width": 704,
+      "height": 896,
+      "alpha": true,
+      "digest": "7efeae3b9783"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/start/shorts-e0383740d8f9.webp",
+      "before": 15266,
+      "after": 15266,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "e1446ff7646a"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/start/socks-cfe8596e480d.webp",
+      "before": 12462,
+      "after": 12462,
+      "width": 256,
+      "height": 189,
+      "alpha": true,
+      "digest": "2a159600cd13"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/tide/gloves-64667edbbb6e.webp",
+      "before": 15672,
+      "after": 15672,
+      "width": 320,
+      "height": 180,
+      "alpha": true,
+      "digest": "4770bee41a48"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/tide/helmet-bfae35824286.webp",
+      "before": 21222,
+      "after": 21222,
+      "width": 256,
+      "height": 220,
+      "alpha": true,
+      "digest": "9ced991d4fe6"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/tide/jersey-9ead2f6b6376.webp",
+      "before": 93166,
+      "after": 93166,
+      "width": 712,
+      "height": 896,
+      "alpha": true,
+      "digest": "dbff4e471fec"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/tide/shorts-ddaa0379af9e.webp",
+      "before": 10788,
+      "after": 10788,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "120d6a721d8f"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/tide/socks-23f63cb84bb1.webp",
+      "before": 14034,
+      "after": 14034,
+      "width": 256,
+      "height": 185,
+      "alpha": true,
+      "digest": "81d878f03d7b"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/white-gold/gloves-fe84ff95a28c.webp",
+      "before": 14714,
+      "after": 14714,
+      "width": 320,
+      "height": 179,
+      "alpha": true,
+      "digest": "bc8b0273c3ce"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/white-gold/helmet-56f863a8ca01.webp",
+      "before": 17938,
+      "after": 17938,
+      "width": 256,
+      "height": 216,
+      "alpha": true,
+      "digest": "d32236d991a0"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/white-gold/jersey-945ed9e210ec.webp",
+      "before": 106154,
+      "after": 106154,
+      "width": 716,
+      "height": 896,
+      "alpha": true,
+      "digest": "0bf8ae9f4062"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/white-gold/shorts-f89505ffa7bd.webp",
+      "before": 16076,
+      "after": 16076,
+      "width": 384,
+      "height": 165,
+      "alpha": true,
+      "digest": "352387ab41fd"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/white-gold/socks-b569918e0366.webp",
+      "before": 12948,
+      "after": 12948,
+      "width": 256,
+      "height": 178,
+      "alpha": true,
+      "digest": "801e77eec25b"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/yard/gloves-57929728b3ab.webp",
+      "before": 16852,
+      "after": 16852,
+      "width": 320,
+      "height": 197,
+      "alpha": true,
+      "digest": "aa878256d112"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/yard/helmet-38d6deba8ea8.webp",
+      "before": 17126,
+      "after": 17126,
+      "width": 256,
+      "height": 229,
+      "alpha": true,
+      "digest": "c4ea635bbaee"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/yard/jersey-e289b2d96478.webp",
+      "before": 70288,
+      "after": 70288,
+      "width": 729,
+      "height": 896,
+      "alpha": true,
+      "digest": "3d18447dffab"
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/yard/shorts-81417fab7b24.webp",
+      "before": 11722,
+      "after": 11722,
+      "width": 384,
+      "height": 154,
+      "alpha": true,
+      "digest": "fcfc7a8b917f"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/anaheim/cover.webp",
+      "before": 95666,
+      "after": 95666,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "fd23ada26b9a"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/astana/cover.webp",
+      "before": 87408,
+      "after": 87408,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "d92ebe650f0b"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/boston/cover.webp",
+      "before": 113352,
+      "after": 113352,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "eb5536e82812"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/buffalo/cover.webp",
+      "before": 100246,
+      "after": 100246,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "1f6dab72289e"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/calgary/cover.webp",
+      "before": 111886,
+      "after": 111886,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "97a8536ba3f6"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/chelyabinsk/cover.webp",
+      "before": 103766,
+      "after": 103766,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "bcf70fdc7caf"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/cherepovets/cover.webp",
+      "before": 91348,
+      "after": 91348,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "bc5139096026"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/chicago/cover.webp",
+      "before": 109510,
+      "after": 109510,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "990529e3049a"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/columbus/cover.webp",
+      "before": 99946,
+      "after": 99946,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "2bf0cbc52567"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/dallas/cover.webp",
+      "before": 92164,
+      "after": 92164,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "2f4bff547814"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/denver/cover.webp",
+      "before": 119608,
+      "after": 119608,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "3c94da50343f"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/detroit/cover.webp",
+      "before": 97172,
+      "after": 97172,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "3d652015a991"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/edmonton/cover.webp",
+      "before": 138648,
+      "after": 138648,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "b4535a25d5b3"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/kazan/cover.webp",
+      "before": 95478,
+      "after": 95478,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "b37fef30f3aa"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/khabarovsk/cover.webp",
+      "before": 96362,
+      "after": 96362,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "499eac12702d"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/las-vegas/cover.webp",
+      "before": 113664,
+      "after": 113664,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "51f2ead5c420"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/los-angeles/cover.webp",
+      "before": 110138,
+      "after": 110138,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "cd030c9d5f3e"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/magnitogorsk/cover.webp",
+      "before": 122012,
+      "after": 122012,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "79c4f2115caf"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/miami/cover.webp",
+      "before": 104630,
+      "after": 104630,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "123e7345ffe0"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/minsk/cover.webp",
+      "before": 104402,
+      "after": 104402,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "9533f04210fa"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/montreal/cover.webp",
+      "before": 147632,
+      "after": 147632,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "05d839f7092f"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/moscow/cover.webp",
+      "before": 126556,
+      "after": 126556,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "7b00cb726f0f"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/nashville/cover.webp",
+      "before": 84104,
+      "after": 84104,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "e97ee2a188cc"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/new-york-metro/cover.webp",
+      "before": 102020,
+      "after": 102020,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "c840657d32d4"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/nizhnekamsk/cover.webp",
+      "before": 115066,
+      "after": 115066,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "b1dd48fdda54"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/nizhny-novgorod/cover.webp",
+      "before": 106836,
+      "after": 106836,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "2878266f739b"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/novosibirsk/cover.webp",
+      "before": 114924,
+      "after": 114924,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "2fbea14a8ed6"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/omsk/cover.webp",
+      "before": 97856,
+      "after": 97856,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "c9ea20dfff44"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/ottawa/cover.webp",
+      "before": 98068,
+      "after": 98068,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "07dbcb2bc8bd"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/philadelphia/cover.webp",
+      "before": 104046,
+      "after": 104046,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "e2b0ac6dd8bb"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/pittsburgh/cover.webp",
+      "before": 161936,
+      "after": 161936,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "2592a72ead80"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/raleigh/cover.webp",
+      "before": 142194,
+      "after": 142194,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "d023ef809c4e"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/saint-paul/cover.webp",
+      "before": 107684,
+      "after": 107684,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "838ecdb692c6"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/saint-petersburg/cover.webp",
+      "before": 116062,
+      "after": 116062,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "a95f7d8c4de3"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/salt-lake-city/cover.webp",
+      "before": 119668,
+      "after": 119668,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "62e31a4fb6ce"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/san-jose/cover.webp",
+      "before": 111336,
+      "after": 111336,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "7efc692a6df2"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/seattle/cover.webp",
+      "before": 112344,
+      "after": 112344,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "2d148b8c3e69"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/shanghai/cover.webp",
+      "before": 118352,
+      "after": 118352,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "ccb41d1aec9f"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/sochi/cover.webp",
+      "before": 110530,
+      "after": 110530,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "876ca23993d9"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/st-louis/cover.webp",
+      "before": 107886,
+      "after": 107886,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "c716d2e74267"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/tampa/cover.webp",
+      "before": 101700,
+      "after": 101700,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "214c0f46654b"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/tolyatti/cover.webp",
+      "before": 124554,
+      "after": 124554,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "10d8c1fe7d9f"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/toronto/cover.webp",
+      "before": 116264,
+      "after": 116264,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "9b184ba9698e"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/ufa/cover.webp",
+      "before": 94588,
+      "after": 94588,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "ca0fa0389235"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/vancouver/cover.webp",
+      "before": 132366,
+      "after": 132366,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "8f079994ce44"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/vladivostok/cover.webp",
+      "before": 113894,
+      "after": 113894,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "5a3591edb0d8"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/washington/cover.webp",
+      "before": 112826,
+      "after": 112826,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "51190965540c"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/winnipeg/cover.webp",
+      "before": 130694,
+      "after": 130694,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "8eca69c9c15c"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/yaroslavl/cover.webp",
+      "before": 118516,
+      "after": 118516,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "f9024bc5c2cf"
+    },
+    {
+      "url": "/shop/cosmetics/arenas/yekaterinburg/cover.webp",
+      "before": 93106,
+      "after": 93106,
+      "width": 600,
+      "height": 600,
+      "alpha": false,
+      "digest": "962ae7ecceb7"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/cover.webp",
+      "before": 73358,
+      "after": 73358,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "efe6c90887f5"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/locker.webp",
+      "before": 61098,
+      "after": 61098,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "9c6ab303daab"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/player-falling.webp",
+      "before": 160776,
+      "after": 108878,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "913aff677942"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/player-rest.webp",
+      "before": 172076,
+      "after": 93546,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "be64082b3828"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/ultimate-player-left-shoot.webp",
+      "before": 121596,
+      "after": 89754,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "611fd7759b0c"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/ultimate-player-left.webp",
+      "before": 112998,
+      "after": 84460,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "4ba3085f7150"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/ultimate-player-right-shoot.webp",
+      "before": 120538,
+      "after": 90488,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "cc63e2c2f663"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/amber/ultimate-player-right.webp",
+      "before": 115202,
+      "after": 85524,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "19f0f8002d9d"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/cover.webp",
+      "before": 63500,
+      "after": 63500,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "691a0cae38a1"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/locker.webp",
+      "before": 57026,
+      "after": 57026,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "9cd9a3a830b8"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/player-falling.webp",
+      "before": 142608,
+      "after": 96524,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "6f51067b6c35"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/player-rest.webp",
+      "before": 160010,
+      "after": 86964,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "f64ed425d2e1"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/ultimate-player-left-shoot.webp",
+      "before": 110296,
+      "after": 82346,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "97207ea36358"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/ultimate-player-left.webp",
+      "before": 102382,
+      "after": 75734,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "b0c0e6621384"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/ultimate-player-right-shoot.webp",
+      "before": 105972,
+      "after": 79250,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "7132b63f474e"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/aurora/ultimate-player-right.webp",
+      "before": 102374,
+      "after": 76026,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "04d6b28f10a1"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/default/locker.webp",
+      "before": 58286,
+      "after": 58286,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "e7f9c8af87f2"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/cover.webp",
+      "before": 62998,
+      "after": 62998,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "45df69c93993"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/locker.webp",
+      "before": 53810,
+      "after": 53810,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "4e7c0085b219"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/player-falling.webp",
+      "before": 145164,
+      "after": 97736,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "0a0138f53b6b"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/player-rest.webp",
+      "before": 160532,
+      "after": 86540,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "f7f1d22b30fc"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left-shoot.webp",
+      "before": 109344,
+      "after": 81256,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "ff8cb7f76146"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left.webp",
+      "before": 104708,
+      "after": 78362,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "fada88110a44"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right-shoot.webp",
+      "before": 108614,
+      "after": 82080,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "d8ef8e45eb0b"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right.webp",
+      "before": 102662,
+      "after": 75284,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "bcf7f9b918d1"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/cover.webp",
+      "before": 68120,
+      "after": 68120,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "68037dd2661a"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/locker.webp",
+      "before": 52910,
+      "after": 52910,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "1bfa84f0891b"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/player-falling.webp",
+      "before": 146160,
+      "after": 96704,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "01d141c27faa"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/player-rest.webp",
+      "before": 160530,
+      "after": 85478,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "5226c9d8cdc3"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/ultimate-player-left-shoot.webp",
+      "before": 110764,
+      "after": 80976,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "ad2e23b89d5e"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/ultimate-player-left.webp",
+      "before": 102886,
+      "after": 76182,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "116a47103589"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/ultimate-player-right-shoot.webp",
+      "before": 108430,
+      "after": 80472,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "2f564c3cf3bd"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/flame/ultimate-player-right.webp",
+      "before": 106930,
+      "after": 77534,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "98aa39fdcca7"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/cover.webp",
+      "before": 59108,
+      "after": 59108,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "81ab39d850c6"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/locker.webp",
+      "before": 60526,
+      "after": 60526,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "84e691263701"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/player-falling.webp",
+      "before": 132494,
+      "after": 88158,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "d4ff5b38e774"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/player-rest.webp",
+      "before": 149950,
+      "after": 80842,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "a0f2f6015ea4"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/ultimate-player-left-shoot.webp",
+      "before": 100902,
+      "after": 74886,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "a09769e1cbc2"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/ultimate-player-left.webp",
+      "before": 94010,
+      "after": 70002,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "7464f51e0f56"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/ultimate-player-right-shoot.webp",
+      "before": 98948,
+      "after": 74062,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "b1419e426304"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/forest/ultimate-player-right.webp",
+      "before": 94056,
+      "after": 69234,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "c8355c3483d6"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/cover.webp",
+      "before": 64318,
+      "after": 64318,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "c3a724e4a64d"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/locker.webp",
+      "before": 56496,
+      "after": 56496,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "f2325e7d0ee8"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/player-falling.webp",
+      "before": 138290,
+      "after": 93768,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "0b40a634f6d7"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/player-rest.webp",
+      "before": 156534,
+      "after": 85582,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "d3e0daabe19c"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/ultimate-player-left-shoot.webp",
+      "before": 105726,
+      "after": 79916,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "5a4d0ea0ef84"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/ultimate-player-left.webp",
+      "before": 99610,
+      "after": 74482,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "bf10c58e9805"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/ultimate-player-right-shoot.webp",
+      "before": 103856,
+      "after": 77312,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "81be9a6c6276"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/graphite/ultimate-player-right.webp",
+      "before": 98140,
+      "after": 73412,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "dc2eae32edb0"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/cover.webp",
+      "before": 68260,
+      "after": 68260,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "11eb8293056a"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/locker.webp",
+      "before": 58892,
+      "after": 58892,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "52ce04a1b5c2"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/player-falling.webp",
+      "before": 147126,
+      "after": 100750,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "8b5103d73a59"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/player-rest.webp",
+      "before": 161878,
+      "after": 89004,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "16df2d6eb862"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/ultimate-player-left-shoot.webp",
+      "before": 108078,
+      "after": 81246,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "91c6e4496c23"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/ultimate-player-left.webp",
+      "before": 100346,
+      "after": 75284,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "47f391575ef4"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/ultimate-player-right-shoot.webp",
+      "before": 107808,
+      "after": 82192,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "6db55a2ea0a2"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/impulse/ultimate-player-right.webp",
+      "before": 103242,
+      "after": 77394,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "8f5e6ee94c48"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/cover.webp",
+      "before": 57902,
+      "after": 57902,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "60466fef1cec"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/locker.webp",
+      "before": 51512,
+      "after": 51512,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "e4100154f7c1"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/player-falling.webp",
+      "before": 139940,
+      "after": 95296,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "f50b802be169"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/player-rest.webp",
+      "before": 148344,
+      "after": 80972,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "a7ca3202f7b0"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left-shoot.webp",
+      "before": 101084,
+      "after": 75682,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "ca4d3c451468"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left.webp",
+      "before": 100832,
+      "after": 75190,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "ef03d2a125de"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right-shoot.webp",
+      "before": 103432,
+      "after": 78900,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "7ca273f1db63"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right.webp",
+      "before": 100490,
+      "after": 75368,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "763168fd83d5"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/cover.webp",
+      "before": 58790,
+      "after": 58790,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "0b22123cc160"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/locker.webp",
+      "before": 55102,
+      "after": 55102,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "ef153db7f1a5"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/player-falling.webp",
+      "before": 165926,
+      "after": 114332,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "3d8c3eb7b1b3"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/player-rest.webp",
+      "before": 181280,
+      "after": 99498,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "692f58157029"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/ultimate-player-left-shoot.webp",
+      "before": 122758,
+      "after": 93764,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "bf2040c84537"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/ultimate-player-left.webp",
+      "before": 112486,
+      "after": 83688,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "77f410eb8a4a"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/ultimate-player-right-shoot.webp",
+      "before": 120980,
+      "after": 92610,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "571626971d70"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/polar/ultimate-player-right.webp",
+      "before": 114228,
+      "after": 84136,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "6b0815df6ba9"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/cover.webp",
+      "before": 73966,
+      "after": 73966,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "0d16c65be478"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/locker.webp",
+      "before": 55950,
+      "after": 55950,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "843385286dfc"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/player-falling.webp",
+      "before": 166468,
+      "after": 120856,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "572f61ee24c2"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/player-rest.webp",
+      "before": 176676,
+      "after": 97614,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "b12760a5d4ee"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/ultimate-player-left-shoot.webp",
+      "before": 126390,
+      "after": 96158,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "cf004789b29f"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/ultimate-player-left.webp",
+      "before": 113696,
+      "after": 66882,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "da8cf7466d9c"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/ultimate-player-right-shoot.webp",
+      "before": 125116,
+      "after": 96754,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "4885fdccbb46"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-line/ultimate-player-right.webp",
+      "before": 117432,
+      "after": 90028,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "f3ec09c3c724"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/cover.webp",
+      "before": 74722,
+      "after": 74722,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "f62898a01666"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp",
+      "before": 227860,
+      "after": 111868,
+      "width": 832,
+      "height": 832,
+      "alpha": true,
+      "digest": "ff9c15e93772"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp",
+      "before": 255128,
+      "after": 126674,
+      "width": 832,
+      "height": 832,
+      "alpha": true,
+      "digest": "ed14fd4c6009"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/locker.webp",
+      "before": 59866,
+      "after": 59866,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "c63ee046bbfe"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/player-falling.webp",
+      "before": 151928,
+      "after": 85746,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "6a6c20c8c2ac"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/player-rest.webp",
+      "before": 177082,
+      "after": 75178,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "05dda4c27292"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp",
+      "before": 112596,
+      "after": 71772,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "3f2fbcf25c10"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp",
+      "before": 94374,
+      "after": 60178,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "6a9e1ace3799"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp",
+      "before": 116300,
+      "after": 71506,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "b6838b4f27df"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp",
+      "before": 99672,
+      "after": 63164,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "d905b77e4c7f"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/cover.webp",
+      "before": 87906,
+      "after": 87906,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "8c517f09fa1e"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/goalie-ready.webp",
+      "before": 240638,
+      "after": 121376,
+      "width": 832,
+      "height": 832,
+      "alpha": true,
+      "digest": "45fb8036ec65"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/goalie-save.webp",
+      "before": 257338,
+      "after": 131414,
+      "width": 832,
+      "height": 832,
+      "alpha": true,
+      "digest": "4e6506698ef5"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/locker.webp",
+      "before": 68912,
+      "after": 68912,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "1205a2d9dbdf"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/player-falling.webp",
+      "before": 158014,
+      "after": 103838,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "a0139b7fa41a"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/player-rest.webp",
+      "before": 175642,
+      "after": 95024,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "432bed14a48f"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left-shoot.webp",
+      "before": 118436,
+      "after": 87904,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "d45eab476b50"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left.webp",
+      "before": 108732,
+      "after": 79816,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "65f53f10e01a"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right-shoot.webp",
+      "before": 115456,
+      "after": 85162,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "f20e30c213c9"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right.webp",
+      "before": 110236,
+      "after": 80660,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "5c4e18892d8b"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/cover.webp",
+      "before": 70148,
+      "after": 70148,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "6e468e922a28"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "before": 220376,
+      "after": 113486,
+      "width": 832,
+      "height": 832,
+      "alpha": true,
+      "digest": "181e8f58a172"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "before": 233216,
+      "after": 124020,
+      "width": 832,
+      "height": 832,
+      "alpha": true,
+      "digest": "c6390dd1678d"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/locker.webp",
+      "before": 57908,
+      "after": 57908,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "3be462786879"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/player-falling.webp",
+      "before": 159160,
+      "after": 109354,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "e5be84f3acf8"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/player-rest.webp",
+      "before": 172974,
+      "after": 93266,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "947db90b56ee"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left-shoot.webp",
+      "before": 116948,
+      "after": 86834,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "5a97a45e7b69"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left.webp",
+      "before": 111026,
+      "after": 83178,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "1b7cff403033"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right-shoot.webp",
+      "before": 113492,
+      "after": 86614,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "656a03f50e37"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right.webp",
+      "before": 112868,
+      "after": 84440,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "bc7535d47eb4"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/cover.webp",
+      "before": 60318,
+      "after": 60318,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "884fc138b46f"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/locker.webp",
+      "before": 57684,
+      "after": 57684,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "ca69c650b8a0"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/player-falling.webp",
+      "before": 141426,
+      "after": 92140,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "faa8f6545890"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/player-rest.webp",
+      "before": 156522,
+      "after": 82216,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "53ad324c4995"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/ultimate-player-left-shoot.webp",
+      "before": 104456,
+      "after": 77568,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "bc028ff644a5"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/ultimate-player-left.webp",
+      "before": 95664,
+      "after": 70794,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "09b6d79810d5"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/ultimate-player-right-shoot.webp",
+      "before": 102388,
+      "after": 75190,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "ee9c223f5164"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/start/ultimate-player-right.webp",
+      "before": 98286,
+      "after": 72534,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "b1377588870e"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/cover.webp",
+      "before": 63746,
+      "after": 63746,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "98a6a5e30d77"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/locker.webp",
+      "before": 58524,
+      "after": 58524,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "fef36a9418c9"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/player-falling.webp",
+      "before": 141364,
+      "after": 94500,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "aa43828871b7"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/player-rest.webp",
+      "before": 153806,
+      "after": 81758,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "3cf12000aebe"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/ultimate-player-left-shoot.webp",
+      "before": 108576,
+      "after": 81392,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "ad8e81bfb606"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/ultimate-player-left.webp",
+      "before": 103322,
+      "after": 77128,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "a8b5c54f9bd8"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/ultimate-player-right-shoot.webp",
+      "before": 104760,
+      "after": 78404,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "6f66b1bede70"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/tide/ultimate-player-right.webp",
+      "before": 99248,
+      "after": 73788,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "87697257de48"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/cover.webp",
+      "before": 62176,
+      "after": 62176,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "0fcc1e687902"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/locker.webp",
+      "before": 54182,
+      "after": 54182,
+      "width": 640,
+      "height": 640,
+      "alpha": false,
+      "digest": "a6cd7459e964"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/player-falling.webp",
+      "before": 145512,
+      "after": 96292,
+      "width": 818,
+      "height": 832,
+      "alpha": true,
+      "digest": "a2844ee2fee6"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/player-rest.webp",
+      "before": 166882,
+      "after": 88144,
+      "width": 606,
+      "height": 832,
+      "alpha": true,
+      "digest": "7de66d4864a1"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left-shoot.webp",
+      "before": 112188,
+      "after": 66556,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "6bbdc70ee895"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left.webp",
+      "before": 105480,
+      "after": 77642,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "1da5a043cac9"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right-shoot.webp",
+      "before": 110156,
+      "after": 81112,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "9a5063bb3c80"
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right.webp",
+      "before": 104678,
+      "after": 76950,
+      "width": 735,
+      "height": 832,
+      "alpha": true,
+      "digest": "3c45ee6ab41c"
+    }
+  ],
+  "unused": [
+    {
+      "url": "/locker-room/v1/uniform.webp",
+      "bytes": 138820
+    },
+    {
+      "url": "/locker-room/v1/uniforms/amber.webp",
+      "bytes": 148402
+    },
+    {
+      "url": "/locker-room/v1/uniforms/aurora.webp",
+      "bytes": 149766
+    },
+    {
+      "url": "/locker-room/v1/uniforms/default.webp",
+      "bytes": 138820
+    },
+    {
+      "url": "/locker-room/v1/uniforms/diagonal.webp",
+      "bytes": 124920
+    },
+    {
+      "url": "/locker-room/v1/uniforms/flame.webp",
+      "bytes": 131638
+    },
+    {
+      "url": "/locker-room/v1/uniforms/forest.webp",
+      "bytes": 140430
+    },
+    {
+      "url": "/locker-room/v1/uniforms/graphite.webp",
+      "bytes": 126630
+    },
+    {
+      "url": "/locker-room/v1/uniforms/impulse.webp",
+      "bytes": 170296
+    },
+    {
+      "url": "/locker-room/v1/uniforms/obsidian.webp",
+      "bytes": 130264
+    },
+    {
+      "url": "/locker-room/v1/uniforms/polar.webp",
+      "bytes": 109366
+    },
+    {
+      "url": "/locker-room/v1/uniforms/red-line.webp",
+      "bytes": 133962
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-folded-v4.webp",
+      "bytes": 36872
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-folded-v5.webp",
+      "bytes": 363556
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-parts-v6/helmet.webp",
+      "bytes": 31536
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-registered.webp",
+      "bytes": 328988
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960-v2.webp",
+      "bytes": 406682
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1960.webp",
+      "bytes": 406682
+    },
+    {
+      "url": "/locker-room/v1/uniforms/retro-1980.webp",
+      "bytes": 140544
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/forest/gloves-05019bf8b56f.webp",
+      "bytes": 359248
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/forest/helmet-c6d193a93a07.webp",
+      "bytes": 254682
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/graphite/helmet-ecc0acf6eb18.webp",
+      "bytes": 251934
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-line/helmet-ea3459b04dad.webp",
+      "bytes": 264124
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-line/shorts-17f72913aa26.webp",
+      "bytes": 563470
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/start/helmet-6df134e0e9a7.webp",
+      "bytes": 296740
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/start/helmet-96bcf6610d75.webp",
+      "bytes": 296318
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/yard/helmet-6acf1e44fac6.webp",
+      "bytes": 248300
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/yard/shorts-b62be1b1f81c.webp",
+      "bytes": 407288
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/yard/socks-07c1259f8303.webp",
+      "bytes": 421564
+    },
+    {
+      "url": "/locker-room/v1/uniforms/start.webp",
+      "bytes": 173590
+    },
+    {
+      "url": "/locker-room/v1/uniforms/tide.webp",
+      "bytes": 181270
+    },
+    {
+      "url": "/locker-room/v1/uniforms/white-gold.webp",
+      "bytes": 130848
+    },
+    {
+      "url": "/locker-room/v1/uniforms/yard.webp",
+      "bytes": 124784
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/default/cover.webp",
+      "bytes": 100710
+    }
+  ]
+}

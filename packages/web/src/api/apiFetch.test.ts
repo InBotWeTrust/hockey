@@ -101,6 +101,11 @@ describe('apiFetch', () => {
     await expect(apiFetch('/x')).rejects.toBeInstanceOf(ApiError);
   });
 
+  it('explains a changed cosmetic price in the existing API error flow',async()=>{
+    vi.spyOn(globalThis,'fetch').mockResolvedValue(mockJson({error:{code:'cosmetic_price_changed',message:'price changed'}},{status:409}));
+    await expect(apiFetch('/cosmetics/purchase')).rejects.toMatchObject({code:'cosmetic_price_changed',message:'Цена изменилась. Обновите магазин.'});
+  });
+
   it('localizes a blocked challenge against a playoff opponent', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       mockJson(

@@ -5,6 +5,11 @@ import { getApiBaseUrl } from '../platform/runtime.js';
 const GENERIC_SERVER_ERROR_MESSAGE = 'Не удалось выполнить запрос. Попробуйте ещё раз.';
 
 const SERVER_ERROR_MESSAGES: Record<string, string> = {
+  cosmetic_price_changed: 'Цена изменилась. Обновите магазин.',
+  cosmetic_insufficient_coins: 'Недостаточно монет для покупки.',
+  cosmetic_insufficient_stars: 'Недостаточно звёзд для покупки.',
+  cosmetic_not_owned: 'Сначала купите этот товар.',
+  city_required: 'Сначала пройдите этот город в бонусной игре.',
   bar_insufficient_funds: 'Не хватает монет или звёзд для покупки.',
   bar_price_changed: 'Условия покупки изменились. Обнови товары.',
   bar_game_limit: 'На сегодня игр с персонажами больше нет.',

@@ -4,6 +4,7 @@ import { achievementThumbnailUrl } from '../achievements/artwork.js';
 import { catalogBonusGameArtwork, versionBonusGameArtwork } from '../game/bonusGameArtwork.js';
 import { artworkForInventoryItem, placeholderArtworkForKind } from '../screens/inventoryArtwork.js';
 import {
+  SHOP_CATEGORY_META,
   SHOP_CATEGORY_ORDER,
   type ShopCategory,
 } from '../screens/inventoryShopCategories.js';
@@ -86,12 +87,12 @@ export function shopArtworkUrls(
       : [
           ...(selectedCategory === 'bar'
             ? ['/shop/products/bar-card-v1.webp', '/shop/products/bar-messages-10-v1.webp', '/shop/products/bar-messages-30-v1.webp', '/shop/products/bar-messages-100-v1.webp']
-            : inventory.items[selectedCategory].map(artworkForInventoryItem)),
+            : selectedCategory === 'uniform' || selectedCategory === 'arena' ? [SHOP_CATEGORY_META[selectedCategory].artworkUrl] : inventory.items[selectedCategory].map(artworkForInventoryItem)),
         ];
   return [
     ...new Set([
       '/section-panoramas/shop-v1.webp',
-      ...SHOP_CATEGORY_ORDER.map((_,index) => `/section-panoramas/shop-${index}.webp`),
+      ...SHOP_CATEGORY_ORDER.map((category,index) => index<5?`/section-panoramas/shop-${index}.webp`:SHOP_CATEGORY_META[category].artworkUrl),
       ...categoryArtwork,
     ]),
   ];

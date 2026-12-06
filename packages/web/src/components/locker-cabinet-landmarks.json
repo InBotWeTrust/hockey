@@ -1,0 +1,15 @@
+{
+  "canvas": {"width": 992, "height": 1586},
+  "opening": {"left": 248, "right": 719},
+  "hook": {"x": 486, "y": 366},
+  "upperShelfY": 298,
+  "helmetShelfY": 292,
+  "benchY": {"beginner": 1080, "amateur": 1080, "professional": 1040},
+  "slots": {
+    "helmet": {"centerX": 375, "width": 165, "height": 160},
+    "gloves": {"centerX": 590, "width": 205, "height": 145},
+    "shorts": {"centerX": 386, "width": 260, "height": 210},
+    "socks": {"centerX": 628, "width": 145, "height": 160}
+  },
+  "jersey": {"left": 263, "right": 703, "clearanceAboveShorts": 16}
+}
