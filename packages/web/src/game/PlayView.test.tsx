@@ -57,6 +57,7 @@ vi.mock('./renderer/Goalie.js', () => ({
     }
     update(): void {}
     setSavePose(): void {}
+    setAppearance(): void {}
     destroy(): void {}
   },
 }));
@@ -87,6 +88,7 @@ vi.mock('./renderer/Player.js', () => ({
     }
     update(_scale: unknown, x?: number): void { playerPositions.push(x); }
     playShot(): void {}
+    setAppearance(): void {}
     destroy(): void {}
   },
 }));

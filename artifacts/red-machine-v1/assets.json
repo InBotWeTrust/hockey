@@ -1,0 +1,252 @@
+{
+  "assets": {
+    "ultimate-player-left": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-fad09038-c5ca-49e4-a919-8a190cd5175c.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left.webp",
+      "canvas": {
+        "width": 942,
+        "height": 1067
+      },
+      "originalBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 47,
+        "top": 56,
+        "width": 1064,
+        "height": 1222
+      },
+      "normalizedBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "silhouetteIoU": 0.949096,
+      "silhouetteMismatchPixels": 13880,
+      "alignmentStatus": "requires-pixel-review"
+    },
+    "locker": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-08280767-05fb-4db5-85e4-c00bdd14b747.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/locker.webp"
+    },
+    "cover": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-65793dd3-25e3-48c2-b6e3-966c1d640a71.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/cover.webp"
+    },
+    "ultimate-player-right": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-665ffa7e-c0dc-4e52-85ae-abe442a0d62c.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/sprites/ultimate-player-right.webp",
+      "canvas": {
+        "width": 942,
+        "height": 1067
+      },
+      "originalBounds": {
+        "left": 45,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 56,
+        "top": 63,
+        "width": 1063,
+        "height": 1216
+      },
+      "normalizedBounds": {
+        "left": 45,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "silhouetteIoU": 0.970886,
+      "silhouetteMismatchPixels": 7892,
+      "alignmentStatus": "requires-pixel-review"
+    },
+    "ultimate-player-left-shoot": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-115b1426-77d0-4011-aa09-deb8d3d05b47.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "canvas": {
+        "width": 942,
+        "height": 1067
+      },
+      "originalBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 41,
+        "width": 1171,
+        "height": 1291
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.944715,
+      "silhouetteMismatchPixels": 14845,
+      "alignmentStatus": "requires-pixel-review"
+    },
+    "ultimate-player-right-shoot": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-c60a26e6-4fda-4256-af99-067874d1c07e.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "canvas": {
+        "width": 942,
+        "height": 1067
+      },
+      "originalBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 42,
+        "width": 1167,
+        "height": 1292
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.948767,
+      "silhouetteMismatchPixels": 13666,
+      "alignmentStatus": "requires-pixel-review"
+    },
+    "player-falling": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ecab449f-3d80-4bcc-9f69-5ff62b468f3f.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/player-falling.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/sprites/player-falling.webp",
+      "canvas": {
+        "width": 1130,
+        "height": 1150
+      },
+      "originalBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1116,
+        "height": 1075
+      },
+      "generatedBounds": {
+        "left": 3,
+        "top": 40,
+        "width": 1231,
+        "height": 1186
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1116,
+        "height": 1075
+      },
+      "silhouetteIoU": 0.96144,
+      "silhouetteMismatchPixels": 14162,
+      "alignmentStatus": "requires-pixel-review"
+    },
+    "player-rest": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5cfd63a8-2ae7-4e42-a371-4197e6054ac6.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/player-rest.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/sprites/player-rest.webp",
+      "canvas": {
+        "width": 1000,
+        "height": 1374
+      },
+      "originalBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "generatedBounds": {
+        "left": 71,
+        "top": 11,
+        "width": 924,
+        "height": 1447
+      },
+      "normalizedBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "silhouetteIoU": 0.96239,
+      "silhouetteMismatchPixels": 17455,
+      "alignmentStatus": "requires-pixel-review"
+    },
+    "goalie-ready": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-7794a536-72af-46da-9b71-eb2f8d2f0a5c.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "canvas": {
+        "width": 1254,
+        "height": 1254
+      },
+      "originalBounds": {
+        "left": 179,
+        "top": 108,
+        "width": 896,
+        "height": 1037
+      },
+      "generatedBounds": {
+        "left": 171,
+        "top": 107,
+        "width": 905,
+        "height": 1038
+      },
+      "normalizedBounds": {
+        "left": 179,
+        "top": 108,
+        "width": 896,
+        "height": 1037
+      },
+      "silhouetteIoU": 0.974821,
+      "silhouetteMismatchPixels": 13490,
+      "alignmentStatus": "requires-pixel-review"
+    },
+    "goalie-save": {
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-60dff68d-6477-4c02-bcb6-56a2b4ce9eb4.png",
+      "file": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp",
+      "reference": "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "canvas": {
+        "width": 1254,
+        "height": 1254
+      },
+      "originalBounds": {
+        "left": 42,
+        "top": 108,
+        "width": 1172,
+        "height": 1011
+      },
+      "generatedBounds": {
+        "left": 41,
+        "top": 106,
+        "width": 1175,
+        "height": 1014
+      },
+      "normalizedBounds": {
+        "left": 42,
+        "top": 108,
+        "width": 1172,
+        "height": 1011
+      },
+      "silhouetteIoU": 0.988302,
+      "silhouetteMismatchPixels": 7457,
+      "alignmentStatus": "requires-pixel-review"
+    }
+  }
+}

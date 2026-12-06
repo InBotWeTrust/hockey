@@ -1,0 +1,42 @@
+[
+  {
+    "role": "jersey",
+    "prompt": "Production locker-room equipment cutout for Ultimate Hockey. Edit the reference hanging jersey into the Soviet national ice hockey team's classic RED AND WHITE uniform inspired by late 1970s / early 1980s. Keep the EXACT same adult jersey cut, wooden hanger, centered thin metal hanger hook, natural inward sleeve bends, camera/view, realistic cloth texture, proportions and overhead neutral locker lighting. Change only fabric design. Deep saturated Soviet scarlet red jersey ALL major body/shoulder/sleeve panels. White round neck collar. TWO clean narrow horizontal white bands around each forearm near the elbow, separated by a red gap; TWO matching narrow horizontal white bands above the bottom hem, separated by red. LARGE BOLD white Cyrillic lettering EXACTLY 'СССР' across the front upper ABDOMEN centered in a single horizontal line, four letters, historically inspired block sports lettering with a very slight forward slant. Spell СССР exactly, not CССР, no mirrored or extra text. Lettering entirely ABOVE the two white hem bands with clear breathing space. No other emblems, logos, stars, player numbers or names. A normal adult hockey sweater hanging empty on a hanger, not on a person. Full hook, hanger, cuffs and hem visible. ONLY this jersey and hanger, all other equipment omitted. True transparent background; no backdrop, floor, cabinet, checkerboard, border, glow, frame or opaque rectangles."
+  },
+  {
+    "kind": "locker",
+    "role": "helmet",
+    "prompt": "Photorealistic isolated adult hockey equipment for the 'Красная машина' Soviet RED AND WHITE uniform. Image 1 is the new jersey design/color reference; image 2 is ONLY the physical pose/view/proportions template for this particular item. Use deep saturated scarlet red matching the jersey, pure white accents where specified. No blue, navy, orange, brown or cream fabric. Soft neutral overhead locker lighting, detailed real plastic/leather/fabric and subtle contact shadows. True transparent background; no backdrop, cabinet, floor, shelf, checkerboard, glow, frame, text, brands or stray rectangles. Return only the specified item, complete, not cropped. ONE proper scarlet red hockey player's helmet with clear half visor. Copy exactly the approved open construction of image 2: open underside/front, no rigid chin bar or padded ring closing the face. Straps unfastened, folded compactly behind ear guard. Rest naturally on side/rear shell edges, same camera as image 2. Solid red shell, no white decoration, no lettering.",
+    "references": [
+      "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f7554cb2-96ff-4a70-a453-c34660327d79.png",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/locker-room/v1/uniforms/separate-v7/red-line/helmet-ff53798a5be9.webp"
+    ]
+  },
+  {
+    "kind": "locker",
+    "role": "gloves",
+    "prompt": "Photorealistic isolated adult hockey equipment for the 'Красная машина' Soviet RED AND WHITE uniform. Image 1 is the new jersey design/color reference; image 2 is ONLY the physical pose/view/proportions template for this particular item. Use deep saturated scarlet red matching the jersey, pure white accents where specified. No blue, navy, orange, brown or cream fabric. Soft neutral overhead locker lighting, detailed real plastic/leather/fabric and subtle contact shadows. True transparent background; no backdrop, cabinet, floor, shelf, checkerboard, glow, frame, text, brands or stray rectangles. Return only the specified item, complete, not cropped. ONE PAIR of TWO scarlet red hockey gloves lying naturally together, fingers forward and cuffs back, same pose as image 2. Solid red gloves including cuffs, realistic padded fingers, no hands or arms. No stripes or lettering.",
+    "references": [
+      "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f7554cb2-96ff-4a70-a453-c34660327d79.png",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/locker-room/v1/uniforms/separate-v7/red-line/gloves-f4a94f3f178a.webp"
+    ]
+  },
+  {
+    "kind": "locker",
+    "role": "shorts",
+    "prompt": "Photorealistic isolated adult hockey equipment for the 'Красная машина' Soviet RED AND WHITE uniform. Image 1 is the new jersey design/color reference; image 2 is ONLY the physical pose/view/proportions template for this particular item. Use deep saturated scarlet red matching the jersey, pure white accents where specified. No blue, navy, orange, brown or cream fabric. Soft neutral overhead locker lighting, detailed real plastic/leather/fabric and subtle contact shadows. True transparent background; no backdrop, cabinet, floor, shelf, checkerboard, glow, frame, text, brands or stray rectangles. Return only the specified item, complete, not cropped. ONE adult pair of scarlet red PADDED HOCKEY SHORTS folded in half and LYING FLAT horizontally in exactly image 2's low bench pose, width approximately 2.3 times visible height. White single narrow side stripe. Same substantial adult padding, one waistband with BLACK WEBBING HOCKEY ADJUSTMENT BUCKLE lying at the far back edge. Shorts are laid flat, NOT upright, NOT little front-facing two-leg shorts. Red main fabric, no blue/navy.",
+    "references": [
+      "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f7554cb2-96ff-4a70-a453-c34660327d79.png",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/locker-room/v1/uniforms/separate-v7/red-line/shorts-465a113d67c0.webp"
+    ]
+  },
+  {
+    "kind": "locker",
+    "role": "socks",
+    "prompt": "Photorealistic isolated adult hockey equipment for the 'Красная машина' Soviet RED AND WHITE uniform. Image 1 is the new jersey design/color reference; image 2 is ONLY the physical pose/view/proportions template for this particular item. Use deep saturated scarlet red matching the jersey, pure white accents where specified. No blue, navy, orange, brown or cream fabric. Soft neutral overhead locker lighting, detailed real plastic/leather/fabric and subtle contact shadows. True transparent background; no backdrop, cabinet, floor, shelf, checkerboard, glow, frame, text, brands or stray rectangles. Return only the specified item, complete, not cropped. ONE pair of long scarlet red hockey gaiters, folded neatly and stacked flat in exactly image 2 pose. TWO narrow parallel white horizontal bands separated by red, matching jersey sleeve bands. Real knitted material. No legs or feet, no other equipment.",
+    "references": [
+      "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f7554cb2-96ff-4a70-a453-c34660327d79.png",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/locker-room/v1/uniforms/separate-v7/red-line/socks-2f6c00d98c2d.webp"
+    ]
+  }
+]

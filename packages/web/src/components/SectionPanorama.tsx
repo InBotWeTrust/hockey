@@ -20,6 +20,7 @@ export interface PanoramaPage {
   id: string;
   label: string;
   image: string;
+  shortLabel?: string;
   position?: number;
   attention?: boolean | number;
 }
@@ -54,7 +55,7 @@ export function SectionPanorama({
   pages: readonly PanoramaPage[];
   selected: string;
   onSelect: (id: string) => void;
-  panorama: string;
+  panorama: string | null;
   storageKey: string;
   children: ReactNode;
   overlays?: ReactNode;
@@ -157,7 +158,7 @@ export function SectionPanorama({
         aria-hidden="true"
         style={{ width: `${columns * 100}%`, x: backgroundX }}
       >
-        <img src={panorama} alt="" draggable={false} decoding="async" />
+        {panorama && <img src={panorama} alt="" draggable={false} decoding="async" />}
         {sceneDecoration}
       </motion.div>
       <div className="section-scene__shade" aria-hidden="true" />
@@ -285,7 +286,7 @@ export function SectionPanorama({
                 }}
               >
                 <SectionNavigationIcon id={page.id} label={page.label}/>
-                <span>{page.label}</span>
+                <span>{page.shortLabel ?? page.label}</span>
                 {Number(page.attention) > 0 && (
                   <span className="section-scene__attention" aria-label="Есть награда">
                     {Number(page.attention) > 99 ? '99+' : Number(page.attention)}

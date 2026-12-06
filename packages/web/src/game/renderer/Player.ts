@@ -62,8 +62,12 @@ export class Player {
   private restTexture: Texture | null = null;
   private shotStartedAt: number | null = null;
   private destroyed = false;
+  private appearanceRevision = 0;
+  private appearanceKey = "";
+  private readonly grip: 'left' | 'right';
 
   constructor(grip: 'left' | 'right' = 'right', options: PlayerOptions = {}) {
+    this.grip = grip;
     this.shotDir = grip === 'right' ? -1 : 1;
     this.spriteWidth = options.spriteWidth ?? SPRITE_WIDTH;
     this.spriteAspect = options.spriteAspect ?? SPRITE_ASPECT;
@@ -91,7 +95,7 @@ export class Player {
 
     Assets.load<Texture>(idleSpriteUrl)
       .then((tex) => {
-        if (this.destroyed) return;
+        if (this.destroyed || this.appearanceRevision !== 0) return;
         this.idleTexture = tex;
         this.sprite.texture = tex;
       })
@@ -99,7 +103,7 @@ export class Player {
     if (shotSpriteUrl) {
       Assets.load<Texture>(shotSpriteUrl)
         .then((tex) => {
-          if (this.destroyed) return;
+          if (this.destroyed || this.appearanceRevision !== 0) return;
           this.shotTexture = tex;
         })
         .catch(() => undefined);
@@ -107,7 +111,7 @@ export class Player {
     if (stumbleSpriteUrl) {
       Assets.load<Texture>(stumbleSpriteUrl)
         .then((tex) => {
-          if (this.destroyed) return;
+          if (this.destroyed || this.appearanceRevision !== 0) return;
           this.stumbleTexture = tex;
         })
         .catch(() => undefined);
@@ -115,11 +119,24 @@ export class Player {
     if (restSpriteUrl) {
       Assets.load<Texture>(restSpriteUrl)
         .then((tex) => {
-          if (this.destroyed) return;
+          if (this.destroyed || this.appearanceRevision !== 0) return;
           this.restTexture = tex;
         })
         .catch(() => undefined);
     }
+  }
+
+  setAppearance(options: PlayerOptions): void {
+    const urls = [options.spriteUrls?.[this.grip] ?? options.spriteUrl ?? `/sprites/${this.grip}hand.webp`,options.shotSpriteUrls?.[this.grip] ?? options.shotSpriteUrl,options.stumbleSpriteUrls?.[this.grip] ?? options.stumbleSpriteUrl,options.restSpriteUrls?.[this.grip] ?? options.restSpriteUrl];
+    const key=JSON.stringify(urls);if(key===this.appearanceKey)return;this.appearanceKey=key;
+    const revision=++this.appearanceRevision;
+    void Promise.all(urls.map(url=>url?Assets.load<Texture>(url):Promise.resolve(null))).then(textures=>{
+      if(this.destroyed||revision!==this.appearanceRevision)return;
+      const old=[this.idleTexture,this.shotTexture,this.stumbleTexture,this.restTexture];
+      const pose=Math.max(0,old.indexOf(this.sprite.texture));
+      this.idleTexture=textures[0]??null;this.shotTexture=textures[1]??null;this.stumbleTexture=textures[2]??null;this.restTexture=textures[3]??null;
+      this.sprite.texture=textures[pose]??textures[0]??Texture.EMPTY;
+    }).catch(()=>{if(revision===this.appearanceRevision)this.appearanceKey='';});
   }
 
   playShot(): void {

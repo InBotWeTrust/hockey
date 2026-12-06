@@ -1,0 +1,108 @@
+{
+  "images": 15,
+  "missingFiles": 0,
+  "coins": 99500,
+  "onePixelSilhouetteRequirementMet": false,
+  "silhouetteIoU": {
+    "ultimate-player-left": 0.949096,
+    "ultimate-player-right": 0.970886,
+    "ultimate-player-left-shoot": 0.944715,
+    "ultimate-player-right-shoot": 0.948767,
+    "player-falling": 0.96144,
+    "player-rest": 0.96239,
+    "goalie-ready": 0.974821,
+    "goalie-save": 0.988302
+  },
+  "files": [
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/locker.webp",
+      "width": 640,
+      "height": 640,
+      "alpha": false
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/cover.webp",
+      "width": 640,
+      "height": 640,
+      "alpha": false
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp",
+      "width": 942,
+      "height": 1067,
+      "alpha": true
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp",
+      "width": 942,
+      "height": 1067,
+      "alpha": true
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp",
+      "width": 942,
+      "height": 1067,
+      "alpha": true
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp",
+      "width": 942,
+      "height": 1067,
+      "alpha": true
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/player-falling.webp",
+      "width": 1130,
+      "height": 1150,
+      "alpha": true
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/player-rest.webp",
+      "width": 1000,
+      "height": 1374,
+      "alpha": true
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp",
+      "width": 1254,
+      "height": 1254,
+      "alpha": true
+    },
+    {
+      "url": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp",
+      "width": 1254,
+      "height": 1254,
+      "alpha": true
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/jersey-e7241f35df7f.webp",
+      "width": 1112,
+      "height": 1412,
+      "alpha": true
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp",
+      "width": 1347,
+      "height": 1131,
+      "alpha": true
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/gloves-31d785208cbb.webp",
+      "width": 1669,
+      "height": 925,
+      "alpha": true
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/shorts-8ef70112ddc8.webp",
+      "width": 1912,
+      "height": 815,
+      "alpha": true
+    },
+    {
+      "url": "/locker-room/v1/uniforms/separate-v7/red-machine/socks-734ec09a074a.webp",
+      "width": 1489,
+      "height": 1049,
+      "alpha": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "role": "locker",
+    "prompt": "The NEW 'Красная машина' Soviet RED AND WHITE uniform. Image 1 is the exact new jersey design; reproduce its scarlet shade, white round collar, two narrow white bands on each forearm and two white hem bands. The FRONT upper abdomen has the large bold white Cyrillic word EXACTLY 'СССР' with FOUR letters as in Image 1. Image 2 is ONLY the arrangement/camera/lighting reference, replace all its blue/orange/cream clothes. Image 3 is the correct new open-bottom red helmet. All jersey/shorts/gloves/helmet/gaiters main fabric is saturated scarlet red. Shorts have a single white side stripe; gaiters have two narrow white bands. White is pure white, no cream, no blue or orange. No logos, numbers or other text. Photorealistic detailed adult hockey equipment, consistent proportions. Square shop cover, no frame or graphic overlays, no people, no boots/skates, no stick, no hanger. Match Image 2's folded kit on the locker-room bench/counter with defocused locker background: broad ADULT jersey neatly folded with sleeves inward and hem turned under, normal adult size bigger than helmet; folded padded shorts directly UNDER the jersey and partially visible at the lower edge. Keep the white СССР inscription clearly visible on the jersey's FRONT upper abdomen despite folding. Red hockey helmet at upper left, gaiters at left, pair of red gloves resting naturally at right. Same natural light/shadows and evenly balanced arrangement as Image 2. Helmet has realistic open underside, no chin guard.",
+    "references": [
+      "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f7554cb2-96ff-4a70-a453-c34660327d79.png",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/shop/cosmetics/uniforms/retro-1980/locker.webp",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp"
+    ]
+  },
+  {
+    "role": "cover",
+    "prompt": "The NEW 'Красная машина' Soviet RED AND WHITE uniform. Image 1 is the exact new jersey design; reproduce its scarlet shade, white round collar, two narrow white bands on each forearm and two white hem bands. The FRONT upper abdomen has the large bold white Cyrillic word EXACTLY 'СССР' with FOUR letters as in Image 1. Image 2 is ONLY the arrangement/camera/lighting reference, replace all its blue/orange/cream clothes. Image 3 is the correct new open-bottom red helmet. All jersey/shorts/gloves/helmet/gaiters main fabric is saturated scarlet red. Shorts have a single white side stripe; gaiters have two narrow white bands. White is pure white, no cream, no blue or orange. No logos, numbers or other text. Photorealistic detailed adult hockey equipment, consistent proportions. Square shop cover, no frame or graphic overlays, no people, no boots/skates, no stick, no hanger. Top-down flat-lay arrangement on very LIGHT frosty white-blue ice, same even composition as Image 2. Entire full adult jersey FRONT SIDE UP centered in upper/middle area, sleeves spread gently inward, the СССР text fully readable on its abdomen. Red helmet upper left, red glove pair upper right, full unfolded padded red shorts below the jersey, pair of long red gaiters left and right of the shorts. Do not copy Image 2's back-facing jersey. Clothing pieces evenly spaced, all complete, no overlaps obscuring the jersey inscription. Bright ice, soft realistic contact shadows.",
+    "references": [
+      "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f7554cb2-96ff-4a70-a453-c34660327d79.png",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/shop/cosmetics/uniforms/retro-1980/cover.webp",
+      "/Users/egorgumenyuk/.codex/worktrees/shop-cosmetics-local/Ultimate Hockey/packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp"
+    ]
+  }
+]

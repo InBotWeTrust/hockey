@@ -1,11 +1,13 @@
+import { LockerCosmetics, type LockerCosmeticsControls } from '../components/LockerCosmetics.js';
+import { LocalLockerCabinet, type LockerCategory } from '../components/LocalLockerCabinet.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
 import { SectionPanorama } from '../components/SectionPanorama.js';
-import { DuelLockerTab } from '../components/duel/DuelLockerTab.js';
+import { DuelLockerTab, type DuelLockerControls } from '../components/duel/DuelLockerTab.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import './locker-room-screen.css';
 
@@ -19,19 +21,34 @@ export function LockerRoomScreen(): JSX.Element {
   const navigate = useNavigate();
   const owner = useAuthStore((state) => state.user?.id);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [category, setCategory] = useState<LockerCategory>('uniform');
+  const cosmeticsControls = useRef<LockerCosmeticsControls>(null);
+  const equipmentControls = useRef<DuelLockerControls>(null);
   const profile = useOwnProfileSummary();
   const level = profile.data?.competitionLevel ?? 'beginner';
   const background = backgrounds[level];
+  function openCategory(kind: LockerCategory) {
+    setCategory(kind);
+    if (kind === 'uniform' || kind === 'arena') cosmeticsControls.current?.open(kind);
+    else equipmentControls.current?.open(kind);
+  }
   return (
     <SectionPanorama
       label="Раздевалка"
-      className={`locker-room-scene${profile.data ? '' : ' locker-room-scene--pending'}`}
-      pages={[{ id: 'inventory', label: 'Инвентарь', image: background }]}
-      selected="inventory"
-      onSelect={() => {
-        /* The only page is already active. */
-      }}
-      panorama={background}
+      className={`locker-room-scene locker-room-scene--cabinet${profile.data ? '' : ' locker-room-scene--pending'}`}
+
+      pages={[
+        { id: 'uniform', label: 'Форма', image: background, position: 0 },
+        { id: 'stick', label: 'Клюшки', image: background, position: 0 },
+        { id: 'skates', label: 'Коньки', image: background, position: 0 },
+        { id: 'nutrition', label: 'Питание', image: background, position: 0 },
+        { id: 'recovery', label: 'Восстановление', shortLabel: 'Аптечка', image: background, position: 0 },
+        { id: 'arena', label: 'Площадка', image: background, position: 0 },
+      ]}
+      columns={1}
+      selected={category}
+      onSelect={id => openCategory(id as LockerCategory)}
+      panorama={null}
       storageKey={`section-scroll:${owner ?? 'guest'}:locker-room`}
       overlays={
         infoOpen ? (
@@ -50,7 +67,8 @@ export function LockerRoomScreen(): JSX.Element {
             }
           >
             <p className="modal-copy">
-              Здесь выбирается купленный инвентарь: одна клюшка, одна пара коньков и одно питание.
+              Здесь выбираются форма, домашняя площадка и купленный инвентарь: одна клюшка, одна пара
+              коньков и одно питание.
               Условия применения и расхода зависят от режима игры.
             </p>
           </AccessibleModal>
@@ -69,10 +87,16 @@ export function LockerRoomScreen(): JSX.Element {
             </button>
           </section>
         ) : (
-          <DuelLockerTab
-            onInfo={() => setInfoOpen(true)}
-            onOpenInventory={() => navigate('/inventory')}
-          />
+          <>
+            <LocalLockerCabinet level={level} onOpen={openCategory} />
+            <LockerCosmetics key={owner ?? 'guest'} controlsRef={cosmeticsControls} hideControls />
+            <DuelLockerTab
+              controlsRef={equipmentControls}
+              hideControls
+              onInfo={() => setInfoOpen(true)}
+              onOpenInventory={() => navigate('/inventory')}
+            />
+          </>
         )}
       </section>
     </SectionPanorama>
