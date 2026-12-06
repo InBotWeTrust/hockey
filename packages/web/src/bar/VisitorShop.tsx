@@ -1,4 +1,6 @@
 import { X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ShopCatalogHeading } from '../shop/ShopCatalogHeading.js';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { VisitorProduct, VisitorState } from '@hockey/game-core';
@@ -27,12 +29,12 @@ function readPending(key: string): Purchase | null {
     return null;
   }
 }
-export function VisitorShop({ onClose }: { onClose?: () => void }) {
+export function VisitorShop({ onClose, balance }: { onClose?: () => void; balance?: ReactNode }) {
   const owner = useAuthStore((state) => state.user?.id) ?? 'preview';
   // Remount account-owned purchase state if the signed-in account changes.
-  return <VisitorCatalog key={owner} owner={owner} {...(onClose ? { onClose } : {})} />;
+  return <VisitorCatalog key={owner} owner={owner} balance={balance} {...(onClose ? { onClose } : {})} />;
 }
-function VisitorCatalog({ owner, onClose }: { owner: string; onClose?: () => void }) {
+function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: () => void; balance?: ReactNode }) {
   const requestKey = `bar-visitor-purchase:${owner}`;
   const { data, error, refresh } = useVisitor();
   const inventory = useQuery({ queryKey: ['inventory', 'me'], queryFn: fetchMyInventory });
@@ -118,6 +120,9 @@ function VisitorCatalog({ owner, onClose }: { owner: string; onClose?: () => voi
         : `Карта начнёт действовать сразу на ${data?.settings.cardDays ?? 30} дней. Экипировать её не нужно.`;
   const content = (
     <section className="inventory-category-catalog" aria-label="Товары бара">
+      {data && (
+        <ShopCatalogHeading label="Предложения" count={data.settings.products.length} balance={balance} />
+      )}
       {error && (
         <p role="alert">
           Не удалось загрузить товары.{' '}

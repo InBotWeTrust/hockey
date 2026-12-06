@@ -42,6 +42,8 @@ export class Goalie {
   private isSaving = false;
   private isSlipping = false;
   private destroyed = false;
+  private appearanceRevision = 0;
+  private appearanceKey = "";
 
   constructor(options: GoalieOptions = {}) {
     this.visualYScale = options.visualYScale ?? 1;
@@ -59,18 +61,27 @@ export class Goalie {
     this.container.addChild(this.sprite);
     Assets.load<Texture>(options.idleSpriteUrl ?? '/sprites/goalkeeper.webp')
       .then((tex) => {
-        if (this.destroyed) return;
+        if (this.destroyed || this.appearanceRevision !== 0) return;
         this.idleTex = tex;
         if (!this.isSaving && !this.isSlipping) this.sprite.texture = tex;
       })
       .catch(() => undefined);
     Assets.load<Texture>(options.saveSpriteUrl ?? '/sprites/save.webp')
       .then((tex) => {
-        if (this.destroyed) return;
+        if (this.destroyed || this.appearanceRevision !== 0) return;
         this.saveTex = tex;
         if (this.isSaving || this.isSlipping) this.sprite.texture = tex;
       })
       .catch(() => undefined);
+  }
+
+  setAppearance(options: GoalieOptions): void {
+    const urls=[options.idleSpriteUrl??'/sprites/goalkeeper.webp',options.saveSpriteUrl??'/sprites/save.webp'];
+    const key=JSON.stringify(urls);if(key===this.appearanceKey)return;this.appearanceKey=key;const revision=++this.appearanceRevision;
+    void Promise.all(urls.map(url=>Assets.load<Texture>(url))).then(textures=>{
+      if(this.destroyed||revision!==this.appearanceRevision)return;
+      this.idleTex=textures[0]!;this.saveTex=textures[1]!;this.setSavePose(this.isSaving);
+    }).catch(()=>{if(revision===this.appearanceRevision)this.appearanceKey='';});
   }
 
   setSavePose(saving: boolean): void {

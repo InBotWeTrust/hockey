@@ -1,3 +1,4 @@
+import { cosmeticRoutes } from './cosmetics/routes.js';
 import {caretakerRoutes} from './duel/daily/caretakerRoutes.js';
 import {cityTourRoutes} from './analytics/cityTourRoutes.js';
 import { noviceAnalyticsRoutes } from './analytics/noviceRoutes.js';
@@ -239,6 +240,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
     challengesEnabled: config.NODE_ENV !== 'production' || config.DEPLOYMENT_ENV === 'dev',
   });
   await app.register(inventoryRoutes);
+  await app.register(cosmeticRoutes);
   await app.register(
     mediaRoutes,
     objectStorage !== undefined

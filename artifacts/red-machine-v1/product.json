@@ -1,0 +1,60 @@
+{
+  "id": "uniform-red-machine",
+  "kind": "uniform",
+  "title": "Красная машина",
+  "description": "Красная форма в стиле сборной СССР конца 70-х. Белые полосы на рукавах и гамашах, надпись «СССР» на свитере. Красные шлем, краги и шорты.",
+  "coins": 99500,
+  "cover": "/shop/cosmetics/uniforms/red-machine/locker.webp",
+  "images": [
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/locker.webp",
+      "label": "В раздевалке"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/cover.webp",
+      "label": "Раскладка на льду"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp",
+      "label": "Стойка · влево"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp",
+      "label": "Стойка · вправо"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp",
+      "label": "Бросок · влево"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp",
+      "label": "Бросок · вправо"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/player-falling.webp",
+      "label": "Споткнулся"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/player-rest.webp",
+      "label": "Усталость"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp",
+      "label": "Вратарь · стойка"
+    },
+    {
+      "src": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp",
+      "label": "Вратарь · сейв"
+    }
+  ],
+  "sprites": {
+    "ultimate-player-left": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp",
+    "ultimate-player-right": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp",
+    "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp",
+    "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp",
+    "player-falling": "/shop/cosmetics/uniforms/red-machine/player-falling.webp",
+    "player-rest": "/shop/cosmetics/uniforms/red-machine/player-rest.webp",
+    "goalie-ready": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp",
+    "goalie-save": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp"
+  }
+}

@@ -1,6 +1,7 @@
 import type { InventoryKind } from '../api/inventory.js';
+import cosmeticCategoryArtwork from '../app/cosmetic-category-artwork.json';
 
-export type ShopCategory = InventoryKind | 'bar';
+export type ShopCategory = InventoryKind | 'bar' | 'uniform' | 'arena';
 
 export const SHOP_CATEGORY_ORDER: ShopCategory[] = [
   'stick',
@@ -8,9 +9,13 @@ export const SHOP_CATEGORY_ORDER: ShopCategory[] = [
   'nutrition',
   'recovery',
   'bar',
+  'uniform',
+  'arena',
 ];
 
 export const SHOP_CATEGORY_META = {
+  uniform: {title:'Форма',artworkUrl:cosmeticCategoryArtwork.uniform,backgroundUrl:'/shop/backgrounds/sticks.webp',className:'shop-zone--uniform'},
+  arena: {title:'Домашние площадки',artworkUrl:cosmeticCategoryArtwork.arena,backgroundUrl:'/shop/backgrounds/skates.webp',className:'shop-zone--arena'},
   bar: {
     title: 'Бар',
     artworkUrl: '/shop/categories/bar-v1.webp',

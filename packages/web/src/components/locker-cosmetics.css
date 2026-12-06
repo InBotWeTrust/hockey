@@ -1,0 +1,22 @@
+.locker-cosmetic-option {
+  position: relative;
+}
+.locker-cosmetic-option > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.locker-cosmetic-option:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Long collections scroll instead of compressing rows below their square artwork. */
+.locker-cosmetic-options {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+.profile-picker-list .locker-cosmetic-option {
+  min-height: 94px;
+}

@@ -1,4 +1,6 @@
-import { useState, type CSSProperties } from 'react';
+import { useImperativeHandle, useState, type CSSProperties, type Ref } from 'react';
+import './recovery-stock.css';
+import { AccessibleModal } from '../AccessibleModal.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronRight, Info, X } from 'lucide-react';
 import {
@@ -140,15 +142,24 @@ function duelEquipmentDisplayTitle(item: Pick<InventoryItem, 'kind' | 'rarity' |
   return 'Бронзовое питание';
 }
 
+export interface DuelLockerControls { open: (kind: InventoryEquipmentKind | 'recovery') => void; }
 export function DuelLockerTab({
   onInfo,
   onOpenInventory,
+  controlsRef,
+  hideControls = false,
 }: {
   onInfo: () => void;
   onOpenInventory: () => void;
+  controlsRef?: Ref<DuelLockerControls>;
+  hideControls?: boolean;
 }): JSX.Element {
   const queryClient = useQueryClient();
   const [selectedKind, setSelectedKind] = useState<InventoryEquipmentKind | null>(null);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  useImperativeHandle(controlsRef, () => ({
+    open: (kind) => kind === 'recovery' ? setRecoveryOpen(true) : setSelectedKind(kind),
+  }));
   const inventoryQuery = useQuery<InventoryState>({
     queryKey: ['inventory', 'me'],
     queryFn: fetchMyInventory,
@@ -180,6 +191,7 @@ export function DuelLockerTab({
 
   return (
     <>
+      {!hideControls && <>
       <section className="duel-section">
         <div className="duel-locker-kind-list">
           {DUEL_INVENTORY_SLOTS.map((slot) => (
@@ -246,6 +258,23 @@ export function DuelLockerTab({
       <button type="button" className="btn btn--cta" onClick={onOpenInventory}>
         В магазин
       </button>
+      </>}
+      {recoveryOpen && (
+        <AccessibleModal title="Наборы для восстановления" onRequestClose={() => setRecoveryOpen(false)}
+          headerAction={<button type="button" className="icon-btn" aria-label="Закрыть" onClick={() => setRecoveryOpen(false)}><X size={15} /></button>}>
+          {recoveryItems.some(item => item.chargesAvailable > 0) ? (
+            <div className="recovery-stock-list">
+              {recoveryItems.filter(item => item.chargesAvailable > 0).map(item => (
+                <article className="glass recovery-stock-item" key={item.id}>
+                  <img src={item.imageUrl ?? '/inventory/recovery-30.webp'} alt="" />
+                  <span><strong>{item.title}</strong><small>В запасе: {item.chargesAvailable}</small></span>
+                </article>
+              ))}
+            </div>
+          ) : <p className="modal-copy">Наборов восстановления пока нет в запасе.</p>}
+          <div className="modal-actions"><button type="button" className="modal-primary btn btn--cta" onClick={() => { setRecoveryOpen(false); onOpenInventory(); }}>В магазин</button></div>
+        </AccessibleModal>
+      )}
       {selectedKind !== null && (
         <DuelEquipmentDetailsModal
           kind={selectedKind}
@@ -388,18 +417,19 @@ function DuelEquipmentDetailsModal({
           overflow: 'hidden',
         }}
       >
+        <div className="modal-header">
+        <div style={{ minWidth: 0 }}>
+          <div className="modal-title">{meta.title}</div>
+          <div className="modal-copy">{duelEquipmentModalCopy(kind)}</div>
+        </div>
         <button
           type="button"
           className="icon-btn"
           aria-label="Закрыть"
           onClick={onClose}
-          style={{ position: 'absolute', top: 14, right: 14 }}
         >
           <X size={15} />
         </button>
-        <div style={{ minWidth: 0, paddingRight: 42 }}>
-          <div className="modal-title">{meta.title}</div>
-          <div className="modal-copy">{duelEquipmentModalCopy(kind)}</div>
         </div>
 
         <div

@@ -1,11 +1,14 @@
 import { criticalPwaAssets } from './src/performance/pwaCachePolicy.js';
+import { cosmeticsRuntimeCache } from './src/performance/cosmeticsRuntimeCache.js';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 let criticalAssets = new Set<string>();
+const cosmeticArtworkVersions = JSON.parse(readFileSync(new URL('./src/app/cosmetic-artwork-versions.json', import.meta.url), 'utf8')) as Record<string, string>;
 const releaseNotes = JSON.parse(readFileSync(new URL('./release-notes.json', import.meta.url), 'utf8')) as { items: string[] };
 if (!Array.isArray(releaseNotes.items) || !releaseNotes.items.length || releaseNotes.items.some(item => typeof item !== 'string' || !item.trim())) {
   throw new Error('release-notes.json must contain non-empty release notes');
@@ -17,6 +20,22 @@ export default defineConfig({
   define: { 'import.meta.env.VITE_BAR_MAP_ENABLED': JSON.stringify(true), 'import.meta.env.VITE_PAGE_INTRODUCTIONS_ENABLED': JSON.stringify(process.env.HOCKEY_DEPLOY_TARGET === 'development'), 'import.meta.env.VITE_TRAINING_EXERCISES_ENABLED': JSON.stringify(process.env.HOCKEY_DEPLOY_TARGET === 'development'), 'import.meta.env.VITE_CHALLENGES_ENABLED': JSON.stringify(process.env.HOCKEY_DEPLOY_TARGET === 'development') },
   plugins: [
     react(),
+    {
+      name: 'hockey-exclude-local-artwork',
+      writeBundle(options) {
+        const output = options.dir ?? 'dist';
+        rmSync(resolve(output, 'previews'), {recursive: true, force: true});
+        const prune = (directory: string): void => {
+          for (const entry of readdirSync(resolve(output, directory), {withFileTypes: true})) {
+            const relative = `${directory}/${entry.name}`;
+            if (entry.isDirectory()) prune(relative);
+            else if (!cosmeticArtworkVersions[`/${relative}`]) rmSync(resolve(output, relative));
+          }
+        };
+        prune('locker-room');
+        prune('shop/cosmetics');
+      },
+    },
     { name: 'hockey-critical-pwa', generateBundle(_options, bundle) { criticalAssets = criticalPwaAssets(bundle); } },
     {
       name: 'hockey-release-notes',
@@ -62,12 +81,13 @@ export default defineConfig({
         clientsClaim: true,
         importScripts: ['/push-sw.js', `/${notesWorker}`],
         globPatterns: ['**/*.{js,css,html,ico,woff2,webmanifest}'],
-        globIgnores: ['**/icons/app-logo.png'],
+        globIgnores: ['**/icons/app-logo.png', 'previews/**'],
         manifestTransforms: [async entries => ({
           manifest: entries.filter(entry => !/\.(js|css)$/.test(entry.url) || criticalAssets.has(entry.url)),
           warnings: [],
         })],
         runtimeCaching: [
+          cosmeticsRuntimeCache,
           {
             urlPattern: ({url}) => url.origin === self.location.origin && url.pathname.startsWith('/maps/studio-20261110/'),
             handler: 'CacheFirst',

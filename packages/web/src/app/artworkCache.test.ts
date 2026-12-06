@@ -127,6 +127,8 @@ describe('preloadArtwork', () => {
     expect(shopArtworkUrls(inventoryWithSelectedEquipment(), 'recovery')).toEqual([
       '/section-panoramas/shop-v1.webp',
         ...Array.from({length:5},(_,i)=>`/section-panoramas/shop-${i}.webp`),
+      cosmeticArtworkUrl('/shop/cosmetics/uniforms/red-line/locker.webp'),
+      cosmeticArtworkUrl('/shop/cosmetics/arenas/toronto/cover.webp'),
       '/inventory/recovery.webp?v=20260911-locker-equipment-v2',
     ]);
   });
@@ -255,3 +257,4 @@ it('shares its concurrency budget across screens and retries failed artwork', as
   cancelSecond();
   finishes.forEach(f=>f.resolve());
 });
+import { cosmeticArtworkUrl } from './cosmeticArtwork.js';

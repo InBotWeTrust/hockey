@@ -1,0 +1,18 @@
+{
+  "mode": "built-in image_gen",
+  "prompt": "Edit this exact game sprite, ONLY replacing the blue fabric with scarlet red and replacing sleeve/hem/sock bands with two thin white bands separated by red, Soviet 1970s uniform. Red gloves. BACK VIEW: no lettering on back. Keep the existing red helmet, black skates, wooden stick and blade EXACTLY unchanged. Do not redraw the person. Preserve original pixel positions, silhouette, body proportions, pose, stick and feet. Original canvas 942 by 1067. White collar. Remove blue completely. Preserve illustrated shading. Genuine transparent background; remove all colored background artifacts. Do not add any objects. Output single edited sprite, exact same composition and pose as reference. Prioritize original geometry over new cloth details.",
+  "attempts": [
+    {
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-c60a26e6-4fda-4256-af99-067874d1c07e.png",
+      "original": "packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "iou": 0.948767
+    },
+    {
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-115b1426-77d0-4011-aa09-deb8d3d05b47.png",
+      "original": "packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "iou": 0.944715
+    }
+  ]
+}

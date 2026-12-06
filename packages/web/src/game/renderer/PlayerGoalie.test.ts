@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Assets,Texture, type Sprite } from 'pixi.js';
+import { describe, expect, it, vi } from 'vitest';
 import { Goalie } from './Goalie.js';
 import { Player } from './Player.js';
 
@@ -32,4 +33,28 @@ describe('temporary ski goalkeeper pose',()=>{
     expect(goalie.container.children[0]!.width).toBe(idle);
     goalie.destroy();
   });
+});
+
+
+describe('asynchronous cosmetic appearance',()=>{
+ it('keeps the newest player selection when earlier texture loads finish later',async()=>{
+  const pending=new Map<string,(texture:Texture)=>void>();
+  const load=vi.spyOn(Assets,'load').mockImplementation((url:unknown)=>new Promise(resolve=>pending.set(String(url),resolve)) as never);
+  const player=new Player('right',{spriteUrl:'/original'});
+  player.setAppearance({spriteUrl:'/first'});player.setAppearance({spriteUrl:'/second'});
+  const latest=new Texture();pending.get('/second')!(latest);await new Promise(resolve=>setTimeout(resolve,0));
+  pending.get('/original')!(new Texture());pending.get('/first')!(new Texture());await new Promise(resolve=>setTimeout(resolve,0));
+  expect((player.container.children[0] as Sprite).texture).toBe(latest);player.destroy();load.mockRestore();
+ });
+ it('switches goalie poses together and ignores old constructor loads',async()=>{
+  const pending=new Map<string,(texture:Texture)=>void>();
+  const load=vi.spyOn(Assets,'load').mockImplementation((url:unknown)=>new Promise(resolve=>pending.set(String(url),resolve)) as never);
+  const goalie=new Goalie({idleSpriteUrl:'/old-idle',saveSpriteUrl:'/old-save'});goalie.setSavePose(true);
+  goalie.setAppearance({idleSpriteUrl:'/city-idle',saveSpriteUrl:'/city-save'});
+  const idle=new Texture(),save=new Texture();pending.get('/city-idle')!(idle);pending.get('/city-save')!(save);await new Promise(resolve=>setTimeout(resolve,0));
+  expect((goalie.container.children[0] as Sprite).texture).toBe(save);
+  pending.get('/old-idle')!(new Texture());pending.get('/old-save')!(new Texture());await new Promise(resolve=>setTimeout(resolve,0));
+  expect((goalie.container.children[0] as Sprite).texture).toBe(save);goalie.setSavePose(false);expect((goalie.container.children[0] as Sprite).texture).toBe(idle);
+  goalie.destroy();load.mockRestore();
+ });
 });

@@ -6915,6 +6915,23 @@ button.profile-story-series-card {
   min-width: 0;
 }
 
+.inventory-catalog-summary {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.inventory-catalog-summary > .section-label {
+  flex-shrink: 0;
+}
+
+.inventory-catalog-summary > .inventory-shop-balance {
+  min-width: 0;
+  flex-shrink: 0;
+}
+
 .inventory-shop-grid {
   container-type: inline-size;
 }

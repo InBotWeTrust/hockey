@@ -139,7 +139,8 @@ describe('App routing + auth', () => {
     useAuthStore.getState().setSession({ accessToken: 'test', refreshToken: 'test', user: { id: 'u', displayName: 'A', competitionLevel: 'beginner' } });
     vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(JSON.stringify(String(input).includes('/inventory/me') ? { balances: {tokens:0,stars:0,experience:0}, equipped: {stickItemId:null,skatesItemId:null,nutritionItemId:null}, items: {stick:[],skates:[],nutrition:[],recovery:[]} } : { competitionLevel: 'beginner' }), { status: 200 }));
     window.history.replaceState({}, '', path); const historyLength=window.history.length; render(<App/>);
-    expect(await screen.findByRole('tab', { name: 'Инвентарь' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: 'Форма' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab')).toHaveLength(6);
     expect(window.location.pathname).toBe('/locker-room');
     expect(window.history.length).toBe(historyLength);
     expect(document.querySelector('.apartment-scene')).toBeNull();

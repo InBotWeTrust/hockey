@@ -71,10 +71,11 @@ function mount(entry = '/inventory') {
     </QueryClientProvider>,
   );
 }
-it('places Bar last in circular navigation and opens the same product row layout', async () => {
+it('places Bar before the cosmetic departments and opens the same product row layout', async () => {
   const view = mount();
   const bar = await screen.findByRole('tab', { name: 'Бар' });
-  expect(screen.getAllByRole('tab').at(-1)).toBe(bar);
+  expect(screen.getAllByRole('tab').at(-3)).toBe(bar);
+  expect(screen.getAllByRole('tab').slice(-2).map(tab => tab.getAttribute('aria-label'))).toEqual(['Форма', 'Домашние площадки']);
   expect(bar).toHaveAttribute('aria-selected', 'false');
   fireEvent.click(bar);
   expect(await screen.findByRole('heading', { name: 'Бар' })).toBeInTheDocument();
