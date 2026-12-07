@@ -1,0 +1,13 @@
+{
+  "totalFiles": 334,
+  "filesPerShard": [
+    112,
+    112,
+    110
+  ],
+  "duplicates": 0,
+  "missing": 0,
+  "fileParallelism": false,
+  "testTimeout": 20000,
+  "hookTimeout": 30000
+}
