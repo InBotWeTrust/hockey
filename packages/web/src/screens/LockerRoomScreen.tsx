@@ -46,6 +46,7 @@ export function LockerRoomScreen(): JSX.Element {
         { id: 'arena', label: 'Площадка', image: background, position: 0 },
       ]}
       columns={1}
+      swipeEnabled={false}
       selected={category}
       onSelect={id => openCategory(id as LockerCategory)}
       panorama={null}

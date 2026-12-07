@@ -120,3 +120,19 @@ it('describes all six cabinet objects with their stock including base equipment 
     }
   });
 });
+
+it('does not open equipment after dragging across an object, but keeps normal taps working', async () => {
+  mount();
+  const target=await screen.findByRole('button',{name:'Выбрать коньки'});
+  const pointer=(type:string,x:number,y:number)=>{
+    const event=new Event(type,{bubbles:true});
+    Object.defineProperties(event,{isPrimary:{value:true},button:{value:0},pointerId:{value:7},clientX:{value:x},clientY:{value:y},pointerType:{value:'mouse'}});
+    fireEvent(target,event);
+  };
+  pointer('pointerdown',180,460);pointer('pointermove',80,460);pointer('pointerup',80,460);
+  fireEvent.click(target,{detail:1});
+  expect(screen.queryByRole('dialog')).toBeNull();
+  pointer('pointerdown',180,460);pointer('pointerup',180,460);
+  fireEvent.click(target,{detail:1});
+  expect(await screen.findByRole('dialog',{name:'Коньки'})).toBeInTheDocument();
+});

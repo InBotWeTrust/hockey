@@ -48,6 +48,7 @@ export function SectionPanorama({
   overlays,
   sceneDecoration,
   disabled = false,
+  swipeEnabled = true,
   className = '',
   columns = pages.length,
 }: {
@@ -61,6 +62,7 @@ export function SectionPanorama({
   overlays?: ReactNode;
   sceneDecoration?: ReactNode;
   disabled?: boolean;
+  swipeEnabled?: boolean;
   className?: string;
   columns?: number;
 }): JSX.Element {
@@ -164,15 +166,15 @@ export function SectionPanorama({
       <div className="section-scene__shade" aria-hidden="true" />
       <motion.div
         className="section-scene__page"
-        style={{ x: dragX }}
-        drag="x"
+        style={{ x: swipeEnabled ? dragX : 0 }}
+        drag={swipeEnabled && !disabled ? 'x' : false}
         dragControls={controls}
         dragListener={false}
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={1}
         dragMomentum={false}
         onPointerDown={(event) => {
-          if (disabled || event.button !== 0 || !event.isPrimary) return;
+          if (!swipeEnabled || disabled || event.button !== 0 || !event.isPrimary) return;
           if (
             (event.target as HTMLElement).closest(
               'input,select,textarea,[role="dialog"],[role="tablist"],[data-no-section-swipe]',
@@ -182,6 +184,7 @@ export function SectionPanorama({
           gesture.current = {id:event.pointerId,x:event.clientX,y:event.clientY};
         }}
         onPointerMove={(event) => {
+          if (!swipeEnabled || disabled) { gesture.current = null; return; }
           const initial=gesture.current;
           if (!initial || initial.id!==event.pointerId) return;
           const dx=Math.abs(event.clientX-initial.x), dy=Math.abs(event.clientY-initial.y);
@@ -209,7 +212,7 @@ export function SectionPanorama({
         }}
         onDragEnd={(_, info) => {
           blockClickUntil.current = performance.now() + 250;
-          if (!disabled && (Math.abs(info.offset.x) > 48 || Math.abs(info.velocity.x) > 450)) {
+          if (swipeEnabled && !disabled && (Math.abs(info.offset.x) > 48 || Math.abs(info.velocity.x) > 450)) {
             const next = adjacentSection(pages, selected, info.offset.x < 0 ? 1 : -1);
             if (next !== selected) {
               saveScroll();

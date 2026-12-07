@@ -1,6 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import type * as Motion from 'motion/react';
 import { SectionPanorama, adjacentSection } from './SectionPanorama.js';
+const dragStarts=vi.hoisted(()=>vi.fn());
+vi.mock('motion/react',async importOriginal=>{
+  const actual=await importOriginal<typeof Motion>();
+  return {...actual,useDragControls:()=>{
+    const controls=actual.useDragControls();
+    controls.start=dragStarts;
+    return controls;
+  }};
+});
+
 const pages = ['Клюшки', 'Коньки', 'Питание'].map((label, i) => ({
   id: String(i),
   label,
@@ -203,4 +214,20 @@ it('renders every internal menu item as an icon while keeping the panorama and b
  for(const tab of screen.getAllByRole('tab'))expect(tab.querySelector('svg')).not.toBeNull();
  expect(view.container.querySelector('.section-scene__panorama img')).toHaveAttribute('src','/scene.webp');
  expect(screen.getByLabelText('Есть награда')).toHaveTextContent('7');
+});
+
+it.each([true,false])('enables scene swiping only when swipeEnabled=%s and preserves dock clicks', swipeEnabled=>{
+  dragStarts.mockClear();
+  const change=vi.fn();
+  render(<SectionPanorama label="Test" pages={pages} selected="0" onSelect={change} panorama={null} storageKey="static-cabinet" swipeEnabled={swipeEnabled}><p>Шкафчик</p></SectionPanorama>);
+  const target=screen.getByText('Шкафчик');
+  for(const [type,x] of [['pointerdown',220],['pointermove',100],['pointerup',100]] as const){
+    const event=new Event(type,{bubbles:true});
+    Object.defineProperties(event,{isPrimary:{value:true},button:{value:0},pointerId:{value:1},clientX:{value:x},clientY:{value:20},pointerType:{value:'mouse'}});
+    fireEvent(target,event);
+  }
+  expect(dragStarts).toHaveBeenCalledTimes(swipeEnabled?1:0);
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('tab',{name:'Коньки'}));
+  expect(change).toHaveBeenCalledWith('1');
 });
