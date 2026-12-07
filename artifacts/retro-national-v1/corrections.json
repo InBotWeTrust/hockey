@@ -1,0 +1,52 @@
+[
+  {
+    "kit": "finland-1980",
+    "role": "socks",
+    "change": "On BOTH folded white socks, replace the two thin blue bands with exactly ONE broad royal blue band. Keep the same folded socks and all other details.",
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f16e8d34-3429-4c4c-9a2b-a8f9365cc250.png"
+  },
+  {
+    "kit": "finland-1980",
+    "role": "ultimate-player-right-shoot",
+    "change": "On BOTH white calf socks, replace the two blue stripes with exactly ONE broad royal blue calf band. Do not change any other clothing, body, pose, stick, skates or contour.",
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-bc50bf14-037e-4ca7-ad63-d17d8b768ca3.png"
+  },
+  {
+    "kit": "finland-1980",
+    "role": "player-rest",
+    "change": "On BOTH white calf socks, replace the two blue stripes with exactly ONE broad royal blue calf band. Do not change any other clothing, body, pose, stick, skates or contour.",
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-aca7abe6-5908-4f4c-afeb-0be089eb3279.png"
+  },
+  {
+    "kit": "sweden-1978",
+    "role": "goalie-ready",
+    "change": "Replace ONLY the chest badge with the badge from Image2: tilted dark-blue shield with yellow border, handwritten italic golden words 'Tre Kronor', white polar bear walking toward viewer RIGHT. Both the exact badge shape and bear direction must match Image2. Preserve everything else including yellow mask, glove, pads, pose and silhouette.",
+    "jersey": true,
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5f7e43ef-95df-4431-a531-cd0fa440bccc.png"
+  },
+  {
+    "kit": "sweden-1978",
+    "role": "goalie-save",
+    "change": "Replace ONLY the chest badge with the badge from Image2: tilted dark-blue shield with yellow border, handwritten italic golden words 'Tre Kronor', white polar bear walking toward viewer RIGHT. Both exact badge shape and bear direction must match Image2. Preserve everything else including yellow mask, glove, pads, pose and silhouette.",
+    "jersey": true,
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-d09f2250-3fd0-40d4-969b-86458cd0add1.png"
+  },
+  {
+    "kit": "czechia-1998",
+    "role": "socks",
+    "change": "On BOTH folded RED socks, make one stripe group with EXACT order from top to bottom WHITE-NAVY-WHITE, equal width clean horizontal bands. The rest stays RED. Keep same socks, fold, size, camera and all contours.",
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ebcd3ae2-e773-4edb-9da1-8a800b31e827.png"
+  },
+  {
+    "kit": "czechia-1998",
+    "role": "ultimate-player-right",
+    "change": "On BOTH RED calf socks, make EXACTLY one stripe group with top-to-bottom WHITE-NAVY-WHITE, equal widths. Add the missing lower white stripe. Everything else stays identical, including body, pose, stick, skates, panel design and contours.",
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-dea5d7a6-21ea-4ec1-a0fc-c2906b8a5ec6.png"
+  },
+  {
+    "kit": "czechia-1998",
+    "role": "goalie-ready",
+    "change": "Change ONLY the hard goalie mask shell from RED to aged IVORY CREAM, matching the original vintage cream leather equipment and the other goalie pose. Keep its metal cage gray, padding dark, skin/face unchanged. No other changes whatsoever.",
+    "input": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-87e80abc-c710-4867-9ea6-785c72da4f31.png"
+  }
+]

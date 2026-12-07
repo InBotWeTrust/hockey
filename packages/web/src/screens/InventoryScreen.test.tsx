@@ -13,6 +13,7 @@ import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-r
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryState } from '../api/inventory.js';
 import { redirectToPaymentConfirmation } from '../api/payments.js';
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { InventoryScreen } from './InventoryScreen.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { parseShopCategory } from './inventoryShopCategories.js';
@@ -982,6 +983,7 @@ describe('InventoryScreen', () => {
   ] as const)(
     'checks the owner payment status after a returned %s payment',
     async (status, copy, isTerminal) => {
+      useCosmeticsStore.setState({ ownerId: 'buyer-one', fetchedAt: 100 });
       sessionStorage.setItem('hockey.bank.paymentId', '00000000-0000-4000-8000-000000000099');
       mockInventoryFetch(inventoryWithItems, inventoryWithItems, status);
       renderInventory('/inventory?payment=return');
@@ -998,6 +1000,7 @@ describe('InventoryScreen', () => {
       expect(sessionStorage.getItem('hockey.bank.paymentId')).toBe(
         isTerminal ? null : '00000000-0000-4000-8000-000000000099',
       );
+      expect(useCosmeticsStore.getState().fetchedAt).toBe(isTerminal ? null : 100);
       if (isTerminal) {
         await waitFor(() => {
           expect(screen.getByTestId('location-search')).toHaveTextContent('?tab=bank');

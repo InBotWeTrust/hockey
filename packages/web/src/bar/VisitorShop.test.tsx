@@ -1,7 +1,9 @@
+import { useAuthStore } from '../auth/authStore.js';
 import type * as ApiModule from '../api/apiFetch.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { VisitorShop } from './VisitorShop.js';
 import { apiFetch, ApiError } from '../api/apiFetch.js';
 vi.mock('../api/apiFetch.js', async (original) => ({
@@ -47,6 +49,7 @@ const mount = () =>
     </QueryClientProvider>,
   );
 it('purchases with no remaining messages and retries an uncertain purchase using the same request', async () => {
+  useCosmeticsStore.setState({ ownerId: useAuthStore.getState().user?.id ?? 'preview', fetchedAt: 100 });
   const purchases: unknown[] = [];
   let attempts = 0;
   vi.mocked(apiFetch).mockImplementation(async (url, options) => {
@@ -64,6 +67,7 @@ it('purchases with no remaining messages and retries an uncertain purchase using
   expect(screen.getByRole('button', { name: 'Купить за 300 звёзд' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: /Купить за 14.*900 монет/ }));
   await screen.findByText('Покупка готова. Можно продолжать!');
+  expect(useCosmeticsStore.getState().fetchedAt).toBeNull();
   expect(purchases).toHaveLength(2);
   expect(purchases[1]).toEqual(purchases[0]);
 });

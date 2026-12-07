@@ -1,0 +1,32 @@
+[
+  {
+    "kit": "canada-1972",
+    "role": "ultimate-player-left-shoot",
+    "prompt": "Edit this EXACT existing game sprite, not a new person. Preserve every body contour, original pose, hands, knees, helmet position, stick and blade shape, original black skates, fabric folds, camera, scale and transparent canvas margins. Change ONLY clothing surface colors: WHITE helmet. Jersey upper back/shoulders/upper arms WHITE, lower torso and lower forearms RED. Plain back with no leaf. RED shorts and gloves. RED socks with TWO WHITE narrow calf bands. This is a BACK VIEW; no chest emblem/text is visible. No name, number, brands or extra stripes. Match original game illustration rendering. Most important: the player's silhouette and limb/stick coordinates must stay IDENTICAL to the reference, not merely a similar pose. Transparent background."
+  },
+  {
+    "kit": "usa-1980",
+    "role": "ultimate-player-left",
+    "prompt": "Edit this EXACT existing game sprite, not a new person. Preserve every body contour, original pose, hands, knees, helmet position, stick and blade shape, original black skates, fabric folds, camera, scale and transparent canvas margins. Change ONLY clothing surface colors: WHITE helmet. WHITE jersey body and sleeves, NAVY shoulder yoke, NAVY-RED-NAVY bands on forearms and lower hem. NAVY gloves and shorts. WHITE socks with NAVY-RED-NAVY calf bands. This is a BACK VIEW; no chest emblem/text is visible. No name, number, brands or extra stripes. Match original game illustration rendering. Most important: the player's silhouette and limb/stick coordinates must stay IDENTICAL to the reference, not merely a similar pose. Transparent background."
+  },
+  {
+    "kit": "usa-1980",
+    "role": "ultimate-player-left-shoot",
+    "prompt": "Edit this EXACT existing game sprite, not a new person. Preserve every body contour, original pose, hands, knees, helmet position, stick and blade shape, original black skates, fabric folds, camera, scale and transparent canvas margins. Change ONLY clothing surface colors: WHITE helmet. WHITE jersey body and sleeves, NAVY shoulder yoke, NAVY-RED-NAVY bands on forearms and lower hem. NAVY gloves and shorts. WHITE socks with NAVY-RED-NAVY calf bands. This is a BACK VIEW; no chest emblem/text is visible. No name, number, brands or extra stripes. Match original game illustration rendering. Most important: the player's silhouette and limb/stick coordinates must stay IDENTICAL to the reference, not merely a similar pose. Transparent background."
+  },
+  {
+    "kit": "finland-1980",
+    "role": "ultimate-player-left-shoot",
+    "prompt": "Edit this EXACT existing game sprite, not a new person. Preserve every body contour, original pose, hands, knees, helmet position, stick and blade shape, original black skates, fabric folds, camera, scale and transparent canvas margins. Change ONLY clothing surface colors: WHITE helmet. WHITE jersey back with ROYAL BLUE shoulder/outer sleeve panels reaching wrists, thin blue hem. BLUE gloves and shorts. WHITE socks with exactly ONE broad royal blue calf band. This is a BACK VIEW; no chest emblem/text is visible. No name, number, brands or extra stripes. Match original game illustration rendering. Most important: the player's silhouette and limb/stick coordinates must stay IDENTICAL to the reference, not merely a similar pose. Transparent background."
+  },
+  {
+    "kit": "czechia-1998",
+    "role": "ultimate-player-left-shoot",
+    "prompt": "Edit this EXACT existing game sprite, not a new person. Preserve every body contour, original pose, hands, knees, helmet position, stick and blade shape, original black skates, fabric folds, camera, scale and transparent canvas margins. Change ONLY clothing surface colors: RED helmet, RED jersey back and sleeves with thin WHITE shoulder/arm piping. Bottom quarter of jersey split vertically: viewer-left NAVY and viewer-right WHITE. NAVY shorts, RED gloves. RED socks with WHITE-NAVY-WHITE calf stripe group. This is a BACK VIEW; no chest emblem/text is visible. No name, number, brands or extra stripes. Match original game illustration rendering. Most important: the player's silhouette and limb/stick coordinates must stay IDENTICAL to the reference, not merely a similar pose. Transparent background."
+  },
+  {
+    "kit": "czechia-1998",
+    "role": "ultimate-player-right-shoot",
+    "prompt": "Edit this EXACT existing game sprite, not a new person. Preserve every body contour, original pose, hands, knees, helmet position, stick and blade shape, original black skates, fabric folds, camera, scale and transparent canvas margins. Change ONLY clothing surface colors: RED helmet, RED jersey back and sleeves with thin WHITE shoulder/arm piping. Bottom quarter of jersey split vertically: viewer-left NAVY and viewer-right WHITE. NAVY shorts, RED gloves. RED socks with WHITE-NAVY-WHITE calf stripe group. This is a BACK VIEW; no chest emblem/text is visible. No name, number, brands or extra stripes. Match original game illustration rendering. Most important: the player's silhouette and limb/stick coordinates must stay IDENTICAL to the reference, not merely a similar pose. Transparent background."
+  }
+]

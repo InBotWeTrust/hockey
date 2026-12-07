@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type * as Motion from 'motion/react';
+import { readFileSync } from 'node:fs';
 import { SectionPanorama, adjacentSection } from './SectionPanorama.js';
+const navigationCss = readFileSync('src/components/section-panorama.css', 'utf8');
 const dragStarts=vi.hoisted(()=>vi.fn());
 vi.mock('motion/react',async importOriginal=>{
   const actual=await importOriginal<typeof Motion>();
@@ -225,4 +227,21 @@ it('retains existing production thumbnails unless icon navigation is requested',
  const view=render(<SectionPanorama label="Тренировка" pages={pages} selected="0" onSelect={vi.fn()} panorama={null} storageKey="production-thumbnails"><p>Контент</p></SectionPanorama>);
  expect(view.container.querySelector('.section-scene--icon-navigation')).toBeNull();
  expect(screen.getByRole('tablist').querySelectorAll('img')).toHaveLength(3);
+});
+
+it('does not apply fixed navigation label widths to reward counters', () => {
+  render(<SectionPanorama label="Задания" pages={[{id:'tasks',label:'Задания',image:'/tasks.webp',attention:1}]} selected="tasks" onSelect={vi.fn()} panorama={null} storageKey="badge-width"><p>Tasks</p></SectionPanorama>);
+  const badge = screen.getByLabelText('Есть награда');
+  const style = document.createElement('style');
+  style.textContent = navigationCss;
+  document.head.append(style);
+  try {
+    const fixedLabelRules = Array.from(style.sheet!.cssRules).filter((rule): rule is CSSStyleRule => 'selectorText' in rule && (rule as CSSStyleRule).style.getPropertyValue('width') === '56px');
+    expect(fixedLabelRules.length).toBeGreaterThan(0);
+    expect(fixedLabelRules.some(rule => badge.matches(rule.selectorText))).toBe(false);
+    const label = screen.getByRole('tab', {name:'Задания'}).querySelector('span')!;
+    expect(fixedLabelRules.some(rule => label.matches(rule.selectorText))).toBe(true);
+  } finally {
+    style.remove();
+  }
 });
