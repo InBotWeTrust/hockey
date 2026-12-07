@@ -457,7 +457,7 @@ describe('InventoryScreen', () => {
     );
   });
 
-  it('keeps department navigation decorative and preserves unique products', async()=>{mockInventoryFetch({...inventoryWithItems,items:{...inventoryWithItems.items,stick:[...inventoryWithItems.items.stick,{...inventoryWithItems.items.stick[0]!,id:'duplicate'}]}});renderInventory();await screen.findByText('Бронзовая клюшка');expect(screen.getAllByRole('button',{name:/Подробнее о Бронзовая клюшка/})).toHaveLength(1);for(const title of ['Клюшки','Коньки','Питание','Восстановление','Бар'])expect(screen.getByRole('tab',{name:title}).querySelector('img')).toHaveAttribute('alt','');});
+  it('keeps department navigation decorative and preserves unique products', async()=>{mockInventoryFetch({...inventoryWithItems,items:{...inventoryWithItems.items,stick:[...inventoryWithItems.items.stick,{...inventoryWithItems.items.stick[0]!,id:'duplicate'}]}});renderInventory();await screen.findByText('Бронзовая клюшка');expect(screen.getAllByRole('button',{name:/Подробнее о Бронзовая клюшка/})).toHaveLength(1);for(const title of ['Клюшки','Коньки','Питание','Восстановление','Бар'])expect(screen.getByRole('tab',{name:title}).querySelector('.section-scene__icon')).toHaveAttribute('aria-hidden','true');});
 
   it('lays out category cards in two columns with square artwork above the copy', () => {
     const grid = designSystemCss.match(/\.inventory-category-grid\s*\{([^}]+)\}/)?.[1];
