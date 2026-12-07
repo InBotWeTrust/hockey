@@ -50,7 +50,7 @@ describe.skipIf(!hasIntegrationEnv)('permanent cosmetic shop', () => {
       timezone: 'Europe/Moscow',
     });
     userId = u.id;
-    await app.pg.query('update users set amateur_access_preserved=true,xp=10000 where id=$1', [
+    await app.pg.query('update users set level=2,lifetime_goals_total=1000,xp=10000 where id=$1', [
       userId,
     ]);
     await app.pg.query(
@@ -155,7 +155,7 @@ describe.skipIf(!hasIntegrationEnv)('permanent cosmetic shop', () => {
     ).toBe(403);
     expect((await buy('arena-toronto')).statusCode).toBe(403);
     await app.pg.query(
-      'update users set amateur_access_preserved=false,level=1,daily_goals_total=0 where id=$1',
+      'update users set level=1,lifetime_goals_total=0 where id=$1',
       [userId],
     );
     expect((await buy()).statusCode).toBe(403);

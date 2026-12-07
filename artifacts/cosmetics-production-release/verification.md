@@ -14,13 +14,13 @@ Local artifact audit passes: sixteen uniforms, fifty arenas, eighteen cabinet ou
 
 ## Local verification
 
-Workspace typecheck and lint passed. Server and production web builds passed. All twenty-one changed/new client suites pass: 655 tests, with two workers. An earlier broad local web invocation was interrupted after overloading the machine and exposing one old decorative-thumbnail assertion; that assertion was updated for aria-hidden SVG icons. It is not claimed as a full passing run. Concurrent initial server setup exceeded ten-second hook limits; the isolated server regression was rerun after removing the broad web load.
+Workspace typecheck and lint passed. Server and production web builds passed. All twenty-one changed/new client suites pass: 655 tests, with two workers. An earlier broad local web invocation was interrupted after overloading the machine and exposing one old decorative-thumbnail assertion; that assertion was updated for aria-hidden SVG icons. It is not claimed as a full passing run. Concurrent initial server setup exceeded ten-second hook limits; the isolated server regression was rerun after removing the broad web load. Final result: 278 passed and 32 skipped for duels/arenas/schedules, then all eight cosmetic purchase/selection tests passed. Those cosmetic fixtures originally referenced dev-only access columns; fixtures now use existing production level/lifetime_goals_total. Production access logic and schema outside the cosmetic migrations remain unchanged. The final notes-bearing production web build also passed.
 
 Release notes were expanded from the dev hotfix text to the full production feature scope and checked with humanizer-ru: zero errors; one advisory rhythm warning, acceptable for a changelog. This text is a draft pending explicit production approval. No merge, push to main or deploy dispatch is authorized by this draft.
 
 ## Pending gates
 
-- Complete isolated server regression and final notes-bearing web build.
-- Push the scoped feature branch and create a draft main PR for CI only.
+- Local checks complete; draft main PR https://github.com/InBotWeTrust/hockey/pull/580 created for CI only.
+- Complete exact-head CI before production merge.
 - Obtain explicit approval of the five production release-note items before merging/deployment.
 - After approval, require passing CI and observe Actions build/migrations/restart/smoke and exact runtime assets.
