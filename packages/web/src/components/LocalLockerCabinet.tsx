@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMyInventory } from '../api/inventory.js';
 import { useAuthStore } from '../auth/authStore.js';
@@ -48,6 +48,13 @@ const registeredUniforms: Record<string, LockerUniformRegistration> = uniformReg
 export function LocalLockerCabinet({ level, onOpen }: { level: Level; onOpen?: (kind: LockerCategory) => void }): JSX.Element {
   const shownLevel = level;
   const scene = useRef<HTMLDivElement>(null);
+  const press = useRef<{ id: number; x: number; y: number } | null>(null);
+  const dragged = useRef(false);
+  const trackMovement = (event: PointerEvent<HTMLDivElement>) => {
+    const start = press.current;
+    if (start?.id === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8)
+      dragged.current = true;
+  };
   const [viewport, setViewport] = useState({width: 430, height: 688});
   useLayoutEffect(() => {
     const measure = () => {
@@ -72,7 +79,21 @@ export function LocalLockerCabinet({ level, onOpen }: { level: Level; onOpen?: (
   const foldedOffset = shownLevel === 'beginner' ? 0.018 : shownLevel === 'amateur' ? 0.025 : 0;
   return (
     <section className="local-locker-cabinet" aria-label="Шкафчик игрока" aria-busy={inventory.isPending}>
-      <div ref={scene} className={`local-locker-cabinet__scene local-locker-cabinet__scene--${shownLevel}`}>
+      <div ref={scene} className={`local-locker-cabinet__scene local-locker-cabinet__scene--${shownLevel}`}
+        onPointerDownCapture={event => {
+          if (event.button !== 0 || event.isPrimary === false) return;
+          dragged.current = false;
+          press.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        }}
+        onPointerMoveCapture={trackMovement}
+        onPointerUpCapture={event => { trackMovement(event); press.current = null; }}
+        onPointerCancelCapture={() => { dragged.current = true; press.current = null; }}
+        onClickCapture={event => {
+          if (dragged.current && event.detail !== 0) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}>
         <img className="local-locker-cabinet__background" src={cosmeticArtworkUrl(`/locker-room/v1/${shownLevel}.webp`)}
           alt={`${levels[shownLevel]} раздевалка`} />
         {layout.layers.map(({ id, placement }) => {

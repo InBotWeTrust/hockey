@@ -1,6 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import type * as Motion from 'motion/react';
 import { SectionPanorama, adjacentSection } from './SectionPanorama.js';
+const dragStarts=vi.hoisted(()=>vi.fn());
+vi.mock('motion/react',async importOriginal=>{
+  const actual=await importOriginal<typeof Motion>();
+  return {...actual,useDragControls:()=>{
+    const controls=actual.useDragControls();
+    controls.start=dragStarts;
+    return controls;
+  }};
+});
+
 const pages = ['Клюшки', 'Коньки', 'Питание'].map((label, i) => ({
   id: String(i),
   label,
@@ -182,4 +193,36 @@ it('drags overflowed section circles with a mouse and suppresses the release cli
  expect(dock.scrollLeft).toBe(280);
  fireEvent.click(target,{detail:1});expect(change).not.toHaveBeenCalled();
  fireEvent.click(target,{detail:0});expect(change).toHaveBeenCalledWith('1');
+});
+
+it('renders every internal menu item as an icon while keeping the panorama and badges',()=>{
+ const sections=['profile','rewards','friends','settings','story','open','daily','course','advanced','duels','tournaments','tasks','challenges','bank','history','stick','skates','nutrition','recovery','bar','inventory','speed','accuracy','marksmanship','endurance','rhythm','challenge'];
+ const view=render(<SectionPanorama navigationIcons label="Все разделы" pages={sections.map(id=>({id,label:id,image:'/thumb.webp',attention:id==='tasks'?7:0}))} selected="daily" onSelect={vi.fn()} panorama="/scene.webp" storageKey="all-icons"><p>Контент</p></SectionPanorama>);
+ const dock=screen.getByRole('tablist');
+ expect(dock.querySelectorAll('img')).toHaveLength(0);
+ for(const tab of screen.getAllByRole('tab'))expect(tab.querySelector('svg')).not.toBeNull();
+ expect(view.container.querySelector('.section-scene__panorama img')).toHaveAttribute('src','/scene.webp');
+ expect(screen.getByLabelText('Есть награда')).toHaveTextContent('7');
+});
+
+it.each([true,false])('enables scene swiping only when swipeEnabled=%s and preserves dock clicks', swipeEnabled=>{
+  dragStarts.mockClear();
+  const change=vi.fn();
+  render(<SectionPanorama label="Test" pages={pages} selected="0" onSelect={change} panorama={null} storageKey="static-cabinet" swipeEnabled={swipeEnabled}><p>Шкафчик</p></SectionPanorama>);
+  const target=screen.getByText('Шкафчик');
+  for(const [type,x] of [['pointerdown',220],['pointermove',100],['pointerup',100]] as const){
+    const event=new Event(type,{bubbles:true});
+    Object.defineProperties(event,{isPrimary:{value:true},button:{value:0},pointerId:{value:1},clientX:{value:x},clientY:{value:20},pointerType:{value:'mouse'}});
+    fireEvent(target,event);
+  }
+  expect(dragStarts).toHaveBeenCalledTimes(swipeEnabled?1:0);
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('tab',{name:'Коньки'}));
+  expect(change).toHaveBeenCalledWith('1');
+});
+
+it('retains existing production thumbnails unless icon navigation is requested',()=>{
+ const view=render(<SectionPanorama label="Тренировка" pages={pages} selected="0" onSelect={vi.fn()} panorama={null} storageKey="production-thumbnails"><p>Контент</p></SectionPanorama>);
+ expect(view.container.querySelector('.section-scene--icon-navigation')).toBeNull();
+ expect(screen.getByRole('tablist').querySelectorAll('img')).toHaveLength(3);
 });
