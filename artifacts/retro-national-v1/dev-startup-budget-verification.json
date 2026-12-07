@@ -7,5 +7,24 @@
   "afterLazyApartmentCssGzip": 78426,
   "budget": "unchanged: JS <= 220 KiB; JS+CSS <= 280 KiB",
   "regressionTests": 113,
-  "reason": "Dev-only eager ApartmentHome import pulled profile and apartment modules into app startup. Existing production baseline has no ApartmentHome and is unchanged. Game-exit cosmetic invalidation remains awaited and owner scoped."
+  "reason": "Dev-only eager ApartmentHome import pulled profile and apartment modules into app startup. Existing production baseline has no ApartmentHome and is unchanged. Game-exit cosmetic invalidation remains awaited and owner scoped.",
+  "finalLocalWebVitest": {
+    "files": 476,
+    "passed": 4173
+  },
+  "nodeContracts": {
+    "files": 9,
+    "passed": 33
+  },
+  "allServerShards": {
+    "run": 47877639346,
+    "result": "all three passed"
+  },
+  "uiBaselineRepairs": [
+    "Vitest no longer collects Node script suites; all 33 Node cases run with Node",
+    "Map contract expectations follow existing saved workshop commits ad848357 and 9ad65e32; map unchanged",
+    "Referral alias retains friends navigation selection; PublicExperienceBadge mock supplied"
+  ],
+  "devReleaseTextExtra": "Explicitly approved in chat for dev",
+  "finalReadOnlyReview": "No actionable findings"
 }
