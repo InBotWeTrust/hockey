@@ -1,0 +1,41 @@
+{
+  "scope": "Approved USA/Finland jersey color exchange only; local preview",
+  "generation": "built-in image_gen",
+  "updatedFiles": 18,
+  "perCountry": {
+    "playerPoses": 6,
+    "goaliePoses": 2,
+    "hangingJersey": 1
+  },
+  "reusedEquipmentPerCountry": [
+    "helmet",
+    "gloves",
+    "shorts",
+    "socks"
+  ],
+  "allGalleryWebPs": 65,
+  "allGalleryBytes": 4691272,
+  "decodeAlphaDimensions": "passed via build-gallery.cjs",
+  "unrelatedEquipmentAndOtherCountries": "verified unchanged against previous manifest and saved files",
+  "contentHashes": "all18 verified",
+  "browser": {
+    "url": "http://127.0.0.1:5198/artifacts/retro-national-v1/index.html",
+    "countries": [
+      "usa-1980",
+      "finland-1980"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "unloadedImages": 0,
+    "cabinetPreview": "checked"
+  },
+  "alignmentRetry": {
+    "beforeIoU": 0.9232348713736763,
+    "selectedIoU": 0.9663506749582891
+  },
+  "exactOnePixelInvariant": false,
+  "runtimeIntegration": false,
+  "deployment": false
+}

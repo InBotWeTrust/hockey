@@ -4,6 +4,7 @@ import { ShopCatalogHeading } from '../shop/ShopCatalogHeading.js';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { VisitorProduct, VisitorState } from '@hockey/game-core';
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { apiFetch, ApiError } from '../api/apiFetch.js';
 import { fetchMyInventory } from '../api/inventory.js';
@@ -86,6 +87,9 @@ function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: 
         method: 'POST',
         body: JSON.stringify(input),
       });
+      if ((useAuthStore.getState().user?.id ?? 'preview') === owner) {
+        useCosmeticsStore.getState().invalidate(owner);
+      }
       pending.current = null;
       sessionStorage.removeItem(requestKey);
       if (!mounted.current) return;

@@ -14,6 +14,7 @@ export interface CosmeticProduct {
   owned: boolean;
   available: boolean;
   lockedReason: 'amateur_required' | 'city_required' | null;
+  bonusSlug?: string;
 }
 export interface CosmeticState {
   products: CosmeticProduct[];

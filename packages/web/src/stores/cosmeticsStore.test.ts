@@ -57,3 +57,41 @@ it('allows a retry after failure and deduplicates simultaneous loads', async () 
   await useCosmeticsStore.getState().load('owner');
   expect(useCosmeticsStore.getState().data?.selectedUniformId).toBe('retry');
 });
+
+it('reuses fresh data but refreshes expired catalogue data', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(100_000);
+  try {
+    vi.mocked(fetchCosmetics).mockResolvedValue(state('fresh'));
+    await useCosmeticsStore.getState().load('owner');
+    now.mockReturnValue(130_000);
+    await useCosmeticsStore.getState().load('owner');
+    expect(fetchCosmetics).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(160_001);
+    await useCosmeticsStore.getState().load('owner');
+    expect(fetchCosmetics).toHaveBeenCalledTimes(2);
+  } finally { now.mockRestore(); }
+});
+
+it('invalidates cached eligibility without letting an old in-flight read restore it', async () => {
+  vi.mocked(fetchCosmetics).mockResolvedValue(state('initial'));
+  await useCosmeticsStore.getState().load('owner');
+  let reply!: (s: CosmeticState) => void;
+  vi.mocked(fetchCosmetics).mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+  const pending = useCosmeticsStore.getState().load('owner', true);
+  useCosmeticsStore.getState().invalidate('owner');
+  reply(state('stale'));
+  await pending;
+  expect(useCosmeticsStore.getState().data?.selectedUniformId).toBe('initial');
+  await useCosmeticsStore.getState().load('owner');
+  expect(fetchCosmetics).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the current account cache fresh when a previous account operation completes', async () => {
+  vi.mocked(fetchCosmetics).mockResolvedValue(state('new'));
+  await useCosmeticsStore.getState().load('new');
+  const before = useCosmeticsStore.getState().fetchedAt;
+  useCosmeticsStore.getState().invalidate('old');
+  expect(useCosmeticsStore.getState().fetchedAt).toBe(before);
+  await useCosmeticsStore.getState().load('new');
+  expect(fetchCosmetics).toHaveBeenCalledTimes(1);
+});

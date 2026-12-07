@@ -1,0 +1,133 @@
+{
+  "tool": "built-in image_gen",
+  "assets": [
+    {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-left hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/ultimate-player-left.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ec881cc2-96d4-4fc4-81bf-6bc671f6bfbf.png"
+    },
+    {
+      "kit": "usa-1980",
+      "role": "ultimate-player-right",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-right hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/ultimate-player-right.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-0a49ff8c-bad1-42fc-a3fd-24d8ce221d8b.png"
+    },
+    {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left-shoot",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-left-shoot hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/ultimate-player-left-shoot.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-dedc9c7a-91b1-414d-b4bd-918531620539.png"
+    },
+    {
+      "kit": "usa-1980",
+      "role": "ultimate-player-right-shoot",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-right-shoot hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/ultimate-player-right-shoot.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-48f24c0c-4884-47ae-ba1c-48e056a4a33d.png"
+    },
+    {
+      "kit": "usa-1980",
+      "role": "player-falling",
+      "prompt": "Precise color-only edit of Image1, the player-falling hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/player-falling.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-82bd81e0-89b9-42a0-a13f-9b5c8e2b0c32.png"
+    },
+    {
+      "kit": "usa-1980",
+      "role": "player-rest",
+      "prompt": "Precise color-only edit of Image1, the player-rest hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/player-rest.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f0f8539e-8d33-4d66-8b31-5a83c390de9f.png"
+    },
+    {
+      "kit": "usa-1980",
+      "role": "goalie-ready",
+      "prompt": "Precise color-only edit of Image1, the goalie-ready hockey goalkeeper sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. Preserve exact current front emblem/lettering, only change USA letter color if applicable. Retain cream vintage goalie mask, metal cage, cream/tan leather leg pads, blocker/catching glove, all leather/wood materials and colored equipment trim unchanged. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/goalie-ready.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-d3b802f8-03eb-4415-a49d-86f08fd200c6.png"
+    },
+    {
+      "kit": "usa-1980",
+      "role": "goalie-save",
+      "prompt": "Precise color-only edit of Image1, the goalie-save hockey goalkeeper sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and very dark NAVY BLUE. White body/back and sleeve fabric becomes original dark navy; navy shoulder yoke, hem and forearm bands become WHITE. RED stripes stay RED. On front only USA lettering becomes WHITE with unchanged red outlines. Preserve exact current front emblem/lettering, only change USA letter color if applicable. Retain cream vintage goalie mask, metal cage, cream/tan leather leg pads, blocker/catching glove, all leather/wood materials and colored equipment trim unchanged. ALL other elements remain UNCHANGED: original navy shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/usa-1980/goalie-save.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/usa-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-b14a9ced-f63f-4776-aa33-9bb83472f464.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "ultimate-player-left",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-left hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/ultimate-player-left.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-e057f4a1-fe27-48fe-b0f6-cec943467908.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "ultimate-player-right",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-right hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/ultimate-player-right.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-fbc446c4-552f-48fa-aabc-103c63f05b16.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "ultimate-player-left-shoot",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-left-shoot hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/ultimate-player-left-shoot.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-dfb5012a-05f1-403e-9892-2957564103af.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "ultimate-player-right-shoot",
+      "prompt": "Precise color-only edit of Image1, the ultimate-player-right-shoot hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/ultimate-player-right-shoot.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-c5f9be69-1be8-4d6f-84d9-97a5a515e064.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "player-falling",
+      "prompt": "Precise color-only edit of Image1, the player-falling hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/player-falling.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-6963b127-6bfe-4af2-9f76-4f9b0e4f54b0.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "player-rest",
+      "prompt": "Precise color-only edit of Image1, the player-rest hockey player sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. This is a BACK VIEW; NO chest logo, USA letters, FINLAND, SUOMI, numbers or any new markings on back. Keep all back fabric panel geometry exactly. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/player-rest.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-75631337-f33b-404c-83da-d266d25c7e8f.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "goalie-ready",
+      "prompt": "Precise color-only edit of Image1, the goalie-ready hockey goalkeeper sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. Preserve exact current front emblem/lettering, only change USA letter color if applicable. Retain cream vintage goalie mask, metal cage, cream/tan leather leg pads, blocker/catching glove, all leather/wood materials and colored equipment trim unchanged. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/goalie-ready.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-57930cff-96ba-4d39-8b04-99e279d4df9c.png"
+    },
+    {
+      "kit": "finland-1980",
+      "role": "goalie-save",
+      "prompt": "Precise color-only edit of Image1, the goalie-save hockey goalkeeper sprite. Image2 is ONLY the approved new jersey palette/design reference, NOT a pose reference. Within JERSEY ONLY exchange WHITE and royal BLUE. White body/back and main sleeves become original saturated royal blue; blue collar, shoulder panels/outer sleeve strips and hem become WHITE. On front-facing shoulder strips words FINLAND and SUOMI become BLUE on WHITE strips. Existing golden lion/shield logo keeps exact design/colors; do not invert logo. Preserve exact current front emblem/lettering, only change USA letter color if applicable. Retain cream vintage goalie mask, metal cage, cream/tan leather leg pads, blocker/catching glove, all leather/wood materials and colored equipment trim unchanged. ALL other elements remain UNCHANGED: original blue shorts and gloves, original white socks and stripe colors, helmet, black skates, stick, blade tape, skin, anatomy, grip, head/body/arm/leg positions. Preserve original camera angle, framing, body size, outlines and transparent canvas. Do not straighten, resize, mirror, rotate or re-pose anything. Keep the original art style and shading, no new objects or backdrop. Transparent background. Make ONLY jersey color exchange match Image2.",
+      "target": "artifacts/retro-national-v1/color-swap-v1/before/finland-1980/goalie-save.webp",
+      "ref": "artifacts/retro-national-v1/color-swap-v1/finland-jersey.webp",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-0453e8f8-c5d3-477c-b48a-3a325b12f9a3.png"
+    }
+  ]
+}

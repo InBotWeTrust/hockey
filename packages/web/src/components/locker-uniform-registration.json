@@ -1762,5 +1762,500 @@
         "clipPath": "inset(0% 0% 0% 0%)"
       }
     }
+  },
+  "uniforms/retro-canada-1972": {
+    "file": "../../shop/cosmetics/uniforms/retro-canada-1972/locker.webp",
+    "canvas": {
+      "width": 1112,
+      "height": 1412
+    },
+    "parts": {
+      "jersey": {
+        "file": "uniforms/national-retro/retro-canada-1972/jersey-19d25ddd6797.webp",
+        "canvas": {
+          "width": 1112,
+          "height": 1412
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1096,
+          "height": 1397
+        },
+        "anchor": {
+          "x": 552.5,
+          "y": 16
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "helmet": {
+        "file": "uniforms/national-retro/retro-canada-1972/helmet-e749faff4417.webp",
+        "canvas": {
+          "width": 1347,
+          "height": 1131
+        },
+        "bounds": {
+          "left": 8,
+          "top": 4,
+          "width": 1331,
+          "height": 1119
+        },
+        "anchor": {
+          "x": 673.5,
+          "y": 1122
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "gloves": {
+        "file": "uniforms/national-retro/retro-canada-1972/gloves-6567c8f2d962.webp",
+        "canvas": {
+          "width": 1669,
+          "height": 925
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1653,
+          "height": 910
+        },
+        "anchor": {
+          "x": 835,
+          "y": 916
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "shorts": {
+        "file": "uniforms/national-retro/retro-canada-1972/shorts-5b801f18d8df.webp",
+        "canvas": {
+          "width": 1912,
+          "height": 815
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1896,
+          "height": 800
+        },
+        "anchor": {
+          "x": 956,
+          "y": 806
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "socks": {
+        "file": "uniforms/national-retro/retro-canada-1972/socks-915d4a150c71.webp",
+        "canvas": {
+          "width": 1489,
+          "height": 1049
+        },
+        "bounds": {
+          "left": 6,
+          "top": 5,
+          "width": 1476,
+          "height": 1036
+        },
+        "anchor": {
+          "x": 743.5,
+          "y": 1039
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      }
+    }
+  },
+  "uniforms/retro-usa-1980": {
+    "file": "../../shop/cosmetics/uniforms/retro-usa-1980/locker.webp",
+    "canvas": {
+      "width": 1112,
+      "height": 1412
+    },
+    "parts": {
+      "jersey": {
+        "file": "uniforms/national-retro/retro-usa-1980/jersey-0bd005963f7d.webp",
+        "canvas": {
+          "width": 1112,
+          "height": 1412
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1096,
+          "height": 1397
+        },
+        "anchor": {
+          "x": 552.5,
+          "y": 16
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "helmet": {
+        "file": "uniforms/national-retro/retro-usa-1980/helmet-aa36838fad27.webp",
+        "canvas": {
+          "width": 1347,
+          "height": 1131
+        },
+        "bounds": {
+          "left": 8,
+          "top": 4,
+          "width": 1331,
+          "height": 1119
+        },
+        "anchor": {
+          "x": 673.5,
+          "y": 1122
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "gloves": {
+        "file": "uniforms/national-retro/retro-usa-1980/gloves-37375a12e453.webp",
+        "canvas": {
+          "width": 1669,
+          "height": 925
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1653,
+          "height": 910
+        },
+        "anchor": {
+          "x": 835,
+          "y": 916
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "shorts": {
+        "file": "uniforms/national-retro/retro-usa-1980/shorts-c5572ccd1132.webp",
+        "canvas": {
+          "width": 1912,
+          "height": 815
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1896,
+          "height": 800
+        },
+        "anchor": {
+          "x": 956,
+          "y": 806
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "socks": {
+        "file": "uniforms/national-retro/retro-usa-1980/socks-7b1385b05b9d.webp",
+        "canvas": {
+          "width": 1489,
+          "height": 1049
+        },
+        "bounds": {
+          "left": 6,
+          "top": 5,
+          "width": 1476,
+          "height": 1036
+        },
+        "anchor": {
+          "x": 743.5,
+          "y": 1039
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      }
+    }
+  },
+  "uniforms/retro-sweden-1978": {
+    "file": "../../shop/cosmetics/uniforms/retro-sweden-1978/locker.webp",
+    "canvas": {
+      "width": 1112,
+      "height": 1412
+    },
+    "parts": {
+      "jersey": {
+        "file": "uniforms/national-retro/retro-sweden-1978/jersey-5fb121f65b0f.webp",
+        "canvas": {
+          "width": 1112,
+          "height": 1412
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1096,
+          "height": 1397
+        },
+        "anchor": {
+          "x": 552.5,
+          "y": 16
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "helmet": {
+        "file": "uniforms/national-retro/retro-sweden-1978/helmet-fbdddb9b8b96.webp",
+        "canvas": {
+          "width": 1347,
+          "height": 1131
+        },
+        "bounds": {
+          "left": 8,
+          "top": 4,
+          "width": 1331,
+          "height": 1119
+        },
+        "anchor": {
+          "x": 673.5,
+          "y": 1122
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "gloves": {
+        "file": "uniforms/national-retro/retro-sweden-1978/gloves-181bedc102db.webp",
+        "canvas": {
+          "width": 1669,
+          "height": 925
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1653,
+          "height": 910
+        },
+        "anchor": {
+          "x": 835,
+          "y": 916
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "shorts": {
+        "file": "uniforms/national-retro/retro-sweden-1978/shorts-566372867388.webp",
+        "canvas": {
+          "width": 1912,
+          "height": 815
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1896,
+          "height": 800
+        },
+        "anchor": {
+          "x": 956,
+          "y": 806
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "socks": {
+        "file": "uniforms/national-retro/retro-sweden-1978/socks-cd071d6b0b50.webp",
+        "canvas": {
+          "width": 1489,
+          "height": 1049
+        },
+        "bounds": {
+          "left": 6,
+          "top": 5,
+          "width": 1476,
+          "height": 1036
+        },
+        "anchor": {
+          "x": 743.5,
+          "y": 1039
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      }
+    }
+  },
+  "uniforms/retro-finland-1980": {
+    "file": "../../shop/cosmetics/uniforms/retro-finland-1980/locker.webp",
+    "canvas": {
+      "width": 1112,
+      "height": 1412
+    },
+    "parts": {
+      "jersey": {
+        "file": "uniforms/national-retro/retro-finland-1980/jersey-11106cd8caae.webp",
+        "canvas": {
+          "width": 1112,
+          "height": 1412
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1096,
+          "height": 1397
+        },
+        "anchor": {
+          "x": 552.5,
+          "y": 16
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "helmet": {
+        "file": "uniforms/national-retro/retro-finland-1980/helmet-f7878a899feb.webp",
+        "canvas": {
+          "width": 1347,
+          "height": 1131
+        },
+        "bounds": {
+          "left": 8,
+          "top": 4,
+          "width": 1331,
+          "height": 1119
+        },
+        "anchor": {
+          "x": 673.5,
+          "y": 1122
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "gloves": {
+        "file": "uniforms/national-retro/retro-finland-1980/gloves-f3aae683a024.webp",
+        "canvas": {
+          "width": 1669,
+          "height": 925
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1653,
+          "height": 910
+        },
+        "anchor": {
+          "x": 835,
+          "y": 916
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "shorts": {
+        "file": "uniforms/national-retro/retro-finland-1980/shorts-c10f845cbd41.webp",
+        "canvas": {
+          "width": 1912,
+          "height": 815
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1896,
+          "height": 800
+        },
+        "anchor": {
+          "x": 956,
+          "y": 806
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "socks": {
+        "file": "uniforms/national-retro/retro-finland-1980/socks-bfa6912842cf.webp",
+        "canvas": {
+          "width": 1489,
+          "height": 1049
+        },
+        "bounds": {
+          "left": 6,
+          "top": 5,
+          "width": 1476,
+          "height": 1036
+        },
+        "anchor": {
+          "x": 743.5,
+          "y": 1039
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      }
+    }
+  },
+  "uniforms/retro-czechia-1998": {
+    "file": "../../shop/cosmetics/uniforms/retro-czechia-1998/locker.webp",
+    "canvas": {
+      "width": 1112,
+      "height": 1412
+    },
+    "parts": {
+      "jersey": {
+        "file": "uniforms/national-retro/retro-czechia-1998/jersey-7375f0cdec52.webp",
+        "canvas": {
+          "width": 1112,
+          "height": 1412
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1096,
+          "height": 1397
+        },
+        "anchor": {
+          "x": 552.5,
+          "y": 16
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "helmet": {
+        "file": "uniforms/national-retro/retro-czechia-1998/helmet-7bf1e3301179.webp",
+        "canvas": {
+          "width": 1347,
+          "height": 1131
+        },
+        "bounds": {
+          "left": 8,
+          "top": 4,
+          "width": 1331,
+          "height": 1119
+        },
+        "anchor": {
+          "x": 673.5,
+          "y": 1122
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "gloves": {
+        "file": "uniforms/national-retro/retro-czechia-1998/gloves-33dc9513aa1d.webp",
+        "canvas": {
+          "width": 1669,
+          "height": 925
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1653,
+          "height": 910
+        },
+        "anchor": {
+          "x": 835,
+          "y": 916
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "shorts": {
+        "file": "uniforms/national-retro/retro-czechia-1998/shorts-81ab3c0fbb8b.webp",
+        "canvas": {
+          "width": 1912,
+          "height": 815
+        },
+        "bounds": {
+          "left": 8,
+          "top": 7,
+          "width": 1896,
+          "height": 800
+        },
+        "anchor": {
+          "x": 956,
+          "y": 806
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      },
+      "socks": {
+        "file": "uniforms/national-retro/retro-czechia-1998/socks-634a4ded85a0.webp",
+        "canvas": {
+          "width": 1489,
+          "height": 1049
+        },
+        "bounds": {
+          "left": 6,
+          "top": 5,
+          "width": 1476,
+          "height": 1036
+        },
+        "anchor": {
+          "x": 743.5,
+          "y": 1039
+        },
+        "clipPath": "inset(0% 0% 0% 0%)"
+      }
+    }
   }
 }

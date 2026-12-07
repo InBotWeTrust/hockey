@@ -1,4 +1,6 @@
+import { useAuthStore } from '../auth/authStore.js';
 import { lazy, Suspense } from 'react';
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import {
   createContext,
   useCallback,
@@ -43,6 +45,7 @@ export function OnboardingGate({
   children: ReactNode;
   preparePlayer?: () => Promise<void>;
 }): JSX.Element {
+  const ownerId = useAuthStore(state => state.user?.id);
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: onboardingQueryKeys.required(),
@@ -122,6 +125,8 @@ export function OnboardingGate({
   ]);
 
   const refreshAfterGameExit = useCallback(async (): Promise<void> => {
+    // Games can change city eligibility, amateur access and wallet balances.
+    useCosmeticsStore.getState().invalidate(ownerId);
     // Query defaults intentionally keep the profile cache for the whole app session.
     // An invalidation alone does not guarantee an inactive profile query refetches,
     // leaving the sporting passport behind the authoritative game result.
@@ -151,7 +156,7 @@ export function OnboardingGate({
       setStartError(true);
       throw error;
     }
-  }, [queryClient, startRequired]);
+  }, [queryClient, startRequired, ownerId]);
 
   const contextValue = useMemo(() => ({ refreshAfterGameExit }), [refreshAfterGameExit]);
 

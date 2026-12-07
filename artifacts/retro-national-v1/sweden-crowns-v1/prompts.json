@@ -1,0 +1,30 @@
+{
+  "tool": "built-in image_gen",
+  "source": "https://www.hockeystore.com/en/articles/2.664.19870/ccm-game-jersey-replica-team-sweden-sr-yellow",
+  "firstPass": {
+    "prompt": "Minimal emblem-only edit of this exact Swedish hockey goalkeeper sprite. Replace ONLY the shield badge with bear and Tre Kronor lettering on the yellow jersey chest with the classic THREE SOLID ROYAL-BLUE SWEDISH CROWNS. Exactly THREE identical stylized open crowns, arranged TWO side-by-side above and ONE centered below, upright triangular 2-over-1 arrangement. Each crown: flat wide blue base, three pointed upward tips, taller central tip and two outward tips; angular geometric silhouettes, like classic Tre Kronor hockey chest emblems. All three are solid same blue as jersey stripes, no outlines, no jewels, no circles, no shield background. Yellow fabric visible between crowns. Remove ALL old text, shield border and bear, keep no remnants. Fit three-crown group within the old badge chest footprint; respect fabric curvature, creases, angle and shading of this pose. Preserve ALL else EXACTLY: original yellow/blue jersey and stripes, neckline laces, full goalie pose/camera/anatomy/contour, face, yellow vintage mask and cage, tan leather catching glove/blocker/leg pads, wooden stick and skates, framing, original margins and transparent background. Do NOT redraw/re-pose, rotate, resize or redesign the player or equipment. Only swap the chest emblem. No new text or manufacturer logos.",
+    "assets": [
+      {
+        "role": "goalie-ready",
+        "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-00fff35b-383e-4795-934e-2b6648248a2a.png"
+      },
+      {
+        "role": "goalie-save",
+        "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-c5ad2aff-22af-4d45-957c-af10537cf750.png"
+      }
+    ]
+  },
+  "materialCorrection": {
+    "prompt": "Fix ONLY the material integration and physical placement of the THREE BLUE CROWNS on this exact Swedish goalkeeper's yellow jersey. Current crowns look like a perfectly flat digital vector overlay floating on the shirt. Replace them with believable thin blue tackle-twill fabric appliques sewn onto this jersey. Exactly the same recognizable three-crown shapes and 2-over-1 arrangement; no old bear/shield/text. IMPORTANT: the crowns must LIVE ON THE CLOTH: project them onto the actual curved chest plane in this pose, with correct foreshortening and tilt matching torso perspective. Let blue fabric bend gently across existing chest folds, making crown baselines and tips subtly uneven where cloth creases. Show jersey textile grain and restrained tiny matching-blue edge stitches; absorb the same warm highlights and soft fold shadows as adjacent yellow fabric. Muted royal-blue fabric consistent with sleeve stripe material, NOT a single flat blue fill. Very thin sewn patches, not thick badges or glossy stickers. Maintain recognizable angular crown design, appropriate original group scale and location. No contrasting borders, no 3D bevel, no hard drop shadow. Preserve the entire goalkeeper's exact existing pose, camera, scale, silhouette, body/face, mask, laces, jersey panels/colors, equipment, wooden stick, all other pixels' geometry and transparent background. Change the chest crown rendering only; do not redraw the rest.",
+    "assets": [
+      {
+        "role": "goalie-ready",
+        "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-6af2619d-785c-45e4-9567-b6947e6d35c9.png"
+      },
+      {
+        "role": "goalie-save",
+        "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-130572d7-3700-4e82-885b-7bff19e3f794.png"
+      }
+    ]
+  }
+}

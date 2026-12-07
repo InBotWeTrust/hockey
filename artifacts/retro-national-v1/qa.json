@@ -1,0 +1,543 @@
+{
+  "generatedWith": "built-in image_gen",
+  "kitCount": 5,
+  "expected": 65,
+  "actual": 65,
+  "bytes": 4668686,
+  "images": [
+    {
+      "key": "canada-1972/jersey",
+      "width": 555,
+      "height": 704,
+      "bytes": 60138,
+      "silhouetteIoU": 0.9861422626646361,
+      "silhouetteMismatchPixels": 5851
+    },
+    {
+      "key": "canada-1972/helmet",
+      "width": 256,
+      "height": 215,
+      "bytes": 19982,
+      "silhouetteIoU": 0.9738120104438642,
+      "silhouetteMismatchPixels": 1003
+    },
+    {
+      "key": "canada-1972/gloves",
+      "width": 320,
+      "height": 177,
+      "bytes": 21586,
+      "silhouetteIoU": 0.9652459016393443,
+      "silhouetteMismatchPixels": 1378
+    },
+    {
+      "key": "canada-1972/shorts",
+      "width": 384,
+      "height": 164,
+      "bytes": 16110,
+      "silhouetteIoU": 0.9855800983341895,
+      "silhouetteMismatchPixels": 786
+    },
+    {
+      "key": "canada-1972/socks",
+      "width": 256,
+      "height": 180,
+      "bytes": 15282,
+      "silhouetteIoU": 0.9867745448887506,
+      "silhouetteMismatchPixels": 510
+    },
+    {
+      "key": "canada-1972/ultimate-player-left",
+      "width": 735,
+      "height": 832,
+      "bytes": 72686,
+      "silhouetteIoU": 0.9564620832103865,
+      "silhouetteMismatchPixels": 11804
+    },
+    {
+      "key": "canada-1972/ultimate-player-right",
+      "width": 735,
+      "height": 832,
+      "bytes": 74456,
+      "silhouetteIoU": 0.9605517739539992,
+      "silhouetteMismatchPixels": 10704
+    },
+    {
+      "key": "canada-1972/ultimate-player-left-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 81328,
+      "silhouetteIoU": 0.9361072326165876,
+      "silhouetteMismatchPixels": 17160
+    },
+    {
+      "key": "canada-1972/ultimate-player-right-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 80230,
+      "silhouetteIoU": 0.9469850639610836,
+      "silhouetteMismatchPixels": 14244
+    },
+    {
+      "key": "canada-1972/player-falling",
+      "width": 818,
+      "height": 832,
+      "bytes": 101192,
+      "silhouetteIoU": 0.9560309149567126,
+      "silhouetteMismatchPixels": 16191
+    },
+    {
+      "key": "canada-1972/player-rest",
+      "width": 606,
+      "height": 832,
+      "bytes": 83688,
+      "silhouetteIoU": 0.9687273388474118,
+      "silhouetteMismatchPixels": 14447
+    },
+    {
+      "key": "canada-1972/goalie-ready",
+      "width": 832,
+      "height": 832,
+      "bytes": 143102,
+      "silhouetteIoU": 0.9779826104694154,
+      "silhouetteMismatchPixels": 5181
+    },
+    {
+      "key": "canada-1972/goalie-save",
+      "width": 832,
+      "height": 832,
+      "bytes": 167098,
+      "silhouetteIoU": 0.9796024194379034,
+      "silhouetteMismatchPixels": 5743
+    },
+    {
+      "key": "usa-1980/jersey",
+      "width": 555,
+      "height": 704,
+      "bytes": 61578,
+      "silhouetteIoU": 0.9713418242994487,
+      "silhouetteMismatchPixels": 12299
+    },
+    {
+      "key": "usa-1980/helmet",
+      "width": 256,
+      "height": 215,
+      "bytes": 18968,
+      "silhouetteIoU": 0.9758597190186622,
+      "silhouetteMismatchPixels": 921
+    },
+    {
+      "key": "usa-1980/gloves",
+      "width": 320,
+      "height": 177,
+      "bytes": 18070,
+      "silhouetteIoU": 0.9535660472124561,
+      "silhouetteMismatchPixels": 1849
+    },
+    {
+      "key": "usa-1980/shorts",
+      "width": 384,
+      "height": 164,
+      "bytes": 14178,
+      "silhouetteIoU": 0.979119802626805,
+      "silhouetteMismatchPixels": 1151
+    },
+    {
+      "key": "usa-1980/socks",
+      "width": 256,
+      "height": 180,
+      "bytes": 16712,
+      "silhouetteIoU": 0.9765137708873431,
+      "silhouetteMismatchPixels": 915
+    },
+    {
+      "key": "usa-1980/ultimate-player-left",
+      "width": 735,
+      "height": 832,
+      "bytes": 70642,
+      "silhouetteIoU": 0.9469384488917018,
+      "silhouetteMismatchPixels": 14588
+    },
+    {
+      "key": "usa-1980/ultimate-player-right",
+      "width": 735,
+      "height": 832,
+      "bytes": 69794,
+      "silhouetteIoU": 0.9419801629855898,
+      "silhouetteMismatchPixels": 16069
+    },
+    {
+      "key": "usa-1980/ultimate-player-left-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 74620,
+      "silhouetteIoU": 0.9580457976224949,
+      "silhouetteMismatchPixels": 11156
+    },
+    {
+      "key": "usa-1980/ultimate-player-right-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 77288,
+      "silhouetteIoU": 0.9325658743796046,
+      "silhouetteMismatchPixels": 18288
+    },
+    {
+      "key": "usa-1980/player-falling",
+      "width": 818,
+      "height": 832,
+      "bytes": 88026,
+      "silhouetteIoU": 0.9434685984144283,
+      "silhouetteMismatchPixels": 21164
+    },
+    {
+      "key": "usa-1980/player-rest",
+      "width": 606,
+      "height": 832,
+      "bytes": 81694,
+      "silhouetteIoU": 0.9580343803899692,
+      "silhouetteMismatchPixels": 19635
+    },
+    {
+      "key": "usa-1980/goalie-ready",
+      "width": 832,
+      "height": 832,
+      "bytes": 134502,
+      "silhouetteIoU": 0.9792117635121423,
+      "silhouetteMismatchPixels": 4917
+    },
+    {
+      "key": "usa-1980/goalie-save",
+      "width": 832,
+      "height": 832,
+      "bytes": 151158,
+      "silhouetteIoU": 0.9881363536021762,
+      "silhouetteMismatchPixels": 3332
+    },
+    {
+      "key": "sweden-1978/jersey",
+      "width": 555,
+      "height": 704,
+      "bytes": 74162,
+      "silhouetteIoU": 0.9749853379313581,
+      "silhouetteMismatchPixels": 10663
+    },
+    {
+      "key": "sweden-1978/helmet",
+      "width": 256,
+      "height": 215,
+      "bytes": 23896,
+      "silhouetteIoU": 0.9620870381476363,
+      "silhouetteMismatchPixels": 1454
+    },
+    {
+      "key": "sweden-1978/gloves",
+      "width": 320,
+      "height": 177,
+      "bytes": 22096,
+      "silhouetteIoU": 0.953756063233557,
+      "silhouetteMismatchPixels": 1840
+    },
+    {
+      "key": "sweden-1978/shorts",
+      "width": 384,
+      "height": 164,
+      "bytes": 16190,
+      "silhouetteIoU": 0.9694073343495023,
+      "silhouetteMismatchPixels": 1706
+    },
+    {
+      "key": "sweden-1978/socks",
+      "width": 256,
+      "height": 180,
+      "bytes": 18546,
+      "silhouetteIoU": 0.9766963849849696,
+      "silhouetteMismatchPixels": 907
+    },
+    {
+      "key": "sweden-1978/ultimate-player-left",
+      "width": 735,
+      "height": 832,
+      "bytes": 80080,
+      "silhouetteIoU": 0.9721141086374723,
+      "silhouetteMismatchPixels": 7523
+    },
+    {
+      "key": "sweden-1978/ultimate-player-right",
+      "width": 735,
+      "height": 832,
+      "bytes": 79918,
+      "silhouetteIoU": 0.9638828786628301,
+      "silhouetteMismatchPixels": 9715
+    },
+    {
+      "key": "sweden-1978/ultimate-player-left-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 86072,
+      "silhouetteIoU": 0.9552957049696424,
+      "silhouetteMismatchPixels": 11928
+    },
+    {
+      "key": "sweden-1978/ultimate-player-right-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 88184,
+      "silhouetteIoU": 0.9639985780951013,
+      "silhouetteMismatchPixels": 9520
+    },
+    {
+      "key": "sweden-1978/player-falling",
+      "width": 818,
+      "height": 832,
+      "bytes": 104820,
+      "silhouetteIoU": 0.9671870066037865,
+      "silhouetteMismatchPixels": 11950
+    },
+    {
+      "key": "sweden-1978/player-rest",
+      "width": 606,
+      "height": 832,
+      "bytes": 90110,
+      "silhouetteIoU": 0.9642049297928901,
+      "silhouetteMismatchPixels": 16616
+    },
+    {
+      "key": "sweden-1978/goalie-ready",
+      "width": 832,
+      "height": 832,
+      "bytes": 135368,
+      "silhouetteIoU": 0.9843801220130016,
+      "silhouetteMismatchPixels": 3669
+    },
+    {
+      "key": "sweden-1978/goalie-save",
+      "width": 832,
+      "height": 832,
+      "bytes": 148340,
+      "silhouetteIoU": 0.978414907115667,
+      "silhouetteMismatchPixels": 6056
+    },
+    {
+      "key": "finland-1980/jersey",
+      "width": 555,
+      "height": 704,
+      "bytes": 81028,
+      "silhouetteIoU": 0.97308666321442,
+      "silhouetteMismatchPixels": 11382
+    },
+    {
+      "key": "finland-1980/helmet",
+      "width": 256,
+      "height": 215,
+      "bytes": 18302,
+      "silhouetteIoU": 0.9709680806383872,
+      "silhouetteMismatchPixels": 1106
+    },
+    {
+      "key": "finland-1980/gloves",
+      "width": 320,
+      "height": 177,
+      "bytes": 22664,
+      "silhouetteIoU": 0.9345227654296239,
+      "silhouetteMismatchPixels": 2613
+    },
+    {
+      "key": "finland-1980/shorts",
+      "width": 384,
+      "height": 164,
+      "bytes": 18164,
+      "silhouetteIoU": 0.983330303581167,
+      "silhouetteMismatchPixels": 917
+    },
+    {
+      "key": "finland-1980/socks",
+      "width": 256,
+      "height": 180,
+      "bytes": 14198,
+      "silhouetteIoU": 0.9688824935118329,
+      "silhouetteMismatchPixels": 1211
+    },
+    {
+      "key": "finland-1980/ultimate-player-left",
+      "width": 735,
+      "height": 832,
+      "bytes": 72890,
+      "silhouetteIoU": 0.9342803491197548,
+      "silhouetteMismatchPixels": 18094
+    },
+    {
+      "key": "finland-1980/ultimate-player-right",
+      "width": 735,
+      "height": 832,
+      "bytes": 70024,
+      "silhouetteIoU": 0.9633926646471365,
+      "silhouetteMismatchPixels": 10018
+    },
+    {
+      "key": "finland-1980/ultimate-player-left-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 73946,
+      "silhouetteIoU": 0.9663506749582891,
+      "silhouetteMismatchPixels": 8874
+    },
+    {
+      "key": "finland-1980/ultimate-player-right-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 78540,
+      "silhouetteIoU": 0.9481561633366501,
+      "silhouetteMismatchPixels": 13703
+    },
+    {
+      "key": "finland-1980/player-falling",
+      "width": 818,
+      "height": 832,
+      "bytes": 99084,
+      "silhouetteIoU": 0.9396720640799276,
+      "silhouetteMismatchPixels": 22414
+    },
+    {
+      "key": "finland-1980/player-rest",
+      "width": 606,
+      "height": 832,
+      "bytes": 85970,
+      "silhouetteIoU": 0.9437369413874485,
+      "silhouetteMismatchPixels": 26605
+    },
+    {
+      "key": "finland-1980/goalie-ready",
+      "width": 832,
+      "height": 832,
+      "bytes": 142840,
+      "silhouetteIoU": 0.9769767530214318,
+      "silhouetteMismatchPixels": 5454
+    },
+    {
+      "key": "finland-1980/goalie-save",
+      "width": 832,
+      "height": 832,
+      "bytes": 157916,
+      "silhouetteIoU": 0.9830216491732822,
+      "silhouetteMismatchPixels": 4780
+    },
+    {
+      "key": "czechia-1998/jersey",
+      "width": 555,
+      "height": 704,
+      "bytes": 80386,
+      "silhouetteIoU": 0.9907169868688597,
+      "silhouetteMismatchPixels": 3908
+    },
+    {
+      "key": "czechia-1998/helmet",
+      "width": 256,
+      "height": 215,
+      "bytes": 22846,
+      "silhouetteIoU": 0.9730413471420666,
+      "silhouetteMismatchPixels": 1023
+    },
+    {
+      "key": "czechia-1998/gloves",
+      "width": 320,
+      "height": 177,
+      "bytes": 22778,
+      "silhouetteIoU": 0.9582701828837021,
+      "silhouetteMismatchPixels": 1652
+    },
+    {
+      "key": "czechia-1998/shorts",
+      "width": 384,
+      "height": 164,
+      "bytes": 18020,
+      "silhouetteIoU": 0.974406675577069,
+      "silhouetteMismatchPixels": 1417
+    },
+    {
+      "key": "czechia-1998/socks",
+      "width": 256,
+      "height": 180,
+      "bytes": 15056,
+      "silhouetteIoU": 0.9737354584123404,
+      "silhouetteMismatchPixels": 1025
+    },
+    {
+      "key": "czechia-1998/ultimate-player-left",
+      "width": 735,
+      "height": 832,
+      "bytes": 73230,
+      "silhouetteIoU": 0.9594393157852015,
+      "silhouetteMismatchPixels": 10993
+    },
+    {
+      "key": "czechia-1998/ultimate-player-right",
+      "width": 735,
+      "height": 832,
+      "bytes": 68780,
+      "silhouetteIoU": 0.9529213755069413,
+      "silhouetteMismatchPixels": 12839
+    },
+    {
+      "key": "czechia-1998/ultimate-player-left-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 77410,
+      "silhouetteIoU": 0.9475420951519946,
+      "silhouetteMismatchPixels": 13926
+    },
+    {
+      "key": "czechia-1998/ultimate-player-right-shoot",
+      "width": 735,
+      "height": 832,
+      "bytes": 79840,
+      "silhouetteIoU": 0.9388481800855946,
+      "silhouetteMismatchPixels": 16332
+    },
+    {
+      "key": "czechia-1998/player-falling",
+      "width": 818,
+      "height": 832,
+      "bytes": 97268,
+      "silhouetteIoU": 0.9588174077318271,
+      "silhouetteMismatchPixels": 14998
+    },
+    {
+      "key": "czechia-1998/player-rest",
+      "width": 606,
+      "height": 832,
+      "bytes": 83558,
+      "silhouetteIoU": 0.9668630067943923,
+      "silhouetteMismatchPixels": 15319
+    },
+    {
+      "key": "czechia-1998/goalie-ready",
+      "width": 832,
+      "height": 832,
+      "bytes": 145616,
+      "silhouetteIoU": 0.9768139673268539,
+      "silhouetteMismatchPixels": 5494
+    },
+    {
+      "key": "czechia-1998/goalie-save",
+      "width": 832,
+      "height": 832,
+      "bytes": 166442,
+      "silhouetteIoU": 0.9810074670586606,
+      "silhouetteMismatchPixels": 5349
+    }
+  ],
+  "exactPixelAlignment": false,
+  "gameSilhouetteIoURange": [
+    0.9325658743796046,
+    0.9881363536021762
+  ],
+  "notes": [
+    "All 65 outputs decode as WebP, include transparency and fit delivery limits.",
+    "Swedish goalkeeper chest emblem replaced with three blue crowns; material correction adds woven applique texture, stitching and fabric shading in both poses.",
+    "USA1980 and Finland1980 use approved inverted jersey colors; other equipment remains unchanged. Color-swap sources and prompts are in color-swap-v1.",
+    "Generated sprites do not satisfy the original maximum-one-pixel silhouette invariant. Local visual-review drafts only; no runtime/catalog/deployment changes.",
+    "Canada1972, USA1980, Sweden1978, Finland1980, Czechia1998: historical jersey designs adapted to existing game poses and modern approved cabinet equipment templates.",
+    "Finland socks standardized to one broad blue calf band; Czech socks to white/navy/white.",
+    "Only generated-image cropping, uniform resizing and canvas placement used; no code recoloring or source-silhouette masks."
+  ]
+}

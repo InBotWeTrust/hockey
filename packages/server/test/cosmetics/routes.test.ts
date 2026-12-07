@@ -76,16 +76,29 @@ describe.skipIf(!hasIntegrationEnv)('permanent cosmetic shop', () => {
         expected_price: currency === 'coins' ? 9500 : 190,
       },
     });
-  it('requires authentication and exposes exactly 16 uniforms and 50 arenas', async () => {
+  it('requires authentication and exposes exactly 21 uniforms and 50 arenas', async () => {
     expect((await app.inject({ method: 'GET', url: '/cosmetics' })).statusCode).toBe(401);
     const res = await app.inject({ method: 'GET', url: '/cosmetics', headers });
     expect(res.statusCode).toBe(200);
     expect(res.json().products.filter((p: { kind: string }) => p.kind === 'uniform')).toHaveLength(
-      16,
+      21,
     );
     expect(res.json().products.filter((p: { kind: string }) => p.kind === 'arena')).toHaveLength(
       50,
     );
+  });
+  it.each(['canada-1972','usa-1980','sweden-1978','finland-1980','czechia-1998'])('offers and equips national retro %s without bonus completion', async (slug) => {
+    const id = `uniform-retro-${slug}`;
+    const response = await app.inject({ method:'GET', url:'/cosmetics', headers });
+    const product = response.json().products.find((p: { id: string }) => p.id === id);
+    expect(product).toMatchObject({ coins:74500, starPrice:1490, available:true, lockedReason:null });
+    expect(Object.keys(product.sprites)).toHaveLength(8);
+    const purchase = await app.inject({ method:'POST', url:'/cosmetics/purchase', headers,
+      payload:{ product_id:id, currency:'coins', expected_price:74500, request_key:'00000000-0000-4000-8000-000000000088' } });
+    expect(purchase.statusCode).toBe(200);
+    const equip = await app.inject({ method:'PATCH', url:'/cosmetics/selection', headers, payload:{kind:'uniform',product_id:id} });
+    expect(equip.statusCode).toBe(200);
+    expect(equip.json().selectedUniformId).toBe(id);
   });
   it('offers Red Machine as the highest-priced uniform without bonus completion', async () => {
     const res = await app.inject({ method: 'GET', url: '/cosmetics', headers });

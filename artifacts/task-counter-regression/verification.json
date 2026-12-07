@@ -1,0 +1,30 @@
+{
+  "cause": "Fixed 56px label selector also matched reward badge and won specificity, including 13px line-height.",
+  "red": {
+    "width": 64,
+    "height": 18,
+    "lineHeight": "13px",
+    "fixtureBoxSizing": "content-box"
+  },
+  "green": {
+    "1": [
+      18,
+      18
+    ],
+    "12": [
+      20.078125,
+      18
+    ],
+    "99+": [
+      29.1875,
+      18
+    ],
+    "lineHeight": "18px",
+    "fixtureBoxSizing": "border-box"
+  },
+  "tests": {
+    "files": 3,
+    "passed": 42
+  },
+  "note": "Real local profile has no claimable rewards; browser sizing reproduced in isolated markup with actual production CSS. Fixture uses production border-box sizing after correction."
+}

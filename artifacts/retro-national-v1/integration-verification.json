@@ -1,0 +1,34 @@
+{
+  "scope": "Five national retro uniforms, filters/catalog caching and task reward badge sizing",
+  "publicArtwork": {
+    "count": 75,
+    "bytes": 4220090,
+    "format": "WebP",
+    "covers": 10,
+    "cabinetParts": 25,
+    "sprites": 40,
+    "contentDigests": "refreshed after compression"
+  },
+  "checks": {
+    "webCosmeticsTests": 126,
+    "serverCosmeticsTests": 13,
+    "navigationAchievementsTests": 42,
+    "assetContractTests": 3,
+    "lint": "passed",
+    "webBuild": "passed",
+    "publicAudit": "passed",
+    "distAudit": "passed"
+  },
+  "localBrowser": {
+    "catalog": "All 21, Retro 8",
+    "purchase": "Sweden 1978, coins, authorized isolated local test profile",
+    "equip": "Sweden 1978 selected and all five cabinet parts loaded",
+    "badge": "isolated production-CSS fixture: 1=18x18; 12=20.078125x18; 99+=29.1875x18"
+  },
+  "limitations": [
+    "Generated player silhouettes do not meet the previously requested maximum-one-pixel invariant.",
+    "Actual Pixi match visual acceptance for all five kits has not been performed.",
+    "CI and deployed runtime checks pending release-text approval."
+  ],
+  "deployment": "Not started; exact dev and production release text pending user approval"
+}

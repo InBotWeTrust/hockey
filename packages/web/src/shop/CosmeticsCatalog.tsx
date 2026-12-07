@@ -20,6 +20,24 @@ import {
 } from '../api/cosmetics.js';
 import { ShopPurchaseModal } from './ShopPurchaseModal.js';
 import { CurrencyAmount } from './PurchaseAction.js';
+import { SegmentedTabs } from '../components/SegmentedTabs.js';
+
+const arenaFilters = [
+  { id: 'all', label: 'Все' },
+  { id: 'speed', label: 'Скорость' },
+  { id: 'accuracy', label: 'Точность' },
+  { id: 'marksmanship', label: 'Меткость' },
+  { id: 'endurance', label: 'Выносливость' },
+  { id: 'rhythm', label: 'Ритм' },
+];
+const uniformFilters = [
+  { id: 'all', label: 'Все' },
+  { id: 'regular', label: 'Комплекты' },
+  { id: 'retro', label: 'Ретро' },
+];
+function isRetro(item: CosmeticProduct): boolean {
+  return item.id.startsWith('uniform-retro-') || item.id === 'uniform-red-machine';
+}
 
 export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balance?: ReactNode }): JSX.Element {
   const owner = useAuthStore((s) => s.user?.id);
@@ -36,13 +54,15 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
       null,
     );
   const query = useQueryClient();
+  const [filters, setFilters] = useState({ uniform: 'all', arena: 'all' });
+  const filter = filters[kind];
   useEffect(() => {
     setDetail(null);
     setPurchase(null);
     setGate(null);
     setError(null);
     requestRef.current = null;
-    if (owner) void useCosmeticsStore.getState().load(owner, true);
+    if (owner) void useCosmeticsStore.getState().load(owner);
   }, [owner, kind]);
   async function act(action: () => Promise<CosmeticState>) {
     if (!owner || busyRef.current) return;
@@ -96,7 +116,12 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
     void act(() => purchaseCosmetic(purchase, currency, key));
   }
   const title = kind === 'uniform' ? 'Форма' : 'Домашние площадки';
-  const products = data?.products.filter((item) => item.kind === kind) ?? [];
+  const products = data?.products.filter((item) => {
+    if (item.kind !== kind) return false;
+    if (filter === 'all') return true;
+    if (kind === 'arena') return item.bonusSlug?.split('-')[0] === filter;
+    return filter === 'retro' ? isRetro(item) : !isRetro(item);
+  }) ?? [];
   if (!data)
     return (
       <section aria-label={title}>
@@ -114,7 +139,17 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
   return (
     <section aria-label={title} className="inventory-category-catalog">
       <ShopCatalogHeading label={kind === 'uniform' ? 'Комплекты' : 'Площадки'} count={products.length} balance={balance} />
+      <div className="cosmetic-catalog-filters" data-no-section-swipe="true">
+        <SegmentedTabs
+          items={kind === 'arena' ? arenaFilters : uniformFilters}
+          activeTab={filter}
+          ariaLabel={kind === 'arena' ? 'Фильтр площадок' : 'Фильтр формы'}
+          onChange={value => setFilters(previous => ({ ...previous, [kind]: value }))}
+          scrollable={kind === 'arena'}
+        />
+      </div>
       {error && <p role="alert">{error}</p>}
+      {products.length === 0 && <p role="status">Пока нет товаров в этом разделе.</p>}
       <div style={{ display: 'grid', gap: 10 }}>
         {products.map((item) => (
             <ShopProductCard

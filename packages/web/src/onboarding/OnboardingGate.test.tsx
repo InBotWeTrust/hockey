@@ -1,3 +1,5 @@
+import { useAuthStore } from '../auth/authStore.js';
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 vi.mock('./AmateurStoryFlow.js', () => ({ AmateurStoryFlow: ({ onCompleted }: { onCompleted: () => void }) => <div>Всё начинается здесь<button onClick={onCompleted}>Далее</button></div> }));
 import { StrictMode, useContext } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -159,6 +161,7 @@ describe('OnboardingGate', () => {
   });
 
   it('checks for newly required onboarding only when refreshAfterGameExit is invoked', async () => {
+    useAuthStore.setState({ user: { id: 'owner', displayName: 'Owner' } });
     let refresh!: () => Promise<void>;
     function Harness() {
       refresh = useContext(OnboardingGateContext).refreshAfterGameExit;
@@ -174,7 +177,9 @@ describe('OnboardingGate', () => {
     client.setQueryData(['weekly-challenge', 'current'], { challenge: null });
     await screen.findByText('Игра завершена');
     expect(fetchRequiredOnboarding).toHaveBeenCalledTimes(1);
+    useCosmeticsStore.setState({ ownerId: 'owner', fetchedAt: 100 });
     await act(() => refresh());
+    expect(useCosmeticsStore.getState().fetchedAt).toBeNull();
     expect(client.getQueryState(['inventory', 'me'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['achievements'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['weekly-challenge', 'current'])?.isInvalidated).toBe(true);

@@ -1,1 +1,2132 @@
-[{"id": "arena-anaheim", "kind": "arena", "coins": 58500, "cover": "/shop/cosmetics/arenas/anaheim/cover.webp", "title": "Анахайм", "images": [{"src": "/shop/cosmetics/arenas/anaheim/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/anaheim.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-anaheim", "description": "Каток среди пальм перед светлым зданием с черепичными башенками. Оранжевые и чёрные полосы чередуются с белым льдом."}, {"id": "arena-astana", "kind": "arena", "coins": 9500, "cover": "/shop/cosmetics/arenas/astana/cover.webp", "title": "Астана", "images": [{"src": "/shop/cosmetics/arenas/astana/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/astana.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-astana", "description": "Светлый каток перед башней Байтерек и городской панорамой. На голубом льду золотистый рисунок с солнцем и орлом."}, {"id": "arena-boston", "kind": "arena", "coins": 21500, "cover": "/shop/cosmetics/arenas/boston/cover.webp", "title": "Бостон", "images": [{"src": "/shop/cosmetics/arenas/boston/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/boston.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-boston", "description": "Площадка с видом на городской мост в закатном свете. На сером льду золотистые участки заливки."}, {"id": "arena-buffalo", "kind": "arena", "coins": 21500, "cover": "/shop/cosmetics/arenas/buffalo/cover.webp", "title": "Баффало", "images": [{"src": "/shop/cosmetics/arenas/buffalo/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/buffalo.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-buffalo", "description": "За воротами возвышается ступенчатая башня ратуши. Сине-золотистая заливка льда видна даже под пасмурным небом."}, {"id": "arena-calgary", "kind": "arena", "coins": 40000, "cover": "/shop/cosmetics/arenas/calgary/cover.webp", "title": "Калгари", "images": [{"src": "/shop/cosmetics/arenas/calgary/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/calgary.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-calgary", "description": "Каток среди снежных елей на фоне высоток и гор. На белом льду красные и золотистые участки."}, {"id": "arena-chelyabinsk", "kind": "arena", "coins": 58500, "cover": "/shop/cosmetics/arenas/chelyabinsk/cover.webp", "title": "Челябинск", "images": [{"src": "/shop/cosmetics/arenas/chelyabinsk/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/chelyabinsk.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-chelyabinsk", "description": "Каток на фоне заводских башен под красным закатным небом. На светлом льду красные и тёмные полосы."}, {"id": "arena-cherepovets", "kind": "arena", "coins": 46000, "cover": "/shop/cosmetics/arenas/cherepovets/cover.webp", "title": "Череповец", "images": [{"src": "/shop/cosmetics/arenas/cherepovets/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/cherepovets.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-cherepovets", "description": "Заводские башни и огни видны за заснеженными деревьями. Серый лёд пересекают золотистые полосы."}, {"id": "arena-chicago", "kind": "arena", "coins": 58500, "cover": "/shop/cosmetics/arenas/chicago/cover.webp", "title": "Чикаго", "images": [{"src": "/shop/cosmetics/arenas/chicago/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/chicago.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-chicago", "description": "Зимний каток у реки среди небоскрёбов и мостов. На льду чёрные и красные полосы со светлыми промежутками."}, {"id": "arena-columbus", "kind": "arena", "coins": 15500, "cover": "/shop/cosmetics/arenas/columbus/cover.webp", "title": "Коламбус", "images": [{"src": "/shop/cosmetics/arenas/columbus/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/columbus.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-columbus", "description": "Площадка с видом на широкую колоннаду Капитолия Огайо. На льду синие и красные полосы."}, {"id": "arena-dallas", "kind": "arena", "coins": 9500, "cover": "/shop/cosmetics/arenas/dallas/cover.webp", "title": "Даллас", "images": [{"src": "/shop/cosmetics/arenas/dallas/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/dallas.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-dallas", "description": "Вечерний каток с видом на высотки и круглую башню. На тёмно-зелёном льду белые участки заливки."}, {"id": "arena-denver", "kind": "arena", "coins": 15500, "cover": "/shop/cosmetics/arenas/denver/cover.webp", "title": "Денвер", "images": [{"src": "/shop/cosmetics/arenas/denver/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/denver.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-denver", "description": "За заснеженной площадкой видны городские здания и горная гряда. Синие и бордовые полосы чередуются с белым льдом."}, {"id": "arena-detroit", "kind": "arena", "coins": 52500, "cover": "/shop/cosmetics/arenas/detroit/cover.webp", "title": "Детройт", "images": [{"src": "/shop/cosmetics/arenas/detroit/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/detroit.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-detroit", "description": "За площадкой видны вода и освещённые башни города. Красные участки заливки чередуются с белым льдом."}, {"id": "arena-edmonton", "kind": "arena", "coins": 34000, "cover": "/shop/cosmetics/arenas/edmonton/cover.webp", "title": "Эдмонтон", "images": [{"src": "/shop/cosmetics/arenas/edmonton/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/edmonton.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-edmonton", "description": "За воротами поднимается городской арочный мост. Синие и оранжевые полосы заливки сочетаются с закатным светом."}, {"id": "arena-kazan", "kind": "arena", "coins": 58500, "cover": "/shop/cosmetics/arenas/kazan/cover.webp", "title": "Казань", "images": [{"src": "/shop/cosmetics/arenas/kazan/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/kazan.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-kazan", "description": "Вечерняя площадка с видом на кремль и освещённые минареты. У льда зелёная заливка со светлыми полосами."}, {"id": "arena-khabarovsk", "kind": "arena", "coins": 34000, "cover": "/shop/cosmetics/arenas/khabarovsk/cover.webp", "title": "Хабаровск", "images": [{"src": "/shop/cosmetics/arenas/khabarovsk/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/khabarovsk.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-khabarovsk", "description": "Каток у заснеженных деревьев на фоне собора и закатного неба. На серо-белом льду оранжевые полосы."}, {"id": "arena-las-vegas", "kind": "arena", "coins": 64500, "cover": "/shop/cosmetics/arenas/las-vegas/cover.webp", "title": "Лас-Вегас", "images": [{"src": "/shop/cosmetics/arenas/las-vegas/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/las-vegas.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-las-vegas", "description": "За бортами светятся отели и колесо обозрения. На тёмном льду золотистые и светлые участки заливки."}, {"id": "arena-los-angeles", "kind": "arena", "coins": 58500, "cover": "/shop/cosmetics/arenas/los-angeles/cover.webp", "title": "Лос-Анджелес", "images": [{"src": "/shop/cosmetics/arenas/los-angeles/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/los-angeles.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-los-angeles", "description": "Пальмы обрамляют площадку с видом на городские высотки. Лёд серо-чёрный, с широкими светлыми полосами."}, {"id": "arena-magnitogorsk", "kind": "arena", "coins": 64500, "cover": "/shop/cosmetics/arenas/magnitogorsk/cover.webp", "title": "Магнитогорск", "images": [{"src": "/shop/cosmetics/arenas/magnitogorsk/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/magnitogorsk.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-magnitogorsk", "description": "Площадка с видом на монумент и огни металлургического города. Сине-белый лёд освещают тёплые фонари."}, {"id": "arena-miami", "kind": "arena", "coins": 28000, "cover": "/shop/cosmetics/arenas/miami/cover.webp", "title": "Майами", "images": [{"src": "/shop/cosmetics/arenas/miami/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/miami.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-miami", "description": "Каток среди пальм на фоне пастельных домов и закатного неба. Синяя и красная заливка дополнена жёлтыми участками."}, {"id": "arena-minsk", "kind": "arena", "coins": 9500, "cover": "/shop/cosmetics/arenas/minsk/cover.webp", "title": "Минск", "images": [{"src": "/shop/cosmetics/arenas/minsk/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/minsk.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-minsk", "description": "Вечерний каток у воды с видом на городские огни. На светлом льду красные и зелёные участки заливки."}, {"id": "arena-montreal", "kind": "arena", "coins": 15500, "cover": "/shop/cosmetics/arenas/montreal/cover.webp", "title": "Монреаль", "images": [{"src": "/shop/cosmetics/arenas/montreal/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/montreal.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-montreal", "description": "Вечерний каток у собора с двумя башнями. На льду синие и бордовые полосы, вокруг горят фонари и гирлянды."}, {"id": "arena-moscow", "kind": "arena", "coins": 34000, "cover": "/shop/cosmetics/arenas/moscow/cover.webp", "title": "Москва", "images": [{"src": "/shop/cosmetics/arenas/moscow/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/moscow.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-moscow", "description": "За воротами видны кремлёвские башни и собор. Лёд залит широкими синими и красными полосами."}, {"id": "arena-nashville", "kind": "arena", "coins": 64500, "cover": "/shop/cosmetics/arenas/nashville/cover.webp", "title": "Нэшвилл", "images": [{"src": "/shop/cosmetics/arenas/nashville/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/nashville.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-nashville", "description": "Ночная площадка на фоне освещённых городских зданий. Заливка льда синяя с золотистыми полосами."}, {"id": "arena-new-york-metro", "kind": "arena", "coins": 28000, "cover": "/shop/cosmetics/arenas/new-york-metro/cover.webp", "title": "Нью-Йоркская агломерация", "images": [{"src": "/shop/cosmetics/arenas/new-york-metro/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/new-york-metro.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-new-york-metro", "description": "Каток у воды с видом на высотки и статую Свободы. Синие и красные участки заливки выделяются на светлом льду."}, {"id": "arena-nizhnekamsk", "kind": "arena", "coins": 15500, "cover": "/shop/cosmetics/arenas/nizhnekamsk/cover.webp", "title": "Нижнекамск", "images": [{"src": "/shop/cosmetics/arenas/nizhnekamsk/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/nizhnekamsk.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-nizhnekamsk", "description": "Снежные ели стоят вдоль бортов, над ними поднимаются минареты. Синий и красный цвет переходят в белый лёд."}, {"id": "arena-nizhny-novgorod", "kind": "arena", "coins": 40000, "cover": "/shop/cosmetics/arenas/nizhny-novgorod/cover.webp", "title": "Нижний Новгород", "images": [{"src": "/shop/cosmetics/arenas/nizhny-novgorod/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/nizhny-novgorod.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-nizhny-novgorod", "description": "Площадка на фоне кремлёвских стен в закатном свете. На белом льду мягкая синяя и красная заливка."}, {"id": "arena-novosibirsk", "kind": "arena", "coins": 21500, "cover": "/shop/cosmetics/arenas/novosibirsk/cover.webp", "title": "Новосибирск", "images": [{"src": "/shop/cosmetics/arenas/novosibirsk/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/novosibirsk.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-novosibirsk", "description": "Площадка перед театром с большой колоннадой и куполом. Сине-белая заливка сочетается с вечерней подсветкой зданий."}, {"id": "arena-omsk", "kind": "arena", "coins": 52500, "cover": "/shop/cosmetics/arenas/omsk/cover.webp", "title": "Омск", "images": [{"src": "/shop/cosmetics/arenas/omsk/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/omsk.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-omsk", "description": "За воротами виден собор с куполами, над городом тёплое закатное небо. По светлому льду проходят серые и красные полосы."}, {"id": "arena-ottawa", "kind": "arena", "coins": 34000, "cover": "/shop/cosmetics/arenas/ottawa/cover.webp", "title": "Оттава", "images": [{"src": "/shop/cosmetics/arenas/ottawa/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/ottawa.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-ottawa", "description": "Зимняя площадка перед зданиями Парламентского холма и часовой башней. На белом льду чёрные, красные и золотистые участки."}, {"id": "arena-philadelphia", "kind": "arena", "coins": 34000, "cover": "/shop/cosmetics/arenas/philadelphia/cover.webp", "title": "Филадельфия", "images": [{"src": "/shop/cosmetics/arenas/philadelphia/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/philadelphia.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-philadelphia", "description": "За бортами видны историческое здание с часовой башней и небоскрёбы. Лёд светлый, с мягкими серыми и оранжевыми участками."}, {"id": "arena-pittsburgh", "kind": "arena", "coins": 46000, "cover": "/shop/cosmetics/arenas/pittsburgh/cover.webp", "title": "Питтсбург", "images": [{"src": "/shop/cosmetics/arenas/pittsburgh/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/pittsburgh.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-pittsburgh", "description": "Каток с видом на жёлтые мосты и городские высотки. На сером льду золотистые полосы."}, {"id": "arena-raleigh", "kind": "arena", "coins": 9500, "cover": "/shop/cosmetics/arenas/raleigh/cover.webp", "title": "Роли", "images": [{"src": "/shop/cosmetics/arenas/raleigh/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/raleigh.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-raleigh", "description": "Заснеженный каток перед зданием с колоннами и куполом. Чёрные и красные полосы пересекают белый лёд."}, {"id": "arena-saint-paul", "kind": "arena", "coins": 52500, "cover": "/shop/cosmetics/arenas/saint-paul/cover.webp", "title": "Сент-Пол", "images": [{"src": "/shop/cosmetics/arenas/saint-paul/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/saint-paul.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-saint-paul", "description": "Над заснеженной площадкой поднимается белый купол Капитолия Миннесоты. На льду зелёные и красные участки с золотистыми переходами."}, {"id": "arena-saint-petersburg", "kind": "arena", "coins": 64500, "cover": "/shop/cosmetics/arenas/saint-petersburg/cover.webp", "title": "Санкт-Петербург", "images": [{"src": "/shop/cosmetics/arenas/saint-petersburg/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/saint-petersburg.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-saint-petersburg", "description": "За катком светятся фасады Дворцовой площади. На льду сине-белые полосы с красными участками."}, {"id": "arena-salt-lake-city", "kind": "arena", "coins": 21500, "cover": "/shop/cosmetics/arenas/salt-lake-city/cover.webp", "title": "Солт-Лейк-Сити", "images": [{"src": "/shop/cosmetics/arenas/salt-lake-city/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/salt-lake-city.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-salt-lake-city", "description": "Каток перед городом у подножия снежных гор. Серо-голубая заливка остаётся светлой под закатным небом."}, {"id": "arena-san-jose", "kind": "arena", "coins": 64500, "cover": "/shop/cosmetics/arenas/san-jose/cover.webp", "title": "Сан-Хосе", "images": [{"src": "/shop/cosmetics/arenas/san-jose/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/san-jose.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-san-jose", "description": "Вечерняя площадка у стеклянного купола городской ратуши. На льду бирюзовые и чёрные участки с оранжевыми переходами."}, {"id": "arena-seattle", "kind": "arena", "coins": 52500, "cover": "/shop/cosmetics/arenas/seattle/cover.webp", "title": "Сиэтл", "images": [{"src": "/shop/cosmetics/arenas/seattle/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/seattle.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-seattle", "description": "Ночной каток у воды, над городом возвышается башня Спейс-Нидл. На льду насыщенные синие полосы со светлыми промежутками."}, {"id": "arena-shanghai", "kind": "arena", "coins": 15500, "cover": "/shop/cosmetics/arenas/shanghai/cover.webp", "title": "Шанхай", "images": [{"src": "/shop/cosmetics/arenas/shanghai/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/shanghai.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-shanghai", "description": "За бортами светятся небоскрёбы Шанхая. Красноватый лёд украшен золотистыми звёздами."}, {"id": "arena-sochi", "kind": "arena", "coins": 21500, "cover": "/shop/cosmetics/arenas/sochi/cover.webp", "title": "Сочи", "images": [{"src": "/shop/cosmetics/arenas/sochi/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/sochi.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-sochi", "description": "Заснеженные деревья и горы окружают каток у олимпийских сооружений. Заливка льда сине-белая."}, {"id": "arena-st-louis", "kind": "arena", "coins": 46000, "cover": "/shop/cosmetics/arenas/st-louis/cover.webp", "title": "Сент-Луис", "images": [{"src": "/shop/cosmetics/arenas/st-louis/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/st-louis.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-st-louis", "description": "Каток с видом на стальную арку и городские высотки. На льду синие и жёлтые полосы."}, {"id": "arena-tampa", "kind": "arena", "coins": 40000, "cover": "/shop/cosmetics/arenas/tampa/cover.webp", "title": "Тампа", "images": [{"src": "/shop/cosmetics/arenas/tampa/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/tampa.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "rhythm-tampa", "description": "Пальмы и подсвеченные башенки Плант-Холла видны за бортами. Лёд залит широкими синими и белыми полосами."}, {"id": "arena-tolyatti", "kind": "arena", "coins": 28000, "cover": "/shop/cosmetics/arenas/tolyatti/cover.webp", "title": "Тольятти", "images": [{"src": "/shop/cosmetics/arenas/tolyatti/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/tolyatti.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-tolyatti", "description": "Каток с видом на городские здания под зимним небом. По светлому льду проходят синие и красные полосы."}, {"id": "arena-toronto", "kind": "arena", "coins": 9500, "cover": "/shop/cosmetics/arenas/toronto/cover.webp", "title": "Торонто", "images": [{"src": "/shop/cosmetics/arenas/toronto/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/toronto.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-toronto", "description": "Открытый каток среди заснеженных деревьев. За бортами видны небоскрёбы Торонто и телебашня, лёд светлый с голубыми участками."}, {"id": "arena-ufa", "kind": "arena", "coins": 40000, "cover": "/shop/cosmetics/arenas/ufa/cover.webp", "title": "Уфа", "images": [{"src": "/shop/cosmetics/arenas/ufa/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/ufa.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-ufa", "description": "За площадкой видны заснеженный холм и здание с высокими минаретами. Лёд светлый, с мягким голубым и зеленоватым оттенком."}, {"id": "arena-vancouver", "kind": "arena", "coins": 46000, "cover": "/shop/cosmetics/arenas/vancouver/cover.webp", "title": "Ванкувер", "images": [{"src": "/shop/cosmetics/arenas/vancouver/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/vancouver.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-vancouver", "description": "Площадка у воды с видом на горы и белые паруса здания на набережной. Лёд голубой, с зелёными участками."}, {"id": "arena-vladivostok", "kind": "arena", "coins": 28000, "cover": "/shop/cosmetics/arenas/vladivostok/cover.webp", "title": "Владивосток", "images": [{"src": "/shop/cosmetics/arenas/vladivostok/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/vladivostok.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-vladivostok", "description": "Вечерний каток с видом на воду и вантовый мост. Лёд светлый, с холодными синими участками."}, {"id": "arena-washington", "kind": "arena", "coins": 40000, "cover": "/shop/cosmetics/arenas/washington/cover.webp", "title": "Вашингтон", "images": [{"src": "/shop/cosmetics/arenas/washington/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/washington.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "marksmanship-washington", "description": "Площадка перед панорамой с Капитолием и обелиском. Сине-красная заливка льда сочетается с тёплым закатным светом."}, {"id": "arena-winnipeg", "kind": "arena", "coins": 28000, "cover": "/shop/cosmetics/arenas/winnipeg/cover.webp", "title": "Виннипег", "images": [{"src": "/shop/cosmetics/arenas/winnipeg/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/nhl-cities/arenas/winnipeg.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "endurance-winnipeg", "description": "Площадка с видом на вантовый мост в сумерках. Тёмно-синие участки заливки переходят в белый лёд."}, {"id": "arena-yaroslavl", "kind": "arena", "coins": 52500, "cover": "/shop/cosmetics/arenas/yaroslavl/cover.webp", "title": "Ярославль", "images": [{"src": "/shop/cosmetics/arenas/yaroslavl/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/yaroslavl.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "speed-yaroslavl", "description": "Зимний каток перед белыми стенами и куполами старого города. Сине-красные участки чередуются со светлым льдом."}, {"id": "arena-yekaterinburg", "kind": "arena", "coins": 46000, "cover": "/shop/cosmetics/arenas/yekaterinburg/cover.webp", "title": "Екатеринбург", "images": [{"src": "/shop/cosmetics/arenas/yekaterinburg/cover.webp", "label": "Обложка с вратарём"}, {"src": "/bonus-games/hockey-cities/arenas/yekaterinburg.webp", "label": "Игровой лёд"}], "sprites": {}, "bonusSlug": "accuracy-yekaterinburg", "description": "Зимняя площадка с видом на собор и высотные здания. На сером льду приглушённые красные участки заливки."}, {"id": "uniform-amber", "kind": "uniform", "coins": 28000, "cover": "/shop/cosmetics/uniforms/amber/locker.webp", "title": "Охра", "images": [{"src": "/shop/cosmetics/uniforms/amber/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/amber/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/amber/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/amber/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/amber/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/amber/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/amber/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/amber/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/amber/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/amber/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/amber/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/amber/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/amber/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/amber/ultimate-player-right-shoot.webp"}, "description": "Золотистый свитер с чёрными плечами. Чёрные и кремовые полосы идут по рукавам, нижнему краю и гамашам."}, {"id": "uniform-aurora", "kind": "uniform", "coins": 65000, "cover": "/shop/cosmetics/uniforms/aurora/locker.webp", "title": "Морозный узор", "images": [{"src": "/shop/cosmetics/uniforms/aurora/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/aurora/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/aurora/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/aurora/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/aurora/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/aurora/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/aurora/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/aurora/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/aurora/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/aurora/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/aurora/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/aurora/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/aurora/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/aurora/ultimate-player-right-shoot.webp"}, "description": "Голубая вставка с тканым узором занимает верх спины и тянется по рукавам. Тёмно-синий низ сочетается с фигурными вставками на гамашах."}, {"id": "uniform-diagonal", "kind": "uniform", "coins": 51500, "cover": "/shop/cosmetics/uniforms/diagonal/locker.webp", "title": "Косая лента", "images": [{"src": "/shop/cosmetics/uniforms/diagonal/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/diagonal/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/diagonal/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/diagonal/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/diagonal/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/diagonal/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right-shoot.webp"}, "description": "Через спину синего свитера проходит широкая светлая полоса с красными краями. На рукавах и гамашах такая же отделка."}, {"id": "uniform-flame", "kind": "uniform", "coins": 46500, "cover": "/shop/cosmetics/uniforms/flame/locker.webp", "title": "Раскалённая медь", "images": [{"src": "/shop/cosmetics/uniforms/flame/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/flame/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/flame/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/flame/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/flame/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/flame/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/flame/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/flame/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/flame/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/flame/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/flame/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/flame/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/flame/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/flame/ultimate-player-right-shoot.webp"}, "description": "Оранжевая форма с чёрными плечами, которые сходятся углом на спине. Фигурный нижний край свитера выделен светлым кантом."}, {"id": "uniform-forest", "kind": "uniform", "coins": 19000, "cover": "/shop/cosmetics/uniforms/forest/locker.webp", "title": "Малахит", "images": [{"src": "/shop/cosmetics/uniforms/forest/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/forest/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/forest/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/forest/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/forest/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/forest/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/forest/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/forest/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/forest/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/forest/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/forest/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/forest/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/forest/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/forest/ultimate-player-right-shoot.webp"}, "description": "Тёмно-зелёная форма с кремовыми плечами. Бордовый кант проходит по краю светлых вставок на свитере и гамашах."}, {"id": "uniform-graphite", "kind": "uniform", "coins": 23500, "cover": "/shop/cosmetics/uniforms/graphite/locker.webp", "title": "Карбон", "images": [{"src": "/shop/cosmetics/uniforms/graphite/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/graphite/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/graphite/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/graphite/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/graphite/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/graphite/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/graphite/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/graphite/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/graphite/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/graphite/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/graphite/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/graphite/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/graphite/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/graphite/ultimate-player-right-shoot.webp"}, "description": "Светло-серая спина, графитовые рукава и тонкая красная отделка. Заострённые вставки на предплечьях повторяют рисунок гамаш."}, {"id": "uniform-impulse", "kind": "uniform", "coins": 60500, "cover": "/shop/cosmetics/uniforms/impulse/locker.webp", "title": "Сапфир и золото", "images": [{"src": "/shop/cosmetics/uniforms/impulse/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/impulse/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/impulse/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/impulse/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/impulse/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/impulse/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/impulse/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/impulse/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/impulse/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/impulse/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/impulse/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/impulse/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/impulse/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/impulse/ultimate-player-right-shoot.webp"}, "description": "Тёмно-синий свитер с золотистыми плечами и вставками на предплечьях. На гамашах вытянутые золотистые панели, на шортах тонкие полосы по бокам."}, {"id": "uniform-obsidian", "kind": "uniform", "coins": 74500, "cover": "/shop/cosmetics/uniforms/obsidian/locker.webp", "title": "Чёрный гранат", "images": [{"src": "/shop/cosmetics/uniforms/obsidian/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/obsidian/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/obsidian/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/obsidian/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/obsidian/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/obsidian/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right-shoot.webp"}, "description": "Чёрная форма с бордовыми плечами и фигурными вставками на рукавах. Золотистый кант идёт по их краям, такой же рисунок есть на шортах и гамашах."}, {"id": "uniform-polar", "kind": "uniform", "coins": 32500, "cover": "/shop/cosmetics/uniforms/polar/locker.webp", "title": "Фарфор", "images": [{"src": "/shop/cosmetics/uniforms/polar/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/polar/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/polar/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/polar/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/polar/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/polar/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/polar/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/polar/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/polar/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/polar/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/polar/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/polar/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/polar/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/polar/ultimate-player-right-shoot.webp"}, "description": "Светлый свитер с синими и голубыми плечами. Голубая отделка на рукавах и гамашах сочетается с тёмными перчатками и шортами."}, {"id": "uniform-red-line", "kind": "uniform", "coins": 14000, "cover": "/shop/cosmetics/uniforms/red-line/locker.webp", "title": "Кармин", "images": [{"src": "/shop/cosmetics/uniforms/red-line/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/red-line/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/red-line/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/red-line/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/red-line/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/red-line/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/red-line/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/red-line/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/red-line/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/red-line/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/red-line/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/red-line/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/red-line/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/red-line/ultimate-player-right-shoot.webp"}, "description": "Бордовый свитер с тёмно-синими плечами. Светлые полосы на рукавах сочетаются с гамашами, шлем и перчатки в цвет свитера."}, {"id": "uniform-red-machine", "kind": "uniform", "coins": 99500, "cover": "/shop/cosmetics/uniforms/red-machine/locker.webp", "title": "Красная машина", "images": [{"src": "/shop/cosmetics/uniforms/red-machine/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/red-machine/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/red-machine/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/red-machine/player-rest.webp", "label": "Усталость"}, {"src": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp", "label": "Вратарь · стойка"}, {"src": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp", "label": "Вратарь · сейв"}], "sprites": {"goalie-save": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp", "player-rest": "/shop/cosmetics/uniforms/red-machine/player-rest.webp", "goalie-ready": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp", "player-falling": "/shop/cosmetics/uniforms/red-machine/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp"}, "description": "Красная форма в стиле сборной СССР конца 70-х. Белые полосы на рукавах и гамашах, надпись «СССР» на свитере. Красные шлем, краги и шорты."}, {"id": "uniform-retro-1960", "kind": "uniform", "coins": 37500, "cover": "/shop/cosmetics/uniforms/retro-1960/locker.webp", "title": "Легенда 70-х", "images": [{"src": "/shop/cosmetics/uniforms/retro-1960/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/retro-1960/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/retro-1960/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/retro-1960/player-rest.webp", "label": "Усталость"}, {"src": "/shop/cosmetics/uniforms/retro-1960/goalie-ready.webp", "label": "Вратарь · обычная поза"}, {"src": "/shop/cosmetics/uniforms/retro-1960/goalie-save.webp", "label": "Вратарь · сейв"}], "sprites": {"goalie-save": "/shop/cosmetics/uniforms/retro-1960/goalie-save.webp", "player-rest": "/shop/cosmetics/uniforms/retro-1960/player-rest.webp", "goalie-ready": "/shop/cosmetics/uniforms/retro-1960/goalie-ready.webp", "player-falling": "/shop/cosmetics/uniforms/retro-1960/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right-shoot.webp"}, "description": "Форма в духе шестидесятых и семидесятых годов. На красном вязаном свитере широкая синяя полоса со светлыми краями, перчатки из коричневой кожи. В комплекте есть ретро-вратарь."}, {"id": "uniform-retro-1980", "kind": "uniform", "coins": 56000, "cover": "/shop/cosmetics/uniforms/retro-1980/locker.webp", "title": "Классика 80-х", "images": [{"src": "/shop/cosmetics/uniforms/retro-1980/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/retro-1980/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/retro-1980/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/retro-1980/player-rest.webp", "label": "Усталость"}, {"src": "/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp", "label": "Вратарь · обычная поза"}, {"src": "/shop/cosmetics/uniforms/retro-1980/goalie-save.webp", "label": "Вратарь · сейв"}], "sprites": {"goalie-save": "/shop/cosmetics/uniforms/retro-1980/goalie-save.webp", "player-rest": "/shop/cosmetics/uniforms/retro-1980/player-rest.webp", "goalie-ready": "/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp", "player-falling": "/shop/cosmetics/uniforms/retro-1980/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right-shoot.webp"}, "description": "Синий комплект в стиле хоккея 80-х. Оранжевые плечи и полосы со светлой окантовкой, синий шлем. Для вратаря тоже есть форма той эпохи."}, {"id": "uniform-start", "kind": "uniform", "coins": 9500, "cover": "/shop/cosmetics/uniforms/start/locker.webp", "title": "Кобальт", "images": [{"src": "/shop/cosmetics/uniforms/start/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/start/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/start/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/start/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/start/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/start/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/start/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/start/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/start/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/start/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/start/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/start/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/start/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/start/ultimate-player-right-shoot.webp"}, "description": "Синий свитер с белым воротом и манжетами. На тёмных шортах тонкие светлые полосы по бокам."}, {"id": "uniform-tide", "kind": "uniform", "coins": 42000, "cover": "/shop/cosmetics/uniforms/tide/locker.webp", "title": "Аквамарин", "images": [{"src": "/shop/cosmetics/uniforms/tide/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/tide/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/tide/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/tide/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/tide/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/tide/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/tide/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/tide/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/tide/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/tide/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/tide/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/tide/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/tide/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/tide/ultimate-player-right-shoot.webp"}, "description": "Бирюзовый свитер с чёрными вставками по бокам и на рукавах. Светлая окантовка повторяет их изгибы и продолжается на гамашах."}, {"id": "uniform-white-gold", "kind": "uniform", "coins": 70000, "cover": "/shop/cosmetics/uniforms/white-gold/locker.webp", "title": "Слоновая кость", "images": [{"src": "/shop/cosmetics/uniforms/white-gold/locker.webp", "label": "В раздевалке"}, {"src": "/shop/cosmetics/uniforms/white-gold/cover.webp", "label": "Раскладка на льду"}, {"src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left.webp", "label": "Стойка · влево"}, {"src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right.webp", "label": "Стойка · вправо"}, {"src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left-shoot.webp", "label": "Бросок · влево"}, {"src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right-shoot.webp", "label": "Бросок · вправо"}, {"src": "/shop/cosmetics/uniforms/white-gold/player-falling.webp", "label": "Споткнулся"}, {"src": "/shop/cosmetics/uniforms/white-gold/player-rest.webp", "label": "Усталость"}], "sprites": {"player-rest": "/shop/cosmetics/uniforms/white-gold/player-rest.webp", "player-falling": "/shop/cosmetics/uniforms/white-gold/player-falling.webp", "ultimate-player-left": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left.webp", "ultimate-player-right": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right.webp", "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left-shoot.webp", "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right-shoot.webp"}, "description": "Светлый свитер с синими плечами и нижней частью рукавов. Тонкая золотистая отделка обрамляет вставки и полосы на гамашах."}]
+[
+  {
+    "id": "arena-anaheim",
+    "kind": "arena",
+    "coins": 58500,
+    "cover": "/shop/cosmetics/arenas/anaheim/cover.webp",
+    "title": "Анахайм",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/anaheim/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/anaheim.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-anaheim",
+    "description": "Каток среди пальм перед светлым зданием с черепичными башенками. Оранжевые и чёрные полосы чередуются с белым льдом."
+  },
+  {
+    "id": "arena-astana",
+    "kind": "arena",
+    "coins": 9500,
+    "cover": "/shop/cosmetics/arenas/astana/cover.webp",
+    "title": "Астана",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/astana/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/astana.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-astana",
+    "description": "Светлый каток перед башней Байтерек и городской панорамой. На голубом льду золотистый рисунок с солнцем и орлом."
+  },
+  {
+    "id": "arena-boston",
+    "kind": "arena",
+    "coins": 21500,
+    "cover": "/shop/cosmetics/arenas/boston/cover.webp",
+    "title": "Бостон",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/boston/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/boston.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-boston",
+    "description": "Площадка с видом на городской мост в закатном свете. На сером льду золотистые участки заливки."
+  },
+  {
+    "id": "arena-buffalo",
+    "kind": "arena",
+    "coins": 21500,
+    "cover": "/shop/cosmetics/arenas/buffalo/cover.webp",
+    "title": "Баффало",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/buffalo/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/buffalo.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-buffalo",
+    "description": "За воротами возвышается ступенчатая башня ратуши. Сине-золотистая заливка льда видна даже под пасмурным небом."
+  },
+  {
+    "id": "arena-calgary",
+    "kind": "arena",
+    "coins": 40000,
+    "cover": "/shop/cosmetics/arenas/calgary/cover.webp",
+    "title": "Калгари",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/calgary/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/calgary.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-calgary",
+    "description": "Каток среди снежных елей на фоне высоток и гор. На белом льду красные и золотистые участки."
+  },
+  {
+    "id": "arena-chelyabinsk",
+    "kind": "arena",
+    "coins": 58500,
+    "cover": "/shop/cosmetics/arenas/chelyabinsk/cover.webp",
+    "title": "Челябинск",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/chelyabinsk/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/chelyabinsk.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-chelyabinsk",
+    "description": "Каток на фоне заводских башен под красным закатным небом. На светлом льду красные и тёмные полосы."
+  },
+  {
+    "id": "arena-cherepovets",
+    "kind": "arena",
+    "coins": 46000,
+    "cover": "/shop/cosmetics/arenas/cherepovets/cover.webp",
+    "title": "Череповец",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/cherepovets/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/cherepovets.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-cherepovets",
+    "description": "Заводские башни и огни видны за заснеженными деревьями. Серый лёд пересекают золотистые полосы."
+  },
+  {
+    "id": "arena-chicago",
+    "kind": "arena",
+    "coins": 58500,
+    "cover": "/shop/cosmetics/arenas/chicago/cover.webp",
+    "title": "Чикаго",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/chicago/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/chicago.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-chicago",
+    "description": "Зимний каток у реки среди небоскрёбов и мостов. На льду чёрные и красные полосы со светлыми промежутками."
+  },
+  {
+    "id": "arena-columbus",
+    "kind": "arena",
+    "coins": 15500,
+    "cover": "/shop/cosmetics/arenas/columbus/cover.webp",
+    "title": "Коламбус",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/columbus/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/columbus.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-columbus",
+    "description": "Площадка с видом на широкую колоннаду Капитолия Огайо. На льду синие и красные полосы."
+  },
+  {
+    "id": "arena-dallas",
+    "kind": "arena",
+    "coins": 9500,
+    "cover": "/shop/cosmetics/arenas/dallas/cover.webp",
+    "title": "Даллас",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/dallas/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/dallas.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-dallas",
+    "description": "Вечерний каток с видом на высотки и круглую башню. На тёмно-зелёном льду белые участки заливки."
+  },
+  {
+    "id": "arena-denver",
+    "kind": "arena",
+    "coins": 15500,
+    "cover": "/shop/cosmetics/arenas/denver/cover.webp",
+    "title": "Денвер",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/denver/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/denver.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-denver",
+    "description": "За заснеженной площадкой видны городские здания и горная гряда. Синие и бордовые полосы чередуются с белым льдом."
+  },
+  {
+    "id": "arena-detroit",
+    "kind": "arena",
+    "coins": 52500,
+    "cover": "/shop/cosmetics/arenas/detroit/cover.webp",
+    "title": "Детройт",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/detroit/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/detroit.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-detroit",
+    "description": "За площадкой видны вода и освещённые башни города. Красные участки заливки чередуются с белым льдом."
+  },
+  {
+    "id": "arena-edmonton",
+    "kind": "arena",
+    "coins": 34000,
+    "cover": "/shop/cosmetics/arenas/edmonton/cover.webp",
+    "title": "Эдмонтон",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/edmonton/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/edmonton.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-edmonton",
+    "description": "За воротами поднимается городской арочный мост. Синие и оранжевые полосы заливки сочетаются с закатным светом."
+  },
+  {
+    "id": "arena-kazan",
+    "kind": "arena",
+    "coins": 58500,
+    "cover": "/shop/cosmetics/arenas/kazan/cover.webp",
+    "title": "Казань",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/kazan/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/kazan.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-kazan",
+    "description": "Вечерняя площадка с видом на кремль и освещённые минареты. У льда зелёная заливка со светлыми полосами."
+  },
+  {
+    "id": "arena-khabarovsk",
+    "kind": "arena",
+    "coins": 34000,
+    "cover": "/shop/cosmetics/arenas/khabarovsk/cover.webp",
+    "title": "Хабаровск",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/khabarovsk/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/khabarovsk.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-khabarovsk",
+    "description": "Каток у заснеженных деревьев на фоне собора и закатного неба. На серо-белом льду оранжевые полосы."
+  },
+  {
+    "id": "arena-las-vegas",
+    "kind": "arena",
+    "coins": 64500,
+    "cover": "/shop/cosmetics/arenas/las-vegas/cover.webp",
+    "title": "Лас-Вегас",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/las-vegas/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/las-vegas.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-las-vegas",
+    "description": "За бортами светятся отели и колесо обозрения. На тёмном льду золотистые и светлые участки заливки."
+  },
+  {
+    "id": "arena-los-angeles",
+    "kind": "arena",
+    "coins": 58500,
+    "cover": "/shop/cosmetics/arenas/los-angeles/cover.webp",
+    "title": "Лос-Анджелес",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/los-angeles/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/los-angeles.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-los-angeles",
+    "description": "Пальмы обрамляют площадку с видом на городские высотки. Лёд серо-чёрный, с широкими светлыми полосами."
+  },
+  {
+    "id": "arena-magnitogorsk",
+    "kind": "arena",
+    "coins": 64500,
+    "cover": "/shop/cosmetics/arenas/magnitogorsk/cover.webp",
+    "title": "Магнитогорск",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/magnitogorsk/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/magnitogorsk.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-magnitogorsk",
+    "description": "Площадка с видом на монумент и огни металлургического города. Сине-белый лёд освещают тёплые фонари."
+  },
+  {
+    "id": "arena-miami",
+    "kind": "arena",
+    "coins": 28000,
+    "cover": "/shop/cosmetics/arenas/miami/cover.webp",
+    "title": "Майами",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/miami/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/miami.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-miami",
+    "description": "Каток среди пальм на фоне пастельных домов и закатного неба. Синяя и красная заливка дополнена жёлтыми участками."
+  },
+  {
+    "id": "arena-minsk",
+    "kind": "arena",
+    "coins": 9500,
+    "cover": "/shop/cosmetics/arenas/minsk/cover.webp",
+    "title": "Минск",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/minsk/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/minsk.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-minsk",
+    "description": "Вечерний каток у воды с видом на городские огни. На светлом льду красные и зелёные участки заливки."
+  },
+  {
+    "id": "arena-montreal",
+    "kind": "arena",
+    "coins": 15500,
+    "cover": "/shop/cosmetics/arenas/montreal/cover.webp",
+    "title": "Монреаль",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/montreal/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/montreal.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-montreal",
+    "description": "Вечерний каток у собора с двумя башнями. На льду синие и бордовые полосы, вокруг горят фонари и гирлянды."
+  },
+  {
+    "id": "arena-moscow",
+    "kind": "arena",
+    "coins": 34000,
+    "cover": "/shop/cosmetics/arenas/moscow/cover.webp",
+    "title": "Москва",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/moscow/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/moscow.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-moscow",
+    "description": "За воротами видны кремлёвские башни и собор. Лёд залит широкими синими и красными полосами."
+  },
+  {
+    "id": "arena-nashville",
+    "kind": "arena",
+    "coins": 64500,
+    "cover": "/shop/cosmetics/arenas/nashville/cover.webp",
+    "title": "Нэшвилл",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/nashville/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/nashville.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-nashville",
+    "description": "Ночная площадка на фоне освещённых городских зданий. Заливка льда синяя с золотистыми полосами."
+  },
+  {
+    "id": "arena-new-york-metro",
+    "kind": "arena",
+    "coins": 28000,
+    "cover": "/shop/cosmetics/arenas/new-york-metro/cover.webp",
+    "title": "Нью-Йоркская агломерация",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/new-york-metro/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/new-york-metro.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-new-york-metro",
+    "description": "Каток у воды с видом на высотки и статую Свободы. Синие и красные участки заливки выделяются на светлом льду."
+  },
+  {
+    "id": "arena-nizhnekamsk",
+    "kind": "arena",
+    "coins": 15500,
+    "cover": "/shop/cosmetics/arenas/nizhnekamsk/cover.webp",
+    "title": "Нижнекамск",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/nizhnekamsk/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/nizhnekamsk.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-nizhnekamsk",
+    "description": "Снежные ели стоят вдоль бортов, над ними поднимаются минареты. Синий и красный цвет переходят в белый лёд."
+  },
+  {
+    "id": "arena-nizhny-novgorod",
+    "kind": "arena",
+    "coins": 40000,
+    "cover": "/shop/cosmetics/arenas/nizhny-novgorod/cover.webp",
+    "title": "Нижний Новгород",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/nizhny-novgorod/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/nizhny-novgorod.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-nizhny-novgorod",
+    "description": "Площадка на фоне кремлёвских стен в закатном свете. На белом льду мягкая синяя и красная заливка."
+  },
+  {
+    "id": "arena-novosibirsk",
+    "kind": "arena",
+    "coins": 21500,
+    "cover": "/shop/cosmetics/arenas/novosibirsk/cover.webp",
+    "title": "Новосибирск",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/novosibirsk/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/novosibirsk.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-novosibirsk",
+    "description": "Площадка перед театром с большой колоннадой и куполом. Сине-белая заливка сочетается с вечерней подсветкой зданий."
+  },
+  {
+    "id": "arena-omsk",
+    "kind": "arena",
+    "coins": 52500,
+    "cover": "/shop/cosmetics/arenas/omsk/cover.webp",
+    "title": "Омск",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/omsk/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/omsk.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-omsk",
+    "description": "За воротами виден собор с куполами, над городом тёплое закатное небо. По светлому льду проходят серые и красные полосы."
+  },
+  {
+    "id": "arena-ottawa",
+    "kind": "arena",
+    "coins": 34000,
+    "cover": "/shop/cosmetics/arenas/ottawa/cover.webp",
+    "title": "Оттава",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/ottawa/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/ottawa.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-ottawa",
+    "description": "Зимняя площадка перед зданиями Парламентского холма и часовой башней. На белом льду чёрные, красные и золотистые участки."
+  },
+  {
+    "id": "arena-philadelphia",
+    "kind": "arena",
+    "coins": 34000,
+    "cover": "/shop/cosmetics/arenas/philadelphia/cover.webp",
+    "title": "Филадельфия",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/philadelphia/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/philadelphia.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-philadelphia",
+    "description": "За бортами видны историческое здание с часовой башней и небоскрёбы. Лёд светлый, с мягкими серыми и оранжевыми участками."
+  },
+  {
+    "id": "arena-pittsburgh",
+    "kind": "arena",
+    "coins": 46000,
+    "cover": "/shop/cosmetics/arenas/pittsburgh/cover.webp",
+    "title": "Питтсбург",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/pittsburgh/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/pittsburgh.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-pittsburgh",
+    "description": "Каток с видом на жёлтые мосты и городские высотки. На сером льду золотистые полосы."
+  },
+  {
+    "id": "arena-raleigh",
+    "kind": "arena",
+    "coins": 9500,
+    "cover": "/shop/cosmetics/arenas/raleigh/cover.webp",
+    "title": "Роли",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/raleigh/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/raleigh.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-raleigh",
+    "description": "Заснеженный каток перед зданием с колоннами и куполом. Чёрные и красные полосы пересекают белый лёд."
+  },
+  {
+    "id": "arena-saint-paul",
+    "kind": "arena",
+    "coins": 52500,
+    "cover": "/shop/cosmetics/arenas/saint-paul/cover.webp",
+    "title": "Сент-Пол",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/saint-paul/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/saint-paul.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-saint-paul",
+    "description": "Над заснеженной площадкой поднимается белый купол Капитолия Миннесоты. На льду зелёные и красные участки с золотистыми переходами."
+  },
+  {
+    "id": "arena-saint-petersburg",
+    "kind": "arena",
+    "coins": 64500,
+    "cover": "/shop/cosmetics/arenas/saint-petersburg/cover.webp",
+    "title": "Санкт-Петербург",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/saint-petersburg/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/saint-petersburg.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-saint-petersburg",
+    "description": "За катком светятся фасады Дворцовой площади. На льду сине-белые полосы с красными участками."
+  },
+  {
+    "id": "arena-salt-lake-city",
+    "kind": "arena",
+    "coins": 21500,
+    "cover": "/shop/cosmetics/arenas/salt-lake-city/cover.webp",
+    "title": "Солт-Лейк-Сити",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/salt-lake-city/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/salt-lake-city.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-salt-lake-city",
+    "description": "Каток перед городом у подножия снежных гор. Серо-голубая заливка остаётся светлой под закатным небом."
+  },
+  {
+    "id": "arena-san-jose",
+    "kind": "arena",
+    "coins": 64500,
+    "cover": "/shop/cosmetics/arenas/san-jose/cover.webp",
+    "title": "Сан-Хосе",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/san-jose/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/san-jose.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-san-jose",
+    "description": "Вечерняя площадка у стеклянного купола городской ратуши. На льду бирюзовые и чёрные участки с оранжевыми переходами."
+  },
+  {
+    "id": "arena-seattle",
+    "kind": "arena",
+    "coins": 52500,
+    "cover": "/shop/cosmetics/arenas/seattle/cover.webp",
+    "title": "Сиэтл",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/seattle/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/seattle.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-seattle",
+    "description": "Ночной каток у воды, над городом возвышается башня Спейс-Нидл. На льду насыщенные синие полосы со светлыми промежутками."
+  },
+  {
+    "id": "arena-shanghai",
+    "kind": "arena",
+    "coins": 15500,
+    "cover": "/shop/cosmetics/arenas/shanghai/cover.webp",
+    "title": "Шанхай",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/shanghai/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/shanghai.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-shanghai",
+    "description": "За бортами светятся небоскрёбы Шанхая. Красноватый лёд украшен золотистыми звёздами."
+  },
+  {
+    "id": "arena-sochi",
+    "kind": "arena",
+    "coins": 21500,
+    "cover": "/shop/cosmetics/arenas/sochi/cover.webp",
+    "title": "Сочи",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/sochi/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/sochi.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-sochi",
+    "description": "Заснеженные деревья и горы окружают каток у олимпийских сооружений. Заливка льда сине-белая."
+  },
+  {
+    "id": "arena-st-louis",
+    "kind": "arena",
+    "coins": 46000,
+    "cover": "/shop/cosmetics/arenas/st-louis/cover.webp",
+    "title": "Сент-Луис",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/st-louis/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/st-louis.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-st-louis",
+    "description": "Каток с видом на стальную арку и городские высотки. На льду синие и жёлтые полосы."
+  },
+  {
+    "id": "arena-tampa",
+    "kind": "arena",
+    "coins": 40000,
+    "cover": "/shop/cosmetics/arenas/tampa/cover.webp",
+    "title": "Тампа",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/tampa/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/tampa.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "rhythm-tampa",
+    "description": "Пальмы и подсвеченные башенки Плант-Холла видны за бортами. Лёд залит широкими синими и белыми полосами."
+  },
+  {
+    "id": "arena-tolyatti",
+    "kind": "arena",
+    "coins": 28000,
+    "cover": "/shop/cosmetics/arenas/tolyatti/cover.webp",
+    "title": "Тольятти",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/tolyatti/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/tolyatti.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-tolyatti",
+    "description": "Каток с видом на городские здания под зимним небом. По светлому льду проходят синие и красные полосы."
+  },
+  {
+    "id": "arena-toronto",
+    "kind": "arena",
+    "coins": 9500,
+    "cover": "/shop/cosmetics/arenas/toronto/cover.webp",
+    "title": "Торонто",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/toronto/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/toronto.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-toronto",
+    "description": "Открытый каток среди заснеженных деревьев. За бортами видны небоскрёбы Торонто и телебашня, лёд светлый с голубыми участками."
+  },
+  {
+    "id": "arena-ufa",
+    "kind": "arena",
+    "coins": 40000,
+    "cover": "/shop/cosmetics/arenas/ufa/cover.webp",
+    "title": "Уфа",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/ufa/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/ufa.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-ufa",
+    "description": "За площадкой видны заснеженный холм и здание с высокими минаретами. Лёд светлый, с мягким голубым и зеленоватым оттенком."
+  },
+  {
+    "id": "arena-vancouver",
+    "kind": "arena",
+    "coins": 46000,
+    "cover": "/shop/cosmetics/arenas/vancouver/cover.webp",
+    "title": "Ванкувер",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/vancouver/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/vancouver.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-vancouver",
+    "description": "Площадка у воды с видом на горы и белые паруса здания на набережной. Лёд голубой, с зелёными участками."
+  },
+  {
+    "id": "arena-vladivostok",
+    "kind": "arena",
+    "coins": 28000,
+    "cover": "/shop/cosmetics/arenas/vladivostok/cover.webp",
+    "title": "Владивосток",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/vladivostok/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/vladivostok.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-vladivostok",
+    "description": "Вечерний каток с видом на воду и вантовый мост. Лёд светлый, с холодными синими участками."
+  },
+  {
+    "id": "arena-washington",
+    "kind": "arena",
+    "coins": 40000,
+    "cover": "/shop/cosmetics/arenas/washington/cover.webp",
+    "title": "Вашингтон",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/washington/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/washington.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "marksmanship-washington",
+    "description": "Площадка перед панорамой с Капитолием и обелиском. Сине-красная заливка льда сочетается с тёплым закатным светом."
+  },
+  {
+    "id": "arena-winnipeg",
+    "kind": "arena",
+    "coins": 28000,
+    "cover": "/shop/cosmetics/arenas/winnipeg/cover.webp",
+    "title": "Виннипег",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/winnipeg/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/nhl-cities/arenas/winnipeg.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "endurance-winnipeg",
+    "description": "Площадка с видом на вантовый мост в сумерках. Тёмно-синие участки заливки переходят в белый лёд."
+  },
+  {
+    "id": "arena-yaroslavl",
+    "kind": "arena",
+    "coins": 52500,
+    "cover": "/shop/cosmetics/arenas/yaroslavl/cover.webp",
+    "title": "Ярославль",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/yaroslavl/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/yaroslavl.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "speed-yaroslavl",
+    "description": "Зимний каток перед белыми стенами и куполами старого города. Сине-красные участки чередуются со светлым льдом."
+  },
+  {
+    "id": "arena-yekaterinburg",
+    "kind": "arena",
+    "coins": 46000,
+    "cover": "/shop/cosmetics/arenas/yekaterinburg/cover.webp",
+    "title": "Екатеринбург",
+    "images": [
+      {
+        "src": "/shop/cosmetics/arenas/yekaterinburg/cover.webp",
+        "label": "Обложка с вратарём"
+      },
+      {
+        "src": "/bonus-games/hockey-cities/arenas/yekaterinburg.webp",
+        "label": "Игровой лёд"
+      }
+    ],
+    "sprites": {},
+    "bonusSlug": "accuracy-yekaterinburg",
+    "description": "Зимняя площадка с видом на собор и высотные здания. На сером льду приглушённые красные участки заливки."
+  },
+  {
+    "id": "uniform-amber",
+    "kind": "uniform",
+    "coins": 28000,
+    "cover": "/shop/cosmetics/uniforms/amber/locker.webp",
+    "title": "Охра",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/amber/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/amber/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/amber/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/amber/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/amber/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/amber/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/amber/ultimate-player-right-shoot.webp"
+    },
+    "description": "Золотистый свитер с чёрными плечами. Чёрные и кремовые полосы идут по рукавам, нижнему краю и гамашам."
+  },
+  {
+    "id": "uniform-aurora",
+    "kind": "uniform",
+    "coins": 65000,
+    "cover": "/shop/cosmetics/uniforms/aurora/locker.webp",
+    "title": "Морозный узор",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/aurora/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/aurora/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/aurora/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/aurora/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/aurora/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/aurora/ultimate-player-right-shoot.webp"
+    },
+    "description": "Голубая вставка с тканым узором занимает верх спины и тянется по рукавам. Тёмно-синий низ сочетается с фигурными вставками на гамашах."
+  },
+  {
+    "id": "uniform-diagonal",
+    "kind": "uniform",
+    "coins": 51500,
+    "cover": "/shop/cosmetics/uniforms/diagonal/locker.webp",
+    "title": "Косая лента",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/diagonal/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/diagonal/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right-shoot.webp"
+    },
+    "description": "Через спину синего свитера проходит широкая светлая полоса с красными краями. На рукавах и гамашах такая же отделка."
+  },
+  {
+    "id": "uniform-flame",
+    "kind": "uniform",
+    "coins": 46500,
+    "cover": "/shop/cosmetics/uniforms/flame/locker.webp",
+    "title": "Раскалённая медь",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/flame/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/flame/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/flame/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/flame/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/flame/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/flame/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/flame/ultimate-player-right-shoot.webp"
+    },
+    "description": "Оранжевая форма с чёрными плечами, которые сходятся углом на спине. Фигурный нижний край свитера выделен светлым кантом."
+  },
+  {
+    "id": "uniform-forest",
+    "kind": "uniform",
+    "coins": 19000,
+    "cover": "/shop/cosmetics/uniforms/forest/locker.webp",
+    "title": "Малахит",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/forest/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/forest/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/forest/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/forest/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/forest/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/forest/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/forest/ultimate-player-right-shoot.webp"
+    },
+    "description": "Тёмно-зелёная форма с кремовыми плечами. Бордовый кант проходит по краю светлых вставок на свитере и гамашах."
+  },
+  {
+    "id": "uniform-graphite",
+    "kind": "uniform",
+    "coins": 23500,
+    "cover": "/shop/cosmetics/uniforms/graphite/locker.webp",
+    "title": "Карбон",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/graphite/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/graphite/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/graphite/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/graphite/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/graphite/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/graphite/ultimate-player-right-shoot.webp"
+    },
+    "description": "Светло-серая спина, графитовые рукава и тонкая красная отделка. Заострённые вставки на предплечьях повторяют рисунок гамаш."
+  },
+  {
+    "id": "uniform-impulse",
+    "kind": "uniform",
+    "coins": 60500,
+    "cover": "/shop/cosmetics/uniforms/impulse/locker.webp",
+    "title": "Сапфир и золото",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/impulse/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/impulse/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/impulse/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/impulse/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/impulse/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/impulse/ultimate-player-right-shoot.webp"
+    },
+    "description": "Тёмно-синий свитер с золотистыми плечами и вставками на предплечьях. На гамашах вытянутые золотистые панели, на шортах тонкие полосы по бокам."
+  },
+  {
+    "id": "uniform-obsidian",
+    "kind": "uniform",
+    "coins": 74500,
+    "cover": "/shop/cosmetics/uniforms/obsidian/locker.webp",
+    "title": "Чёрный гранат",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/obsidian/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/obsidian/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right-shoot.webp"
+    },
+    "description": "Чёрная форма с бордовыми плечами и фигурными вставками на рукавах. Золотистый кант идёт по их краям, такой же рисунок есть на шортах и гамашах."
+  },
+  {
+    "id": "uniform-polar",
+    "kind": "uniform",
+    "coins": 32500,
+    "cover": "/shop/cosmetics/uniforms/polar/locker.webp",
+    "title": "Фарфор",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/polar/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/polar/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/polar/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/polar/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/polar/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/polar/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/polar/ultimate-player-right-shoot.webp"
+    },
+    "description": "Светлый свитер с синими и голубыми плечами. Голубая отделка на рукавах и гамашах сочетается с тёмными перчатками и шортами."
+  },
+  {
+    "id": "uniform-red-line",
+    "kind": "uniform",
+    "coins": 14000,
+    "cover": "/shop/cosmetics/uniforms/red-line/locker.webp",
+    "title": "Кармин",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/red-line/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/red-line/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/red-line/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/red-line/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/red-line/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/red-line/ultimate-player-right-shoot.webp"
+    },
+    "description": "Бордовый свитер с тёмно-синими плечами. Светлые полосы на рукавах сочетаются с гамашами, шлем и перчатки в цвет свитера."
+  },
+  {
+    "id": "uniform-red-machine",
+    "kind": "uniform",
+    "coins": 99500,
+    "cover": "/shop/cosmetics/uniforms/red-machine/locker.webp",
+    "title": "Красная машина",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "goalie-save": "/shop/cosmetics/uniforms/red-machine/goalie-save.webp",
+      "player-rest": "/shop/cosmetics/uniforms/red-machine/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp",
+      "player-falling": "/shop/cosmetics/uniforms/red-machine/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/red-machine/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/red-machine/ultimate-player-right-shoot.webp"
+    },
+    "description": "Красная форма в стиле сборной СССР конца 70-х. Белые полосы на рукавах и гамашах, надпись «СССР» на свитере. Красные шлем, краги и шорты."
+  },
+  {
+    "id": "uniform-retro-1960",
+    "kind": "uniform",
+    "coins": 37500,
+    "cover": "/shop/cosmetics/uniforms/retro-1960/locker.webp",
+    "title": "Легенда 70-х",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/goalie-ready.webp",
+        "label": "Вратарь · обычная поза"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1960/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "goalie-save": "/shop/cosmetics/uniforms/retro-1960/goalie-save.webp",
+      "player-rest": "/shop/cosmetics/uniforms/retro-1960/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/retro-1960/goalie-ready.webp",
+      "player-falling": "/shop/cosmetics/uniforms/retro-1960/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-1960/ultimate-player-right-shoot.webp"
+    },
+    "description": "Форма в духе шестидесятых и семидесятых годов. На красном вязаном свитере широкая синяя полоса со светлыми краями, перчатки из коричневой кожи. В комплекте есть ретро-вратарь."
+  },
+  {
+    "id": "uniform-retro-1980",
+    "kind": "uniform",
+    "coins": 56000,
+    "cover": "/shop/cosmetics/uniforms/retro-1980/locker.webp",
+    "title": "Классика 80-х",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+        "label": "Вратарь · обычная поза"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "goalie-save": "/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "player-rest": "/shop/cosmetics/uniforms/retro-1980/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "player-falling": "/shop/cosmetics/uniforms/retro-1980/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-1980/ultimate-player-right-shoot.webp"
+    },
+    "description": "Синий комплект в стиле хоккея 80-х. Оранжевые плечи и полосы со светлой окантовкой, синий шлем. Для вратаря тоже есть форма той эпохи."
+  },
+  {
+    "id": "uniform-start",
+    "kind": "uniform",
+    "coins": 9500,
+    "cover": "/shop/cosmetics/uniforms/start/locker.webp",
+    "title": "Кобальт",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/start/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/start/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/start/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/start/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/start/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/start/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/start/ultimate-player-right-shoot.webp"
+    },
+    "description": "Синий свитер с белым воротом и манжетами. На тёмных шортах тонкие светлые полосы по бокам."
+  },
+  {
+    "id": "uniform-tide",
+    "kind": "uniform",
+    "coins": 42000,
+    "cover": "/shop/cosmetics/uniforms/tide/locker.webp",
+    "title": "Аквамарин",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/tide/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/tide/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/tide/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/tide/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/tide/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/tide/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/tide/ultimate-player-right-shoot.webp"
+    },
+    "description": "Бирюзовый свитер с чёрными вставками по бокам и на рукавах. Светлая окантовка повторяет их изгибы и продолжается на гамашах."
+  },
+  {
+    "id": "uniform-white-gold",
+    "kind": "uniform",
+    "coins": 70000,
+    "cover": "/shop/cosmetics/uniforms/white-gold/locker.webp",
+    "title": "Слоновая кость",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/player-rest.webp",
+        "label": "Усталость"
+      }
+    ],
+    "sprites": {
+      "player-rest": "/shop/cosmetics/uniforms/white-gold/player-rest.webp",
+      "player-falling": "/shop/cosmetics/uniforms/white-gold/player-falling.webp",
+      "ultimate-player-left": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right-shoot.webp"
+    },
+    "description": "Светлый свитер с синими плечами и нижней частью рукавов. Тонкая золотистая отделка обрамляет вставки и полосы на гамашах."
+  },
+  {
+    "id": "uniform-retro-canada-1972",
+    "kind": "uniform",
+    "title": "Канада 1972",
+    "description": "Бело-красная форма с крупным кленовым листом на свитере. Красные шорты и краги, белый шлем. В комплекте есть вратарская форма.",
+    "coins": 74500,
+    "cover": "/shop/cosmetics/uniforms/retro-canada-1972/locker.webp",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-canada-1972/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "ultimate-player-left": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-canada-1972/ultimate-player-right-shoot.webp",
+      "player-falling": "/shop/cosmetics/uniforms/retro-canada-1972/player-falling.webp",
+      "player-rest": "/shop/cosmetics/uniforms/retro-canada-1972/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/retro-canada-1972/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/retro-canada-1972/goalie-save.webp"
+    }
+  },
+  {
+    "id": "uniform-retro-usa-1980",
+    "kind": "uniform",
+    "title": "США 1980",
+    "description": "Тёмно-синий свитер с белыми плечами, красно-белыми полосами и надписью USA. Тёмно-синие шорты и краги, белый шлем. В комплекте есть вратарская форма.",
+    "coins": 74500,
+    "cover": "/shop/cosmetics/uniforms/retro-usa-1980/locker.webp",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-usa-1980/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "ultimate-player-left": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-usa-1980/ultimate-player-right-shoot.webp",
+      "player-falling": "/shop/cosmetics/uniforms/retro-usa-1980/player-falling.webp",
+      "player-rest": "/shop/cosmetics/uniforms/retro-usa-1980/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/retro-usa-1980/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/retro-usa-1980/goalie-save.webp"
+    }
+  },
+  {
+    "id": "uniform-retro-sweden-1978",
+    "kind": "uniform",
+    "title": "Швеция 1978",
+    "description": "Жёлтый свитер с синими полосами и тремя синими коронами. Синие шорты и краги, жёлтый шлем. В комплекте есть вратарская форма.",
+    "coins": 74500,
+    "cover": "/shop/cosmetics/uniforms/retro-sweden-1978/locker.webp",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-sweden-1978/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "ultimate-player-left": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-sweden-1978/ultimate-player-right-shoot.webp",
+      "player-falling": "/shop/cosmetics/uniforms/retro-sweden-1978/player-falling.webp",
+      "player-rest": "/shop/cosmetics/uniforms/retro-sweden-1978/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/retro-sweden-1978/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/retro-sweden-1978/goalie-save.webp"
+    }
+  },
+  {
+    "id": "uniform-retro-finland-1980",
+    "kind": "uniform",
+    "title": "Финляндия 1980",
+    "description": "Синий свитер с белыми плечами, надписями FINLAND и SUOMI и золотым львом на груди. Синие шорты и краги, белый шлем. В комплекте есть вратарская форма.",
+    "coins": 74500,
+    "cover": "/shop/cosmetics/uniforms/retro-finland-1980/locker.webp",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-finland-1980/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "ultimate-player-left": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-finland-1980/ultimate-player-right-shoot.webp",
+      "player-falling": "/shop/cosmetics/uniforms/retro-finland-1980/player-falling.webp",
+      "player-rest": "/shop/cosmetics/uniforms/retro-finland-1980/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/retro-finland-1980/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/retro-finland-1980/goalie-save.webp"
+    }
+  },
+  {
+    "id": "uniform-retro-czechia-1998",
+    "kind": "uniform",
+    "title": "Чехия 1998",
+    "description": "Красный свитер с белой окантовкой, гербом Чехии и сине-белыми вставками внизу. Синие шорты, красные краги и шлем. В комплекте есть вратарская форма.",
+    "coins": 74500,
+    "cover": "/shop/cosmetics/uniforms/retro-czechia-1998/locker.webp",
+    "images": [
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/locker.webp",
+        "label": "В раздевалке"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/cover.webp",
+        "label": "Раскладка на льду"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-left.webp",
+        "label": "Стойка · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-right.webp",
+        "label": "Стойка · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-left-shoot.webp",
+        "label": "Бросок · влево"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-right-shoot.webp",
+        "label": "Бросок · вправо"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/player-falling.webp",
+        "label": "Споткнулся"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/player-rest.webp",
+        "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/retro-czechia-1998/goalie-save.webp",
+        "label": "Вратарь · сейв"
+      }
+    ],
+    "sprites": {
+      "ultimate-player-left": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-left.webp",
+      "ultimate-player-right": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-right.webp",
+      "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-left-shoot.webp",
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/retro-czechia-1998/ultimate-player-right-shoot.webp",
+      "player-falling": "/shop/cosmetics/uniforms/retro-czechia-1998/player-falling.webp",
+      "player-rest": "/shop/cosmetics/uniforms/retro-czechia-1998/player-rest.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/retro-czechia-1998/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/retro-czechia-1998/goalie-save.webp"
+    }
+  }
+]
