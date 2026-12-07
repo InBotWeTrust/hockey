@@ -24,3 +24,17 @@ Release notes were expanded from the dev hotfix text to the full production feat
 - Complete exact-head CI before production merge.
 - Obtain explicit approval of the five production release-note items before merging/deployment.
 - After approval, require passing CI and observe Actions build/migrations/restart/smoke and exact runtime assets.
+
+## Approval and independent checks
+
+The user explicitly approved the exact five production release-note items and instructed deployment after CI succeeds. The approved JSON remains unchanged (worker release-notes-eea16f6c0f01814f.js). Draft PR #580 head dc9deb6aff18ef4ad29fb558f111c91facedcabe is under full CI run 47783908458. No main merge or deployment yet.
+
+An independent read-only review of 37dc18fe..dc9deb6a found no substantive issues or production merge blockers. It inspected migrations, atomic/idempotent purchases, challenge/tournament venue precedence, keeper fallback, courtyard preservation, swipe guards, and scoped icon navigation. A separate blind humanizer-ru text check reported no substantial findings; linear structure is appropriate for a changelog. Neither reviewer changed code or accessed live DB/UI.
+
+The current CI passed types, lint, both builds, initial-load budget, game-core tests, mobile tests and the complete web suite. Server tests remain in progress. For context, the last successful main CI (46946175120) spent approximately 34 minutes in server tests, so the current long stage is not by itself evidence of a hang.
+
+## Full CI historical fixture correction
+
+CI 47783908458 passed all prior stages and completed the full server suite with 2904 passed, 87 skipped, and only three failures in historicalRewards. Those fixtures intentionally create a pre-121 DB plus selected additive relations for modern readers. Local reproduction observed all three RED; a direct local test-schema query confirmed SQL42P01 for missing user_cosmetic_ownership. Actual production migration order is unaffected: cosmetic schema is installed before new API startup.
+
+The fixture now reuses only the DDL prefix of migration275, found with an explicit guarded first cosmetic INSERT boundary. It deliberately omits later city catalog data/selection updates/count invariants absent from a pre121 DB. Existing reward/snapshot/balance/ledger assertions remain untouched. Two new assertions require me/opponent sprites null for historical users without ownership. Observed GREEN: three historical cases and eight cosmetic cases pass. Independent read-only re-review found no blocker. Runtime application code, SQL migrations, assets and approved production text are unchanged by this correction. Full CI will be repeated on the updated head before merge.
