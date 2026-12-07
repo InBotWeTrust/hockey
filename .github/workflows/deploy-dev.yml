@@ -187,6 +187,7 @@ jobs:
         run: |
           python3 deploy/prepare-image-archive.test.py
           node --test deploy/transfer-staging-images.test.mjs
+          node --test deploy/smoke-staging.test.mjs
           bash deploy/transfer-staging-images.sh
 
       - name: Migrate and restart staging services on VPS
@@ -425,27 +426,7 @@ jobs:
       - name: Smoke test staging
         run: |
           sleep 15
-          for i in 1 2 3 4 5; do
-            if curl -fsSL --max-time 10 "$HEALTH_URL" | tee /dev/stderr | grep -q '"ok":true'; then
-              echo "Staging smoke test passed on attempt $i"
-              break
-            fi
-            echo "Attempt $i failed, retrying in 10s..."
-            sleep 10
-            [ "$i" = 5 ] && echo "Staging smoke test failed after 5 attempts" && exit 1
-          done
-
-          APP_URL="${HEALTH_URL%/api/health}"
-          html="$(curl -fsSL --max-time 10 "$APP_URL/")"
-          asset_path="$(printf '%s' "$html" | sed -n 's/.*src="\([^"]*\/assets\/index-[^"]*\.js\)".*/\1/p')"
-          if [ -z "$asset_path" ]; then
-            echo "Could not find staging web entry asset in index.html"
-            exit 1
-          fi
-          js="$(curl -fsSL --max-time 15 "$APP_URL$asset_path")"
-          grep -q 'Код доступа' <<<"$js"
-          grep -q 'Тестовый вход' <<<"$js"
-          echo "Staging frontend smoke test passed for $asset_path"
+          bash deploy/smoke-staging.sh
 
   reset-amateur-only:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_amateur_only }}
