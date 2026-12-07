@@ -13,3 +13,44 @@
 .locker-room-content > h1 {
   margin: 0;
 }
+
+/* Navigation owns a separate row; equipment never scrolls behind it. */
+.locker-room-scene--cabinet.screen {
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #23292c;
+}
+.locker-room-scene--cabinet .section-scene__shade { display: none; }
+.locker-room-scene--cabinet .section-scene__scroll,
+.app-ios-standalone .locker-room-scene--cabinet .section-scene__scroll {
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+}
+.locker-room-scene--cabinet .section-scene__scroll > div {
+  height: 100%;
+  padding-bottom: 0;
+}
+.locker-room-scene--cabinet .locker-room-content {
+  position: relative;
+  height: 100%;
+  display: block;
+}
+.locker-room-scene--cabinet .locker-room-content > h1 {
+  position: absolute;
+  top: calc(12px + var(--app-safe-top, 0px));
+  left: 16px;
+  z-index: 3;
+  pointer-events: none;
+}
+.locker-room-scene--cabinet .local-locker-cabinet,
+.locker-room-scene--cabinet .local-locker-cabinet__scene { height: 100%; }
+.locker-room-scene--cabinet .local-locker-cabinet__scene { aspect-ratio: auto; }
+.locker-room-scene--cabinet .section-scene__panel {
+  position: relative;
+  inset: auto;
+  margin: 8px 8px var(--navigation-bottom);
+}
+/* Keep the visible icon-and-label group equally inset on both sides of the dock. */
+.locker-room-scene--cabinet .section-scene__dock :is([aria-selected='true'], :hover, :focus-visible) .section-scene__icon {
+  transform: none;
+}

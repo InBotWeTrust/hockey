@@ -1,0 +1,49 @@
+.cosmetic-gallery .story-progress {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+  padding: 7px 9px;
+  border-radius: 20px;
+  background: rgba(8, 20, 38, 0.55);
+}
+.cosmetic-gallery .story-progress__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+.cosmetic-gallery .story-progress__dot--active {
+  background: #fff;
+}
+.cosmetic-gallery .story-replay__nav.icon-btn {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  color: #fff !important;
+  background: rgba(8, 20, 38, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.32);
+}
+.cosmetic-gallery .story-replay__nav--previous {
+  left: 8px;
+}
+.cosmetic-gallery .story-replay__nav--next {
+  right: 8px;
+}
+.cosmetic-gallery .story-replay__nav svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.5;
+}
+.cosmetic-gallery .story-replay__nav:disabled {
+  opacity: 0.25;
+}

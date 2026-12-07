@@ -4578,7 +4578,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
           expect.objectContaining({
             id: includedId,
             result: 'win',
-            venue_role: 'neutral',
+            venue_role: 'home',
             earned_reward: { stars: 3, experience: 3 },
           }),
         ],
@@ -4613,7 +4613,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
           expect.objectContaining({
             id: technicalWinId,
             result: 'win',
-            venue_role: 'neutral',
+            venue_role: 'home',
             earned_reward: null,
           }),
         ],
@@ -4643,59 +4643,66 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(second.json().match.opponent.user_id).toBe(userA);
   });
 
-  it('uses the default neutral arena for every ordinary challenge despite a selected arena', async () => {
+  it('uses the selected challenger arena for an ordinary challenge and reports both venue roles', async () => {
     await setHomeArena(userA, 'beach');
     const created = await challenge(await createTemplate());
-
     expect(created.statusCode).toBe(200);
-    expect(created.json().match.home_user_id).toBeNull();
-    expect(created.json().match.venue_policy).toBe('neutral_default');
-    expect(created.json().match.venue_role).toBe('neutral');
-    expect(created.json().match.arena.slug).toBe('default');
+    expect(created.json().match).toMatchObject({home_user_id:userA,venue_policy:'direct_challenge',venue_role:'home',arena:{slug:'beach'}});
+    const away = await app.inject({method:'GET',url:`/duel/amateur/matches/${created.json().match.id}`,headers:auth(tokenB)});
+    expect(away.json().match).toMatchObject({home_user_id:userA,venue_role:'away',arena:{slug:'beach'}});
   });
 
   it('uses the default neutral arena for the neutral matchmaking venue policy', async () => {
     const match = await createMatchmakingPair('neutral_default');
-
     expect(match.venue_policy).toBe('neutral_default');
     expect(match.home_user_id).toBeNull();
     expect(match.arena.slug).toBe('default');
   });
 
-  it('uses the default neutral arena when matchmaking template requests a participant home', async () => {
+  it('uses a selected participant arena when matchmaking requests a participant home', async () => {
     await setHomeArena(userA, 'beach');
     await setHomeArena(userB, 'castle');
     const match = await createMatchmakingPair('random_participant_home');
-
-    expect(match.venue_policy).toBe('neutral_default');
-    expect(match.home_user_id).toBeNull();
-    expect(match.arena.slug).toBe('default');
+    expect(match.venue_policy).toBe('random_participant_home');
+    expect([userA,userB]).toContain(match.home_user_id);
+    expect(match.arena.slug).toBe(match.home_user_id===userA?'beach':'castle');
   });
 
-  it('uses the default neutral arena when matchmaking template requests an unselected arena', async () => {
+  it('excludes both selected homes when matchmaking requests an unselected arena', async () => {
     await setHomeArena(userA, 'beach');
     await setHomeArena(userB, 'castle');
     const match = await createMatchmakingPair('random_unselected');
-
-    expect(match.venue_policy).toBe('neutral_default');
+    expect(match.venue_policy).toBe('random_unselected');
     expect(match.home_user_id).toBeNull();
-    expect(match.arena.slug).toBe('default');
+    expect(['beach','castle']).not.toContain(match.arena.slug);
   });
 
-  it('keeps the default ordinary-duel snapshot after the challenger changes home arena', async () => {
+  it('keeps the original home snapshot after the challenger changes home arena', async () => {
     await setHomeArena(userA, 'beach');
     const created = await challenge(await createTemplate());
     const matchId = created.json().match.id;
     await setHomeArena(userA, 'castle');
-
-    const loaded = await app.inject({
-      method: 'GET',
-      url: `/duel/amateur/matches/${matchId}`,
-      headers: auth(tokenA),
-    });
-
+    const loaded = await app.inject({method:'GET',url:`/duel/amateur/matches/${matchId}`,headers:auth(tokenA)});
     expect(loaded.statusCode).toBe(200);
-    expect(loaded.json().match.arena.slug).toBe('default');
+    expect(loaded.json().match.arena.slug).toBe('beach');
+  });
+
+  it('exposes independent owned uniform sprites for both sides and clears the opponent default', async () => {
+    for(const id of ['red-machine','retro-1980'])await pool.query(`insert into cosmetic_product(id,kind,data) values($1,'uniform',$2::jsonb)`,['uniform-'+id,JSON.stringify({sprites:{'goalie-ready':`/shop/cosmetics/uniforms/${id}/goalie-ready.webp`,'goalie-save':`/shop/cosmetics/uniforms/${id}/goalie-save.webp`}})]);
+    await pool.query(`insert into user_cosmetic_ownership(user_id,product_id) values($1,'uniform-red-machine'),($2,'uniform-retro-1980')`,[userA,userB]);
+    await pool.query(`update users set uniform_product_id=case when id=$1 then 'uniform-red-machine' else 'uniform-retro-1980' end where id=any($2::uuid[])`,[userA,[userA,userB]]);
+    const created=await challenge(await createTemplate());
+    expect(created.statusCode).toBe(200);
+    expect(created.json().match.me.uniform_sprites['goalie-ready']).toContain('/red-machine/');
+    expect(created.json().match.opponent.uniform_sprites['goalie-ready']).toContain('/retro-1980/');
+    const away=await app.inject({method:'GET',url:`/duel/amateur/matches/${created.json().match.id}`,headers:auth(tokenB)});
+    expect(away.json().match.opponent.uniform_sprites['goalie-ready']).toContain('/red-machine/');
+    await pool.query('update users set uniform_product_id=null where id=$1',[userB]);
+    const reset=await app.inject({method:'GET',url:`/duel/amateur/matches/${created.json().match.id}`,headers:auth(tokenA)});
+    expect(reset.json().match.opponent.uniform_sprites).toBeNull();
+    await pool.query('delete from user_cosmetic_ownership where user_id=$1',[userA]);
+    const unowned=await app.inject({method:'GET',url:`/duel/amateur/matches/${created.json().match.id}`,headers:auth(tokenB)});
+    expect(unowned.json().match.opponent.uniform_sprites).toBeNull();
   });
 
   it('materializes an immutable default venue snapshot for a legacy match with null venue fields', async () => {

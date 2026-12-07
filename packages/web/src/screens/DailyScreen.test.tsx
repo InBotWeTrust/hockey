@@ -75,6 +75,12 @@ import { useAmateurAccessToastStore } from '../amateur/amateurAccessStore.js';
 import { ApiError } from '../api/apiFetch.js';
 import { splitDuelResultRows } from '../components/duel/AmateurDuelHistoryTab.js';
 
+vi.mock('../api/cosmetics.js', () => ({
+  fetchCosmetics: vi.fn(async () => ({
+    products: [], selectedUniformId: null, selectedArenaId: null,
+    balances: { coins: 0, stars: 0 }, amateur: true,
+  })),
+}));
 vi.mock('../components/AdvancedTrainingPlay.js', () => ({
   AdvancedTrainingPlay: ({ exerciseKey }: { exerciseKey: string }) =>
     <div data-testid="retained-advanced-play">Упражнение: {exerciseKey}</div>,
@@ -2178,6 +2184,31 @@ describe('DailyScreen', () => {
     );
   });
 
+  it.each(['period_active', 'accepted'] as const)('passes the opponent kit and selected court into the %s duel scene', async state => {
+    let props: PlayViewModule.PlayViewProps<AmateurDuelMatchState> | undefined;
+    vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(value => {
+      props=value as PlayViewModule.PlayViewProps<AmateurDuelMatchState>;
+      return <div data-testid="opponent-duel-appearance"/>;
+    });
+    const now=Date.now();
+    const opponentSprites={'goalie-ready':'/shop/cosmetics/uniforms/red-machine/goalie-ready.webp','goalie-save':'/shop/cosmetics/uniforms/red-machine/goalie-save.webp'};
+    const snapshot: AmateurDuelMatchState={...settledDuelMatch,status:'active',outcome:null,settled_at:null,
+      starts_at:new Date(now-1000).toISOString(),ends_at:new Date(now+3600000).toISOString(),server_now:new Date(now).toISOString(),
+      period_started_at:state==='period_active'?new Date(now).toISOString():null,
+      period_ends_at:state==='period_active'?new Date(now+1200000).toISOString():null,
+      arena:{...settledDuelMatch.arena,artwork_url:'/bonus-games/nhl-cities/arenas/toronto.webp'},
+      me:{...settledDuelMatch.me,state,current_period:state==='period_active'?1:0,uniform_sprites:{'goalie-ready':'/own/keeper.webp'}},
+      opponent:{...settledDuelMatch.opponent,uniform_sprites:opponentSprites}};
+    vi.spyOn(globalThis,'fetch').mockImplementation(async input=>new Response(JSON.stringify(
+      String(input).includes('/matches/')?{match:snapshot}:{sticks:[],skates:[],nutrition:[],inventory:[],items:[]}),
+      {status:200,headers:{'content-type':'application/json'}}));
+    const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+    render(<QueryClientProvider client={client}><MemoryRouter><AmateurDuelPlayView matchId={snapshot.id} tournamentId={null} tournamentFixtureId={null} directPlayOnly onBack={()=>{}}/></MemoryRouter></QueryClientProvider>);
+    await screen.findByTestId('opponent-duel-appearance');
+    expect(props?.opponentUniformSprites).toEqual(opponentSprites);
+    expect(props?.longCourtBackground).toBe('/bonus-games/nhl-cities/arenas/toronto.webp');
+  });
+
   it.each([[1,1,'01/30'],[2,31,'31/60'],[3,61,'61/90']] as const)('shows cumulative classic duel shots in period %s', async (period,total,label) => {
     let props:PlayViewModule.PlayViewProps<AmateurDuelMatchState>|undefined;
     vi.spyOn(PlayViewModule,'PlayView').mockImplementation(value=>{props=value as PlayViewModule.PlayViewProps<AmateurDuelMatchState>;return <div data-testid="classic-duel-score"/>;});
@@ -3529,6 +3560,7 @@ describe('DailyScreen', () => {
   it('renders a regular amateur duel on the amateur daily rink', async () => {
     const waitingMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
+      arena: { ...settledDuelMatch.arena, artwork_url: '/sprites/arena-ice-court-v2.webp' },
       status: 'active',
       outcome: null,
       winner_user_id: null,
@@ -7916,6 +7948,7 @@ describe('DailyScreen', () => {
     const endsAt = new Date(Date.now() + 60 * 60_000).toISOString();
     const classicMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
+      arena: { ...settledDuelMatch.arena, artwork_url: '/sprites/arena-ice-court-v2.webp' },
       status: 'active',
       duel_kind: 'classic',
       outcome: null,

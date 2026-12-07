@@ -63,3 +63,15 @@ describe('Central indoor amateur match artwork', () => {
     }
   });
 });
+
+
+describe('selected home arena rendering',()=>{
+ it('uses the host arena in duels as well as tournament fixtures',async()=>{
+  const {amateurDuelCourtBackground}=await import('./matchCourt.js');
+  const arena={artwork_url:'/bonus-games/nhl-cities/arenas/toronto.webp'};
+  expect(amateurDuelCourtBackground({source:'challenge',arena})).toBe(arena.artwork_url);
+  expect(amateurDuelCourtBackground({source:'tournament',arena})).toBe(arena.artwork_url);
+  expect(amateurDuelCourtBackground({source:'challenge',arena:{artwork_url:'/sprites/arena-ice-court.webp'}})).toBe('/sprites/amateur-central-half-c950229b0ea9.webp');
+  expect(amateurDuelCourtBackground({source:'tournament',arena:{artwork_url:'/sprites/arena-ice-court.webp'}})).toBe(AMATEUR_TOURNAMENT_COURT_BACKGROUND);
+ });
+});

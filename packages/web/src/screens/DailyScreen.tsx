@@ -1,3 +1,4 @@
+import { amateurDuelCourtBackground } from '../game/matchCourt.js';
 import { mergePendingRhythmShots } from '../components/duel/pendingRhythmShots.js';
 import { useAmateurAccess } from "../amateur/useAmateurAccess.js";
 import { SectionLoading } from "../components/SectionLoading.js";
@@ -16,7 +17,7 @@ import { duelDisplayScore, duelFormatLabel, duelScorePairText } from "../compone
 import { duelTemplateChoices } from "../components/duel/duelTemplateChoices.js";
 import { classifyMarksmanshipShot } from "@hockey/game-core";
 import { DuelKindPreferenceButton } from "../components/DuelKindPreferenceButton.js";
-import { AMATEUR_DAILY_COURT_BACKGROUND, AMATEUR_DUEL_COURT_BACKGROUND, AMATEUR_TOURNAMENT_COURT_BACKGROUND } from "../game/matchCourt.js";
+import { AMATEUR_DAILY_COURT_BACKGROUND, AMATEUR_TOURNAMENT_COURT_BACKGROUND } from "../game/matchCourt.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -151,18 +152,6 @@ export function dailyCharacterVisuals(usesAmateurCourt: boolean) {
 export function demoCharacterVisuals() {
   return dailyCharacterVisuals(false);
 }
-const LEGACY_STANDARD_ARENA_BACKGROUNDS = new Set([
-  '/sprites/arena-ice-court.webp',
-  '/sprites/arena-ice-court-v2.webp',
-]);
-
-function amateurDuelCourtBackground(match: AmateurDuelMatchState): string {
-  if (match.source !== 'tournament') return AMATEUR_DUEL_COURT_BACKGROUND;
-  return LEGACY_STANDARD_ARENA_BACKGROUNDS.has(match.arena.artwork_url)
-    ? AMATEUR_TOURNAMENT_COURT_BACKGROUND
-    : match.arena.artwork_url;
-}
-
 function saveTrainingHitboxesVisible(value: boolean): void {
   if (typeof window === 'undefined') return;
   try {
@@ -3838,6 +3827,7 @@ export function AmateurDuelPlayView({
           applyState={applyState}
           duelCondition={duelCondition}
           longCourtBackground={amateurDuelCourtBackground(match)}
+          opponentUniformSprites={match.opponent.uniform_sprites ?? null}
           hudAddon={
             <DuelRinkLoadoutHud
               match={match}
@@ -4150,6 +4140,7 @@ export function AmateurDuelPlayView({
             return condition;
           }}
           longCourtBackground={amateurDuelCourtBackground(match)}
+          opponentUniformSprites={match.opponent.uniform_sprites ?? null}
           scoreboardAccessory={match.rules.duelKind==='rhythm' && !periodLocallyExpired && scoredRemainingMs>0 ? (
             <RhythmShotNotice shots={rhythmNoticeShots} version={match.rules.rhythmVersion??1}
               travel={rhythmNoticeExpiry?.matchId===match.id && rhythmNoticeExpiry.index===rhythmNoticeShots.length && rhythmNoticeExpiry.goalTravel===rhythmNoticeShots.at(-1)?.travel ? rhythmNoticeExpiry.travel : undefined}

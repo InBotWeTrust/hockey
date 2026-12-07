@@ -1,3 +1,5 @@
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
+import { resolveCosmeticAppearance } from './cosmeticAppearance.js';
 import { ShotSubmissionQueue } from './shotSubmissionQueue.js';
 import { gameInteractionProps } from './gameInteraction.js';
 import { formatMs } from './formatTime.js';
@@ -382,6 +384,8 @@ export interface PlayViewProps<TState> {
   playerOptions?: PlayerOptions | undefined;
   goalOptions?: GoalOptions | undefined;
   goalieOptions?: GoalieOptions | undefined;
+  /** Explicit null means a duel opponent uses the default uniform. */
+  opponentUniformSprites?: Record<string, string> | null;
   preloadAssets?: readonly string[] | undefined;
   puckOptions?: PuckOptions | undefined;
   hitboxesVisible?: boolean | undefined;
@@ -693,6 +697,7 @@ export function PlayView<TState>({
   playerOptions = PERSPECTIVE_PLAYER_OPTIONS,
   goalOptions = PERSPECTIVE_GOAL_OPTIONS,
   goalieOptions = PERSPECTIVE_GOALIE_OPTIONS,
+  opponentUniformSprites,
   preloadAssets,
   puckOptions = PERSPECTIVE_PUCK_OPTIONS,
   hitboxesVisible = false,
@@ -980,12 +985,18 @@ export function PlayView<TState>({
   onRouteTransitionConsumedRef.current = onRouteTransitionConsumed;
   const playerGripRef = useRef(playerGrip);
   playerGripRef.current = playerGrip;
-  const playerOptionsRef = useRef(playerOptions);
-  playerOptionsRef.current = playerOptions;
+  const cosmeticOwner = useAuthStore(state=>state.user?.id);
+  const cosmeticData = useCosmeticsStore(state=>state.ownerId===cosmeticOwner?state.data:null);
+  useEffect(()=>{if(cosmeticOwner)void useCosmeticsStore.getState().load(cosmeticOwner);},[cosmeticOwner]);
+  const cosmeticSprites = cosmeticData?.products.find(item=>item.id===cosmeticData.selectedUniformId)?.sprites??null;
+  const appearance = useMemo(()=>resolveCosmeticAppearance(playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites),[playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites]);
+  useEffect(()=>{playerRef.current?.setAppearance(appearance.player);goalieRef.current?.setAppearance(appearance.goalie);},[appearance,pixiReady]);
+  const playerOptionsRef = useRef(appearance.player);
+  playerOptionsRef.current = appearance.player;
   const goalOptionsRef = useRef(goalOptions);
   goalOptionsRef.current = goalOptions;
-  const goalieOptionsRef = useRef(goalieOptions);
-  goalieOptionsRef.current = goalieOptions;
+  const goalieOptionsRef = useRef(appearance.goalie);
+  goalieOptionsRef.current = appearance.goalie;
   const goalieConfigRef = useRef<GoalieConfig | null>(goalieConfig ?? null);
   goalieConfigRef.current = goalieConfig ?? null;
   const puckOptionsRef = useRef(puckOptions);

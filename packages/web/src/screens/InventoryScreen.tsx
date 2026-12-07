@@ -1,3 +1,6 @@
+import { LocalShopThemeSwitch } from '../shop/LocalShopThemeSwitch.js';
+import { CosmeticsCatalog } from '../shop/CosmeticsCatalog.js';
+import { ShopCatalogHeading } from '../shop/ShopCatalogHeading.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import { CurrencyAmount } from '../shop/PurchaseAction.js';
 import { SectionPanorama } from '../components/SectionPanorama.js';
@@ -308,12 +311,12 @@ export function InventoryScreen(): JSX.Element {
     setSearchParams,
   ]);
   const hasSelectedCategoryItems =
-    selectedCategory !== null && (selectedCategory === 'bar' || (inventory?.items[selectedCategory].length ?? 0) > 0);
+    selectedCategory !== null && (selectedCategory === 'bar' || selectedCategory === 'uniform' || selectedCategory === 'arena' || (inventory?.items[selectedCategory].length ?? 0) > 0);
   const bankScene = activeTab !== 'goods';
   const scenePages = bankScene ? [
     {id:'bank',label:'Банк',image:'/section-panoramas/bank-0.webp'},
     {id:'history',label:'История',image:'/section-panoramas/bank-1.webp'},
-  ] : SHOP_CATEGORY_ORDER.map((category,index)=>({id:category,label:SHOP_CATEGORY_META[category].title,image:`/section-panoramas/shop-${index}.webp`}));
+  ] : SHOP_CATEGORY_ORDER.map((category,index)=>({id:category,position:Math.min(index,4),label:SHOP_CATEGORY_META[category].title,image:index<5?`/section-panoramas/shop-${index}.webp`:SHOP_CATEGORY_META[category].artworkUrl}));
   const selectScenePage = (id:string):void => {
     const next=new URLSearchParams(searchParams);
     if(bankScene){next.set('tab',id);next.delete('category');}
@@ -350,7 +353,8 @@ export function InventoryScreen(): JSX.Element {
 
   return (
     <SectionPanorama
-      label={bankScene?'Банк':'Магазин'} pages={scenePages} selected={bankScene?activeTab:selectedCategory!}
+      navigationIcons
+      columns={bankScene?2:5} label={bankScene?'Банк':'Магазин'} pages={scenePages} selected={bankScene?activeTab:selectedCategory!}
       onSelect={selectScenePage} panorama={`/section-panoramas/${bankScene?'bank':'shop'}-v1.webp`}
       storageKey={`section-scroll:${ownerId??'guest'}:${bankScene?'bank':'shop'}`}
       disabled={detailsItem!==null||purchaseItem!==null||receiptPackage!==null}
@@ -419,6 +423,7 @@ export function InventoryScreen(): JSX.Element {
           gap: 14,
         }}
       >
+        {import.meta.env.DEV && <LocalShopThemeSwitch />}
         <div
           className={`inventory-shop-header${selectedCategory === null ? '' : ' inventory-shop-header--category'}`}
         >
@@ -448,7 +453,9 @@ export function InventoryScreen(): JSX.Element {
           >
             {bankScene ? activeTab === 'history' ? 'История' : 'Банк' : SHOP_CATEGORY_META[selectedCategory!].title}
           </h1>
-          <ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />
+          {activeTab !== 'goods' && (
+            <ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />
+          )}
         </div>
 
 
@@ -470,10 +477,19 @@ export function InventoryScreen(): JSX.Element {
         {inventoryQuery.isLoading ? (
           <SectionLoading />
         ) : activeTab === 'goods' && selectedCategory === 'bar' ? (
-          <VisitorShop />
+          <VisitorShop balance={<ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />} />
+        ) : activeTab === 'goods' && (selectedCategory === 'uniform' || selectedCategory === 'arena') ? (
+          <CosmeticsCatalog kind={selectedCategory} balance={<ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />} />
         ) : activeTab === 'goods' && selectedCategory !== null && !hasSelectedCategoryItems ? (
-          <InventoryEmptyState category />
-        ) : activeTab === 'goods' && selectedCategory !== null && selectedCategory !== 'bar' ? (
+          <div>
+            <ShopCatalogHeading
+              label={selectedCategory === 'nutrition' ? 'Продукты' : selectedCategory === 'recovery' ? 'Наборы' : 'Модели'}
+              count={0}
+              balance={<ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />}
+            />
+            <InventoryEmptyState category />
+          </div>
+        ) : activeTab === 'goods' && selectedCategory !== null && selectedCategory !== 'bar' && selectedCategory !== 'uniform' && selectedCategory !== 'arena' ? (
           <GoodsCategoryCatalog
             category={selectedCategory}
             inventory={inventory}
@@ -514,7 +530,7 @@ function GoodsCategoryCatalog({
   onDetails,
   onBuy,
 }: {
-  category: Exclude<ShopCategory, 'bar'>;
+  category: Exclude<ShopCategory, 'bar' | 'uniform' | 'arena'>;
   inventory: InventoryState | undefined;
   tokens: number;
   stars: number;
@@ -527,6 +543,11 @@ function GoodsCategoryCatalog({
 
   return (
     <section className="inventory-category-catalog" aria-label={meta.title}>
+      <ShopCatalogHeading
+        label={category === 'nutrition' ? 'Продукты' : category === 'recovery' ? 'Наборы' : 'Модели'}
+        count={items.length}
+        balance={<ShopBalanceBar tokens={tokens} stars={stars} />}
+      />
       <div
         className="inventory-shop-grid"
         style={{

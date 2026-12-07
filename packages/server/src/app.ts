@@ -1,3 +1,4 @@
+import { cosmeticRoutes } from './cosmetics/routes.js';
 import { registerBarNoviceAccess } from './bar/noviceAccess.js';
 import { performancePlugin } from './plugins/performance.js';
 import { configureBarInviteChat } from './bar/inviteChat.js';
@@ -234,6 +235,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
     challengesEnabled: config.NODE_ENV !== 'production' || config.DEPLOYMENT_ENV === 'dev',
   });
   await app.register(inventoryRoutes);
+  await app.register(cosmeticRoutes);
   await app.register(
     mediaRoutes,
     objectStorage !== undefined
