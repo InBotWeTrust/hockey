@@ -125,8 +125,12 @@ export function OnboardingGate({
 
   const refreshAfterGameExit = useCallback(async (): Promise<void> => {
     // Games can change city eligibility, amateur access and wallet balances.
-    const { useCosmeticsStore } = await import('../stores/cosmeticsStore.js');
-    useCosmeticsStore.getState().invalidate(ownerId);
+    try {
+      const { useCosmeticsStore } = await import('../stores/cosmeticsStore.js');
+      useCosmeticsStore.getState().invalidate(ownerId);
+    } catch {
+      // An unloaded optional cache must not block authoritative game-exit refreshes.
+    }
     // Query defaults intentionally keep the profile cache for the whole app session.
     // An invalidation alone does not guarantee an inactive profile query refetches,
     // leaving the sporting passport behind the authoritative game result.

@@ -1,4 +1,5 @@
 import { SectionLoading } from './SectionLoading.js';
+import { ChunkLoadBoundary } from '../app/ChunkLoadBoundary.js';
 import {useNavigationActivity} from './useNavigationActivity.js';
 import { AppToast } from './AppToast.js';
 import { useYardLighting } from '../city/yardLighting.js';
@@ -71,7 +72,7 @@ export function VenuePanorama({
   if (!scene) return <>{children}</>;
   if (scene.id === 'apartment') {
     return <VenueContext.Provider value={context}>
-      <Suspense fallback={<SectionLoading />}><ApartmentHome key={owner ?? 'guest'} owner={owner}>{children}</ApartmentHome></Suspense>
+      <ChunkLoadBoundary><Suspense fallback={<SectionLoading />}><ApartmentHome key={owner ?? 'guest'} owner={owner}>{children}</ApartmentHome></Suspense></ChunkLoadBoundary>
     </VenueContext.Provider>;
   }
   return (
