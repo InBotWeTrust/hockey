@@ -118,7 +118,7 @@
   border: var(--navigation-selected-border);
   box-shadow: var(--navigation-selected-shadow);
 }
-.section-scene__dock button > span:not(.section-scene__icon) {
+.section-scene__dock button > span:not(.section-scene__icon):not(.section-scene__attention) {
   font-size: 10px;
   font-weight: 650;
   line-height: 13px;

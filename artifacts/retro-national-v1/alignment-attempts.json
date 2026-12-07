@@ -1,0 +1,410 @@
+[
+  {
+    "key": "canada-1972/ultimate-player-left-shoot",
+    "before": {
+      "kit": "canada-1972",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-bf983e4e-b0f4-40bc-924a-6bc99cf9864f.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 78210,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 38,
+        "width": 1170,
+        "height": 1297
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.9065980484385664,
+      "silhouetteMismatchPixels": 25318,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "after": {
+      "kit": "canada-1972",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-09cc441f-89d3-48ff-bf63-9cc987e3006e.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 81328,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 45,
+        "width": 1171,
+        "height": 1289
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 34,
+        "width": 935,
+        "height": 1029
+      },
+      "silhouetteIoU": 0.9361072326165876,
+      "silhouetteMismatchPixels": 17160,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "selected": "retry"
+  },
+  {
+    "key": "usa-1980/ultimate-player-left",
+    "before": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-51f4919d-3682-4824-a0ca-a5b7cf7e66ff.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-left.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 71554,
+      "referenceBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 49,
+        "top": 63,
+        "width": 1073,
+        "height": 1218
+      },
+      "normalizedBounds": {
+        "left": 49,
+        "top": 54,
+        "width": 847,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9189498543879222,
+      "silhouetteMismatchPixels": 22376,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "after": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-6cfe6017-f262-4e31-a896-ebf3465b92fd.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-left.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 72800,
+      "referenceBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 58,
+        "top": 65,
+        "width": 1065,
+        "height": 1209
+      },
+      "normalizedBounds": {
+        "left": 49,
+        "top": 54,
+        "width": 847,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9652611616898654,
+      "silhouetteMismatchPixels": 9379,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "selected": "retry"
+  },
+  {
+    "key": "usa-1980/ultimate-player-left-shoot",
+    "before": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-7914f74d-7d53-4384-9bd5-55073475ba7f.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 77668,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 43,
+        "width": 1171,
+        "height": 1292
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 31,
+        "width": 935,
+        "height": 1032
+      },
+      "silhouetteIoU": 0.9352827541027541,
+      "silhouetteMismatchPixels": 17387,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "after": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-1129311c-c2e7-456f-a267-9bc731b53c41.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 75298,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 41,
+        "width": 1172,
+        "height": 1293
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 31,
+        "width": 935,
+        "height": 1032
+      },
+      "silhouetteIoU": 0.9756716919458064,
+      "silhouetteMismatchPixels": 6371,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "selected": "retry"
+  },
+  {
+    "key": "finland-1980/ultimate-player-left-shoot",
+    "before": {
+      "kit": "finland-1980",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ebc36297-135b-4860-bc1e-e9a87e703585.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 77994,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 42,
+        "width": 1170,
+        "height": 1292
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 31,
+        "width": 935,
+        "height": 1032
+      },
+      "silhouetteIoU": 0.9376131209080956,
+      "silhouetteMismatchPixels": 16752,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "after": {
+      "kit": "finland-1980",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f7054ce5-d871-4607-88f5-bf76ff05e610.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 76766,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 38,
+        "width": 1171,
+        "height": 1295
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 29,
+        "width": 935,
+        "height": 1034
+      },
+      "silhouetteIoU": 0.9705151949617606,
+      "silhouetteMismatchPixels": 7753,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "selected": "retry"
+  },
+  {
+    "key": "czechia-1998/ultimate-player-left-shoot",
+    "before": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ea7cd1b1-032a-4ae7-8931-4f290924b404.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 78416,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 42,
+        "width": 1171,
+        "height": 1288
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 35,
+        "width": 935,
+        "height": 1028
+      },
+      "silhouetteIoU": 0.9283841175052392,
+      "silhouetteMismatchPixels": 19308,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "after": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-3410bf56-3019-4317-acf2-d748318824b0.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 77410,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 43,
+        "width": 1168,
+        "height": 1290
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 30,
+        "width": 935,
+        "height": 1033
+      },
+      "silhouetteIoU": 0.9475420951519946,
+      "silhouetteMismatchPixels": 13926,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "selected": "retry"
+  },
+  {
+    "key": "czechia-1998/ultimate-player-right-shoot",
+    "before": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ea873df0-8309-4cea-8912-4ec7cb11d64d.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-right-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 83098,
+      "referenceBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 43,
+        "width": 1164,
+        "height": 1290
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.9364234134611816,
+      "silhouetteMismatchPixels": 17133,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "after": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-9679acac-e801-4e5d-a7a5-1507e89970ee.png",
+      "template": "/Users/egorgumenyuk/.codex/worktrees/cosmetics-production/Ultimate Hockey/packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-right-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 79840,
+      "referenceBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 42,
+        "width": 1169,
+        "height": 1289
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 32,
+        "width": 935,
+        "height": 1031
+      },
+      "silhouetteIoU": 0.9388481800855946,
+      "silhouetteMismatchPixels": 16332,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "selected": "retry"
+  }
+]

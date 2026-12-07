@@ -155,3 +155,51 @@ it('explains the bonus game lock and closes the arena details without offering a
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(purchaseCosmetic).not.toHaveBeenCalled();
 });
+
+it('filters city arenas by bonus skill locally and updates the section count', async () => {
+  const base = data.products[0]!;
+  data.products = ['speed', 'accuracy', 'marksmanship', 'endurance', 'rhythm'].map(skill =>
+    Object.assign({}, base, { id: `arena-${skill}`, kind: 'arena' as const, title: `Город ${skill}`, bonusSlug: `${skill}-city` }),
+  );
+  render(<QueryClientProvider client={new QueryClient()}><CosmeticsCatalog kind="arena" /></QueryClientProvider>);
+  await screen.findByRole('button', { name: 'Купить Город speed' });
+  for (const [skill, label] of [['speed', 'Скорость'], ['accuracy', 'Точность'], ['marksmanship', 'Меткость'], ['endurance', 'Выносливость'], ['rhythm', 'Ритм']] as const) {
+    fireEvent.click(screen.getByRole('tab', { name: label }));
+    expect(screen.getByRole('button', { name: `Купить Город ${skill}` })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Купить Город/ })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Площадки · 1' })).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByRole('tab', { name: 'Все' }));
+  expect(screen.getAllByRole('button', { name: /^Купить Город/ })).toHaveLength(5);
+  expect(fetchCosmetics).toHaveBeenCalledTimes(1);
+});
+
+it('separates regular uniforms from classic, national retro kits and Red Machine', async () => {
+  const base = data.products[0]!;
+  data.products = ['start', 'retro-1960', 'retro-1980', 'red-machine', 'retro-finland-1980'].map(id => ({ ...base, id: `uniform-${id}`, title: id }));
+  open();
+  await screen.findByRole('button', { name: 'Купить start' });
+  fireEvent.click(screen.getByRole('tab', { name: 'Ретро' }));
+  expect(screen.queryByRole('button', { name: 'Купить start' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: /^Купить / })).toHaveLength(4);
+  expect(screen.getByRole('heading', { name: 'Комплекты · 4' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Комплекты' }));
+  expect(screen.getAllByRole('button', { name: /^Купить / })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Купить start' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Все' }));
+  expect(screen.getAllByRole('button', { name: /^Купить / })).toHaveLength(5);
+});
+
+it('reuses the fetched catalogue across shop categories and remounts', async () => {
+  data.products.push(Object.assign({}, data.products[0], { id: 'arena-city', kind: 'arena' as const, title: 'Город', bonusSlug: 'speed-city' }));
+  const client = new QueryClient();
+  const element = (kind: 'uniform' | 'arena') => <QueryClientProvider client={client}><CosmeticsCatalog kind={kind} /></QueryClientProvider>;
+  const view = render(element('uniform'));
+  await screen.findByRole('button', { name: 'Купить Ретро' });
+  view.rerender(element('arena'));
+  await screen.findByRole('button', { name: 'Купить Город' });
+  view.unmount();
+  render(element('uniform'));
+  await screen.findByRole('button', { name: 'Купить Ретро' });
+  expect(fetchCosmetics).toHaveBeenCalledTimes(1);
+});

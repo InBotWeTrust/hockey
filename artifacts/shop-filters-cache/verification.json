@@ -1,0 +1,58 @@
+{
+  "scope": "Local shop arena/uniform filters and catalogue request cache; no deployment",
+  "automated": {
+    "regression": {
+      "files": 7,
+      "passed": 100,
+      "log": "/private/tmp/shop-filters-regression.log"
+    },
+    "typecheck": "passed",
+    "eslint": "passed",
+    "webBuild": "passed",
+    "diffCheck": "passed"
+  },
+  "redEvidence": [
+    "/private/tmp/shop-filters-red.log",
+    "/private/tmp/shop-cache-invalidation-red.log",
+    "/private/tmp/shop-wallet-red.log",
+    "/private/tmp/shop-owner-red.log"
+  ],
+  "browser": {
+    "url": "http://127.0.0.1:5181/inventory?category=uniform",
+    "dataSource": "Existing isolated local API on port 3077",
+    "arenaCounts": {
+      "all": 50,
+      "speed": 10,
+      "accuracy": 10,
+      "marksmanship": 10,
+      "endurance": 10,
+      "rhythm": 10
+    },
+    "uniformCounts": {
+      "all": 16,
+      "regular": 13,
+      "retro": 3
+    },
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "networkRequestCounts": "Covered by automated component/store tests; browser performance API unavailable"
+  },
+  "cache": {
+    "catalogueFreshMs": 60000,
+    "invalidation": [
+      "inventory purchase",
+      "visitor purchase",
+      "terminal coin payment",
+      "game exit"
+    ],
+    "ownerGuard": true,
+    "images": "Existing stable digest URLs, production HTTP cache and PWA CacheFirst preserved"
+  },
+  "review": "Independent review complete; previous-owner invalidation finding fixed and regression-tested",
+  "limitations": [
+    "CI not run; no push or deployment",
+    "Existing build warnings for bundle chunk size and Browserslist age"
+  ]
+}

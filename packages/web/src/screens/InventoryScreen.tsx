@@ -1,5 +1,6 @@
 import { LocalShopThemeSwitch } from '../shop/LocalShopThemeSwitch.js';
 import { CosmeticsCatalog } from '../shop/CosmeticsCatalog.js';
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { ShopCatalogHeading } from '../shop/ShopCatalogHeading.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import { CurrencyAmount } from '../shop/PurchaseAction.js';
@@ -67,7 +68,7 @@ import {
 } from '../api/payments.js';
 
 type ShopTab = 'goods' | 'bank' | 'history';
-type InventoryPurchaseInput = { item: InventoryItem; currency: 'coins' | 'stars' };
+type InventoryPurchaseInput = { item: InventoryItem; currency: 'coins' | 'stars'; ownerId: string | undefined };
 const inventoryStarPrice = (item: InventoryItem) => item.starPrice ?? Math.ceil(item.currencyPrice / 25);
 type HistoryFilter = InventoryTransactionFilter;
 
@@ -199,7 +200,8 @@ export function InventoryScreen(): JSX.Element {
         ...(currency === 'stars' ? { expectedPriceStars: inventoryStarPrice(item) } : {}),
       });
     },
-    onSuccess: (inventory, { item }) => {
+    onSuccess: (inventory, { item, ownerId: purchaseOwnerId }) => {
+      useCosmeticsStore.getState().invalidate(purchaseOwnerId);
       triggerHaptic('success');
       queryClient.setQueryData(['inventory', 'me'], inventory);
       void queryClient.invalidateQueries({ queryKey: ['inventory', 'transactions'] });
@@ -244,6 +246,7 @@ export function InventoryScreen(): JSX.Element {
       // A response belonging to a previous login must not redirect the new owner.
       if (useAuthStore.getState().user?.id !== attempt.ownerId) return;
       if (isTerminalPaymentStatus(payment.status)) {
+        useCosmeticsStore.getState().invalidate(ownerId);
         setReturnedPaymentResult(payment.status);
         void queryClient.invalidateQueries({ queryKey: ['profile'] });
         void queryClient.invalidateQueries({ queryKey: ['inventory', 'me'] });
@@ -286,6 +289,7 @@ export function InventoryScreen(): JSX.Element {
     ) {
       return;
     }
+    useCosmeticsStore.getState().invalidate(ownerId);
     setReturnedPaymentResult(paymentStatusQuery.data.status);
     if (ownerId && returnedPaymentId) {
       try {
@@ -383,7 +387,7 @@ export function InventoryScreen(): JSX.Element {
             purchaseMutation.reset();
             setPurchaseItem(null);
           }}
-          onConfirm={(currency) => purchaseMutation.mutate({ item: purchaseItem, currency })}
+          onConfirm={(currency) => purchaseMutation.mutate({ item: purchaseItem, currency, ownerId })}
         />
       )}
 
