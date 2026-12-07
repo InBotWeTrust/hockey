@@ -1,9 +1,11 @@
-import { ApartmentHome } from '../profile/home/ApartmentHome.js';
+import { SectionLoading } from './SectionLoading.js';
 import {useNavigationActivity} from './useNavigationActivity.js';
 import { AppToast } from './AppToast.js';
 import { useYardLighting } from '../city/yardLighting.js';
 import type { CityTimeOfDay } from '../city/lighting.js';
 import {
+  lazy,
+  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -17,6 +19,8 @@ import { SectionPanorama } from './SectionPanorama.js';
 
 import {venueSceneFor,trainingHref,type Level} from './venueScenes.js';
 export {venueSceneFor} from './venueScenes.js';
+const ApartmentHome = lazy(() => import('../profile/home/ApartmentHome.js').then(module => ({ default: module.ApartmentHome })));
+
 interface VenueNavigation {
   onBack: () => void;
   setAttention: (id: string, attention: number) => void;
@@ -67,7 +71,7 @@ export function VenuePanorama({
   if (!scene) return <>{children}</>;
   if (scene.id === 'apartment') {
     return <VenueContext.Provider value={context}>
-      <ApartmentHome key={owner ?? 'guest'} owner={owner}>{children}</ApartmentHome>
+      <Suspense fallback={<SectionLoading />}><ApartmentHome key={owner ?? 'guest'} owner={owner}>{children}</ApartmentHome></Suspense>
     </VenueContext.Provider>;
   }
   return (

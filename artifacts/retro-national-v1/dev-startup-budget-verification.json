@@ -1,0 +1,11 @@
+{
+  "baseline": "origin/dev de926b1b",
+  "baselineJsGzip": 242010,
+  "initialCandidateJsGzip": 250344,
+  "afterLazyCosmeticInvalidationJsGzip": 242088,
+  "afterLazyApartmentJsGzip": 189695,
+  "afterLazyApartmentCssGzip": 78426,
+  "budget": "unchanged: JS <= 220 KiB; JS+CSS <= 280 KiB",
+  "regressionTests": 113,
+  "reason": "Dev-only eager ApartmentHome import pulled profile and apartment modules into app startup. Existing production baseline has no ApartmentHome and is unchanged. Game-exit cosmetic invalidation remains awaited and owner scoped."
+}

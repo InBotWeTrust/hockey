@@ -1,6 +1,5 @@
 import { useAuthStore } from '../auth/authStore.js';
 import { lazy, Suspense } from 'react';
-import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import {
   createContext,
   useCallback,
@@ -126,6 +125,7 @@ export function OnboardingGate({
 
   const refreshAfterGameExit = useCallback(async (): Promise<void> => {
     // Games can change city eligibility, amateur access and wallet balances.
+    const { useCosmeticsStore } = await import('../stores/cosmeticsStore.js');
     useCosmeticsStore.getState().invalidate(ownerId);
     // Query defaults intentionally keep the profile cache for the whole app session.
     // An invalidation alone does not guarantee an inactive profile query refetches,
