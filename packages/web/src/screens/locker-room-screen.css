@@ -49,43 +49,6 @@
   position: relative;
   inset: auto;
   margin: 8px 8px var(--navigation-bottom);
-  padding: 0 6px;
-  border-radius: 22px;
-  --navigation-circle: 34px;
-  --navigation-label-gap: 5px;
-  --navigation-row-pad: 10px;
-  --navigation-label-font: 650 9px/12px var(--font-sans, system-ui);
-}
-.locker-room-scene--cabinet .section-scene__navigation {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 6fr);
-  gap: 0;
-}
-.locker-room-scene--cabinet .section-scene__exit { min-width: 0; width: auto; }
-.locker-room-scene--cabinet .section-scene__dock {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0;
-  padding-inline: 0;
-  overflow: visible;
-}
-.locker-room-scene--cabinet .section-scene__dock button {
-  min-width: 0;
-  width: 100%;
-}
-.locker-room-scene--cabinet .section-scene__dock button > span:not(.section-scene__icon) {
-  width: 100%;
-  max-width: none;
-  font-size: 9px;
-  line-height: 12px;
-  overflow: visible;
-  text-overflow: clip;
-}
-.locker-room-scene--cabinet .section-scene__panel .section-scene__icon svg { width: 21px; height: 21px; }
-@media (max-width: 350px) {
-  .locker-room-scene--cabinet .section-scene__panel { --navigation-circle: 30px; padding-inline: 3px; }
-  .locker-room-scene--cabinet .section-scene__dock button > span:not(.section-scene__icon),
-  .locker-room-scene--cabinet .section-scene__exit small { font-size: 8px; }
 }
 /* Keep the visible icon-and-label group equally inset on both sides of the dock. */
 .locker-room-scene--cabinet .section-scene__dock :is([aria-selected='true'], :hover, :focus-visible) .section-scene__icon {
