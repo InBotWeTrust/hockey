@@ -3827,6 +3827,7 @@ export function AmateurDuelPlayView({
           applyState={applyState}
           duelCondition={duelCondition}
           longCourtBackground={amateurDuelCourtBackground(match)}
+          opponentUniformSprites={match.opponent.uniform_sprites ?? null}
           hudAddon={
             <DuelRinkLoadoutHud
               match={match}
@@ -4139,6 +4140,7 @@ export function AmateurDuelPlayView({
             return condition;
           }}
           longCourtBackground={amateurDuelCourtBackground(match)}
+          opponentUniformSprites={match.opponent.uniform_sprites ?? null}
           scoreboardAccessory={match.rules.duelKind==='rhythm' && !periodLocallyExpired && scoredRemainingMs>0 ? (
             <RhythmShotNotice shots={rhythmNoticeShots} version={match.rules.rhythmVersion??1}
               travel={rhythmNoticeExpiry?.matchId===match.id && rhythmNoticeExpiry.index===rhythmNoticeShots.length && rhythmNoticeExpiry.goalTravel===rhythmNoticeShots.at(-1)?.travel ? rhythmNoticeExpiry.travel : undefined}

@@ -147,6 +147,7 @@ export interface AmateurDuelRules {
 }
 
 export interface AmateurDuelParticipant {
+  uniform_sprites?: Record<string, string> | null;
   user_id: string;
   display_name: string;
   avatar_url: string | null;

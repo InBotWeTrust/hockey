@@ -384,6 +384,8 @@ export interface PlayViewProps<TState> {
   playerOptions?: PlayerOptions | undefined;
   goalOptions?: GoalOptions | undefined;
   goalieOptions?: GoalieOptions | undefined;
+  /** Explicit null means a duel opponent uses the default uniform. */
+  opponentUniformSprites?: Record<string, string> | null;
   preloadAssets?: readonly string[] | undefined;
   puckOptions?: PuckOptions | undefined;
   hitboxesVisible?: boolean | undefined;
@@ -695,6 +697,7 @@ export function PlayView<TState>({
   playerOptions = PERSPECTIVE_PLAYER_OPTIONS,
   goalOptions = PERSPECTIVE_GOAL_OPTIONS,
   goalieOptions = PERSPECTIVE_GOALIE_OPTIONS,
+  opponentUniformSprites,
   preloadAssets,
   puckOptions = PERSPECTIVE_PUCK_OPTIONS,
   hitboxesVisible = false,
@@ -986,7 +989,7 @@ export function PlayView<TState>({
   const cosmeticData = useCosmeticsStore(state=>state.ownerId===cosmeticOwner?state.data:null);
   useEffect(()=>{if(cosmeticOwner)void useCosmeticsStore.getState().load(cosmeticOwner);},[cosmeticOwner]);
   const cosmeticSprites = cosmeticData?.products.find(item=>item.id===cosmeticData.selectedUniformId)?.sprites??null;
-  const appearance = useMemo(()=>resolveCosmeticAppearance(playerOptions,goalieOptions,longCourtBackground,cosmeticSprites),[playerOptions,goalieOptions,longCourtBackground,cosmeticSprites]);
+  const appearance = useMemo(()=>resolveCosmeticAppearance(playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites),[playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites]);
   useEffect(()=>{playerRef.current?.setAppearance(appearance.player);goalieRef.current?.setAppearance(appearance.goalie);},[appearance,pixiReady]);
   const playerOptionsRef = useRef(appearance.player);
   playerOptionsRef.current = appearance.player;
