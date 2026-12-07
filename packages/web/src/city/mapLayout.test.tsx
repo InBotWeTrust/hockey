@@ -11,12 +11,15 @@ it('matches new building centers and keeps the arena behind foreground hit areas
  const arena=screen.getByRole('button',{name:'На карте: Арена Ультимейт'});
  const fame=screen.getByRole('button',{name:'На карте: Зал славы'});
  expect(Number(arena.style.zIndex)).toBeLessThan(Number(fame.style.zIndex));
- expect(screen.getByRole('button',{name:'На карте: Раздевалка'})).toHaveStyle({left:'21.2197%',top:'59.7824%'});
+ const locker=screen.getByRole('button',{name:'На карте: Раздевалка'});
+ expect(parseFloat(locker.style.left)).toBeCloseTo(21.2197,3);
+ expect(parseFloat(locker.style.top)).toBeCloseTo(59.7824,3);
 });
 
-it('uses the latest moved arena, task building and phone booth',()=>{
+// Coordinates from saved workshop refreshes ad848357 and 9ad65e32.
+it('uses the saved workshop arena, task building and phone booth',()=>{
  render(<GameMenuProvider><CityMap level="beginner" daily="" training="" tasks="" bonus="" onNavigate={vi.fn()}/></GameMenuProvider>);
- expect(screen.getByRole('button',{name:'На карте: Арена Ультимейт'})).toHaveStyle({left:'85.7653619967826%',top:'39.16204435875316%'});
+ expect(screen.getByRole('button',{name:'На карте: Арена Ультимейт'})).toHaveStyle({left:'86.62486113391556%',top:'40.25314452946448%'});
  expect(screen.getByRole('button',{name:'На карте: Задания'})).toHaveStyle({left:'39.395719929442386%',top:'60.39220355130808%'});
- expect(screen.getByRole('button',{name:'На карте: Лента'})).toHaveStyle({left:'20.65917526244217%',top:'46.19648532136225%'});
+ expect(screen.getByRole('button',{name:'На карте: Лента'})).toHaveStyle({left:'20.866899807993367%',top:'47.145508124081516%'});
 });

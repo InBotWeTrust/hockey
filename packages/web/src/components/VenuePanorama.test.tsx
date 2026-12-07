@@ -149,6 +149,6 @@ it('renders the interactive apartment in a built app, not only the Vite dev serv
  client.setQueryData(['profile'],apartmentProfile);
  client.setQueryData(['referrals','summary'],{unclaimedRewardsCount:0});
  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/profile']}><VenuePanorama level="amateur" owner="build-check"><span>Профиль</span></VenuePanorama></MemoryRouter></QueryClientProvider>);
- expect(screen.getByRole('region',{name:'Дом игрока'})).toBeInTheDocument();
+ expect(await screen.findByRole('region',{name:'Дом игрока'})).toBeInTheDocument();
  expect(screen.getByRole('button',{name:'Дверь: выйти на карту'})).toBeInTheDocument();
 });

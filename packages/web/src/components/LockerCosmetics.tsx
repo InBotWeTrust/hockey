@@ -39,7 +39,7 @@ export function LockerCosmetics({ controlsRef, hideControls = false }: {
   useEffect(() => {
     setKind(null);
     setError(null);
-    if (owner) void useCosmeticsStore.getState().load(owner, true);
+    if (owner) void useCosmeticsStore.getState().load(owner);
   }, [owner]);
   const selected = (type: CosmeticKind) =>
     type === 'uniform' ? data?.selectedUniformId : data?.selectedArenaId;

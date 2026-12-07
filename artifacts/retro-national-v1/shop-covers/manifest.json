@@ -1,0 +1,94 @@
+{
+  "assets": {
+    "canada-1972/locker": {
+      "kit": "canada-1972",
+      "role": "locker",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-1061e06c-4c1e-461e-93fe-35bb5e99cbd8.png",
+      "file": "artifacts/retro-national-v1/shop-covers/canada-1972/locker.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 58744
+    },
+    "usa-1980/locker": {
+      "kit": "usa-1980",
+      "role": "locker",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-a11d08db-91d3-4292-a7e8-eebc3d511385.png",
+      "file": "artifacts/retro-national-v1/shop-covers/usa-1980/locker.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 57272
+    },
+    "sweden-1978/locker": {
+      "kit": "sweden-1978",
+      "role": "locker",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-890700ab-80e2-4da7-8836-69b451969043.png",
+      "file": "artifacts/retro-national-v1/shop-covers/sweden-1978/locker.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 68946
+    },
+    "finland-1980/locker": {
+      "kit": "finland-1980",
+      "role": "locker",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-8e1cf5bc-6f4b-4e59-b25d-06cac058060c.png",
+      "file": "artifacts/retro-national-v1/shop-covers/finland-1980/locker.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 66186
+    },
+    "czechia-1998/locker": {
+      "kit": "czechia-1998",
+      "role": "locker",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-419f5336-c634-44de-bc8f-3da982d35fe6.png",
+      "file": "artifacts/retro-national-v1/shop-covers/czechia-1998/locker.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 66508
+    },
+    "canada-1972/cover": {
+      "kit": "canada-1972",
+      "role": "cover",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f09501ab-762c-4d9e-9a28-e948e92cc917.png",
+      "file": "artifacts/retro-national-v1/shop-covers/canada-1972/cover.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 68184
+    },
+    "usa-1980/cover": {
+      "kit": "usa-1980",
+      "role": "cover",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f10df442-17e5-4575-b3fe-c25c1da24aa4.png",
+      "file": "artifacts/retro-national-v1/shop-covers/usa-1980/cover.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 60604
+    },
+    "sweden-1978/cover": {
+      "kit": "sweden-1978",
+      "role": "cover",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-4299e455-6381-4bdb-9b7a-88e3d71ed859.png",
+      "file": "artifacts/retro-national-v1/shop-covers/sweden-1978/cover.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 73248
+    },
+    "finland-1980/cover": {
+      "kit": "finland-1980",
+      "role": "cover",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-90f33d91-1889-4fce-8623-29b8096ba96d.png",
+      "file": "artifacts/retro-national-v1/shop-covers/finland-1980/cover.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 72002
+    },
+    "czechia-1998/cover": {
+      "kit": "czechia-1998",
+      "role": "cover",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-30ce2719-cec1-4e20-8b6f-3fcfa1bc2d44.png",
+      "file": "artifacts/retro-national-v1/shop-covers/czechia-1998/cover.webp",
+      "width": 640,
+      "height": 640,
+      "bytes": 70516
+    }
+  }
+}

@@ -9,8 +9,8 @@ const output = process.argv[2] ? path.resolve(process.argv[2]) : path.join(web,'
 const json = async file => JSON.parse(await readFile(file,'utf8'));
 const versions = await json(path.join(web,'src/app/cosmetic-artwork-versions.json'));
 const {catalog,registration,urls} = await cosmeticArtworkPolicy(web);
-if(Object.keys(registration).length!==18)throw Error('Unexpected cabinet outfit count');
-if(catalog.filter(x=>x.kind==='uniform').length!==16 || catalog.filter(x=>x.kind==='arena').length!==50) throw Error('Unexpected catalog counts');
+if(Object.keys(registration).length!==23)throw Error('Unexpected cabinet outfit count');
+if(catalog.filter(x=>x.kind==='uniform').length!==21 || catalog.filter(x=>x.kind==='arena').length!==50) throw Error('Unexpected catalog counts');
 for(const url of urls){
   const file=path.join(output,url);
   await access(file);
@@ -33,4 +33,4 @@ if(output!==path.join(web,'public')){
   if(sw.includes('previews/')) throw Error('Local previews precached');
   try {await access(path.join(output,'previews'));throw Error('Local previews shipped');}catch(error){if(error.code!=='ENOENT')throw error;}
 }
-console.log(`PASS: 16 uniforms, 50 arenas, 18 cabinet outfits, ${urls.size} referenced assets, valid file digests${output!==path.join(web,'public')?', bounded worker cache and no local previews':''}`);
+console.log(`PASS: 21 uniforms, 50 arenas, 23 cabinet outfits, ${urls.size} referenced assets, valid file digests${output!==path.join(web,'public')?', bounded worker cache and no local previews':''}`);

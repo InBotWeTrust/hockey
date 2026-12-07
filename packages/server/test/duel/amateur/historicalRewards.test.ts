@@ -52,6 +52,13 @@ describe.skipIf(!hasIntegrationEnv)('historical duel reward API compatibility', 
     for (const name of ['183_ordinary_duel_fight_clocks.sql', '184_ordinary_duel_fights.sql']) {
       await pool.query(await fs.readFile(path.join(migrations, name), 'utf8'));
     }
+    // Current appearance readers require empty cosmetic relations. Reuse only
+    // migration 275's schema: its catalog seed expects fifty later city games
+    // that deliberately do not exist in this pre-121 fixture.
+    const cosmetics = await fs.readFile(path.join(migrations, '275_shop_cosmetics.sql'), 'utf8');
+    const seedStart = cosmetics.search(/^\s*insert\s+into\s+cosmetic_product\b/im);
+    if (seedStart < 0) throw new Error('Cosmetic migration catalog boundary is missing');
+    await pool.query(cosmetics.slice(0, seedStart));
     // Current readers select these additive format fields; leave historical
     // rules, rewards and balances untouched for the migration-121 assertions.
     await pool.query(`alter table amateur_duel_template
@@ -186,6 +193,8 @@ describe.skipIf(!hasIntegrationEnv)('historical duel reward API compatibility', 
       });
       expect(detail.statusCode).toBe(200);
       expect(detail.json().match.rules.rewardRules).toEqual(historical);
+      expect(detail.json().match.me.uniform_sprites).toBeNull();
+      expect(detail.json().match.opponent.uniform_sprites).toBeNull();
       if (scenario === 'active') {
         for (let retry = 0; retry < 2; retry += 1) {
           const settled = await app.inject({

@@ -1,0 +1,2126 @@
+{
+  "assets": {
+    "canada-1972/jersey": {
+      "kit": "canada-1972",
+      "role": "jersey",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-3f90f91f-b928-428c-afc1-2de4538110f0.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/jersey-e7241f35df7f.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/jersey.webp",
+      "width": 555,
+      "height": 704,
+      "bytes": 60138,
+      "referenceBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 885
+      },
+      "generatedBounds": {
+        "left": 10,
+        "top": 7,
+        "width": 1093,
+        "height": 1396
+      },
+      "normalizedBounds": {
+        "left": 7,
+        "top": 5,
+        "width": 693,
+        "height": 885
+      },
+      "silhouetteIoU": 0.9861422626646361,
+      "silhouetteMismatchPixels": 5851,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/helmet": {
+      "kit": "canada-1972",
+      "role": "helmet",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5128ea07-8c0e-40be-8d11-73a9b5498f51.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/helmet.webp",
+      "width": 256,
+      "height": 215,
+      "bytes": 19982,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 212
+      },
+      "generatedBounds": {
+        "left": 21,
+        "top": 21,
+        "width": 1328,
+        "height": 1116
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 212
+      },
+      "silhouetteIoU": 0.9738120104438642,
+      "silhouetteMismatchPixels": 1003,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/gloves": {
+      "kit": "canada-1972",
+      "role": "gloves",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-01a62d2e-0973-4441-8749-4dec88384ae2.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/gloves-31d785208cbb.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/gloves.webp",
+      "width": 320,
+      "height": 177,
+      "bytes": 21586,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 316,
+        "height": 173
+      },
+      "generatedBounds": {
+        "left": 47,
+        "top": 11,
+        "width": 1599,
+        "height": 892
+      },
+      "normalizedBounds": {
+        "left": 5,
+        "top": 2,
+        "width": 310,
+        "height": 173
+      },
+      "silhouetteIoU": 0.9652459016393443,
+      "silhouetteMismatchPixels": 1378,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/shorts": {
+      "kit": "canada-1972",
+      "role": "shorts",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-8a9dce1b-5c5f-49d9-8e71-95ee75d43230.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/shorts-8ef70112ddc8.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/shorts.webp",
+      "width": 384,
+      "height": 164,
+      "bytes": 16110,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 380,
+        "height": 160
+      },
+      "generatedBounds": {
+        "left": 7,
+        "top": 7,
+        "width": 1906,
+        "height": 800
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 3,
+        "width": 380,
+        "height": 159
+      },
+      "silhouetteIoU": 0.9855800983341895,
+      "silhouetteMismatchPixels": 786,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/socks": {
+      "kit": "canada-1972",
+      "role": "socks",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5c6e0f85-a3dd-41f4-9806-79d36d1f1d88.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/socks-734ec09a074a.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/socks.webp",
+      "width": 256,
+      "height": 180,
+      "bytes": 15282,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 177
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 6,
+        "width": 1484,
+        "height": 1040
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 177
+      },
+      "silhouetteIoU": 0.9867745448887506,
+      "silhouetteMismatchPixels": 510,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/ultimate-player-left": {
+      "kit": "canada-1972",
+      "role": "ultimate-player-left",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-abb31a72-28a0-419a-baf3-9e8b27b44314.png",
+      "template": "packages/web/public/sprites/ultimate-player-left.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/ultimate-player-left.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 72686,
+      "referenceBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 27,
+        "top": 63,
+        "width": 1081,
+        "height": 1222
+      },
+      "normalizedBounds": {
+        "left": 47,
+        "top": 54,
+        "width": 851,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9564620832103865,
+      "silhouetteMismatchPixels": 11804,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/ultimate-player-right": {
+      "kit": "canada-1972",
+      "role": "ultimate-player-right",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-207d068a-7d96-4ae8-9e15-aa896408e818.png",
+      "template": "packages/web/public/sprites/ultimate-player-right.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/ultimate-player-right.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 74456,
+      "referenceBounds": {
+        "left": 45,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 58,
+        "top": 67,
+        "width": 1069,
+        "height": 1210
+      },
+      "normalizedBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 850,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9605517739539992,
+      "silhouetteMismatchPixels": 10704,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/ultimate-player-left-shoot": {
+      "kit": "canada-1972",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-09cc441f-89d3-48ff-bf63-9cc987e3006e.png",
+      "template": "packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 81328,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 45,
+        "width": 1171,
+        "height": 1289
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 34,
+        "width": 935,
+        "height": 1029
+      },
+      "silhouetteIoU": 0.9361072326165876,
+      "silhouetteMismatchPixels": 17160,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/ultimate-player-right-shoot": {
+      "kit": "canada-1972",
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ea744a59-7bc0-4de9-8e58-508af7ca4df1.png",
+      "template": "packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/ultimate-player-right-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 80230,
+      "referenceBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 4,
+        "top": 38,
+        "width": 1168,
+        "height": 1295
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 934,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.9469850639610836,
+      "silhouetteMismatchPixels": 14244,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/player-falling": {
+      "kit": "canada-1972",
+      "role": "player-falling",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-d6f07ce0-7440-44d9-95e1-175b193a2749.png",
+      "template": "packages/web/public/sprites/player-falling.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/player-falling.webp",
+      "width": 818,
+      "height": 832,
+      "bytes": 101192,
+      "referenceBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1116,
+        "height": 1075
+      },
+      "generatedBounds": {
+        "left": 4,
+        "top": 40,
+        "width": 1222,
+        "height": 1186
+      },
+      "normalizedBounds": {
+        "left": 7,
+        "top": 38,
+        "width": 1108,
+        "height": 1075
+      },
+      "silhouetteIoU": 0.9560309149567126,
+      "silhouetteMismatchPixels": 16191,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/player-rest": {
+      "kit": "canada-1972",
+      "role": "player-rest",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-a2c8a1ee-0b8a-4f95-a853-470ede1fc20c.png",
+      "template": "packages/web/public/sprites/player-rest.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/player-rest.webp",
+      "width": 606,
+      "height": 832,
+      "bytes": 83688,
+      "referenceBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "generatedBounds": {
+        "left": 72,
+        "top": 10,
+        "width": 919,
+        "height": 1450
+      },
+      "normalizedBounds": {
+        "left": 72,
+        "top": 11,
+        "width": 856,
+        "height": 1351
+      },
+      "silhouetteIoU": 0.9687273388474118,
+      "silhouetteMismatchPixels": 14447,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/goalie-ready": {
+      "kit": "canada-1972",
+      "role": "goalie-ready",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-96fb21bc-40c4-4328-bfa8-dc41e9e24688.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/goalie-ready.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 143102,
+      "referenceBounds": {
+        "left": 119,
+        "top": 72,
+        "width": 594,
+        "height": 688
+      },
+      "generatedBounds": {
+        "left": 180,
+        "top": 106,
+        "width": 895,
+        "height": 1040
+      },
+      "normalizedBounds": {
+        "left": 120,
+        "top": 72,
+        "width": 592,
+        "height": 688
+      },
+      "silhouetteIoU": 0.9779826104694154,
+      "silhouetteMismatchPixels": 5181,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "canada-1972/goalie-save": {
+      "kit": "canada-1972",
+      "role": "goalie-save",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-46ae12ee-b81d-4e49-bb72-9ce2b5f0c007.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "file": "artifacts/retro-national-v1/canada-1972/goalie-save.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 167098,
+      "referenceBounds": {
+        "left": 28,
+        "top": 72,
+        "width": 777,
+        "height": 671
+      },
+      "generatedBounds": {
+        "left": 42,
+        "top": 107,
+        "width": 1174,
+        "height": 1013
+      },
+      "normalizedBounds": {
+        "left": 28,
+        "top": 73,
+        "width": 777,
+        "height": 670
+      },
+      "silhouetteIoU": 0.9796024194379034,
+      "silhouetteMismatchPixels": 5743,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "usa-1980/jersey": {
+      "kit": "usa-1980",
+      "role": "jersey",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-be1a8a23-8811-4fed-bfc0-9a2432c3ca18.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/jersey-e7241f35df7f.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/jersey.webp",
+      "width": 555,
+      "height": 704,
+      "bytes": 61578,
+      "referenceBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 885
+      },
+      "generatedBounds": {
+        "left": 9,
+        "top": 6,
+        "width": 1097,
+        "height": 1400
+      },
+      "normalizedBounds": {
+        "left": 7,
+        "top": 5,
+        "width": 693,
+        "height": 885
+      },
+      "silhouetteIoU": 0.9713418242994487,
+      "silhouetteMismatchPixels": 12299,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "0bd005963f7d",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/helmet": {
+      "kit": "usa-1980",
+      "role": "helmet",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-1f1b3389-f4c1-4228-9b46-e87d33bda03e.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/helmet.webp",
+      "width": 256,
+      "height": 215,
+      "bytes": 18968,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 212
+      },
+      "generatedBounds": {
+        "left": 16,
+        "top": 7,
+        "width": 1333,
+        "height": 1128
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 1,
+        "width": 251,
+        "height": 212
+      },
+      "silhouetteIoU": 0.9758597190186622,
+      "silhouetteMismatchPixels": 921,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "usa-1980/gloves": {
+      "kit": "usa-1980",
+      "role": "gloves",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-3b392839-7095-4f02-807e-548be40f9387.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/gloves-31d785208cbb.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/gloves.webp",
+      "width": 320,
+      "height": 177,
+      "bytes": 18070,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 316,
+        "height": 173
+      },
+      "generatedBounds": {
+        "left": 63,
+        "top": 11,
+        "width": 1596,
+        "height": 898
+      },
+      "normalizedBounds": {
+        "left": 7,
+        "top": 2,
+        "width": 307,
+        "height": 173
+      },
+      "silhouetteIoU": 0.9535660472124561,
+      "silhouetteMismatchPixels": 1849,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "usa-1980/shorts": {
+      "kit": "usa-1980",
+      "role": "shorts",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-10958ca5-d2bb-4e19-a357-36a44f08c85b.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/shorts-8ef70112ddc8.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/shorts.webp",
+      "width": 384,
+      "height": 164,
+      "bytes": 14178,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 380,
+        "height": 160
+      },
+      "generatedBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 1906,
+        "height": 803
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 380,
+        "height": 160
+      },
+      "silhouetteIoU": 0.979119802626805,
+      "silhouetteMismatchPixels": 1151,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "usa-1980/socks": {
+      "kit": "usa-1980",
+      "role": "socks",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-6b11c900-218a-4188-b726-5bae6640b821.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/socks-734ec09a074a.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/socks.webp",
+      "width": 256,
+      "height": 180,
+      "bytes": 16712,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 177
+      },
+      "generatedBounds": {
+        "left": 3,
+        "top": 8,
+        "width": 1488,
+        "height": 1037
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 252,
+        "height": 176
+      },
+      "silhouetteIoU": 0.9765137708873431,
+      "silhouetteMismatchPixels": 915,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "usa-1980/ultimate-player-left": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ec881cc2-96d4-4fc4-81bf-6bc671f6bfbf.png",
+      "template": "packages/web/public/sprites/ultimate-player-left.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-left.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 70642,
+      "referenceBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 59,
+        "top": 64,
+        "width": 1060,
+        "height": 1209
+      },
+      "normalizedBounds": {
+        "left": 51,
+        "top": 54,
+        "width": 843,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9469384488917018,
+      "silhouetteMismatchPixels": 14588,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "beb4c32d4113",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/ultimate-player-right": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-right",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-0a49ff8c-bad1-42fc-a3fd-24d8ce221d8b.png",
+      "template": "packages/web/public/sprites/ultimate-player-right.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-right.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 69794,
+      "referenceBounds": {
+        "left": 45,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 58,
+        "top": 64,
+        "width": 1058,
+        "height": 1208
+      },
+      "normalizedBounds": {
+        "left": 50,
+        "top": 54,
+        "width": 843,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9419801629855898,
+      "silhouetteMismatchPixels": 16069,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "f69286a41ccd",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/ultimate-player-left-shoot": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-dedc9c7a-91b1-414d-b4bd-918531620539.png",
+      "template": "packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 74620,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 4,
+        "top": 38,
+        "width": 1167,
+        "height": 1294
+      },
+      "normalizedBounds": {
+        "left": 4,
+        "top": 27,
+        "width": 934,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.9580457976224949,
+      "silhouetteMismatchPixels": 11156,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "7ecaf31017f1",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/ultimate-player-right-shoot": {
+      "kit": "usa-1980",
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-48f24c0c-4884-47ae-ba1c-48e056a4a33d.png",
+      "template": "packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/ultimate-player-right-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 77288,
+      "referenceBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1150,
+        "height": 1294
+      },
+      "normalizedBounds": {
+        "left": 9,
+        "top": 27,
+        "width": 921,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.9325658743796046,
+      "silhouetteMismatchPixels": 18288,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "aefeb19b2588",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/player-falling": {
+      "kit": "usa-1980",
+      "role": "player-falling",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-82bd81e0-89b9-42a0-a13f-9b5c8e2b0c32.png",
+      "template": "packages/web/public/sprites/player-falling.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/player-falling.webp",
+      "width": 818,
+      "height": 832,
+      "bytes": 88026,
+      "referenceBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1116,
+        "height": 1075
+      },
+      "generatedBounds": {
+        "left": 6,
+        "top": 42,
+        "width": 1219,
+        "height": 1176
+      },
+      "normalizedBounds": {
+        "left": 4,
+        "top": 38,
+        "width": 1114,
+        "height": 1075
+      },
+      "silhouetteIoU": 0.9434685984144283,
+      "silhouetteMismatchPixels": 21164,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "84c3c36ca11c",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/player-rest": {
+      "kit": "usa-1980",
+      "role": "player-rest",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-f0f8539e-8d33-4d66-8b31-5a83c390de9f.png",
+      "template": "packages/web/public/sprites/player-rest.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/player-rest.webp",
+      "width": 606,
+      "height": 832,
+      "bytes": 81694,
+      "referenceBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "generatedBounds": {
+        "left": 76,
+        "top": 12,
+        "width": 918,
+        "height": 1445
+      },
+      "normalizedBounds": {
+        "left": 71,
+        "top": 11,
+        "width": 858,
+        "height": 1351
+      },
+      "silhouetteIoU": 0.9580343803899692,
+      "silhouetteMismatchPixels": 19635,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "16aa750517cb",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/goalie-ready": {
+      "kit": "usa-1980",
+      "role": "goalie-ready",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-d3b802f8-03eb-4415-a49d-86f08fd200c6.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/goalie-ready.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 134502,
+      "referenceBounds": {
+        "left": 119,
+        "top": 72,
+        "width": 594,
+        "height": 688
+      },
+      "generatedBounds": {
+        "left": 178,
+        "top": 106,
+        "width": 898,
+        "height": 1040
+      },
+      "normalizedBounds": {
+        "left": 119,
+        "top": 72,
+        "width": 594,
+        "height": 688
+      },
+      "silhouetteIoU": 0.9792117635121423,
+      "silhouetteMismatchPixels": 4917,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "62dedf01e337",
+      "paletteRevision": "color-swap-v1"
+    },
+    "usa-1980/goalie-save": {
+      "kit": "usa-1980",
+      "role": "goalie-save",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-b14a9ced-f63f-4776-aa33-9bb83472f464.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "file": "artifacts/retro-national-v1/usa-1980/goalie-save.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 151158,
+      "referenceBounds": {
+        "left": 28,
+        "top": 72,
+        "width": 777,
+        "height": 671
+      },
+      "generatedBounds": {
+        "left": 43,
+        "top": 108,
+        "width": 1170,
+        "height": 1013
+      },
+      "normalizedBounds": {
+        "left": 29,
+        "top": 72,
+        "width": 775,
+        "height": 671
+      },
+      "silhouetteIoU": 0.9881363536021762,
+      "silhouetteMismatchPixels": 3332,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "6963f7cd3125",
+      "paletteRevision": "color-swap-v1"
+    },
+    "sweden-1978/jersey": {
+      "kit": "sweden-1978",
+      "role": "jersey",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-318a5881-3ba9-43af-8821-3da8e83f3584.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/jersey-e7241f35df7f.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/jersey.webp",
+      "width": 555,
+      "height": 704,
+      "bytes": 74162,
+      "referenceBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 885
+      },
+      "generatedBounds": {
+        "left": 8,
+        "top": 6,
+        "width": 1102,
+        "height": 1399
+      },
+      "normalizedBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 881
+      },
+      "silhouetteIoU": 0.9749853379313581,
+      "silhouetteMismatchPixels": 10663,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "5fb121f65b0f",
+      "emblemRevision": "sweden-crowns-v1-material"
+    },
+    "sweden-1978/helmet": {
+      "kit": "sweden-1978",
+      "role": "helmet",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5f74c3a2-2b79-4b82-a966-dc5b6b5eaaed.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/helmet.webp",
+      "width": 256,
+      "height": 215,
+      "bytes": 23896,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 212
+      },
+      "generatedBounds": {
+        "left": 43,
+        "top": 9,
+        "width": 1317,
+        "height": 1112
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 1,
+        "width": 251,
+        "height": 212
+      },
+      "silhouetteIoU": 0.9620870381476363,
+      "silhouetteMismatchPixels": 1454,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/gloves": {
+      "kit": "sweden-1978",
+      "role": "gloves",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-798719ed-2529-47e4-915a-010bfdfb3869.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/gloves-31d785208cbb.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/gloves.webp",
+      "width": 320,
+      "height": 177,
+      "bytes": 22096,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 316,
+        "height": 173
+      },
+      "generatedBounds": {
+        "left": 63,
+        "top": 10,
+        "width": 1596,
+        "height": 893
+      },
+      "normalizedBounds": {
+        "left": 6,
+        "top": 2,
+        "width": 309,
+        "height": 173
+      },
+      "silhouetteIoU": 0.953756063233557,
+      "silhouetteMismatchPixels": 1840,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/shorts": {
+      "kit": "sweden-1978",
+      "role": "shorts",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-158087cc-b174-4eca-99d5-0ea0e16c6728.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/shorts-8ef70112ddc8.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/shorts.webp",
+      "width": 384,
+      "height": 164,
+      "bytes": 16190,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 380,
+        "height": 160
+      },
+      "generatedBounds": {
+        "left": 7,
+        "top": 7,
+        "width": 1907,
+        "height": 802
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 380,
+        "height": 160
+      },
+      "silhouetteIoU": 0.9694073343495023,
+      "silhouetteMismatchPixels": 1706,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/socks": {
+      "kit": "sweden-1978",
+      "role": "socks",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-1d6f4ffe-4562-4d5e-b5d1-7abdc8c7066c.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/socks-734ec09a074a.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/socks.webp",
+      "width": 256,
+      "height": 180,
+      "bytes": 18546,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 177
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 5,
+        "width": 1485,
+        "height": 1038
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 252,
+        "height": 176
+      },
+      "silhouetteIoU": 0.9766963849849696,
+      "silhouetteMismatchPixels": 907,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/ultimate-player-left": {
+      "kit": "sweden-1978",
+      "role": "ultimate-player-left",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5b6b4e2f-0276-4c28-9be9-75d09aa34cc3.png",
+      "template": "packages/web/public/sprites/ultimate-player-left.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/ultimate-player-left.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 80080,
+      "referenceBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 56,
+        "top": 65,
+        "width": 1070,
+        "height": 1210
+      },
+      "normalizedBounds": {
+        "left": 47,
+        "top": 54,
+        "width": 851,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9721141086374723,
+      "silhouetteMismatchPixels": 7523,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/ultimate-player-right": {
+      "kit": "sweden-1978",
+      "role": "ultimate-player-right",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-d1492fbe-631d-46b1-94cb-dc7985afee90.png",
+      "template": "packages/web/public/sprites/ultimate-player-right.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/ultimate-player-right.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 79918,
+      "referenceBounds": {
+        "left": 45,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 58,
+        "top": 64,
+        "width": 1061,
+        "height": 1210
+      },
+      "normalizedBounds": {
+        "left": 49,
+        "top": 54,
+        "width": 844,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9638828786628301,
+      "silhouetteMismatchPixels": 9715,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/ultimate-player-left-shoot": {
+      "kit": "sweden-1978",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-df8fad34-3966-4765-b449-d551e6604310.png",
+      "template": "packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 86072,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 41,
+        "width": 1172,
+        "height": 1293
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 31,
+        "width": 935,
+        "height": 1032
+      },
+      "silhouetteIoU": 0.9552957049696424,
+      "silhouetteMismatchPixels": 11928,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/ultimate-player-right-shoot": {
+      "kit": "sweden-1978",
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-49228a7a-c192-47b3-b880-cc14fbd3cef9.png",
+      "template": "packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/ultimate-player-right-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 88184,
+      "referenceBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 4,
+        "top": 42,
+        "width": 1171,
+        "height": 1291
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 32,
+        "width": 935,
+        "height": 1031
+      },
+      "silhouetteIoU": 0.9639985780951013,
+      "silhouetteMismatchPixels": 9520,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/player-falling": {
+      "kit": "sweden-1978",
+      "role": "player-falling",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5a6c9aac-4c2c-4ce0-b422-5c49d4902e85.png",
+      "template": "packages/web/public/sprites/player-falling.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/player-falling.webp",
+      "width": 818,
+      "height": 832,
+      "bytes": 104820,
+      "referenceBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1116,
+        "height": 1075
+      },
+      "generatedBounds": {
+        "left": 4,
+        "top": 39,
+        "width": 1230,
+        "height": 1186
+      },
+      "normalizedBounds": {
+        "left": 4,
+        "top": 38,
+        "width": 1115,
+        "height": 1075
+      },
+      "silhouetteIoU": 0.9671870066037865,
+      "silhouetteMismatchPixels": 11950,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/player-rest": {
+      "kit": "sweden-1978",
+      "role": "player-rest",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-5f6b8bd2-34a2-4fff-858f-fd2c002779dc.png",
+      "template": "packages/web/public/sprites/player-rest.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/player-rest.webp",
+      "width": 606,
+      "height": 832,
+      "bytes": 90110,
+      "referenceBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "generatedBounds": {
+        "left": 73,
+        "top": 10,
+        "width": 918,
+        "height": 1449
+      },
+      "normalizedBounds": {
+        "left": 72,
+        "top": 11,
+        "width": 856,
+        "height": 1351
+      },
+      "silhouetteIoU": 0.9642049297928901,
+      "silhouetteMismatchPixels": 16616,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "sweden-1978/goalie-ready": {
+      "kit": "sweden-1978",
+      "role": "goalie-ready",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-6af2619d-785c-45e4-9567-b6947e6d35c9.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/goalie-ready.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 135368,
+      "referenceBounds": {
+        "left": 119,
+        "top": 72,
+        "width": 594,
+        "height": 688
+      },
+      "generatedBounds": {
+        "left": 180,
+        "top": 110,
+        "width": 894,
+        "height": 1035
+      },
+      "normalizedBounds": {
+        "left": 119,
+        "top": 72,
+        "width": 594,
+        "height": 688
+      },
+      "silhouetteIoU": 0.9843801220130016,
+      "silhouetteMismatchPixels": 3669,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "e97a47f3f530",
+      "emblemRevision": "sweden-crowns-v1-material"
+    },
+    "sweden-1978/goalie-save": {
+      "kit": "sweden-1978",
+      "role": "goalie-save",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-130572d7-3700-4e82-885b-7bff19e3f794.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "file": "artifacts/retro-national-v1/sweden-1978/goalie-save.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 148340,
+      "referenceBounds": {
+        "left": 28,
+        "top": 72,
+        "width": 777,
+        "height": 671
+      },
+      "generatedBounds": {
+        "left": 48,
+        "top": 108,
+        "width": 1163,
+        "height": 1011
+      },
+      "normalizedBounds": {
+        "left": 31,
+        "top": 72,
+        "width": 772,
+        "height": 671
+      },
+      "silhouetteIoU": 0.978414907115667,
+      "silhouetteMismatchPixels": 6056,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "b5533ccce1ba",
+      "emblemRevision": "sweden-crowns-v1-material"
+    },
+    "finland-1980/jersey": {
+      "kit": "finland-1980",
+      "role": "jersey",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-2b1fe0da-40c4-4390-8667-78121cb7d960.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/jersey-e7241f35df7f.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/jersey.webp",
+      "width": 555,
+      "height": 704,
+      "bytes": 81028,
+      "referenceBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 885
+      },
+      "generatedBounds": {
+        "left": 3,
+        "top": 8,
+        "width": 1108,
+        "height": 1390
+      },
+      "normalizedBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 871
+      },
+      "silhouetteIoU": 0.97308666321442,
+      "silhouetteMismatchPixels": 11382,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "11106cd8caae",
+      "paletteRevision": "color-swap-v1"
+    },
+    "finland-1980/helmet": {
+      "kit": "finland-1980",
+      "role": "helmet",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-2bc26171-9788-4d65-b0cc-d8c585b77476.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/helmet.webp",
+      "width": 256,
+      "height": 215,
+      "bytes": 18302,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 212
+      },
+      "generatedBounds": {
+        "left": 39,
+        "top": 12,
+        "width": 1312,
+        "height": 1114
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 1,
+        "width": 250,
+        "height": 212
+      },
+      "silhouetteIoU": 0.9709680806383872,
+      "silhouetteMismatchPixels": 1106,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "finland-1980/gloves": {
+      "kit": "finland-1980",
+      "role": "gloves",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-487c667c-6470-4750-baa9-655dadca6ad5.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/gloves-31d785208cbb.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/gloves.webp",
+      "width": 320,
+      "height": 177,
+      "bytes": 22664,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 316,
+        "height": 173
+      },
+      "generatedBounds": {
+        "left": 66,
+        "top": 8,
+        "width": 1565,
+        "height": 886
+      },
+      "normalizedBounds": {
+        "left": 7,
+        "top": 2,
+        "width": 306,
+        "height": 173
+      },
+      "silhouetteIoU": 0.9345227654296239,
+      "silhouetteMismatchPixels": 2613,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "finland-1980/shorts": {
+      "kit": "finland-1980",
+      "role": "shorts",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-984807e4-e89c-4fcd-a153-eeeea789d4d4.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/shorts-8ef70112ddc8.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/shorts.webp",
+      "width": 384,
+      "height": 164,
+      "bytes": 18164,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 380,
+        "height": 160
+      },
+      "generatedBounds": {
+        "left": 6,
+        "top": 7,
+        "width": 1908,
+        "height": 806
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 2,
+        "width": 379,
+        "height": 160
+      },
+      "silhouetteIoU": 0.983330303581167,
+      "silhouetteMismatchPixels": 917,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "finland-1980/socks": {
+      "kit": "finland-1980",
+      "role": "socks",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-d621132c-3173-42fe-9a16-8cb53ef70e4f.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/socks-734ec09a074a.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/socks.webp",
+      "width": 256,
+      "height": 180,
+      "bytes": 14198,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 177
+      },
+      "generatedBounds": {
+        "left": 7,
+        "top": 11,
+        "width": 1486,
+        "height": 1032
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 3,
+        "width": 252,
+        "height": 175
+      },
+      "silhouetteIoU": 0.9688824935118329,
+      "silhouetteMismatchPixels": 1211,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "finland-1980/ultimate-player-left": {
+      "kit": "finland-1980",
+      "role": "ultimate-player-left",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-e057f4a1-fe27-48fe-b0f6-cec943467908.png",
+      "template": "packages/web/public/sprites/ultimate-player-left.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/ultimate-player-left.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 72890,
+      "referenceBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 36,
+        "top": 65,
+        "width": 1078,
+        "height": 1209
+      },
+      "normalizedBounds": {
+        "left": 46,
+        "top": 60,
+        "width": 852,
+        "height": 956
+      },
+      "silhouetteIoU": 0.9342803491197548,
+      "silhouetteMismatchPixels": 18094,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "f525926a19f7",
+      "paletteRevision": "color-swap-v1"
+    },
+    "finland-1980/ultimate-player-right": {
+      "kit": "finland-1980",
+      "role": "ultimate-player-right",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-fbc446c4-552f-48fa-aabc-103c63f05b16.png",
+      "template": "packages/web/public/sprites/ultimate-player-right.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/ultimate-player-right.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 70024,
+      "referenceBounds": {
+        "left": 45,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 58,
+        "top": 65,
+        "width": 1062,
+        "height": 1207
+      },
+      "normalizedBounds": {
+        "left": 48,
+        "top": 54,
+        "width": 846,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9633926646471365,
+      "silhouetteMismatchPixels": 10018,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "a5550dca160e",
+      "paletteRevision": "color-swap-v1"
+    },
+    "finland-1980/ultimate-player-left-shoot": {
+      "kit": "finland-1980",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-4ee036b7-bd80-44b9-8acc-746a11ca5775.png",
+      "template": "packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 73946,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 37,
+        "width": 1165,
+        "height": 1292
+      },
+      "normalizedBounds": {
+        "left": 4,
+        "top": 27,
+        "width": 934,
+        "height": 1036
+      },
+      "silhouetteIoU": 0.9663506749582891,
+      "silhouetteMismatchPixels": 8874,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "paletteRevision": "color-swap-v1",
+      "contentHash": "cb31597d969a"
+    },
+    "finland-1980/ultimate-player-right-shoot": {
+      "kit": "finland-1980",
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-c5f9be69-1be8-4d6f-84d9-97a5a515e064.png",
+      "template": "packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/ultimate-player-right-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 78540,
+      "referenceBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 39,
+        "width": 1170,
+        "height": 1290
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 32,
+        "width": 935,
+        "height": 1031
+      },
+      "silhouetteIoU": 0.9481561633366501,
+      "silhouetteMismatchPixels": 13703,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "78b75210413a",
+      "paletteRevision": "color-swap-v1"
+    },
+    "finland-1980/player-falling": {
+      "kit": "finland-1980",
+      "role": "player-falling",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-6963b127-6bfe-4af2-9f76-4f9b0e4f54b0.png",
+      "template": "packages/web/public/sprites/player-falling.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/player-falling.webp",
+      "width": 818,
+      "height": 832,
+      "bytes": 99084,
+      "referenceBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1116,
+        "height": 1075
+      },
+      "generatedBounds": {
+        "left": 8,
+        "top": 39,
+        "width": 1202,
+        "height": 1168
+      },
+      "normalizedBounds": {
+        "left": 8,
+        "top": 38,
+        "width": 1106,
+        "height": 1075
+      },
+      "silhouetteIoU": 0.9396720640799276,
+      "silhouetteMismatchPixels": 22414,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "d50b17017bcd",
+      "paletteRevision": "color-swap-v1"
+    },
+    "finland-1980/player-rest": {
+      "kit": "finland-1980",
+      "role": "player-rest",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-75631337-f33b-404c-83da-d266d25c7e8f.png",
+      "template": "packages/web/public/sprites/player-rest.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/player-rest.webp",
+      "width": 606,
+      "height": 832,
+      "bytes": 85970,
+      "referenceBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "generatedBounds": {
+        "left": 74,
+        "top": 9,
+        "width": 924,
+        "height": 1449
+      },
+      "normalizedBounds": {
+        "left": 70,
+        "top": 15,
+        "width": 859,
+        "height": 1347
+      },
+      "silhouetteIoU": 0.9437369413874485,
+      "silhouetteMismatchPixels": 26605,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "1a9bba2e4c35",
+      "paletteRevision": "color-swap-v1"
+    },
+    "finland-1980/goalie-ready": {
+      "kit": "finland-1980",
+      "role": "goalie-ready",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-57930cff-96ba-4d39-8b04-99e279d4df9c.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/goalie-ready.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 142840,
+      "referenceBounds": {
+        "left": 119,
+        "top": 72,
+        "width": 594,
+        "height": 688
+      },
+      "generatedBounds": {
+        "left": 178,
+        "top": 107,
+        "width": 897,
+        "height": 1040
+      },
+      "normalizedBounds": {
+        "left": 120,
+        "top": 72,
+        "width": 593,
+        "height": 688
+      },
+      "silhouetteIoU": 0.9769767530214318,
+      "silhouetteMismatchPixels": 5454,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "da62fa185704",
+      "paletteRevision": "color-swap-v1"
+    },
+    "finland-1980/goalie-save": {
+      "kit": "finland-1980",
+      "role": "goalie-save",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-0453e8f8-c5d3-477c-b48a-3a325b12f9a3.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "file": "artifacts/retro-national-v1/finland-1980/goalie-save.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 157916,
+      "referenceBounds": {
+        "left": 28,
+        "top": 72,
+        "width": 777,
+        "height": 671
+      },
+      "generatedBounds": {
+        "left": 42,
+        "top": 107,
+        "width": 1170,
+        "height": 1013
+      },
+      "normalizedBounds": {
+        "left": 29,
+        "top": 72,
+        "width": 775,
+        "height": 671
+      },
+      "silhouetteIoU": 0.9830216491732822,
+      "silhouetteMismatchPixels": 4780,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement",
+      "contentHash": "ea3438c20583",
+      "paletteRevision": "color-swap-v1"
+    },
+    "czechia-1998/jersey": {
+      "kit": "czechia-1998",
+      "role": "jersey",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-de8ae9d6-d585-4279-8cc0-9f2e2022cdcd.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/jersey-e7241f35df7f.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/jersey.webp",
+      "width": 555,
+      "height": 704,
+      "bytes": 80386,
+      "referenceBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 885
+      },
+      "generatedBounds": {
+        "left": 8,
+        "top": 8,
+        "width": 1096,
+        "height": 1397
+      },
+      "normalizedBounds": {
+        "left": 6,
+        "top": 5,
+        "width": 694,
+        "height": 885
+      },
+      "silhouetteIoU": 0.9907169868688597,
+      "silhouetteMismatchPixels": 3908,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/helmet": {
+      "kit": "czechia-1998",
+      "role": "helmet",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-0c078f5f-bde5-4ebd-a241-f3ebcaf9d475.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/helmet-39e9e1e78de6.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/helmet.webp",
+      "width": 256,
+      "height": 215,
+      "bytes": 22846,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 212
+      },
+      "generatedBounds": {
+        "left": 18,
+        "top": 8,
+        "width": 1347,
+        "height": 1125
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 3,
+        "width": 252,
+        "height": 210
+      },
+      "silhouetteIoU": 0.9730413471420666,
+      "silhouetteMismatchPixels": 1023,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/gloves": {
+      "kit": "czechia-1998",
+      "role": "gloves",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-7115a11c-3057-4051-b43c-a65679ce9439.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/gloves-31d785208cbb.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/gloves.webp",
+      "width": 320,
+      "height": 177,
+      "bytes": 22778,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 316,
+        "height": 173
+      },
+      "generatedBounds": {
+        "left": 55,
+        "top": 11,
+        "width": 1616,
+        "height": 907
+      },
+      "normalizedBounds": {
+        "left": 6,
+        "top": 2,
+        "width": 308,
+        "height": 173
+      },
+      "silhouetteIoU": 0.9582701828837021,
+      "silhouetteMismatchPixels": 1652,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/shorts": {
+      "kit": "czechia-1998",
+      "role": "shorts",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-74d81657-b20d-4b30-806e-eb7d5bd146c6.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/shorts-8ef70112ddc8.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/shorts.webp",
+      "width": 384,
+      "height": 164,
+      "bytes": 18020,
+      "referenceBounds": {
+        "left": 2,
+        "top": 2,
+        "width": 380,
+        "height": 160
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 5,
+        "width": 1910,
+        "height": 801
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 3,
+        "width": 380,
+        "height": 159
+      },
+      "silhouetteIoU": 0.974406675577069,
+      "silhouetteMismatchPixels": 1417,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/socks": {
+      "kit": "czechia-1998",
+      "role": "socks",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-8365da96-68b4-4368-ae85-b67f91cae2b0.png",
+      "template": "packages/web/public/locker-room/v1/uniforms/separate-v7/red-machine/socks-734ec09a074a.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/socks.webp",
+      "width": 256,
+      "height": 180,
+      "bytes": 15056,
+      "referenceBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 177
+      },
+      "generatedBounds": {
+        "left": 14,
+        "top": 7,
+        "width": 1474,
+        "height": 1037
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 1,
+        "width": 252,
+        "height": 177
+      },
+      "silhouetteIoU": 0.9737354584123404,
+      "silhouetteMismatchPixels": 1025,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/ultimate-player-left": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-left",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-eb2814a4-2076-4fb9-bb11-02746cd4429f.png",
+      "template": "packages/web/public/sprites/ultimate-player-left.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-left.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 73230,
+      "referenceBounds": {
+        "left": 46,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 56,
+        "top": 64,
+        "width": 1063,
+        "height": 1206
+      },
+      "normalizedBounds": {
+        "left": 48,
+        "top": 54,
+        "width": 848,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9594393157852015,
+      "silhouetteMismatchPixels": 10993,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/ultimate-player-right": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-right",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-6fbfd257-7d1c-4445-bb4f-29cdc124f8ec.png",
+      "template": "packages/web/public/sprites/ultimate-player-right.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-right.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 68780,
+      "referenceBounds": {
+        "left": 45,
+        "top": 54,
+        "width": 852,
+        "height": 962
+      },
+      "generatedBounds": {
+        "left": 53,
+        "top": 61,
+        "width": 1068,
+        "height": 1212
+      },
+      "normalizedBounds": {
+        "left": 47,
+        "top": 54,
+        "width": 848,
+        "height": 962
+      },
+      "silhouetteIoU": 0.9529213755069413,
+      "silhouetteMismatchPixels": 12839,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/ultimate-player-left-shoot": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-left-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-3410bf56-3019-4317-acf2-d748318824b0.png",
+      "template": "packages/web/public/sprites/ultimate-player-left-shoot.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-left-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 77410,
+      "referenceBounds": {
+        "left": 3,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 2,
+        "top": 43,
+        "width": 1168,
+        "height": 1290
+      },
+      "normalizedBounds": {
+        "left": 3,
+        "top": 30,
+        "width": 935,
+        "height": 1033
+      },
+      "silhouetteIoU": 0.9475420951519946,
+      "silhouetteMismatchPixels": 13926,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/ultimate-player-right-shoot": {
+      "kit": "czechia-1998",
+      "role": "ultimate-player-right-shoot",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-9679acac-e801-4e5d-a7a5-1507e89970ee.png",
+      "template": "packages/web/public/sprites/ultimate-player-right-shoot.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/ultimate-player-right-shoot.webp",
+      "width": 735,
+      "height": 832,
+      "bytes": 79840,
+      "referenceBounds": {
+        "left": 2,
+        "top": 27,
+        "width": 935,
+        "height": 1036
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 42,
+        "width": 1169,
+        "height": 1289
+      },
+      "normalizedBounds": {
+        "left": 2,
+        "top": 32,
+        "width": 935,
+        "height": 1031
+      },
+      "silhouetteIoU": 0.9388481800855946,
+      "silhouetteMismatchPixels": 16332,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/player-falling": {
+      "kit": "czechia-1998",
+      "role": "player-falling",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-20fd4aed-5e51-42d4-ae56-03f0d05c684a.png",
+      "template": "packages/web/public/sprites/player-falling.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/player-falling.webp",
+      "width": 818,
+      "height": 832,
+      "bytes": 97268,
+      "referenceBounds": {
+        "left": 3,
+        "top": 38,
+        "width": 1116,
+        "height": 1075
+      },
+      "generatedBounds": {
+        "left": 5,
+        "top": 38,
+        "width": 1228,
+        "height": 1188
+      },
+      "normalizedBounds": {
+        "left": 6,
+        "top": 38,
+        "width": 1111,
+        "height": 1075
+      },
+      "silhouetteIoU": 0.9588174077318271,
+      "silhouetteMismatchPixels": 14998,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/player-rest": {
+      "kit": "czechia-1998",
+      "role": "player-rest",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-ebcf4862-d7e3-46a3-81a0-05a5465a309e.png",
+      "template": "packages/web/public/sprites/player-rest.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/player-rest.webp",
+      "width": 606,
+      "height": 832,
+      "bytes": 83558,
+      "referenceBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "generatedBounds": {
+        "left": 73,
+        "top": 9,
+        "width": 921,
+        "height": 1449
+      },
+      "normalizedBounds": {
+        "left": 70,
+        "top": 11,
+        "width": 859,
+        "height": 1351
+      },
+      "silhouetteIoU": 0.9668630067943923,
+      "silhouetteMismatchPixels": 15319,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/goalie-ready": {
+      "kit": "czechia-1998",
+      "role": "goalie-ready",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-0316ab03-c9d3-44e6-9016-98546c19a4f4.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/goalie-ready.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 145616,
+      "referenceBounds": {
+        "left": 119,
+        "top": 72,
+        "width": 594,
+        "height": 688
+      },
+      "generatedBounds": {
+        "left": 178,
+        "top": 105,
+        "width": 895,
+        "height": 1042
+      },
+      "normalizedBounds": {
+        "left": 121,
+        "top": 72,
+        "width": 591,
+        "height": 688
+      },
+      "silhouetteIoU": 0.9768139673268539,
+      "silhouetteMismatchPixels": 5494,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    },
+    "czechia-1998/goalie-save": {
+      "kit": "czechia-1998",
+      "role": "goalie-save",
+      "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-22b4c7ac-2618-48e0-a6f1-22293dd72d1c.png",
+      "template": "packages/web/public/shop/cosmetics/uniforms/retro-1980/goalie-save.webp",
+      "file": "artifacts/retro-national-v1/czechia-1998/goalie-save.webp",
+      "width": 832,
+      "height": 832,
+      "bytes": 166442,
+      "referenceBounds": {
+        "left": 28,
+        "top": 72,
+        "width": 777,
+        "height": 671
+      },
+      "generatedBounds": {
+        "left": 41,
+        "top": 108,
+        "width": 1174,
+        "height": 1014
+      },
+      "normalizedBounds": {
+        "left": 28,
+        "top": 72,
+        "width": 777,
+        "height": 671
+      },
+      "silhouetteIoU": 0.9810074670586606,
+      "silhouetteMismatchPixels": 5349,
+      "alignmentStatus": "requires-visual-review",
+      "normalization": "uniform scale only; no recolor, masks or contour replacement"
+    }
+  }
+}

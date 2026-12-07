@@ -10,6 +10,7 @@ const { triggerHaptic } = vi.hoisted(() => ({ triggerHaptic: vi.fn() }));
 vi.mock('../feedback/haptics.js', () => ({ triggerHaptic }));
 
 vi.mock('../chat/components/UserProfileSheet.js', () => ({
+  PublicExperienceBadge: () => null,
   UserProfileSheet: ({ sender }: { sender: { displayName: string } | null }) =>
     sender ? <div role="dialog" aria-label="Профиль игрока">{sender.displayName}</div> : null,
 }));

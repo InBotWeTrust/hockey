@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(here, '..');
@@ -13,6 +14,17 @@ const isolatedSuiteTests = [
   'src/screens/ProfileSettingsScreen.test.tsx',
   'src/tournament/TournamentAdmin.test.tsx',
 ];
+
+// Node's test runner and Vitest must each collect only their own suites.
+const nodeTests = readdirSync(here, { recursive: true })
+  .filter(name => /\.(?:test|node-test)\.mjs$/.test(name))
+  .filter(name => /from ['"]node:test['"]/.test(readFileSync(resolve(here, name), 'utf8')))
+  .map(name => relative(packageRoot, resolve(here, name)));
+console.log('\n[web test] Node script contracts');
+const nodeResult = spawnSync(process.execPath, ['--test', ...nodeTests], {
+  cwd: packageRoot, stdio: 'inherit', env: process.env,
+});
+if (nodeResult.status !== 0) process.exit(nodeResult.status ?? 1);
 
 function runVitest(label, args) {
   console.log(`\n[web test] ${label}`);
@@ -29,7 +41,7 @@ function runVitest(label, args) {
 runVitest('all files except isolated suites', [
   'run',
   '--exclude',
-  `{${dailyScreenTest},${isolatedSuiteTests.join(',')}}`,
+  `{${dailyScreenTest},${isolatedSuiteTests.join(',')},${nodeTests.join(',')}}`,
 ]);
 
 for (const testFile of isolatedSuiteTests) {

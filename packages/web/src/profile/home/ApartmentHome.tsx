@@ -280,6 +280,7 @@ export function ApartmentHome({
   const page =
     pages.find(
       (p) =>
+        (p.id === 'friends' && location.pathname === '/referrals') ||
         location.pathname === p.path ||
         (p.path !== '/profile' && location.pathname.startsWith(p.path + '/')),
     ) ?? pages[0];

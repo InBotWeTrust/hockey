@@ -1,0 +1,8 @@
+{
+  "role": "finland-1980/ultimate-player-left-shoot",
+  "prompt": "Make the smallest possible edit to this EXACT existing transparent hockey sprite. Do not redraw or reinterpret the pose. Preserve exact image canvas, camera, scale, contour, original pixels' object positions: helmet, stick, hands, torso, hips, both legs, skates. Keep every item other than the jersey untouched, including blue shorts/gloves and white socks with blue calf bands. This is the BACK of the Finland jersey: simply exchange its existing white fabric and blue fabric colors. Torso/back and white sleeve sections become the same saturated royal blue as existing shorts. Blue shoulder yoke and outer sleeve stripes become white; thin blue hem becomes white. Make the white outer sleeve stripe continuous from shoulder toward cuff where visible. No logo/text visible from back. Keep exact original fabric fold layout and physical silhouette, no new folds or shape change. No brighter lighting, no new texture, no style change, no rotation, no mirroring, no body movement. Same transparent margins. This is a COLOR EXCHANGE of the jersey only, all spatial features locked to the edit target.",
+  "source": "/Users/egorgumenyuk/.codex/generated_images/01a247e3-4662-7600-9419-68ec70b10d56/exec-4ee036b7-bd80-44b9-8acc-746a11ca5775.png",
+  "beforeIoU": 0.9232348713736763,
+  "retryIoU": 0.9663506749582891,
+  "selected": true
+}
