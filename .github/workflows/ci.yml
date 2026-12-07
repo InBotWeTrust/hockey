@@ -58,6 +58,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test production smoke
+        run: node --test deploy/smoke-production.test.mjs
+
       - name: Build game-core
         run: pnpm --filter @hockey/game-core build
 

@@ -31,7 +31,6 @@ env:
   LEGACY_APP_DOMAIN: hockey.inbotwetrust.ru
   WWW_APP_DOMAIN: www.ultimatehockey.ru
   HEALTH_URL: https://ultimatehockey.ru/api/health
-  LEGACY_URL: https://hockey.inbotwetrust.ru
   DEV_APP_DOMAIN: dev.ultimatehockey.ru
 
 jobs:
@@ -430,35 +429,4 @@ jobs:
           ENDSSH
 
       - name: Smoke test
-        run: |
-          sleep 15
-          for i in 1 2 3 4 5; do
-            if curl -fsSL --max-time 10 "$HEALTH_URL" | tee /dev/stderr | grep -q '"ok":true'; then
-              echo "Smoke test passed on attempt $i"
-              break
-            fi
-            echo "Attempt $i failed, retrying in 10s..."
-            sleep 10
-            [ "$i" = 5 ] && echo "Smoke test failed after 5 attempts" && exit 1
-          done
-
-          APP_URL="${HEALTH_URL%/api/health}"
-          html="$(curl -fsSL --max-time 10 "$APP_URL/")"
-          asset_path="$(printf '%s' "$html" | sed -n 's/.*src="\([^"]*\/assets\/index-[^"]*\.js\)".*/\1/p')"
-          if [ -z "$asset_path" ]; then
-            echo "Could not find web entry asset in index.html"
-            exit 1
-          fi
-          js="$(curl -fsSL --max-time 15 "$APP_URL$asset_path")"
-          printf '%s' "$html" | grep -q 'rel="manifest"'
-          if printf '%s' "$html" | grep -q 'telegram.org/js/telegram-web-app'; then
-            echo "Telegram Mini App script must not block regular PWA startup"
-            exit 1
-          fi
-          printf '%s' "$js" | grep -q 'Загрузка'
-          printf '%s' "$js" | grep -q 'DailyScreen-'
-          echo "Frontend smoke test passed for $asset_path"
-
-          legacy_health="$(curl -fsSL --max-time 10 "$LEGACY_URL/api/health")"
-          printf '%s' "$legacy_health" | grep -q '"ok":true'
-          echo "Legacy production host serves the app during phase 1"
+        run: bash deploy/smoke-production.sh

@@ -8,6 +8,7 @@ function repoFile(path: string): string {
 const caddy = repoFile('Caddyfile');
 const compose = repoFile('docker-compose.yml');
 const productionWorkflow = repoFile('.github/workflows/deploy.yml');
+const productionSmoke = repoFile('deploy/smoke-production.sh');
 const devWorkflow = repoFile('.github/workflows/deploy-dev.yml');
 
 describe('production domain migration phase 1', () => {
@@ -29,14 +30,17 @@ describe('production domain migration phase 1', () => {
     );
   });
 
-  it('smokes the canonical production origin and keeps the legacy host explicit', () => {
+  it('smokes only the canonical production origin and preserves the Caddy compatibility host', () => {
     expect(productionWorkflow).toContain('APP_DOMAIN: ultimatehockey.ru');
     expect(productionWorkflow).toContain('LEGACY_APP_DOMAIN: hockey.inbotwetrust.ru');
     expect(productionWorkflow).toContain('WWW_APP_DOMAIN: www.ultimatehockey.ru');
     expect(productionWorkflow).toContain(
       'HEALTH_URL: https://ultimatehockey.ru/api/health',
     );
-    expect(productionWorkflow).toContain('LEGACY_URL: https://hockey.inbotwetrust.ru');
+    expect(productionWorkflow).not.toContain('LEGACY_URL:');
+    expect(productionWorkflow).toContain('run: bash deploy/smoke-production.sh');
+    expect(productionSmoke).toContain('https://ultimatehockey.ru/api/health');
+    expect(productionSmoke).not.toContain('hockey.inbotwetrust.ru');
     expect(productionWorkflow).toContain('DEV_APP_DOMAIN: dev.ultimatehockey.ru');
   });
 
