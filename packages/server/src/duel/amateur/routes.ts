@@ -1,4 +1,6 @@
 import { createGameplayRequestTiming, type GameplayRequestTiming } from '../requestTiming.js';
+import { randomInt } from 'node:crypto';
+import { selectedUniformSprites } from '../../cosmetics/appearance.js';
 import { sniperBreakdown, type SniperCategory } from './sniperBreakdown.js';
 import { createRhythmMovementSampler, projectRhythm, compareRhythmSeries } from '@hockey/game-core';
 import { projectMarathon, restoreScoredSceneClocks, compareScoredDuel, type MarathonWindowMs } from './scoredFormats.js';
@@ -73,7 +75,7 @@ import {
   type GameplayLockState,
 } from '../gameplayLocks.js';
 import { deriveAmateurDuelSeed, deriveShotSeed } from '../seed.js';
-import { resolveDefaultArena } from '../../arenas/service.js';
+import { resolveDuelVenue } from '../../arenas/service.js';
 import type { ArenaSnapshot, MatchmakingVenuePolicy } from '../../arenas/types.js';
 import {
   getDuelSettlementPolicy,
@@ -782,6 +784,7 @@ interface DuelRulesSnapshot {
 }
 
 interface DuelParticipantDTO {
+  uniform_sprites: Record<string, string> | null;
   last_shot_ends_ms?: number;
   scene_elapsed_ms?: number;
   shooter_elapsed_ms?: number;
@@ -887,7 +890,6 @@ export function duelVenueRole(
   currentUserId: string,
 ): 'home' | 'away' | 'neutral' {
   if (
-    match.source !== 'tournament' ||
     match.venuePolicy === 'neutral_default' ||
     match.homeUserId === null
   ) {
@@ -3825,6 +3827,7 @@ function participantDto(
       : null;
   return {
     clock: getParticipantClock(participant, getDuelPeriodRule(rules, Math.max(1, participant.current_period)).durationMs, nowMs),
+    uniform_sprites: null,
     recovery_until: participant.state === 'period_active' ? participant.recovery_until?.toISOString() ?? null : null,
     fight_aid_until: participant.state === 'period_active' ? participant.fight_aid_until?.toISOString() ?? null : null,
     user_id: participant.user_id,
@@ -4045,6 +4048,7 @@ async function buildMatchDto(
   const me = participants.find((participant) => participant.user_id === currentUserId);
   const opponent = participants.find((participant) => participant.user_id !== currentUserId);
   if (!me || !opponent) throw new AppError('forbidden', 'duel match access denied', 403);
+  const uniformSprites = await selectedUniformSprites(client, [me.user_id, opponent.user_id]);
   const rules = parseRulesSnapshot(match.rules_snapshot);
   const earnedReward =
     match.status === 'settled' && match.source !== 'tournament'
@@ -4185,10 +4189,12 @@ async function buildMatchDto(
         inventoryAvailable ?? await fetchAvailableInventory(client, currentUserId),
         meCurrentStats,
       ),
+      uniform_sprites: uniformSprites.get(me.user_id) ?? null,
     },
     opponent: {
       ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
       ...(await scoredParticipantFields(client, match, opponent, rules, now)),
+      uniform_sprites: uniformSprites.get(opponent.user_id) ?? null,
     },
   };
 }
@@ -4262,10 +4268,12 @@ async function buildMatchStateDto(
         await fetchAvailableInventory(client, currentUserId),
         me.state === 'period_active' ? currentStats : null,
       ),
+      uniform_sprites: dto.me.uniform_sprites,
     },
     opponent: {
       ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
       ...(await scoredParticipantFields(client, match, opponent, rules, now)),
+      uniform_sprites: dto.opponent.uniform_sprites,
     },
     server_now: now.toISOString(),
     match_seed:
@@ -4636,13 +4644,13 @@ async function createOpenMatch(
     ],
   );
   const createdMatch = rows[0]!;
-  const defaultArena = opts.venue === undefined ? await resolveDefaultArena(client) : null;
-  const venue = opts.venue ?? {
-    policy: 'neutral_default' as const,
-    homeUserId: null,
-    arenaThemeId: defaultArena!.id,
-    arena: defaultArena!,
-  };
+  const venue = opts.venue ?? await resolveDuelVenue(client, {
+    source: opts.source,
+    policy: rules.matchmakingVenuePolicy,
+    challengerUserId: opts.challengerUserId,
+    opponentUserId: opts.opponentUserId,
+    randomUnit: randomInt(0, 0x100000000) / 0x100000000,
+  });
   const { rows: venueRows } = await client.query<DuelMatchRow>(
     `update amateur_duel_match
         set home_user_id = $2,
