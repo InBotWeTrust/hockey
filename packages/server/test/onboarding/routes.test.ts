@@ -708,8 +708,19 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
     expect((await inject('GET','/duel/daily/state')).json().state).toBe('break_active');
     expect((await inject('POST','/achievements/first-period/claim')).statusCode).toBe(200);
     expect((await inject('POST','/achievements/first-period/claim')).statusCode).toBe(409);
+    expect((await inject('POST','/duel/training/course/invitation')).json().exercise).toBeNull();
+    // Advance the session clocks through every remaining period. The account
+    // predates these simulated timeouts, including the rollout boundary.
+    await pool.query("update users set initial_training_invitation_eligible_after=now()-interval '1 day' where id=$1",[user.userId]);
+    for (let period = 2; period <= 3; period++) {
+      await pool.query("update day_pool set break_started_at=now()-interval '16 minutes' where user_id=$1",[user.userId]);
+      expect((await inject('POST','/duel/daily/period/start')).statusCode).toBe(200);
+      await pool.query("update day_pool set period_started_at=now()-interval '21 minutes' where user_id=$1",[user.userId]);
+      expect((await inject('GET','/duel/daily/state')).json().state).toBe(period === 3 ? 'closed' : 'break_active');
+    }
     const invitation=await inject('POST','/duel/training/course/invitation');
     expect(invitation.statusCode).toBe(200);expect(invitation.json().exercise.key).toBe('first-shot');
+    expect((await inject('POST','/duel/training/course/invitation')).json().exercise).toBeNull();
     // Retained completion fixtures model the seven validated exercise routes without replaying their UI.
     for(const key of ['first-shot','three-positions','follow-the-goal','moving-goal','find-the-gap','pressure-window','game-pace'])
       await pool.query('insert into initial_training_completion(user_id,exercise_key,reward_stars,reward_experience) values($1,$2,1,1)',[user.userId,key]);
