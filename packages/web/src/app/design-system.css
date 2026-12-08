@@ -9015,7 +9015,7 @@ button.daily-calendar__day:active {
 
 .training-settings__title,
 .training-history__title {
-  margin-left: -14px;
+  margin-left: 0;
 }
 
 .training-history__content {
