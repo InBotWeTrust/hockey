@@ -57,6 +57,91 @@ function open() {
     </QueryClientProvider>,
   );
 }
+
+function galleryFixture(withGoalie = true) {
+  const root = '/shop/cosmetics/uniforms/test/';
+  const poses = [
+    ['locker', 'В раздевалке'], ['cover', 'На льду'],
+    ['ultimate-player-left', 'Стойка'], ['ultimate-player-right', 'Зеркальная стойка'],
+    ['ultimate-player-left-shoot', 'Бросок'], ['ultimate-player-right-shoot', 'Зеркальный бросок'],
+    ['player-falling', 'Споткнулся'], ['player-rest', 'Отдых'],
+    ...(withGoalie ? [['goalie-ready', 'Вратарь'], ['goalie-save', 'Сейв']] : []),
+  ];
+  data.products[0]!.images = poses.map(([file, label]) => ({ src: `${root}${file}.webp?v=hash`, label: label! }));
+}
+
+it.each([false, true])('shows one stance and shot without falling or resting, goalie=%s', async withGoalie => {
+  galleryFixture(withGoalie);
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Подробнее о Ретро' }));
+  const labels = ['В раздевалке', 'На льду', 'Стойка', 'Бросок', ...(withGoalie ? ['Вратарь', 'Сейв'] : [])];
+  for (const [index, label] of labels.entries()) {
+    expect(screen.getByAltText(label)).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: `Экран ${index + 1} из ${labels.length}` })).toBeInTheDocument();
+    if (index < labels.length - 1) fireEvent.click(screen.getByRole('button', { name: 'Следующий экран' }));
+  }
+  expect(screen.getByRole('button', { name: 'Следующий экран' })).toBeDisabled();
+  expect(data.products[0]!.images).toHaveLength(withGoalie ? 10 : 8);
+});
+
+function swipe(element: Element, startX: number, endX: number, startY = 100, endY = 100) {
+  fireEvent.pointerDown(element, { pointerId: 1, isPrimary: true, button: 0, clientX: startX, clientY: startY });
+  fireEvent.pointerMove(element, { pointerId: 1, clientX: endX, clientY: endY });
+  fireEvent.pointerUp(element, { pointerId: 1, clientX: endX, clientY: endY });
+}
+
+it('swipes both ways, clamps at the ends and keeps chevron navigation working', async () => {
+  galleryFixture(false);
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Подробнее о Ретро' }));
+  const gallery = screen.getByAltText('В раздевалке').closest('.cosmetic-gallery')!;
+  swipe(gallery, 80, 200);
+  expect(screen.getByAltText('В раздевалке')).toBeInTheDocument();
+  swipe(gallery, 200, 80);
+  expect(screen.getByAltText('На льду')).toBeInTheDocument();
+  swipe(gallery, 80, 200);
+  expect(screen.getByAltText('В раздевалке')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Следующий экран' }));
+  swipe(gallery, 200, 80);
+  swipe(gallery, 200, 80);
+  swipe(gallery, 200, 80);
+  expect(screen.getByAltText('Бросок')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Следующий экран' })).toBeDisabled();
+});
+
+it('ignores jitter, vertical scrolling, cancelled gestures and multiple fingers', async () => {
+  galleryFixture();
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Подробнее о Ретро' }));
+  const gallery = screen.getByAltText('В раздевалке').closest('.cosmetic-gallery')!;
+  swipe(gallery, 200, 193);
+  swipe(gallery, 200, 80, 50, 250);
+  fireEvent.pointerDown(gallery, { pointerId: 1, isPrimary: true, button: 0, clientX: 200, clientY: 100 });
+  fireEvent.pointerMove(gallery, { pointerId: 1, clientX: 80, clientY: 100 });
+  fireEvent.pointerCancel(gallery, { pointerId: 1 });
+  fireEvent.pointerUp(gallery, { pointerId: 1, clientX: 80, clientY: 100 });
+  fireEvent.pointerDown(gallery, { pointerId: 1, isPrimary: true, button: 0, clientX: 200, clientY: 100 });
+  fireEvent.pointerDown(gallery, { pointerId: 2, isPrimary: false, button: 0, clientX: 180, clientY: 100 });
+  fireEvent.pointerUp(gallery, { pointerId: 1, clientX: 80, clientY: 100 });
+  expect(screen.getByAltText('В раздевалке')).toBeInTheDocument();
+});
+
+it('does not turn a swipe ending over a chevron into a second navigation click', async () => {
+  galleryFixture();
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Подробнее о Ретро' }));
+  const image = screen.getByAltText('В раздевалке');
+  const next = screen.getByRole('button', { name: 'Следующий экран' });
+  fireEvent.pointerDown(image, { pointerId: 1, isPrimary: true, button: 0, clientX: 240, clientY: 100 });
+  fireEvent.pointerMove(image, { pointerId: 1, clientX: 80, clientY: 100 });
+  fireEvent.pointerUp(next, { pointerId: 1, clientX: 80, clientY: 100 });
+  fireEvent.click(next, { detail: 1 });
+  expect(screen.getByAltText('На льду')).toBeInTheDocument();
+  fireEvent.pointerDown(next, { pointerId: 2, isPrimary: true, button: 0 });
+  fireEvent.pointerUp(next, { pointerId: 2 });
+  fireEvent.click(next, { detail: 1 });
+  expect(screen.getByAltText('Стойка')).toBeInTheDocument();
+});
 it('lets beginners inspect the item but shows the amateur gate on purchase', async () => {
   data.products[0]!.available = false;
   data.products[0]!.lockedReason = 'amateur_required';

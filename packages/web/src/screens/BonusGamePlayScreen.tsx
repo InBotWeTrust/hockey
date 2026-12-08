@@ -1165,6 +1165,7 @@ export function BonusGamePlayScreen(): JSX.Element {
         goalieId={null}
         goalieConfig={goalieConfig}
         goalieOptions={goalieOptions}
+        cosmeticAppearanceMode={attempt.rules.skill_code === 'challenge' ? 'none' : 'player-only'}
         preloadAssets={preloadAssets}
         periodNumber={periodNumber}
         periodsTotal={attempt.rules.total_periods}

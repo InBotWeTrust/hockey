@@ -1900,6 +1900,13 @@ describe('TournamentAdmin', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('defaults new Classic tournament intermissions to one minute', async () => {
+    await openNewTournamentWizard();
+    await clickNext();
+    await chooseGlassOption('Формат', 'Классика');
+    expect(screen.getByRole('spinbutton', { name: 'Длительность перерыва, минуты' })).toHaveValue(1);
+  });
+
   it('configures a separate three-period classic tournament game', async () => {
     vi.spyOn(api, 'fetchAdminTournaments').mockResolvedValue({ tournaments: [] });
     vi.spyOn(api, 'fetchAdminTournamentDuelTemplates').mockResolvedValue({ templates: [] });

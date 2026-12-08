@@ -209,7 +209,7 @@ const defaultDraft: TournamentDraft = {
   bestDays: '',
   classicShotsPerPeriod: 30,
   classicPeriodMinutes: 3,
-  classicBreakMinutes: 15,
+  classicBreakMinutes: 1,
   classicIncompletePolicy: 'completed_game',
   classicPeriods: defaultClassicPeriods(),
   regularDuelTemplateId: '',

@@ -1,15 +1,25 @@
 import type { PlayerOptions } from './renderer/Player.js';
 import type { GoalieOptions } from './renderer/Goalie.js';
 import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
+import { PERSPECTIVE_PLAYER_OPTIONS } from './perspectiveActors.js';
+
+export type CosmeticAppearanceMode = 'all' | 'player-only' | 'none' | 'training';
+
 export function resolveCosmeticAppearance(
   player: PlayerOptions,
   goalie: GoalieOptions,
   background: string | undefined,
   sprites: Record<string, string> | null,
   opponentSprites?: Record<string, string> | null,
+  mode: CosmeticAppearanceMode = 'all',
 ) {
-  if (Object.values(player.spriteUrls ?? {}).some((url) => url.includes('street-player')))
+  if (mode === 'none' || (mode !== 'training' && Object.values(player.spriteUrls ?? {}).some((url) => url.includes('street-player'))))
     return { player, goalie };
+  const basePlayer = mode === 'training' ? {
+    ...player,
+    spriteUrls: PERSPECTIVE_PLAYER_OPTIONS.spriteUrls,
+    shotSpriteUrls: PERSPECTIVE_PLAYER_OPTIONS.shotSpriteUrls,
+  } : player;
   const nextPlayer: PlayerOptions =
     sprites &&
     [
@@ -21,7 +31,7 @@ export function resolveCosmeticAppearance(
       'player-rest',
     ].every((k) => sprites[k])
       ? {
-          ...player,
+          ...basePlayer,
           spriteUrls: {
             left: sprites['ultimate-player-left']!,
             right: sprites['ultimate-player-right']!,
@@ -35,7 +45,9 @@ export function resolveCosmeticAppearance(
           stumbleSpriteUrls: undefined,
           restSpriteUrls: undefined,
         }
-      : player;
+      : basePlayer;
+  // Bonus attempts own their goalkeeper URLs, cache revisions and visual framing.
+  if (mode === 'player-only') return { player: nextPlayer, goalie };
   const city = background?.split(/[?#]/)[0]?.match(
     /^(\/bonus-games\/(?:nhl-cities|hockey-cities|world-tour))\/arenas\/([^/]+)\.webp$/,
   );
