@@ -691,6 +691,7 @@ async function purchaseInventoryItem(
     idempotencyKey?: string;
   } = { currency: 'coins' },
 ): Promise<InventoryState> {
+  await assertFullAmateurAccess(client, userId);
   await ensureInventoryRows(client, userId);
   if (purchase.idempotencyKey) {
     await client.query('select id from users where id = $1 for update', [userId]);

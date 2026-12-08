@@ -1275,6 +1275,7 @@ function TrainingPlaceholder({
   const inFlight = useTrainingSessionStore((s) => s.inFlight);
   const refresh = useTrainingSessionStore((s) => s.refresh);
   const start = useTrainingSessionStore((s) => s.start);
+  const [overviewTab, setOverviewTab] = useState<'today' | 'history'>('today');
   const [selectedPeriod, setSelectedPeriod] = useState<1 | 2 | 3>(1);
   const [playTraining, setPlayTraining] = useState(() => autoPlay);
   const [localPlayEntrance, setLocalPlayEntrance] = useState(false);
@@ -1655,6 +1656,8 @@ function TrainingPlaceholder({
 
   return (
     <ModeShell title="Тренировка" onBack={onBack} variant="section-hub">
+      <SegmentedTabs ariaLabel="Раздел тренировки" items={[{id:'today',label:'Сегодня'},{id:'history',label:'История'}]} activeTab={overviewTab} onChange={setOverviewTab} />
+      {overviewTab === 'today' && <>
       <section className="mode-info-card training-info-card" aria-label="Информация о тренировке">
         <div className="training-info-overview">
           <div className="training-info-artwork">
@@ -1733,7 +1736,8 @@ function TrainingPlaceholder({
           </section>
         </div>
       )}
-      <TrainingHistorySection currentDayDate={data?.day_date ?? null} />
+      </>}
+      {overviewTab === 'history' && <TrainingHistorySection currentDayDate={data?.day_date ?? null} />}
     </ModeShell>
   );
 }
@@ -6835,6 +6839,7 @@ function DailyPlayView({
         onCaretakerTap={caretaker.onTap}
         rinkCover={caretaker.overlay}
         statusNotice={caretaker.invitation}
+        statusNoticeClassName="caretaker-invitation-notice"
         statusNoticeUnderScoreboard
         maintenanceMode={caretaker.equipment === 'machine' ? 'stadium' : isBreak || caretaker.active ? 'scrape' : 'flood'}
         playEntranceOnMount={data.state === 'period_active' ? playEntranceOnMount : false}
