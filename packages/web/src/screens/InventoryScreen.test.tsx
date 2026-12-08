@@ -417,9 +417,33 @@ describe('InventoryScreen', () => {
     useAuthStore.getState().setSession({
       accessToken: 'buyer-access',
       refreshToken: 'buyer-refresh',
-      user: { id: 'buyer-one', displayName: 'Buyer' },
+      user: { id: 'buyer-one', displayName: 'Buyer', competitionLevel: 'amateur' },
     });
     mockInventoryFetch(emptyInventory);
+  });
+
+  it.each(['stick','skates','nutrition','recovery'] as const)('keeps %s purchases locked for beginners',async category=>{
+    useAuthStore.getState().updateUser({competitionLevel:'beginner'});
+    mockInventoryFetch(inventoryWithItems);
+    renderInventory('/inventory?category='+category);
+    const item=inventoryWithItems.items[category][0]!;
+    fireEvent.click(await screen.findByRole('button',{name:'Открыть '+item.title}));
+    const dialog=await screen.findByRole('dialog',{name:item.title});
+    await waitFor(()=>expect(within(dialog).getByText('Требуется статус «Любитель»')).toBeVisible());
+    fireEvent.click(within(dialog).getByRole('button',{name:'Понятно'}));
+    expect(screen.queryByRole('dialog',{name:item.title})).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([url,options])=>String(url).includes('/purchase')&&options?.method==='POST')).toBe(false);
+  });
+
+  it.each([['bank','Банк','Банк'],['history','История транзакций','История']])('places the %s section heading and balance in one row',async(tab,region,title)=>{
+    mockInventoryFetch({...inventoryWithItems,balances:{tokens:9588750,stars:2452,experience:0}});
+    renderInventory('/inventory?tab='+tab);
+    const section=await screen.findByRole('region',{name:region});
+    const heading=within(section).getByRole('heading',{name:title,level:2});
+    const row=heading.closest('.inventory-catalog-summary')!;
+    expect(within(row as HTMLElement).getByLabelText(/^Монеты:/)).toHaveTextContent('9 588 750');
+    expect(within(row as HTMLElement).getByLabelText(/^Звёзды:/)).toHaveTextContent('2 452');
+    expect(screen.getAllByLabelText(/^Монеты:/)).toHaveLength(1);
   });
 
   it('uses department circles and keeps bank history separate on direct links', async () => {

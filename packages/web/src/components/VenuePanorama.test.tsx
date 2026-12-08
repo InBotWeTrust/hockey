@@ -80,7 +80,7 @@ it('keeps story replay full screen and profile achievements in the task building
   expect(venueSceneFor('/profile/achievements', '', 'amateur')?.id).toBe('tasks');
 });
 
-it.each(['beginner','amateur','professional'] as const)('puts open training first in the yard for %s', level => {
+it.each(['amateur','professional'] as const)('puts open training first in the yard for %s', level => {
   const scene=venueSceneFor('/', '?view=training&section=open', level)!;
   expect(scene.pages[0]?.id).toBe('open');
   expect(scene.pages.map(page=>page.position)).toEqual(scene.pages.map((_,index)=>index));
@@ -151,4 +151,11 @@ it('renders the interactive apartment in a built app, not only the Vite dev serv
  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/profile']}><VenuePanorama level="amateur" owner="build-check"><span>Профиль</span></VenuePanorama></MemoryRouter></QueryClientProvider>);
  expect(await screen.findByRole('region',{name:'Дом игрока'})).toBeInTheDocument();
  expect(screen.getByRole('button',{name:'Дверь: выйти на карту'})).toBeInTheDocument();
+});
+
+it('puts daily first and labels open training as training for a beginner', () => {
+ const scene=venueSceneFor('/daily', '', 'beginner')!;
+ expect(scene.pages.map(p=>p.id)).toEqual(['daily','open','course','advanced']);
+ expect(scene.pages[1]?.label).toBe('Тренировка');
+ expect(scene.pages.map(p=>p.position)).toEqual([0,1,2,3]);
 });

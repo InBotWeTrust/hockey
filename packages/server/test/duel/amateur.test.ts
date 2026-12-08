@@ -3006,6 +3006,21 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     );
   });
 
+  it.each(['stick', 'skates', 'nutrition', 'recovery'] as const)('rejects beginner %s purchases in either currency without changing balances', async kind => {
+    const itemId=await createInventoryItem(kind, 'Locked beginner item');
+    await pool.query('update users set level=1, lifetime_goals_total=0, xp=1000 where id=$1',[userA]);
+    await pool.query('update user_currency_account set balance=10000 where user_id=$1',[userA]);
+    for (const currency of ['coins','stars'] as const) {
+      const response=await app.inject({method:'POST',url:`/inventory/items/${itemId}/purchase`,headers:auth(tokenA),payload:{currency,expected_price_stars:1,idempotency_key:randomUUID()}});
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe('amateur_level_required');
+    }
+    const balances=await pool.query('select u.xp,c.balance from users u join user_currency_account c on c.user_id=u.id where u.id=$1',[userA]);
+    expect(balances.rows[0]).toEqual({xp:1000,balance:10000});
+    const owned=await pool.query('select count(*)::int as count from user_inventory_instance where user_id=$1 and inventory_item_id=$2',[userA,itemId]);
+    expect(owned.rows[0].count).toBe(0);
+  });
+
   it('buys inventory wholly with stars at the quoted price exactly once', async () => {
     const itemId = await createInventoryItem('stick', 'Star-priced stick');
     await pool.query('update admin_inventory_items set currency_price = 6490 where id = $1', [

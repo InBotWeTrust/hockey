@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { claimInitialTrainingInvitation } from '../api/initialTraining.js';
 import type { DailyStateResponse } from '../api/duel.js';
 import { DailyResultFollowUp } from './DailyResultFollowUp.js';
 vi.mock('../api/initialTraining.js', () => ({ claimInitialTrainingInvitation: vi.fn() }));
 const now = Date.parse('2026-10-30T12:00:00Z');
 const state = {
-  state: 'break_active', amateur_qualifying_goals: 42, amateur_unlock_goals_required: 100,
+  state: 'closed', amateur_qualifying_goals: 42, amateur_unlock_goals_required: 100,
   break_ends_at: '2026-10-30T12:15:00Z', recent_periods: [{ ended_at: '2026-10-30T12:00:00Z' }],
 } as DailyStateResponse;
 function renderFollowUp(snapshot = state, novice = true, wallNow = now) {
@@ -21,13 +21,13 @@ it('shows confirmed qualification, a break timer and a voluntary link to the off
   vi.mocked(claimInitialTrainingInvitation).mockResolvedValue({ exercise: { key: 'three-positions', title: 'Три позиции' } });
   const open = renderFollowUp();
   expect(screen.getByText('Путь в Любители')).toBeVisible();
-  expect(screen.getByText('15:00')).toBeVisible();
+  expect(screen.getByText('На сегодня игра завершена.')).toBeVisible();
   const button = await screen.findByRole('button', { name: 'Перейти к упражнению' });
   expect(open).not.toHaveBeenCalled();
   fireEvent.click(button);
   expect(open).toHaveBeenCalledWith('three-positions');
 });
-it.each(['period_active', 'closed'] as const)('never requests a course invitation in %s', async phase => {
+it.each(['period_active', 'break_active'] as const)('never requests a course invitation in %s', async phase => {
   renderFollowUp({ ...state, state: phase });
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
   expect(claimInitialTrainingInvitation).not.toHaveBeenCalled();
@@ -48,11 +48,19 @@ it('keeps results usable when the optional invitation request fails', async () =
 it('counts a 15-minute break in the deferred result modal without using the stale rink clock', () => {
   vi.useFakeTimers({toFake:['setInterval','clearInterval','performance']});
   try {
-    renderFollowUp({...state, server_now:new Date(now).toISOString(), received_at_performance_ms:performance.now()}, false, now-60_000);
+    renderFollowUp({...state, state:'break_active', server_now:new Date(now).toISOString(), received_at_performance_ms:performance.now()}, false, now-60_000);
     expect(screen.getByText('15:00')).toBeInTheDocument();
     act(()=>{vi.advanceTimersByTime(2000);});
     expect(screen.getByText('14:58')).toBeInTheDocument();
     act(()=>{vi.advanceTimersByTime(898_000);});
     expect(screen.getByText('Перерыв завершён')).toBeInTheDocument();
   } finally { vi.useRealTimers(); }
+});
+
+afterEach(()=>{vi.unstubAllEnvs();});
+it('does not request or show invitations when exercises are closed on production',()=>{
+ vi.stubEnv('DEV',false); vi.stubEnv('VITE_TRAINING_EXERCISES_ENABLED','false');
+ renderFollowUp();
+ expect(claimInitialTrainingInvitation).not.toHaveBeenCalled();
+ expect(screen.queryByRole('button',{name:'Перейти к упражнению'})).not.toBeInTheDocument();
 });

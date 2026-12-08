@@ -224,14 +224,21 @@ export const initialTrainingCourseRoutes: FastifyPluginAsync<{
           where u.id = $1 and u.initial_training_invitation_offered_at is null
             and u.level < 2 and not u.amateur_access_preserved and not u.amateur_onboarding_completed
             and exists (
-              select 1 from day_pool dp join period_log pl
-                on pl.day_pool_id = dp.id and pl.period_number = dp.current_period
-              where dp.user_id = u.id and dp.state = 'break_active'
-                and dp.day_date = (now() at time zone u.timezone)::date
-                and dp.break_started_at + $2::double precision * interval '1 millisecond' > now()
-                and pl.closed_reason in ('quota', 'timeout')
+              select 1 from day_pool dp
+              where dp.user_id=u.id and dp.state='closed' and dp.current_period=$2
+                and dp.day_date=(now() at time zone u.timezone)::date
+                and dp.closed_at>=u.initial_training_invitation_eligible_after
+                and (select count(*) from period_log pl where pl.day_pool_id=dp.id
+                     and pl.closed_reason in ('quota','timeout'))=$2
+                and not exists (
+                  select 1 from day_pool previous
+                  where previous.user_id=u.id and previous.id<>dp.id and previous.state='closed'
+                    and previous.current_period=$2
+                    and (select count(*) from period_log pl where pl.day_pool_id=previous.id
+                         and pl.closed_reason in ('quota','timeout'))=$2
+                )
             ) returning u.id`,
-        [req.user.id, settings.daily.breakDurationMs],
+        [req.user.id, settings.daily.totalPeriods],
       );
       return { exercise: offered.rowCount ? { key: exercise.key, title: exercise.title } : null };
     });

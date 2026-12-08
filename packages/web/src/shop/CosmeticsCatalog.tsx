@@ -1,3 +1,4 @@
+import { AmateurPurchaseRequirement } from './AmateurPurchaseRequirement.js';
 import type { ReactNode } from 'react';
 import { ShopCatalogHeading } from './ShopCatalogHeading.js';
 import { CosmeticGallery } from './CosmeticGallery.js';
@@ -96,7 +97,7 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
     if (!item.available) {
       setGate(
         item.lockedReason === 'amateur_required'
-          ? 'Для покупки требуется статус любителя.'
+          ? 'Требуется статус «Любитель».'
           : 'Откроется после прохождения бонусной игры.',
       );
       return;
@@ -248,13 +249,11 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
             >
               {detail.description}
             </p>
-            {!detail.owned && !detail.available && (
+            {!detail.owned && !detail.available && (detail.lockedReason === 'amateur_required' ? <AmateurPurchaseRequirement /> : (
               <p style={{ margin: 0, color: 'var(--muted)', fontSize: 12 }}>
-                {detail.lockedReason === 'amateur_required'
-                  ? 'Требуется статус любителя'
-                  : 'Откроется после прохождения бонусной игры'}
+                Откроется после прохождения бонусной игры
               </p>
-            )}
+            ))}
             <button
               type="button"
               className="modal-primary btn btn--cta purchase-action"
@@ -285,7 +284,7 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
       {gate && (
         <AccessibleModal
           title="Покупка пока недоступна"
-          copy={gate}
+          {...(gate.startsWith('Требуется статус') ? {} : {copy:gate})}
           onRequestClose={() => setGate(null)}
           headerAction={
             <button className="icon-btn" aria-label="Закрыть" onClick={() => setGate(null)}>
@@ -293,6 +292,7 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
             </button>
           }
         >
+          {gate.startsWith('Требуется статус') && <AmateurPurchaseRequirement />}
           <button className="modal-primary btn btn--cta" onClick={() => setGate(null)}>
             Понятно
           </button>

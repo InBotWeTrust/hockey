@@ -4615,6 +4615,14 @@ describe('DailyScreen', () => {
     });
     expect(within(trainingSetup).getByRole('tab', { name: '1 период' })).toBeInTheDocument();
     expect(within(trainingSetup).getByRole('button', { name: 'На лёд' })).toBeInTheDocument();
+    expect(screen.getByRole('tab',{name:'Сегодня'})).toHaveAttribute('aria-selected','true');
+    expect(screen.queryByText('За всё время')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab',{name:'История'}));
+    expect(screen.queryByRole('region',{name:'Настройка тренировки'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('region',{name:'Информация о тренировке'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab',{name:'Сегодня'}));
+    expect(screen.getByRole('region',{name:'Настройка тренировки'})).toBeInTheDocument();
+
   });
 
   it('opens the training rink with an ice car while the daily game is in progress', async () => {

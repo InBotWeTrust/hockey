@@ -99,7 +99,9 @@ it('hides the caretaker after success until a new break', async () => {
 it('keeps the break invitation visible after the first introduction', async () => {
  api.hint.mockResolvedValue({show:false});
  render(<Harness/>);
- expect(await screen.findByText('Нажми на Григория – помоги убрать лёд и сократи перерыв.')).toBeVisible();
+ const invitation=document.querySelector('.caretaker-invitation-copy')!;
+ expect(invitation).toHaveTextContent('Нажми на Григория – помоги убрать лёд и сократи перерыв.');
+ expect(invitation.children).toHaveLength(2);
 });
 
 it('shows the saved time and remaining break after a confirmed success',async()=>{

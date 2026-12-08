@@ -1,7 +1,7 @@
 import { criticalPwaAssets } from './src/performance/pwaCachePolicy.js';
 import { cosmeticsRuntimeCache } from './src/performance/cosmeticsRuntimeCache.js';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -34,6 +34,14 @@ export default defineConfig({
         };
         prune('locker-room');
         prune('shop/cosmetics');
+        // Keep source artwork in the repository; ship the WebP runtime copy only.
+        const caretaker = resolve(output, 'caretaker');
+        if (existsSync(caretaker)) {
+          for (const entry of readdirSync(caretaker)) {
+            if (entry.endsWith('.png') && existsSync(resolve(caretaker, entry.replace(/\.png$/, '.webp'))))
+              rmSync(resolve(caretaker, entry));
+          }
+        }
       },
     },
     { name: 'hockey-critical-pwa', generateBundle(_options, bundle) { criticalAssets = criticalPwaAssets(bundle); } },

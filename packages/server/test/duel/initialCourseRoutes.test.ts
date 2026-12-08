@@ -100,53 +100,56 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
 
   const headers = () => ({ authorization: `Bearer ${accessToken}` });
 
-  async function prepareInvitationBreak() {
-    await app.inject({ method: 'POST', url: '/duel/daily/period/start', headers: headers() });
-    await pool.query(`insert into period_log (day_pool_id, period_number, started_at, ended_at, shots_taken, goals, closed_reason)
-      select id, 1, now()-interval '20 minutes', now(), 5, 2, 'timeout' from day_pool where user_id=$1`, [userId]);
-    await pool.query(`update day_pool set state='break_active', period_started_at=null, break_started_at=now() where user_id=$1`, [userId]);
+  async function prepareDailyResult(completed = true) {
+    await app.inject({method:'POST',url:'/duel/daily/period/start',headers:headers()});
+    await pool.query(`insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+      select dp.id,n,now()-interval '20 minutes',now(),5,2,'timeout'
+      from day_pool dp cross join generate_series(1,$2::int) n where dp.user_id=$1`,[userId,completed?3:1]);
+    await pool.query(`update day_pool set state=$2,current_period=$3,closed_at=case when $2='closed' then now() else null end,
+      period_started_at=null,break_started_at=case when $2='break_active' then now() else null end where user_id=$1`,[userId,completed?'closed':'break_active',completed?3:1]);
   }
-  const claimInvitation = () => app.inject({ method: 'POST', url: '/duel/training/course/invitation', headers: headers() });
+  const claimInvitation=()=>app.inject({method:'POST',url:'/duel/training/course/invitation',headers:headers()});
 
-  it('offers the next incomplete exercise once across concurrent requests', async () => {
-    await prepareInvitationBreak();
-    await pool.query(`insert into initial_training_completion (user_id, exercise_key, reward_stars, reward_experience)
-      values ($1, 'first-shot', 1, 1)`, [userId]);
-    const responses = await Promise.all([claimInvitation(), claimInvitation()]);
-    expect(responses.map(response => response.statusCode)).toEqual([200, 200]);
-    expect(responses.map(response => response.json().exercise?.key ?? null).sort()).toEqual(['three-positions', null].sort());
-    expect((await claimInvitation()).json()).toEqual({ exercise: null });
+  it('offers the next incomplete exercise once after the first full daily game across concurrent requests',async()=>{
+    await prepareDailyResult();
+    await pool.query(`insert into initial_training_completion(user_id,exercise_key,reward_stars,reward_experience) values($1,'first-shot',1,1)`,[userId]);
+    const responses=await Promise.all([claimInvitation(),claimInvitation()]);
+    expect(responses.map(r=>r.statusCode)).toEqual([200,200]);
+    expect(responses.map(r=>r.json().exercise?.key??null).sort()).toEqual(['three-positions',null].sort());
+    expect((await claimInvitation()).json()).toEqual({exercise:null});
   });
-
-  it('does not consume the invitation during shooting or when the course is disabled', async () => {
-    await app.inject({ method: 'POST', url: '/duel/daily/period/start', headers: headers() });
-    expect((await claimInvitation()).json()).toEqual({ exercise: null });
-    await pool.query(`update day_pool set state='closed', closed_at=now() where user_id=$1`, [userId]);
-    await pool.query('delete from day_pool where user_id=$1', [userId]);
-    await prepareInvitationBreak();
-    await pool.query(`update game_settings set value=jsonb_set(value, '{enabled}', 'false') where key='training.initial_course.config'`);
-    expect((await claimInvitation()).json()).toEqual({ exercise: null });
-    await pool.query(`update game_settings set value=jsonb_set(value, '{enabled}', 'true') where key='training.initial_course.config'`);
+  it('does not consume the invitation during a period or an intermission',async()=>{
+    await prepareDailyResult(false);
+    expect((await claimInvitation()).json()).toEqual({exercise:null});
+    await pool.query(`update day_pool set state='period_active',period_started_at=now() where user_id=$1`,[userId]);
+    expect((await claimInvitation()).json()).toEqual({exercise:null});
+  });
+  it('does not consume the invitation when the course is disabled',async()=>{
+    await prepareDailyResult();
+    await pool.query(`update game_settings set value=jsonb_set(value,'{enabled}','false') where key='training.initial_course.config'`);
+    expect((await claimInvitation()).json()).toEqual({exercise:null});
+    await pool.query(`update game_settings set value=jsonb_set(value,'{enabled}','true') where key='training.initial_course.config'`);
     expect((await claimInvitation()).json().exercise?.key).toBe('first-shot');
   });
-
-  it('does not offer a completed course or an expired break', async () => {
-    await prepareInvitationBreak();
-    await pool.query(`update day_pool set break_started_at=now()-interval '1 hour' where user_id=$1`, [userId]);
-    expect((await claimInvitation()).json()).toEqual({ exercise: null });
-    await pool.query(`update day_pool set break_started_at=now() where user_id=$1`, [userId]);
-    for (const key of INITIAL_TRAINING_EXERCISE_KEYS) await pool.query(`insert into initial_training_completion
-      (user_id, exercise_key, reward_stars, reward_experience) values ($1,$2,1,1)`, [userId,key]);
-    expect((await claimInvitation()).json()).toEqual({ exercise: null });
+  it('does not offer a completed course',async()=>{
+    await prepareDailyResult();
+    for(const key of INITIAL_TRAINING_EXERCISE_KEYS) await pool.query(`insert into initial_training_completion(user_id,exercise_key,reward_stars,reward_experience) values($1,$2,1,1)`,[userId,key]);
+    expect((await claimInvitation()).json()).toEqual({exercise:null});
   });
-
-  it.each(['amateur', 'day_end', 'previous_day'] as const)('does not invite during %s', async reason => {
-    await prepareInvitationBreak();
-    if (reason === 'amateur') await pool.query('update users set level=2 where id=$1', [userId]);
-    if (reason === 'day_end') await pool.query(`update period_log set closed_reason='day_end' where day_pool_id in (select id from day_pool where user_id=$1)`, [userId]);
-    if (reason === 'previous_day') await pool.query(`update day_pool set day_date=day_date-1 where user_id=$1`, [userId]);
-    expect((await claimInvitation()).json()).toEqual({ exercise: null });
-    expect((await pool.query('select initial_training_invitation_offered_at from users where id=$1', [userId])).rows[0].initial_training_invitation_offered_at).toBeNull();
+  it.each(['amateur','day_end','previous_day','before_update','earlier_completed_game'] as const)('does not invite for %s',async reason=>{
+    await prepareDailyResult();
+    if(reason==='amateur') await pool.query('update users set level=2 where id=$1',[userId]);
+    if(reason==='day_end') await pool.query(`update period_log set closed_reason='day_end' where day_pool_id in(select id from day_pool where user_id=$1)`,[userId]);
+    if(reason==='previous_day') await pool.query(`update day_pool set day_date=day_date-1 where user_id=$1`,[userId]);
+    if(reason==='before_update') await pool.query(`update users set initial_training_invitation_eligible_after=now()+interval '1 minute' where id=$1`,[userId]);
+    if(reason==='earlier_completed_game'){
+      const previous=await pool.query(`insert into day_pool(user_id,day_date,state,current_period,game_core_version,daily_seed,closed_at)
+        values($1,(now() at time zone 'Europe/Moscow')::date-1,'closed',3,133,'old-game',now()-interval '1 day') returning id`,[userId]);
+      await pool.query(`insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+        select $1,n,now()-interval '2 days',now()-interval '1 day',5,2,'timeout' from generate_series(1,3) n`,[previous.rows[0].id]);
+    }
+    expect((await claimInvitation()).json()).toEqual({exercise:null});
+    expect((await pool.query('select initial_training_invitation_offered_at from users where id=$1',[userId])).rows[0].initial_training_invitation_offered_at).toBeNull();
   });
 
   it('requires authentication for claiming an invitation', async () => {

@@ -154,7 +154,7 @@ it('lets beginners inspect the item but shows the amateur gate on purchase', asy
   expect(screen.getByAltText('Вратарь')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
   fireEvent.click(screen.getByRole('button', { name: 'Купить Ретро' }));
-  expect(screen.getByRole('dialog')).toHaveTextContent('Для покупки требуется статус любителя.');
+  expect(screen.getByRole('dialog')).toHaveTextContent('Требуется статус «Любитель»');
   expect(purchaseCosmetic).not.toHaveBeenCalled();
 });
 it('shows both currencies, prevents duplicate taps and reuses the request key on retry', async () => {
@@ -287,4 +287,12 @@ it('reuses the fetched catalogue across shop categories and remounts', async () 
   render(element('uniform'));
   await screen.findByRole('button', { name: 'Купить Ретро' });
   expect(fetchCosmetics).toHaveBeenCalledTimes(1);
+});
+
+it('marks the amateur requirement with a red cross and the status name', async () => {
+ data.amateur=false; data.products[0]!.available=false; data.products[0]!.lockedReason='amateur_required';
+ open();
+ fireEvent.click(await screen.findByRole('button',{name:'Открыть Ретро'}));
+ await waitFor(()=>expect(screen.getByText('Требуется статус «Любитель»')).toBeVisible());
+ expect(screen.getByText('Требуется статус «Любитель»').querySelector('svg')).not.toBeNull();
 });

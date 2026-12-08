@@ -8990,7 +8990,7 @@ button.daily-calendar__day:active {
 
 .training-settings__title,
 .training-history__title {
-  margin-left: -14px;
+  margin-left: 0;
 }
 
 .training-history__content {
@@ -16064,3 +16064,9 @@ button.daily-calendar__day:active {
   font-weight: 900;
   letter-spacing: 0.06em;
 }
+
+.shop-amateur-requirement { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.shop-amateur-requirement > svg { flex: 0 0 15px; color: var(--red-deep); }
+.initial-training-feedback-notice--scoreboard.caretaker-invitation-notice { display: flex; width: max-content; max-width: calc(100% - 32px); padding-inline: 10px; font-size: 12px; line-height: 1.35; text-wrap: nowrap; margin-inline: auto; align-self: center; text-align: center; }
+.caretaker-invitation-copy { display: block; white-space: normal; }
+.caretaker-invitation-copy > span { display: block; white-space: nowrap; }
