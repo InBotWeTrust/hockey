@@ -361,6 +361,7 @@ export function AdvancedTrainingPlay({
         playerOptions={TRAINING_STREET_PLAYER_OPTIONS}
         goalOptions={TRAINING_COURSE_GOAL_OPTIONS}
         goalieOptions={TRAINING_AMATEUR_GOALIE_OPTIONS}
+        cosmeticAppearanceMode="training"
         shotResolver={shotResolver}
         resultCopy={{ goal: 'ГОЛ', save: 'СЭЙВ', miss: 'МИМО' }}
         statusNotice={isDemonstrating

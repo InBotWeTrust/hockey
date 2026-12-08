@@ -64,6 +64,7 @@ import { OpenWindowObservationPlay } from "../components/OpenWindowObservationPl
 import type { OpenWindowStepKey } from "@hockey/game-core";
 import { InitialTrainingPlay } from "../components/InitialTrainingPlay.js";
 import type { ProfileData } from "./profileTypes.js";
+import { dailyGoalkeeperOptions } from '../game/dailyGoalkeeper.js';
 import { lockerRoomBackgroundClass } from "./lockerRoomBackground.js";
 import { ordinaryDuelLockCopy, type GameplayLockDTO } from "../api/gameplayLock.js";
 import { useGameplayLockRefresh } from "../hooks/useGameplayLockRefresh.js";
@@ -144,9 +145,9 @@ function readTrainingSpeedOverrides(): SpeedOverrides | null {
 }
 
 
-export function dailyCharacterVisuals(usesAmateurCourt: boolean) {
+export function dailyCharacterVisuals(usesAmateurCourt: boolean, dayDate: string | null = null) {
   return usesAmateurCourt
-    ? {}
+    ? { cosmeticAppearanceMode: 'player-only' as const, goalieOptions: dailyGoalkeeperOptions(dayDate) }
     : {
         playerOptions: TRAINING_STREET_PLAYER_OPTIONS,
         goalieOptions: TRAINING_AMATEUR_GOALIE_OPTIONS,
@@ -6909,7 +6910,7 @@ function DailyPlayView({
         applyState={applyState}
         applyResolvedState={applyDailyResolvedState}
         longCourtBackground={dailyCourtBackground}
-        {...dailyCharacterVisuals(usesAmateurCourt)}
+        {...dailyCharacterVisuals(usesAmateurCourt, data.day_date)}
       />
       {statsModal && (
         <DailyGameStatsModal
@@ -8013,6 +8014,7 @@ function TrainingPlayView({
         hitboxesVisible={hitboxesVisible}
         playerOptions={TRAINING_STREET_PLAYER_OPTIONS}
         goalieOptions={TRAINING_AMATEUR_GOALIE_OPTIONS}
+        cosmeticAppearanceMode="training"
         overlayControls={
           canShowTrainingDebugControls ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
