@@ -96,6 +96,7 @@ export function TrainingHistorySection({ currentDayDate }: { currentDayDate: str
   const [selected, setSelected] = useState<TrainingHistorySession | null>(null);
   const history = useInfiniteQuery({
     queryKey: ['training', 'history'],
+    staleTime: 30_000,
     queryFn: ({ pageParam }) => fetchTrainingHistory(PAGE_SIZE, pageParam),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,

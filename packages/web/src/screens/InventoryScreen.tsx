@@ -1,3 +1,5 @@
+import { AmateurPurchaseRequirement } from '../shop/AmateurPurchaseRequirement.js';
+import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { LocalShopThemeSwitch } from '../shop/LocalShopThemeSwitch.js';
 import { CosmeticsCatalog } from '../shop/CosmeticsCatalog.js';
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
@@ -158,6 +160,10 @@ function transactionDateLabel(value: string): string {
 
 export function InventoryScreen(): JSX.Element {
   const ownerId = useAuthStore((state) => state.user?.id);
+  const authLevel = useAuthStore((state) => state.user?.competitionLevel);
+  const profile = useOwnProfileSummary();
+  const level = profile.data?.competitionLevel ?? authLevel;
+  const amateurAccess = level === 'amateur' || level === 'professional';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -192,6 +198,7 @@ export function InventoryScreen(): JSX.Element {
   });
   const purchaseMutation = useMutation<InventoryState, Error, InventoryPurchaseInput>({
     mutationFn: ({ item, currency }) => {
+      if (!amateurAccess) throw new Error('Требуется статус «Любитель»');
       const key = purchaseRequestIds.current[currency] ?? crypto.randomUUID();
       purchaseRequestIds.current[currency] = key;
       return purchaseInventoryItem(item.itemId ?? item.id, {
@@ -329,6 +336,7 @@ export function InventoryScreen(): JSX.Element {
   };
 
   const openPurchase = (item: InventoryItem): void => {
+    if (!amateurAccess) { setDetailsItem(item); return; }
     purchaseMutation.reset();
     purchaseRequestIds.current = { coins: null, stars: null };
     setDetailsItem(null);
@@ -366,6 +374,7 @@ export function InventoryScreen(): JSX.Element {
       {detailsItem !== null && (
         <InventoryItemModal
           item={detailsItem}
+          amateurAccess={amateurAccess}
           canBuy={tokens >= detailsItem.currencyPrice || (inventory?.balances.stars ?? 0) >= inventoryStarPrice(detailsItem)}
           isBuying={purchaseMutation.isPending && purchaseMutation.variables?.item.id === detailsItem.id}
           error={purchaseMutation.isError ? purchaseMutation.error.message : null}
@@ -496,6 +505,7 @@ export function InventoryScreen(): JSX.Element {
         ) : activeTab === 'goods' && selectedCategory !== null && selectedCategory !== 'bar' && selectedCategory !== 'uniform' && selectedCategory !== 'arena' ? (
           <GoodsCategoryCatalog
             category={selectedCategory}
+            amateurAccess={amateurAccess}
             inventory={inventory}
           tokens={tokens}
           stars={inventory?.balances.stars ?? 0}
@@ -527,6 +537,7 @@ export function InventoryScreen(): JSX.Element {
 
 function GoodsCategoryCatalog({
   category,
+  amateurAccess,
   inventory,
   tokens,
   stars,
@@ -535,6 +546,7 @@ function GoodsCategoryCatalog({
   onBuy,
 }: {
   category: Exclude<ShopCategory, 'bar' | 'uniform' | 'arena'>;
+  amateurAccess: boolean;
   inventory: InventoryState | undefined;
   tokens: number;
   stars: number;
@@ -567,6 +579,7 @@ function GoodsCategoryCatalog({
               key={item.id}
               item={item}
               canBuy={canBuy}
+              amateurAccess={amateurAccess}
               coinAffordable={tokens >= item.currencyPrice}
               isBuying={purchaseMutation.isPending && purchaseMutation.variables?.item.id === item.id}
               onDetails={() => onDetails(item)}
@@ -813,6 +826,7 @@ function BalanceChip({
 
 function InventoryProductCard({
   item,
+  amateurAccess,
   canBuy,
   coinAffordable,
   isBuying,
@@ -820,13 +834,14 @@ function InventoryProductCard({
   onBuy,
 }: {
   item: InventoryItem;
+  amateurAccess: boolean;
   canBuy: boolean;
   coinAffordable: boolean;
   isBuying: boolean;
   onDetails: () => void;
   onBuy: () => void;
 }): JSX.Element {
-  return <ShopProductCard title={item.title} artworkUrl={artworkForInventoryItem(item)} description={purchaseBundleLabel(item)} coinPrice={item.currencyPrice} starPrice={inventoryStarPrice(item)} canBuy={canBuy} coinAffordable={coinAffordable} isBuying={isBuying} onDetails={onDetails} onBuy={onBuy}/>;
+  return <ShopProductCard title={item.title} artworkUrl={artworkForInventoryItem(item)} description={purchaseBundleLabel(item)} coinPrice={item.currencyPrice} starPrice={inventoryStarPrice(item)} canBuy={amateurAccess ? canBuy : true} coinAffordable={coinAffordable} isBuying={isBuying} onDetails={onDetails} onBuy={amateurAccess ? onBuy : onDetails} {...(!amateurAccess ? {actionLabel:'Подробнее',actionAriaLabel:'Подробнее: '+item.title} : {})}/>;
 }
 
 function InventoryEmptyState({ category = false }: { category?: boolean }): JSX.Element {
@@ -861,6 +876,7 @@ function InventoryEmptyState({ category = false }: { category?: boolean }): JSX.
 
 function InventoryItemModal({
   item,
+  amateurAccess,
   canBuy,
   isBuying,
   error,
@@ -868,6 +884,7 @@ function InventoryItemModal({
   onBuy,
 }: {
   item: InventoryItem;
+  amateurAccess: boolean;
   canBuy: boolean;
   isBuying: boolean;
   error: string | null;
@@ -935,6 +952,7 @@ function InventoryItemModal({
           {item.description}
         </p>
 
+        {!amateurAccess && <AmateurPurchaseRequirement />}
         {error !== null && (
           <div role="alert" style={{ color: 'var(--red-deep)', fontSize: 13, fontWeight: 800 }}>
             {error}
@@ -944,10 +962,10 @@ function InventoryItemModal({
         <button
           type="button"
           className="modal-primary btn btn--cta purchase-action"
-          disabled={!canBuy || isBuying}
-          onClick={onBuy}
+          disabled={amateurAccess && (!canBuy || isBuying)}
+          onClick={amateurAccess ? onBuy : onClose}
         >
-          {isBuying ? 'Покупка...' : canBuy ? 'Купить' : 'Не хватает монет'}
+          {!amateurAccess ? 'Понятно' : isBuying ? 'Покупка...' : canBuy ? 'Купить' : 'Не хватает монет'}
         </button>
       </div>
     </AccessibleModal>

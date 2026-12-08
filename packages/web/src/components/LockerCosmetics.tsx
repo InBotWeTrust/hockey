@@ -84,9 +84,10 @@ export function LockerCosmetics({ controlsRef, hideControls = false }: {
         )}
       </section>
     );
+  const levelDefaults = data.amateur ? defaults : { ...defaults, arena: { title: 'Двор', cover: '/sprites/training-court.webp' } };
   const options = kind
     ? [
-        { id: null, ...defaults[kind] },
+        { id: null, ...levelDefaults[kind] },
         ...data.products.filter((item) => item.kind === kind && item.owned),
       ]
     : [];
@@ -96,7 +97,7 @@ export function LockerCosmetics({ controlsRef, hideControls = false }: {
         <div className="duel-locker-kind-list">
           {(['uniform', 'arena'] as const).map((type) => {
             const item =
-              data.products.find((product) => product.id === selected(type)) ?? defaults[type];
+              data.products.find((product) => product.id === selected(type)) ?? levelDefaults[type];
             const label = type === 'uniform' ? 'Форма' : 'Домашняя площадка';
             return (
               <section className="duel-locker-kind-section" key={type}>
