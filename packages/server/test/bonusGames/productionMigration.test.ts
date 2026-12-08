@@ -101,6 +101,10 @@ describe.skipIf(!hasIntegrationEnv)('bonus-only production migration', () => {
       ]);
       const stories = await pool.query<{ count: number }>("select count(distinct preview_story)::int as count from bonus_game where status='active' and skill_code<>'challenge'");
       expect(stories.rows[0]!.count).toBe(40);
+      expect((await applyMigrations(pool, release)).applied).toEqual([]);
+      // The historical data contract above is independent of today's service
+      // schema. Upgrade fully before exercising current attempt resumption.
+      await applyMigrations(pool, migrations);
       const resumed = await startOrResumeBonusAttempt(pool, {
         userId: user.id, gameId: first.rows[0]!.id, now: new Date(),
         seedSecret: 'isolated-migration-seed-secret', dailyAttemptLimit: 2,
