@@ -3,8 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GoalieConfig } from '@hockey/game-core';
 import * as gameCore from '@hockey/game-core';
 import { useState } from 'react';
-import { PlayView, TRAINING_COURSE_GOAL_OPTIONS, type PlayShotResolver } from './PlayView.js';
+import { PlayView, TRAINING_COURSE_GOAL_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, type PlayShotResolver } from './PlayView.js';
 import type * as ReactModule from 'react';
+import { useAuthStore } from '../auth/authStore.js';
+import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
+import { PERSPECTIVE_PLAYER_OPTIONS } from './perspectiveActors.js';
+
+const appearanceProbe = vi.hoisted(() => ({ player: vi.fn(), goalie: vi.fn() }));
 
 const tickerCallbacks = vi.hoisted(() => [] as Array<() => void>);
 const resizeCallbacks = vi.hoisted(() => [] as Array<(scale: { factor: number; offsetX: number; offsetY: number }) => void>);
@@ -52,12 +57,13 @@ vi.mock('./renderer/Goal.js', () => ({
 vi.mock('./renderer/Goalie.js', () => ({
   Goalie: class Goalie {
     container = { visible: true };
-    constructor() {
+    constructor(options?: unknown) {
+      appearanceProbe.goalie(options);
       goalieContainers.push(this.container);
     }
     update(): void {}
     setSavePose(): void {}
-    setAppearance(): void {}
+    setAppearance(options: unknown): void { appearanceProbe.goalie(options); }
     destroy(): void {}
   },
 }));
@@ -83,12 +89,13 @@ vi.mock('./renderer/IceCar.js', () => ({
 vi.mock('./renderer/Player.js', () => ({
   Player: class Player {
     container = { visible: true };
-    constructor() {
+    constructor(_grip?: string, options?: unknown) {
+      appearanceProbe.player(options);
       playerContainers.push(this.container);
     }
     update(_scale: unknown, x?: number): void { playerPositions.push(x); }
     playShot(): void {}
-    setAppearance(): void {}
+    setAppearance(options: unknown): void { appearanceProbe.player(options); }
     destroy(): void {}
   },
 }));
@@ -171,6 +178,49 @@ const beachGoalie: GoalieConfig = {
 };
 
 describe('PlayView', () => {
+  it.each([
+    { mode: 'player-only', amateur: true }, { mode: 'none', amateur: true },
+    { mode: 'training', amateur: true }, { mode: 'training', amateur: false },
+  ] as const)('renders $mode appearance with amateur=$amateur and a purchased retro kit and home arena', async ({mode, amateur}) => {
+    const previousUser = useAuthStore.getState().user;
+    const previousCosmetics = useCosmeticsStore.getState();
+    const sprites = {
+      'ultimate-player-left': '/bought/left.webp', 'ultimate-player-right': '/bought/right.webp',
+      'ultimate-player-left-shoot': '/bought/left-shot.webp', 'ultimate-player-right-shoot': '/bought/right-shot.webp',
+      'player-falling': '/bought/fall.webp', 'player-rest': '/bought/rest.webp',
+      'goalie-ready': '/bought/goalie-ready.webp', 'goalie-save': '/bought/goalie-save.webp',
+    };
+    const goalie = { idleSpriteUrl: '/bonus-games/goalkeepers/beach-ready.webp?v=attempt',
+      saveSpriteUrl: '/bonus-games/goalkeepers/beach-save.webp?v=attempt', sizeScale: 1.134 };
+    useAuthStore.setState({ user: { id: 'bonus-appearance-owner', displayName: 'Test' } });
+    useCosmeticsStore.setState({ ownerId: 'bonus-appearance-owner', load: vi.fn(async () => undefined), data: {
+      selectedUniformId: 'retro', selectedArenaId: 'owned-home-arena', amateur,
+      balances: { coins: 0, stars: 0 }, products: [{ id: 'retro', kind: 'uniform', title: 'Retro',
+        description: '', coins: 0, starPrice: 0, cover: '', images: [], sprites,
+        owned: true, available: true, lockedReason: null }],
+    } });
+    appearanceProbe.player.mockClear();
+    appearanceProbe.goalie.mockClear();
+    const view = render(<PlayView suppressedByModal={false} showIceCar={false} onBack={() => undefined}
+      active seed="bonus-appearance" goalieId={null} goalieConfig={beachGoalie} goalieOptions={goalie}
+      cosmeticAppearanceMode={mode} longCourtBackground="/bonus-games/arenas/beach.webp?v=attempt"
+      playerOptions={mode === 'training' ? TRAINING_STREET_PLAYER_OPTIONS : undefined}
+      periodNumber={1} goals={0} shots={0} optimisticAddShot={() => undefined}
+      submitShot={() => new Promise(() => undefined)} applyState={() => undefined} />);
+    try {
+      await waitFor(() => expect(appearanceProbe.goalie).toHaveBeenCalled());
+      expect(appearanceProbe.goalie).toHaveBeenLastCalledWith(mode === 'training' && amateur
+        ? { ...goalie, idleSpriteUrl: sprites['goalie-ready'], saveSpriteUrl: sprites['goalie-save'] } : goalie);
+      expect(appearanceProbe.player).toHaveBeenLastCalledWith(mode === 'training' && !amateur
+        ? TRAINING_STREET_PLAYER_OPTIONS : mode === 'none'
+          ? PERSPECTIVE_PLAYER_OPTIONS : expect.objectContaining({ spriteUrls: { left: sprites['ultimate-player-left'], right: sprites['ultimate-player-right'] } }));
+    } finally {
+      view.unmount();
+      useAuthStore.setState({ user: previousUser });
+      useCosmeticsStore.setState(previousCosmetics);
+    }
+  });
+
   it.each([-120000, 120000])('uses server time for both clocks with phone offset %s', (offset) => {
     const serverTime = Date.now() - offset;
     vi.spyOn(performance, 'now').mockReturnValue(5000);

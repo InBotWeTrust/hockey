@@ -59,6 +59,7 @@ import {
   trainingDebugSettingsForHost,
 } from './DailyScreen.js';
 import * as PlayViewModule from '../game/PlayView.js';
+import { dailyGoalkeeperOptions } from '../game/dailyGoalkeeper.js';
 import { PlayView, duelFatigueNoticeLabel, duelPrimaryButtonLabel } from '../game/PlayView.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { useDailyStore } from '../stores/dailyStore.js';
@@ -294,7 +295,52 @@ describe('daily character visuals', () => {
         saveSpriteUrl: '/sprites/training-goalie-amateur-save.webp',
       },
     });
-    expect(dailyCharacterVisuals(true)).toEqual({});
+    expect(dailyCharacterVisuals(true)).toMatchObject({
+      cosmeticAppearanceMode: 'player-only',
+      goalieOptions: { idleSpriteUrl: '/sprites/test-goalie-black.webp', saveSpriteUrl: '/sprites/test-goalie-black-save.webp' },
+    });
+  });
+});
+
+describe('daily and training appearance routing', () => {
+  it.each([
+    { amateur: true, day: '2026-12-08', period: 1 },
+    { amateur: true, day: '2026-12-08', period: 3 },
+    { amateur: true, day: '2026-12-09', period: 1 },
+    { amateur: false, day: '2026-12-08', period: 1 },
+  ])('passes the server date keeper for amateur=$amateur, $day period $period', async ({ amateur, day, period }) => {
+    let props: PlayViewModule.PlayViewProps<DailyStateResponse> | undefined;
+    vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(value => {
+      props = value as PlayViewModule.PlayViewProps<DailyStateResponse>;
+      return <div data-testid="daily-appearance" />;
+    });
+    const level = amateur ? 'amateur' : 'beginner';
+    useAuthStore.setState({ user: { id: 'u1', displayName: 'Tester', competitionLevel: level } });
+    const daily = { ...baseState, state: 'period_active', day_date: day, current_period: period,
+      daily_seed: 'daily-appearance', lifetime_total_goals: amateur ? 1000 : 0 };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(JSON.stringify(
+      String(input).includes('/me') ? { competitionLevel: level } : String(input).includes('/duel/training/state') ? trainingIdleState : daily,
+    ), { status: 200, headers: { 'content-type': 'application/json' } }));
+    renderWith(['/?view=daily&play=1']);
+    await screen.findByTestId('daily-appearance');
+    await waitFor(() => expect(props?.goalieOptions).toEqual(amateur
+      ? dailyGoalkeeperOptions(day) : PlayViewModule.TRAINING_AMATEUR_GOALIE_OPTIONS));
+    expect(props?.cosmeticAppearanceMode).toBe(amateur ? 'player-only' : undefined);
+    if (!amateur) expect(props?.playerOptions).toEqual(PlayViewModule.TRAINING_STREET_PLAYER_OPTIONS);
+  });
+
+  it('enables equipped player and goalkeeper uniforms on the training route', async () => {
+    let props: PlayViewModule.PlayViewProps<TrainingStateResponse> | undefined;
+    vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(value => {
+      props = value as PlayViewModule.PlayViewProps<TrainingStateResponse>;
+      return <div data-testid="training-appearance" />;
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(JSON.stringify(
+      String(input).includes('/duel/training/state') ? trainingActiveState : baseState,
+    ), { status: 200, headers: { 'content-type': 'application/json' } }));
+    renderWith(['/?view=training&section=open&play=1']);
+    await screen.findByTestId('training-appearance');
+    expect(props?.cosmeticAppearanceMode).toBe('training');
   });
 });
 

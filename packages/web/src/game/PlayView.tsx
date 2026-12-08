@@ -1,5 +1,5 @@
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
-import { resolveCosmeticAppearance } from './cosmeticAppearance.js';
+import { resolveCosmeticAppearance, type CosmeticAppearanceMode } from './cosmeticAppearance.js';
 import { ShotSubmissionQueue } from './shotSubmissionQueue.js';
 import { gameInteractionProps } from './gameInteraction.js';
 import { formatMs } from './formatTime.js';
@@ -386,6 +386,7 @@ export interface PlayViewProps<TState> {
   goalieOptions?: GoalieOptions | undefined;
   /** Explicit null means a duel opponent uses the default uniform. */
   opponentUniformSprites?: Record<string, string> | null;
+  cosmeticAppearanceMode?: CosmeticAppearanceMode;
   preloadAssets?: readonly string[] | undefined;
   puckOptions?: PuckOptions | undefined;
   hitboxesVisible?: boolean | undefined;
@@ -698,6 +699,7 @@ export function PlayView<TState>({
   goalOptions = PERSPECTIVE_GOAL_OPTIONS,
   goalieOptions = PERSPECTIVE_GOALIE_OPTIONS,
   opponentUniformSprites,
+  cosmeticAppearanceMode = 'all',
   preloadAssets,
   puckOptions = PERSPECTIVE_PUCK_OPTIONS,
   hitboxesVisible = false,
@@ -989,7 +991,8 @@ export function PlayView<TState>({
   const cosmeticData = useCosmeticsStore(state=>state.ownerId===cosmeticOwner?state.data:null);
   useEffect(()=>{if(cosmeticOwner)void useCosmeticsStore.getState().load(cosmeticOwner);},[cosmeticOwner]);
   const cosmeticSprites = cosmeticData?.products.find(item=>item.id===cosmeticData.selectedUniformId)?.sprites??null;
-  const appearance = useMemo(()=>resolveCosmeticAppearance(playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites),[playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites]);
+  const appearanceMode = cosmeticAppearanceMode === 'training' && !cosmeticData?.amateur ? 'none' : cosmeticAppearanceMode;
+  const appearance = useMemo(()=>resolveCosmeticAppearance(playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites,appearanceMode),[playerOptions,goalieOptions,longCourtBackground,cosmeticSprites,opponentUniformSprites,appearanceMode]);
   useEffect(()=>{playerRef.current?.setAppearance(appearance.player);goalieRef.current?.setAppearance(appearance.goalie);},[appearance,pixiReady]);
   const playerOptionsRef = useRef(appearance.player);
   playerOptionsRef.current = appearance.player;

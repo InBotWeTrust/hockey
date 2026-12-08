@@ -1,7 +1,6 @@
-import { StoryProgress } from '../onboarding/StoryProgress.js';
 import type { ReactNode } from 'react';
 import { ShopCatalogHeading } from './ShopCatalogHeading.js';
-import { StoryReplayNavigation } from '../onboarding/StoryReplayNavigation.js';
+import { CosmeticGallery } from './CosmeticGallery.js';
 import './cosmetic-gallery.css';
 import { LocalShopThemeSwitch } from './LocalShopThemeSwitch.js';
 import { ShopProductCard } from './ShopProductCard.js';
@@ -47,8 +46,7 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
     [purchase, setPurchase] = useState<CosmeticProduct | null>(null),
     [gate, setGate] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState<string | null>(null),
-    [slide, setSlide] = useState(0);
+    [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false),
     requestRef = useRef<{ productId: string; currency: 'coins' | 'stars'; key: string } | null>(
       null,
@@ -172,7 +170,6 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
               {...(item.owned ? { actionLabel: 'Куплено' } : {})}
               actionAriaLabel={(item.owned ? 'Куплено ' : 'Купить ') + item.title}
               onDetails={() => {
-                setSlide(0);
                 setDetail(item);
               }}
               onBuy={() => buy(item)}
@@ -199,46 +196,7 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
           }
         >
           <div style={{ display: 'grid', gap: 14 }}>
-            <div
-              className="cosmetic-gallery"
-              style={{
-                position: 'relative',
-                width: '100%',
-                height: 'auto',
-                aspectRatio: '1 / 1',
-                borderRadius: 22,
-                overflow: 'hidden',
-                border: '1px solid rgba(255,255,255,0.78)',
-                background: 'var(--liquid-inset-bg)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.78), 0 10px 18px rgba(15,23,42,0.1)',
-              }}
-            >
-              <img
-                src={detail.kind === 'arena' ? detail.cover : detail.images[slide]?.src}
-                alt={detail.kind === 'arena' ? detail.title : detail.images[slide]?.label}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  width: '100%',
-                  height: '100%',
-                  display: 'block',
-                  objectFit: detail.kind === 'arena' || slide === 0 ? 'cover' : 'contain',
-                }}
-              />
-              {detail.kind === 'uniform' && (
-                <>
-                  <StoryProgress index={slide} count={detail.images.length} />
-                  <StoryReplayNavigation
-                    previousDisabled={slide === 0}
-                    nextDisabled={slide === detail.images.length - 1}
-                    onPrevious={() => setSlide((value) => Math.max(0, value - 1))}
-                    onNext={() =>
-                      setSlide((value) => Math.min(detail.images.length - 1, value + 1))
-                    }
-                  />
-                </>
-              )}
-            </div>
+            <CosmeticGallery key={detail.id} product={detail} />
             <div
               className="glass"
               style={{ borderRadius: 18, padding: 14, display: 'grid', gap: 9 }}

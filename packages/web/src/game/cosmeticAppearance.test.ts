@@ -10,6 +10,35 @@ const sprites = {
   'goalie-ready': '/retro/ready.webp',
   'goalie-save': '/retro/save.webp',
 };
+describe('bonus game appearance restrictions', () => {
+  it.each([
+    ['/bonus-games/nhl-cities/arenas/toronto.webp', sprites],
+    ['/bonus-games/world-tour/arenas/prague.webp', sprites],
+    ['/bonus-games/hockey-cities/arenas/minsk.webp', null],
+  ] as const)('preserves the attempt goalkeeper and its revision on %s', (background, kit) => {
+    const goalie = {
+      idleSpriteUrl: '/bonus-games/goalkeepers/attempt-ready.webp?v=snapshot',
+      saveSpriteUrl: '/bonus-games/goalkeepers/attempt-save.webp?v=snapshot',
+      sizeScale: 1.134,
+      saveSizeScale: 0.96,
+    };
+    const result = resolveCosmeticAppearance({}, goalie, background, kit, undefined, 'player-only');
+    expect(result.goalie).toEqual(goalie);
+    expect(result.player.spriteUrls?.left).toBe(kit?.['ultimate-player-left']);
+  });
+
+  it.each(['beach', 'ski-resort', 'cyberpunk-yard'])('keeps the amateur player and venue goalkeeper for %s challenges', async slug => {
+    const { PERSPECTIVE_PLAYER_OPTIONS } = await import('./perspectiveActors.js');
+    const goalie = {
+      idleSpriteUrl: `/bonus-games/goalkeepers/${slug}-ready.webp?v=snapshot`,
+      saveSpriteUrl: `/bonus-games/goalkeepers/${slug}-save.webp?v=snapshot`,
+    };
+    const result = resolveCosmeticAppearance(
+      PERSPECTIVE_PLAYER_OPTIONS, goalie, `/bonus-games/arenas/${slug}.webp`, sprites, undefined, 'none',
+    );
+    expect(result).toEqual({ player: PERSPECTIVE_PLAYER_OPTIONS, goalie });
+  });
+});
 describe('cosmetic appearance', () => {
   it('replaces all six player states while preserving size and motion', () => {
     const result = resolveCosmeticAppearance(

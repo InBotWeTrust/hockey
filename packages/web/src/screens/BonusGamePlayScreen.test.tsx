@@ -410,6 +410,22 @@ describe('BonusGamePlayScreen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Загружаем бонусную игру…');
   });
 
+  it.each(['speed', 'accuracy', 'marksmanship', 'endurance', 'rhythm', 'challenge'] as const)(
+    'restricts purchased appearance for %s games', skill => {
+      const current = attempt();
+      setStore({ attempt: { ...current, rules: { ...current.rules, skill_code: skill } } });
+      renderScreen();
+      const props = playViewProbe.mock.lastCall?.[0] as Record<string, unknown>;
+      expect(props.cosmeticAppearanceMode).toBe(skill === 'challenge' ? 'none' : 'player-only');
+      expect(props.longCourtBackground).toBe('/bonus-games/arenas/beach.webp?v=20261001-nhl-city-tours-v1');
+      expect(props.goalieOptions).toMatchObject({
+        idleSpriteUrl: '/bonus-games/goalkeepers/beach-ready.webp?v=20261001-nhl-city-tours-v1',
+        saveSpriteUrl: '/bonus-games/goalkeepers/beach-save.webp?v=20261001-nhl-city-tours-v1',
+      });
+      expect(props.playerOptions).toBeUndefined();
+    },
+  );
+
   it.each([-300000, 300000])('passes server-clock deadlines despite a %i ms device offset', (offset) => {
     const active = enduranceAttempt();
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(active.server_now) + offset);
