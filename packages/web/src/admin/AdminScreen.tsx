@@ -7924,7 +7924,7 @@ function DuelTemplateEditor({
     fieldNumber(template ? msToMinutes(template.periodDurationMs) : 20),
   );
   const [breakMinutes, setBreakMinutes] = useState(
-    fieldNumber(template ? msToMinutes(template.breakDurationMs) : 15),
+    fieldNumber(template ? msToMinutes(template.breakDurationMs) : 1),
   );
   const [challengeMinutes, setChallengeMinutes] = useState(
     fieldNumber(template ? msToMinutes(template.challengeTtlMs) : 15),

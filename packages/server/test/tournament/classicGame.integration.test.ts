@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Pool, PoolClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -875,6 +876,24 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       [1, 1],
       [2, 0],
     ]);
+  });
+
+  it('ends a migrated tournament Classic intermission exactly at one minute', async () => {
+    const first = await getClassicGameState(pool,{userId:PLAYER_ID,tournamentId:TOURNAMENT_ID,now:NOW,seedSecret:SEED_SECRET});
+    await pool.query(`update tournament_classic_session set state='break_active',current_period=1,break_started_at=$2,rules_snapshot=jsonb_set(rules_snapshot,'{breakDurationMs}','900000'::jsonb) where id=$1`,[first.session_id,NOW]);
+    await pool.query(await readFile(path.join(MIGRATIONS_DIR,'280_classic_duel_one_minute_break.sql'),'utf8'));
+    const args = {userId:PLAYER_ID,tournamentId:TOURNAMENT_ID,seedSecret:SEED_SECRET};
+    const before = await getClassicGameState(pool,{...args,now:new Date(NOW.getTime()+59999)});
+    expect(before.state).toBe('break_active');
+    expect(before.break_duration_ms).toBe(60000);
+    expect(before.break_ends_at).toBe(new Date(NOW.getTime()+60000).toISOString());
+    const board = await listActiveClassicGames(pool,{userId:PLAYER_ID,now:NOW});
+    expect(board[0]?.break_ends_at).toBe(before.break_ends_at);
+    const after = await getClassicGameState(pool,{...args,now:new Date(NOW.getTime()+60000)});
+    expect(after.state).toBe('idle');
+    const next = await startClassicGamePeriod(pool,{...args,now:new Date(NOW.getTime()+60000),loadout:{}});
+    expect(next.state).toBe('period_active');
+    expect(next.current_period).toBe(2);
   });
 
   it('exposes the current break deadline on the active-games board', async () => {

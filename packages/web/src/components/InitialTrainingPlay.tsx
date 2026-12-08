@@ -332,6 +332,7 @@ export function InitialTrainingPlay({
         playerOptions={TRAINING_STREET_PLAYER_OPTIONS}
         goalOptions={TRAINING_COURSE_GOAL_OPTIONS}
         goalieOptions={TRAINING_AMATEUR_GOALIE_OPTIONS}
+        cosmeticAppearanceMode="training"
         hideGoalie={!run.scene.has_goalie}
         shotResolver={shotResolver}
         resultCopy={{

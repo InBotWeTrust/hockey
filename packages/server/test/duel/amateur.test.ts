@@ -4022,6 +4022,37 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(account.rows[0]?.balance).toBe(100);
   });
 
+  it.each(['challenge', 'matchmaking', 'tournament'] as const)('ends the migrated Classic %s intermission exactly at one minute', async source => {
+    const templateId = await createTemplate({ totalPeriods: 3, breakDurationMs: 120000 });
+    const created = await challenge(templateId);
+    const matchId = created.json().match.id;
+    await app.inject({ method:'POST',url:`/duel/amateur/matches/${matchId}/accept`,headers:auth(tokenB) });
+    for (const token of [tokenA,tokenB]) await app.inject({ method:'POST',url:`/duel/amateur/matches/${matchId}/ready`,headers:auth(token),payload:{loadout:{}} });
+    if (source !== 'challenge') await pool.query('update amateur_duel_match set source=$2 where id=$1',[matchId,source]);
+    if (source === 'tournament') {
+      await pool.query("update game_settings set value='true'::jsonb where key='tournaments.enabled'");
+      await attachTournamentHierarchy(matchId,{slug:'one-minute-break',tournamentStatus:'regular',fixtureStatus:'active',segmentStatus:'active'});
+    }
+    await pool.query(await readFile(path.join(MIGRATIONS_DIR,'280_classic_duel_one_minute_break.sql'),'utf8'));
+    const start = new Date();
+    await pool.query(`update amateur_duel_participant set state='break_active',current_period=1,break_started_at=$3 where match_id=$1 and user_id=$2`,[matchId,userA,start]);
+    await pool.query(`insert into amateur_duel_period_log(match_id,user_id,period_number,started_at,ended_at,shots_taken,goals,duration_ms,closed_reason) values($1,$2,1,$3::timestamptz-interval '1 second',$3,1,1,1000,'quota')`,[matchId,userA,start]);
+    vi.useFakeTimers({toFake:['Date']});
+    vi.setSystemTime(new Date(start.getTime()+59999));
+    const before = await app.inject({method:'GET',url:`/duel/amateur/matches/${matchId}`,headers:auth(tokenA)});
+    expect(before.statusCode).toBe(200);
+    expect(before.json().match.rules.breakDurationMs).toBe(60000);
+    expect(before.json().match.me.state).toBe('break_active');
+    expect(before.json().match.me.break_ends_at).toBe(new Date(start.getTime()+60000).toISOString());
+    vi.setSystemTime(new Date(start.getTime()+60000));
+    const after = await app.inject({method:'GET',url:`/duel/amateur/matches/${matchId}`,headers:auth(tokenA)});
+    expect(after.statusCode).toBe(200);
+    expect(after.json().match.me.state).toBe('accepted');
+    const next = await app.inject({method:'POST',url:`/duel/amateur/matches/${matchId}/period/start`,headers:auth(tokenA),payload:{loadout:{}}});
+    expect(next.statusCode).toBe(200);
+    expect(next.json().match.me.current_period).toBe(2);
+  });
+
   it('keeps a classic duel active long enough for all periods and breaks', async () => {
     const templateId = await createTemplate({
       totalPeriods: 3,
