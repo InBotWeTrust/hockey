@@ -4,17 +4,13 @@ import {CityMap} from './CityMap.js';
 // Navigation tests must not depend on the clock-selected animated weather.
 const defaultProps={owner:'test',daily:'12/90 бросков сегодня',training:'4/100 бросков',tasks:'Награды: 8/53 · Уровни: 34/280',bonus:'Пройдено: 40/50',onNavigate:vi.fn()};
 const base={...defaultProps,weatherOverride:'clear' as const};
-it('keeps the selected place heading, description and entry button alongside the dock',()=>{
+it('keeps direct place entry, badges and collapse without a duplicate identity header',()=>{
  sessionStorage.clear();localStorage.removeItem('city-navigation-collapsed-v1:test');
  const navigate=vi.fn();const view=render(<CityMap {...base} level="beginner" taskCount={2} onNavigate={navigate}/>);
- expect(view.container.querySelector('.district-identity')).not.toBeNull();
- expect(view.container.querySelector('.district-actions')).not.toBeNull();
+ expect(view.container.querySelector('.district-identity')).toBeNull();
+ expect(view.container.querySelector('.district-actions')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Выбрать Задания'}));
  expect(navigate).toHaveBeenCalledWith('/achievements');
- expect(screen.getByRole('heading',{name:'Задания'})).toBeVisible();
- expect(screen.getByText(base.tasks)).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Открыть задания'}));
- expect(navigate).toHaveBeenLastCalledWith('/achievements');
  expect(screen.getByLabelText('Задания и челленджи: 2')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Свернуть навигацию'}));
  expect(screen.queryByRole('navigation',{name:'Места района'})).toBeNull();
@@ -235,14 +231,12 @@ it('labels every map circle while keeping badges and full accessible place names
 });
 
 for(const [level,place,label,path] of [['beginner','Дворовый каток','Войти во двор','/daily'],['amateur','Стадион «Центральный»','Войти на стадион','/daily'],['professional','Арена Ультимейт','Войти на арену','/daily']] as const){
- it(`keeps dock entry and the header action for ${place}`,()=>{
+ it(`uses one entrance for ${place}`,()=>{
   sessionStorage.clear();base.onNavigate.mockClear();render(<CityMap {...base} level={level}/>);
   fireEvent.click(screen.getByRole('button',{name:`Выбрать ${place}`}));
-  expect(document.querySelectorAll('.district-actions button')).toHaveLength(1);
+  expect(document.querySelectorAll('.district-actions button')).toHaveLength(0);
   expect(screen.queryByRole('button',{name:'Ежедневная игра'})).toBeNull();
-  expect(base.onNavigate).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button',{name:label}));
-  expect(base.onNavigate).toHaveBeenCalledTimes(2);expect(base.onNavigate).toHaveBeenLastCalledWith(path);
+  expect(screen.queryByRole('button',{name:label})).toBeNull();expect(base.onNavigate).toHaveBeenCalledTimes(1);expect(base.onNavigate).toHaveBeenCalledWith(path);
  });
 }
 
