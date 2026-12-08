@@ -379,6 +379,18 @@ describe('SectionsScreen', () => {
     } finally { view.unmount(); appClient.clear(); }
   });
 
+  it('renders daily-only qualification even when lifetime goals already exceed the threshold', async () => {
+    mockSectionsApi({ dailyLifetimeTotalGoals: 1000, profileResponse: Promise.resolve(new Response(JSON.stringify({
+      competitionLevel: 'beginner', amateurQualifyingGoals: 42, amateurUnlockGoalsRequired: 100,
+      amateurTransitionStatus: 'qualifying', pendingTournamentCongratulations: [],
+    }), { headers: { 'Content-Type': 'application/json' } })) });
+    renderSections();
+    const plaque = await screen.findByRole('button', { name: /Путь в Любители.*42\/100/ });
+    expect(screen.getByRole('button', { name: 'Выбрать Дворовый каток' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(plaque);
+    expect(screen.getByTestId('location')).toHaveTextContent('/daily');
+  });
+
   it('does not render a beginner map while the player profile is pending', () => {
     mockSectionsApi({profileRequest:'loading'}); renderSections();
     expect(screen.queryByLabelText('Карта района')).toBeNull();
@@ -401,7 +413,7 @@ describe('SectionsScreen', () => {
     mockSectionsApi();
     const attention=vi.spyOn(adminApi,'fetchAdminAttention');
     renderSections();
-    await screen.findByRole('heading',{name:'Стадион «Центральный»'});
+    await screen.findByRole('button',{name:'Выбрать Стадион «Центральный»'});
     expect(screen.queryByRole('button',{name:'Открыть админку'})).not.toBeInTheDocument();
     expect(attention).not.toHaveBeenCalled();
   });

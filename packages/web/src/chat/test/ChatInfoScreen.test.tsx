@@ -1,3 +1,4 @@
+import { socialApi } from '../../social/api.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,7 +7,6 @@ import { ChatInfoScreen } from '../screens/ChatInfoScreen.js';
 import * as api from '../api.js';
 import * as adminApi from '../../admin/api.js';
 import { useAuthStore } from '../../auth/authStore.js';
-import { socialApi } from '../../social/api.js';
 
 function renderScreen(): HTMLElement {
   const qc = new QueryClient({

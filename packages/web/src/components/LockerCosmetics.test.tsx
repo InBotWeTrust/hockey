@@ -117,3 +117,11 @@ it('keeps the previous selection after a failed save and allows retry or cancel'
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   await screen.findByRole('button', { name: 'Форма: Красная линия' });
 });
+
+it('shows a yard rather than a stadium as the beginner default', async () => {
+ data.amateur=false; data.products=[];
+ mount();
+ fireEvent.click(await screen.findByRole('button', {name:'Домашняя площадка: Двор'}));
+ expect(screen.getByRole('radio',{name:'Двор'})).toBeChecked();
+ expect(screen.queryByText('Стандартный стадион')).toBeNull();
+});

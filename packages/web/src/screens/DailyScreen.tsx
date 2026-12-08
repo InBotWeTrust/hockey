@@ -1,4 +1,7 @@
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
+import { CompletionComparison, completionButtonLabel, type CompletionComparisonData } from '../components/CompletionComparison.js';
+import {useCaretakerBreak} from '../game/useCaretakerBreak.js';
+import { DailyResultFollowUp } from './DailyResultFollowUp.js';
 import { mergePendingRhythmShots } from '../components/duel/pendingRhythmShots.js';
 import { useAmateurAccess } from "../amateur/useAmateurAccess.js";
 import { SectionLoading } from "../components/SectionLoading.js";
@@ -881,6 +884,8 @@ export function DailyGameStatsModal({
   ariaLabel = 'Статистика последней игры',
   closeLabel = 'Понятно',
   supplemental,
+  comparison,
+  reward,
   onClose,
 }: {
   stats: DailyGameStats | null;
@@ -889,6 +894,8 @@ export function DailyGameStatsModal({
   ariaLabel?: string;
   closeLabel?: string;
   supplemental?: ReactNode;
+  comparison?: CompletionComparisonData | null;
+  reward?: { stars: number; experience: number } | null;
   onClose: () => void;
 }): JSX.Element {
   const periodsByNumber = new Map<number, PeriodLogEntry>(
@@ -923,6 +930,8 @@ export function DailyGameStatsModal({
           padding: '18px 18px 20px',
           maxWidth: 380,
           width: '100%',
+          maxHeight: 'calc(100dvh - 40px)',
+          overflowY: 'auto',
         }}
       >
         <div
@@ -986,7 +995,7 @@ export function DailyGameStatsModal({
               }}
             >
               <DailyStatsMetric label="Броски" value={String(stats.total_shots)} />
-              <DailyStatsMetric label="Голы" value={String(stats.total_goals)} />
+              <DailyStatsMetric label="Шайбы" value={String(stats.total_goals)} />
               <DailyStatsMetric label="Время" value={formatDurationMs(stats.total_duration_ms)} />
               <DailyStatsMetric
                 label="Процент"
@@ -1012,17 +1021,19 @@ export function DailyGameStatsModal({
                 );
               })}
             </div>
+            <CompletionRewardSection reward={reward ?? null} />
+            {comparison && <CompletionComparison data={comparison} />}
             {supplemental}
           </>
         )}
 
         <button
           type="button"
-          className="btn btn--cta"
+          className="btn btn--cta daily-result-action"
           onClick={onClose}
-          style={{ marginTop: 18, width: '100%', padding: '12px 0', fontSize: 14 }}
+          style={{ marginTop: 18 }}
         >
-          {closeLabel}
+          {comparison ? completionButtonLabel(comparison) : closeLabel}
         </button>
       </div>
     </div>
@@ -1263,6 +1274,7 @@ function TrainingPlaceholder({
   const inFlight = useTrainingSessionStore((s) => s.inFlight);
   const refresh = useTrainingSessionStore((s) => s.refresh);
   const start = useTrainingSessionStore((s) => s.start);
+  const [overviewTab, setOverviewTab] = useState<'today' | 'history'>('today');
   const [selectedPeriod, setSelectedPeriod] = useState<1 | 2 | 3>(1);
   const [playTraining, setPlayTraining] = useState(() => autoPlay);
   const [localPlayEntrance, setLocalPlayEntrance] = useState(false);
@@ -1356,22 +1368,30 @@ function TrainingPlaceholder({
   const trainingSection = trainingParams.get('section');
   const trainingExercisesEnabled = import.meta.env.DEV || import.meta.env.VITE_TRAINING_EXERCISES_ENABLED === true;
 
+  // Undefined supports older server responses; an explicit null means the course is available.
+  const initialCourseLock = courseCatalog?.initial_course_gameplay_lock === undefined
+    ? courseCatalog?.gameplay_lock ?? null
+    : courseCatalog.initial_course_gameplay_lock;
+  const trainingLock = trainingSection === 'course'
+    ? initialCourseLock
+    : courseCatalog?.gameplay_lock ?? null;
   const openTrainingExercise = (path: string): void => {
-    if (courseCatalog?.gameplay_lock?.blocked) {
+    if (trainingLock?.blocked) {
       setTrainingLockModalOpen(true);
       return;
     }
     navigate(path, { replace: true });
   };
 
-  const trainingLock = courseCatalog?.gameplay_lock ?? null;
   const trainingLockModal =
     trainingLockModalOpen && trainingLock ? (
       <AccessibleModal
         title="Тренировка недоступна"
         copy={
           trainingLock.reason === 'active_daily'
-            ? 'Сначала завершите ежедневную игру.'
+            ? trainingSection === 'course'
+              ? 'Дождитесь окончания текущего периода.'
+              : 'Сначала завершите ежедневную игру.'
             : `${gameplayLockCopy(trainingLock)}.`
         }
         onClose={() => setTrainingLockModalOpen(false)}
@@ -1449,7 +1469,7 @@ function TrainingPlaceholder({
       trainingExercisesEnabled && section === 'course' &&
       exercise &&
       exercise.state !== 'locked' &&
-      !courseCatalog.gameplay_lock?.blocked
+      !initialCourseLock?.blocked
     ) {
       const nextExercise = courseCatalog.exercises.find(
         (item) => item.position === exercise.position + 1,
@@ -1594,6 +1614,8 @@ function TrainingPlaceholder({
 
   return (
     <ModeShell title="Тренировка" onBack={onBack} variant="section-hub">
+      <SegmentedTabs ariaLabel="Раздел тренировки" items={[{id:'today',label:'Сегодня'},{id:'history',label:'История'}]} activeTab={overviewTab} onChange={setOverviewTab} />
+      {overviewTab === 'today' && <>
       <section className="mode-info-card training-info-card" aria-label="Информация о тренировке">
         <div className="training-info-overview">
           <div className="training-info-artwork">
@@ -1672,7 +1694,8 @@ function TrainingPlaceholder({
           </section>
         </div>
       )}
-      <TrainingHistorySection currentDayDate={data?.day_date ?? null} />
+      </>}
+      {overviewTab === 'history' && <TrainingHistorySection currentDayDate={data?.day_date ?? null} />}
     </ModeShell>
   );
 }
@@ -6586,6 +6609,7 @@ function TotalCell({ label, value }: { label: string; value: string }): JSX.Elem
 interface DailyStatsModalState {
   stats: DailyGameStats;
   source: 'deferred' | 'state';
+  snapshot: DailyStateResponse;
   state: DailyStateResponse['state'];
 }
 
@@ -6604,6 +6628,7 @@ function DailyPlayView({
   playRouteTransitionOnMount?: boolean;
   onRouteTransitionConsumed?: (() => void) | undefined;
 }): JSX.Element {
+  const navigate = useNavigate();
   const data = useDailyStore((s) => s.data)!;
   const deferredState = useDailyStore((s) => s.deferredState);
   const startPeriod = useDailyStore((s) => s.startPeriod);
@@ -6616,6 +6641,11 @@ function DailyPlayView({
   const setDeferredState = useDailyStore((s) => s.setDeferredState);
   const applyDeferredState = useDailyStore((s) => s.applyDeferredState);
   const userId = useAuthStore((s) => s.user?.id ?? '');
+  const completionQueryClient = useQueryClient();
+  const completionReward = data.completion_reward;
+  useEffect(() => {
+    if (completionReward) void completionQueryClient.invalidateQueries({ queryKey: ['profile'] });
+  }, [completionReward, completionQueryClient]);
   const profileQuery = useQuery<ProfileData>({
     queryKey: ['profile'],
     queryFn: () => apiFetch<ProfileData>('/me'),
@@ -6645,7 +6675,7 @@ function DailyPlayView({
     if (deferredState && deferredState.state !== 'period_active') {
       const stats = dailyGameStatsFromState(deferredState);
       if (stats) {
-        setStatsModal({ stats, source: 'deferred', state: deferredState.state });
+        setStatsModal({ stats, source: 'deferred', state: deferredState.state, snapshot: deferredState });
       }
       return;
     }
@@ -6655,7 +6685,7 @@ function DailyPlayView({
 
     if (data.state === 'break_active' || data.state === 'closed') {
       const stats = dailyGameStatsFromState(data);
-      if (stats) setStatsModal({ stats, source: 'state', state: data.state });
+      if (stats) setStatsModal({ stats, source: 'state', state: data.state, snapshot: data });
     }
   }, [data, deferredState, statsModal, userId]);
 
@@ -6672,17 +6702,11 @@ function DailyPlayView({
   );
 
   const handleStatsModalClose = useCallback((): void => {
-    const source = statsModal?.source;
-    setStatsModal(null);
-    if (source === 'deferred') {
-      applyDeferredState();
-      onBack();
-      return;
-    }
-
     const latestPeriod = latestPeriodFromStats(statsModal?.stats ?? null);
     if (latestPeriod && userId) setLastSeenAt(userId, latestPeriod.ended_at);
-  }, [applyDeferredState, onBack, statsModal, userId]);
+    if (statsModal?.source === 'deferred') applyDeferredState();
+    setStatsModal(null);
+  }, [applyDeferredState, statsModal, userId]);
 
   const hasStatsModal = statsModal !== null;
   const amateurUnlockGoalsRequired = Math.max(
@@ -6692,8 +6716,9 @@ function DailyPlayView({
   const usesAmateurCourt =
     profileQuery.data?.competitionLevel === 'amateur' ||
     profileQuery.data?.competitionLevel === 'professional' ||
-    data.lifetime_total_goals >= amateurUnlockGoalsRequired;
+    (data.amateur_qualifying_goals ?? profileQuery.data?.amateurQualifyingGoals ?? data.lifetime_total_goals) >= amateurUnlockGoalsRequired;
   const dailyCourtBackground = usesAmateurCourt ? AMATEUR_DAILY_COURT_BACKGROUND : undefined;
+  const caretaker=useCaretakerBreak(data,hasStatsModal,refresh,userId,usesAmateurCourt?"stadium":"yard");
   const trainingCooldownEndsAt = data.gameplay_lock?.ends_at
     ? new Date(data.gameplay_lock.ends_at).getTime()
     : 0;
@@ -6767,8 +6792,14 @@ function DailyPlayView({
       <PlayView<DailyStateResponse>
         suppressedByModal={shouldSuppressRink}
         showPeriodFatigueNotice
-        showIceCar={shouldShowIceCar}
-        maintenanceMode={isBreak ? 'scrape' : 'flood'}
+        showIceCar={shouldShowIceCar || caretaker.active}
+        caretakerPlaying={caretaker.active || caretaker.completed}
+        onCaretakerTap={caretaker.onTap}
+        rinkCover={caretaker.overlay}
+        statusNotice={caretaker.invitation}
+        statusNoticeClassName="caretaker-invitation-notice"
+        statusNoticeUnderScoreboard
+        maintenanceMode={caretaker.equipment === 'machine' ? 'stadium' : isBreak || caretaker.active ? 'scrape' : 'flood'}
         playEntranceOnMount={data.state === 'period_active' ? playEntranceOnMount : false}
         onEntranceConsumed={onEntranceConsumed}
         playRouteTransitionOnMount={playRouteTransitionOnMount}
@@ -6833,8 +6864,8 @@ function DailyPlayView({
                   ? 'ИГРА ЗАВЕРШЕНА'
                   : undefined
         }
-        inactiveAction={canStartPeriod ? handleStartPeriod : undefined}
-        primaryActionBlocked={needsReconcile || isActiveDailyLocked}
+        inactiveAction={canStartPeriod && !caretaker.active ? handleStartPeriod : undefined}
+        primaryActionBlocked={needsReconcile || isActiveDailyLocked || caretaker.active}
         entranceBeforeInactiveAction={true}
         periodEndsAt={data.state === 'period_active' ? periodEndsAt : undefined}
         onTimerExpired={refresh}
@@ -6848,10 +6879,27 @@ function DailyPlayView({
       {statsModal && (
         <DailyGameStatsModal
           stats={statsModal.stats}
+          reward={statsModal.snapshot.completion_reward ?? null}
+          comparison={statsModal.snapshot.completion_comparison ?? null}
           totalPeriods={data.total_periods}
           title={statsModal.state === 'closed' ? 'Игра завершена' : 'Итоги ежедневной игры'}
           ariaLabel={statsModal.state === 'closed' ? 'Игра завершена' : 'Итоги ежедневной игры'}
-          closeLabel="Понятно"
+          closeLabel={statsModal.state === 'closed' ? 'Ок, вернусь завтра' : 'Продолжить'}
+          supplemental={<DailyResultFollowUp
+            state={statsModal.snapshot}
+            userId={userId}
+            novice={profileQuery.data?.amateurTransitionStatus !== 'complete' &&
+              profileQuery.data?.competitionLevel !== 'professional' &&
+              (profileQuery.data?.competitionLevel === 'beginner' ||
+                profileQuery.data?.amateurTransitionStatus === 'onboarding_pending' ||
+                (profileQuery.data?.competitionLevel === undefined &&
+                  statsModal.snapshot.amateur_qualifying_goals !== undefined))}
+            now={now}
+            onOpenCourse={key => {
+              handleStatsModalClose();
+              navigate(`/?view=training&section=course&exercise=${encodeURIComponent(key)}&play=1`);
+            }}
+          />}
           onClose={handleStatsModalClose}
         />
       )}
@@ -7751,6 +7799,31 @@ function TrainingSpeedControls({
   );
 }
 
+function CompletionRewardSection({ reward }: {
+  reward: { stars: number; experience: number } | null;
+}): JSX.Element | null {
+  if (!reward || (reward.stars <= 0 && reward.experience <= 0)) return null;
+  return <section aria-label="Награда" style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div className="section-label" style={{ margin: 0, padding: 0 }}>Награда:</div>
+    <DuelEarnedRewards reward={reward} />
+  </section>;
+}
+
+export function TrainingCompletionModal({ goals, shots, reward, comparison, onClose }: {
+  goals: number;
+  shots: number;
+  comparison?: CompletionComparisonData | null;
+  reward: { stars: number; experience: number };
+  onClose: () => void;
+}): JSX.Element {
+  return <AccessibleModal title="Тренировка завершена" onClose={onClose}>
+    <CompletionRewardSection reward={reward} />
+    <p className="modal-copy" style={{ marginTop: 20 }}>Шайбы: {goals} из {shots}</p>
+    {comparison && <CompletionComparison data={comparison} />}
+    <div className="modal-actions"><button type="button" className="modal-primary btn--cta" style={{ fontSize: 12, letterSpacing: '0.06em', paddingInline: 24 }} onClick={onClose}>{comparison ? completionButtonLabel(comparison) : 'Ок, вернусь завтра'}</button></div>
+  </AccessibleModal>;
+}
+
 function TrainingPlayView({
   onBack,
   selectedPeriod = 1,
@@ -7767,6 +7840,11 @@ function TrainingPlayView({
   onRouteTransitionConsumed?: (() => void) | undefined;
 }): JSX.Element | null {
   const data = useTrainingSessionStore((s) => s.data);
+  const completionQueryClient = useQueryClient();
+  const completionReward = data?.completion_reward;
+  useEffect(() => {
+    if (completionReward) void completionQueryClient.invalidateQueries({ queryKey: ['profile'] });
+  }, [completionReward, completionQueryClient]);
   const start = useTrainingSessionStore((s) => s.start);
   const optimisticAddShot = useTrainingSessionStore((s) => s.optimisticAddShot);
   const submitShot = useTrainingSessionStore((s) => s.submitShot);
@@ -7787,6 +7865,7 @@ function TrainingPlayView({
     initialTrainingDebugSettings.speedOverrides,
   );
   const [now, setNow] = useState(Date.now());
+  const [dismissedResult, setDismissedResult] = useState<string | null>(null);
   const canShowTrainingDebugControls = initialTrainingDebugSettings.enabled;
   const trainingPeriodNumber = data?.selected_period ?? selectedPeriod;
   const trainingDefaultSpeeds = useMemo(
@@ -7852,6 +7931,9 @@ function TrainingPlayView({
       : 'ЛИМИТ';
   return (
     <>
+      {isTrainingClosed && data.completion_reward && dismissedResult !== data.day_date && (
+        <TrainingCompletionModal goals={data.goals} shots={data.shots_taken} reward={data.completion_reward} comparison={data.completion_comparison ?? null} onClose={() => setDismissedResult(data.day_date)} />
+      )}
       <PlayView<TrainingStateResponse>
         suppressedByModal={!isTrainingPlayable}
         showIceCar={isTrainingClosed || isTrainingLocked}

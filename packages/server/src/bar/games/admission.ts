@@ -95,7 +95,7 @@ export async function reconcile(client: PoolClient, row: MatchRow, now: number):
   if (row.ended_at) return row;
   if (hiddenNoviceCharacters.has(row.character ?? '') || ['checkers', 'battleship'].includes(row.kind)) {
     const access = await client.query<{ novice: boolean }>(
-      'select bool_or(not (amateur_onboarding_completed or level >= 2)) as novice from users where id=any($1::uuid[])',
+      'select bool_or(not (amateur_onboarding_completed or level >= 2 or amateur_access_preserved)) as novice from users where id=any($1::uuid[])',
       [[row.player_a, ...(row.player_b ? [row.player_b] : [])]],
     );
     if (access.rows[0]?.novice === true) {
@@ -189,7 +189,7 @@ export async function assertNewGamesFree(client: PoolClient, user: string, now: 
   );
   if (local.rows.length) {
     const access = await client.query<{ novice: boolean }>(
-      'select not (amateur_onboarding_completed or level >= 2) as novice from users where id=$1',
+      'select not (amateur_onboarding_completed or level >= 2 or amateur_access_preserved) as novice from users where id=$1',
       [user],
     );
     if (access.rows[0]?.novice === true) {

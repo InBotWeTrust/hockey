@@ -58,7 +58,7 @@
   inset: auto 0 0;
   z-index: 3;
   margin: 0 12px var(--navigation-bottom);
-  padding: 14px 16px 0;
+  padding: 0 16px;
   min-width: 0;
   border: 1px solid var(--liquid-border);
   border-radius: 26px;
@@ -67,23 +67,6 @@
   backdrop-filter: var(--liquid-blur);
   -webkit-backdrop-filter: var(--liquid-blur);
   color: var(--liquid-ink);
-}
-.section-scene__identity {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0;
-  gap: 8px;
-}
-.section-scene__identity strong {
-  font-size: 18px;
-  line-height: 1.2;
-  font-weight: 800;
-}
-.section-scene__identity > span {
-  font-size: 11px;
-  opacity: 0.6;
-  font-variant-numeric: tabular-nums;
 }
 .section-scene__dock {
   display: flex;
@@ -111,10 +94,13 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.section-scene__dock img {
+.section-scene__dock .section-scene__icon {
   width: var(--navigation-circle);
   height: var(--navigation-circle);
-  object-fit: cover;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: rgba(225, 235, 255, 0.08);
   border: var(--navigation-border);
   border-radius: 50%;
   filter: grayscale(1);
@@ -125,7 +111,7 @@
     opacity 0.15s,
     transform 0.18s ease;
 }
-.section-scene__dock [aria-selected='true'] img {
+.section-scene__dock [aria-selected='true'] .section-scene__icon {
   transform: scale(1.12);
   filter: none;
   opacity: 1;
@@ -147,8 +133,8 @@
   outline-offset: 2px;
   border-radius: 12px;
 }
-.section-scene__dock button:hover img,
-.section-scene__dock button:focus-visible img {
+.section-scene__dock button:hover .section-scene__icon,
+.section-scene__dock button:focus-visible .section-scene__icon {
   transform: scale(1.22);
   filter: none;
   opacity: 1;
@@ -157,7 +143,7 @@
   margin-bottom: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .section-scene__dock img {
+  .section-scene__dock .section-scene__icon {
     transition: none;
   }
 }
@@ -311,38 +297,4 @@
 
 .app-ios-standalone .venue-scene .mode-shell--section-hub .bonus-games-catalog__title {
   margin-top: 0;
-}
-
-/* Cosmetic shop and cabinet use icons; other production sections retain thumbnails. */
-.section-scene--icon-navigation .section-scene__panel { padding-top: 0; }
-.section-scene--icon-navigation .section-scene__identity { display: none; }
-.section-scene__dock .section-scene__icon {
-  width: var(--navigation-circle);
-  height: var(--navigation-circle);
-  display: grid;
-  place-items: center;
-  color: inherit;
-  background: rgba(225, 235, 255, 0.08);
-  border: var(--navigation-border);
-  border-radius: 50%;
-  filter: grayscale(1);
-  transform-origin: center bottom;
-  opacity: 0.66;
-  transition: filter 0.15s, opacity 0.15s, transform 0.18s ease;
-}
-.section-scene__dock [aria-selected='true'] .section-scene__icon {
-  transform: scale(1.12);
-  filter: none;
-  opacity: 1;
-  border: var(--navigation-selected-border);
-  box-shadow: var(--navigation-selected-shadow);
-}
-.section-scene__dock button:hover .section-scene__icon,
-.section-scene__dock button:focus-visible .section-scene__icon {
-  transform: scale(1.22);
-  filter: none;
-  opacity: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .section-scene__dock .section-scene__icon { transition: none; }
 }

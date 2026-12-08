@@ -80,7 +80,7 @@ it('keeps story replay full screen and profile achievements in the task building
   expect(venueSceneFor('/profile/achievements', '', 'amateur')?.id).toBe('tasks');
 });
 
-it.each(['beginner','amateur','professional'] as const)('puts open training first in the yard for %s', level => {
+it.each(['amateur','professional'] as const)('puts open training first in the yard for %s', level => {
   const scene=venueSceneFor('/', '?view=training&section=open', level)!;
   expect(scene.pages[0]?.id).toBe('open');
   expect(scene.pages.map(page=>page.position)).toEqual(scene.pages.map((_,index)=>index));
@@ -140,4 +140,10 @@ it('keeps ready duels and tournament games on their respective stadium circles',
  await act(async()=>{client.setQueryData(['amateur-duel','events'],{events:[]});client.setQueryData(['tournaments','classic','active'],{games:[]});});
  await waitFor(()=>expect(screen.getByRole('tab',{name:'Турниры'}).querySelector('.section-scene__attention')).toBeNull());
  view.unmount();client.clear();
+});
+it('puts daily first and labels open training as training for a beginner', () => {
+ const scene=venueSceneFor('/daily', '', 'beginner')!;
+ expect(scene.pages.map(p=>p.id)).toEqual(['daily','open','course','advanced']);
+ expect(scene.pages[1]?.label).toBe('Тренировка');
+ expect(scene.pages.map(p=>p.position)).toEqual([0,1,2,3]);
 });

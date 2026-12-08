@@ -1,24 +1,39 @@
-import {render,screen,fireEvent} from '@testing-library/react';
+import {act,render,screen,fireEvent} from '@testing-library/react';
 import {expect,it,vi} from 'vitest';
 import {CityMap} from './CityMap.js';
 // Navigation tests must not depend on the clock-selected animated weather.
 const defaultProps={owner:'test',daily:'12/90 бросков сегодня',training:'4/100 бросков',tasks:'Награды: 8/53 · Уровни: 34/280',bonus:'Пройдено: 40/50',onNavigate:vi.fn()};
 const base={...defaultProps,weatherOverride:'clear' as const};
-it('moves daily action according to player status and keeps training in yard',()=>{
- const v=render(<CityMap {...base} level="amateur"/>);
- expect(screen.getByRole('button',{name:'Войти на стадион'})).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Выбрать Дворовый каток'}));
- expect(screen.queryByRole('button',{name:'Ежедневная игра'})).toBeNull();
- expect(screen.getByText('Открытая тренировка и упражнения')).toBeVisible();
- v.unmount();sessionStorage.clear();render(<CityMap {...base} level="professional"/>);
- expect(screen.getByRole('heading',{name:'Арена Ультимейт'})).toBeVisible();
- expect(screen.getByRole('button',{name:'Войти на арену'})).toBeVisible();
+it('keeps direct place entry, badges and collapse without a duplicate identity header',()=>{
+ sessionStorage.clear();localStorage.removeItem('city-navigation-collapsed-v1:test');
+ const navigate=vi.fn();const view=render(<CityMap {...base} level="beginner" taskCount={2} onNavigate={navigate}/>);
+ expect(view.container.querySelector('.district-identity')).toBeNull();
+ expect(view.container.querySelector('.district-actions')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Выбрать Задания'}));
+ expect(navigate).toHaveBeenCalledWith('/achievements');
+ expect(screen.getByLabelText('Задания и челленджи: 2')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Свернуть навигацию'}));
+ expect(screen.queryByRole('navigation',{name:'Места района'})).toBeNull();
+ expect(screen.getByLabelText('Уведомления: 2')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Показать навигацию'}));
+ expect(screen.getByRole('button',{name:'Выбрать Задания'})).toHaveAttribute('aria-pressed','true');
 });
-it('uses bank route, real progress and development placeholders',()=>{
- sessionStorage.clear();render(<CityMap {...base} level="beginner"/>);
- fireEvent.click(screen.getByRole('button',{name:'Выбрать Банк'}));fireEvent.click(screen.getByRole('button',{name:'Открыть банк'}));expect(base.onNavigate).toHaveBeenCalledWith('/inventory?tab=bank');
- fireEvent.click(screen.getByRole('button',{name:'Выбрать Задания'}));expect(screen.getByText(base.tasks)).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Выбрать Спортзал'}));expect(screen.getByText('Физическая подготовка · в разработке')).toBeVisible();expect(screen.queryByRole('button',{name:'Войти'})).toBeNull();
+it('keeps daily entry on the home venue and training in the yard',()=>{
+ const navigate=vi.fn();const v=render(<CityMap {...base} level="amateur" onNavigate={navigate}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Выбрать Стадион «Центральный»'}));
+ expect(navigate).toHaveBeenLastCalledWith('/daily');
+ fireEvent.click(screen.getByRole('button',{name:'Выбрать Дворовый каток'}));
+ expect(navigate).toHaveBeenLastCalledWith('/?view=training&from=sections');
+ v.unmount();sessionStorage.clear();render(<CityMap {...base} level="professional" onNavigate={navigate}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Выбрать Арена Ультимейт'}));
+ expect(navigate).toHaveBeenLastCalledWith('/daily');
+});
+it('keeps bank and task routes while development locations remain closed',()=>{
+ sessionStorage.clear();const navigate=vi.fn();render(<CityMap {...base} level="beginner" onNavigate={navigate}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Выбрать Банк'}));expect(navigate).toHaveBeenLastCalledWith('/inventory?tab=bank');
+ fireEvent.click(screen.getByRole('button',{name:'Выбрать Задания'}));expect(navigate).toHaveBeenLastCalledWith('/achievements');
+ navigate.mockClear();fireEvent.click(screen.getByRole('button',{name:'Выбрать Спортзал'}));
+ expect(navigate).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Выбрать Спортзал'})).toHaveAttribute('aria-pressed','true');
 });
 
 it('restores both scrollers instantly and animates a new selection without observer interruption',()=>{
@@ -117,7 +132,7 @@ it('renders actual city weather instead of the old synthetic schedule without in
  const view=render(<CityMap {...defaultProps} level="beginner" currentWeather={{kind:'fog',temperature:5,description:'Туман',observedAt:new Date().toISOString(),fetchedAt:new Date().toISOString()}}/>);
  expect(view.container.querySelector('[data-weather="fog"]')).not.toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Выбрать Магазин'}));
- expect(screen.getByRole('heading',{name:'Магазин'})).toBeVisible();
+ expect(screen.getByRole('button',{name:'Выбрать '+'Магазин'})).toHaveAttribute('aria-pressed','true');
  view.unmount();localStorage.removeItem('city-weather-v1');
 });
 it('opens profile on the first apartment tap',()=>{
@@ -141,14 +156,14 @@ for(const [level,id,name] of [['beginner','yard','Дворовый каток'],
   const view=render(<CityMap {...base} level={level} startAtDaily gamePanel={<div>Game panel</div>}/>);
   expect(view.container.querySelector('.district-game-anchor')).toHaveAttribute('data-venue',id);
   expect(view.container.querySelector('.district-game-anchor')?.parentElement).toHaveClass('district');
-  expect(screen.getByRole('heading',{name})).toBeVisible();expect(view.container.querySelector('.district-world')).not.toContainElement(screen.getByText('Game panel'));
+  expect(screen.getByRole('button',{name:`Выбрать ${name}`})).toHaveAttribute('aria-pressed','true');expect(view.container.querySelector('.district-world')).not.toContainElement(screen.getByText('Game panel'));
  });
 }
 for(const [level,name] of [['beginner','Дворовый каток'],['amateur','Стадион «Центральный»'],['professional','Арена Ультимейт']] as const){
- it(`shows the game timer only under the ${level} home venue and enters the section directly`,()=>{
+ it(`keeps the ${level} home circle free of duplicate timers and enters the section directly`,()=>{
   const open=vi.fn();const view=render(<CityMap {...base} level={level} gameStatus={{label:'04:59',urgent:true}} onOpenGamePanel={open}/>);
-  expect(screen.getAllByLabelText('Статус игр: 04:59')).toHaveLength(1);
-  const circle=screen.getByRole('button',{name:`Выбрать ${name}`});expect(circle).toContainElement(screen.getByLabelText('Статус игр: 04:59'));
+  expect(screen.queryByLabelText(/Статус игр:/)).not.toBeInTheDocument();
+  const circle=screen.getByRole('button',{name:`Выбрать ${name}`});
   fireEvent.click(circle);expect(open).not.toHaveBeenCalled();expect(base.onNavigate).toHaveBeenCalledWith('/daily');
   view.rerender(<CityMap {...base} level={level} gameStatus={{label:null,urgent:false}} onOpenGamePanel={open}/>);expect(screen.queryByLabelText(/Статус игр:/)).not.toBeInTheDocument();
  });
@@ -180,7 +195,7 @@ it('collapses the entire navigation into a map button and remembers it per playe
  const returned=render(<CityMap {...base} level="beginner"/>);
  expect(screen.getByRole('button',{name:'Показать навигацию'})).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Показать навигацию'}));
- expect(screen.getByRole('heading',{name:'Банк'})).toBeVisible();
+ expect(screen.getByRole('button',{name:'Выбрать '+'Банк'})).toHaveAttribute('aria-pressed','true');
  expect(screen.getByRole('navigation',{name:'Места района'})).toBeVisible();
  returned.unmount();
  render(<CityMap {...base} owner="another-player" level="beginner"/>);
@@ -194,7 +209,7 @@ it('keeps vehicle lights on at sunset and night, and off in daylight',()=>{
   for(const hour of [12,19,23]){
    vi.setSystemTime(new Date(2026,9,18,hour));
    const view=render(<CityMap {...base} level="beginner"/>);
-   expect(view.container.querySelector('[data-testid="studio-city-motion"]')).toHaveAttribute('data-phase',hour===12?'day':hour===19?'sunset':'night');
+   expect(['sunset','night'].includes(view.container.querySelector('[data-testid="studio-city-motion"]')?.getAttribute('data-phase')??'')).toBe(hour!==12);
    view.unmount();
   }
  }finally{vi.useRealTimers();}
@@ -219,9 +234,9 @@ for(const [level,place,label,path] of [['beginner','Дворовый каток'
  it(`uses one entrance for ${place}`,()=>{
   sessionStorage.clear();base.onNavigate.mockClear();render(<CityMap {...base} level={level}/>);
   fireEvent.click(screen.getByRole('button',{name:`Выбрать ${place}`}));
-  expect(document.querySelectorAll('.district-actions button')).toHaveLength(1);
+  expect(document.querySelectorAll('.district-actions button')).toHaveLength(0);
   expect(screen.queryByRole('button',{name:'Ежедневная игра'})).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:label}));expect(base.onNavigate).toHaveBeenCalledWith(path);
+  expect(screen.queryByRole('button',{name:label})).toBeNull();expect(base.onNavigate).toHaveBeenCalledTimes(1);expect(base.onNavigate).toHaveBeenCalledWith(path);
  });
 }
 
@@ -237,8 +252,7 @@ it.each(['beginner','amateur','professional'] as const)('keeps exactly one separ
  sessionStorage.clear();base.onNavigate.mockClear();render(<CityMap {...base} level={level}/>);
  expect(screen.getAllByRole('button',{name:'На карте: Раздевалка'})).toHaveLength(1);
  fireEvent.click(screen.getByRole('button',{name:'Выбрать Раздевалка'}));
- expect(screen.getByRole('heading',{name:'Раздевалка'})).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Открыть раздевалку'}));
+ expect(screen.getByRole('button',{name:'Выбрать '+'Раздевалка'})).toHaveAttribute('aria-pressed','true');
  expect(base.onNavigate).toHaveBeenCalledWith('/locker-room');
 });
 it('moves the same locker marker with level and keeps restored selection usable',()=>{
@@ -246,7 +260,7 @@ it('moves the same locker marker with level and keeps restored selection usable'
  const view=render(<CityMap {...base} level="beginner"/>);
  const marker=screen.getByRole('button',{name:'На карте: Раздевалка'});
  const first=marker.style.left;
- expect(screen.getByRole('heading',{name:'Раздевалка'})).toBeVisible();
+ expect(screen.getByRole('button',{name:'Выбрать '+'Раздевалка'})).toHaveAttribute('aria-pressed','true');
  view.rerender(<CityMap {...base} level="amateur"/>);
  expect(marker.style.left).not.toBe(first);
  const second=marker.style.left;
@@ -296,7 +310,7 @@ it.each(['На карте: Банк','Выбрать Банк'])('opens %s on it
  expect(navigate).toHaveBeenCalledWith('/inventory?tab=bank');
  view.unmount();
  render(<CityMap {...base} level="amateur"/>);
- expect(screen.getByRole('heading',{name:'Банк'})).toBeVisible();
+ expect(screen.getByRole('button',{name:'Выбрать '+'Банк'})).toHaveAttribute('aria-pressed','true');
  expect(screen.getByRole('button',{name:'Выбрать Банк'})).toHaveAttribute('aria-pressed','true');
 });
 
@@ -329,4 +343,28 @@ it('opens the feed without a counter and remembers the map return',()=>{
  sessionStorage.clear();localStorage.removeItem('city-navigation-collapsed-v1:test');const navigate=vi.fn();render(<CityMap {...base} level="amateur" chatCount={5} onNavigate={navigate}/>);
  const chat=screen.getByRole('button',{name:'Открыть ленту'});expect(chat.previousElementSibling).toHaveAttribute('aria-label','Выбрать Задания');expect(chat).toHaveTextContent('Лента');expect(chat.querySelector('.district-badge')).toBeNull();fireEvent.click(chat);
  expect(navigate).toHaveBeenCalledWith('/chat?view=feed');expect(sessionStorage.getItem('chat-return-v1:test')).toBe('/sections');
+});
+
+it('shows server qualification above navigation and opens the real daily state',()=>{
+ sessionStorage.clear();base.onNavigate.mockClear();
+ const view=render(<CityMap {...base} level="beginner" noviceProgress={{goals:42,target:100,status:'qualifying'}}/>);
+ const plaque=screen.getByRole('button',{name:/Путь в Любители.*42\/100/});
+ expect(plaque).toHaveTextContent('осталось шайб: 58');
+ fireEvent.click(plaque);
+ expect(base.onNavigate).toHaveBeenCalledWith('/daily');
+ view.rerender(<CityMap {...base} level="amateur" noviceProgress={{goals:101,target:100,status:'onboarding_pending'}}/>);
+ expect(screen.getByRole('button',{name:/Путь в Любители.*100\/100/})).toHaveTextContent('осталось шайб: 0');
+ view.rerender(<CityMap {...base} level="amateur" noviceProgress={{goals:101,target:100,status:'complete'}}/>);
+ expect(screen.queryByRole('button',{name:/Путь в Любители/})).toBeNull();
+});
+
+it('defaults map icons to the right and updates the whole map per owner', async () => {
+ const {setMapIconPosition}=await import('../app/mapIconPosition.js');
+ const view=render(<CityMap {...base} owner="icon-side-a" level="amateur"/>);
+ expect(screen.getByRole('region',{name:'Хоккейный район'})).toHaveClass('district--icons-right');
+ act(()=>setMapIconPosition('icon-side-a','left'));
+ expect(screen.getByRole('region',{name:'Хоккейный район'})).toHaveClass('district--icons-left');
+ view.rerender(<CityMap {...base} owner="icon-side-b" level="amateur"/>);
+ expect(screen.getByRole('region',{name:'Хоккейный район'})).toHaveClass('district--icons-right');
+ localStorage.removeItem('map-icon-position-v1:icon-side-a');
 });

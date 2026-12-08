@@ -6,13 +6,13 @@ export function ShopCatalogHeading({
   balance,
 }: {
   label: string;
-  count: number;
+  count?: number;
   balance?: ReactNode;
 }): JSX.Element {
   return (
     <div className="inventory-catalog-summary">
       <h2 className="section-label" style={{ margin: 0 }}>
-        {label} · {count}
+        {label}{count === undefined ? '' : ` · ${count}`}
       </h2>
       {balance}
     </div>

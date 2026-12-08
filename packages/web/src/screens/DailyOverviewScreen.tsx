@@ -1,3 +1,4 @@
+import { SegmentedTabs } from '../components/SegmentedTabs.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -227,6 +228,7 @@ function todayTimer(
 
 export function DailyOverviewScreen(): JSX.Element {
   const navigate = useNavigate();
+  const [tab, setTab] = useState<'today' | 'history'>('today');
   const [now, setNow] = useState(() => Date.now());
   const [calendarMonth, setCalendarMonth] = useState<string | null>(null);
   const [selectedGame, setSelectedGame] = useState<DailyGameStats | null>(null);
@@ -237,6 +239,8 @@ export function DailyOverviewScreen(): JSX.Element {
   });
   const history = useInfiniteQuery({
     queryKey: ['daily', 'history'],
+    enabled: tab === 'history',
+    staleTime: 30_000,
     queryFn: ({ pageParam }) => fetchDailyHistory(HISTORY_PAGE_SIZE, pageParam),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
@@ -280,7 +284,7 @@ export function DailyOverviewScreen(): JSX.Element {
   }, [today?.day_date]);
 
   useEffect(() => {
-    if (!history.hasNextPage || history.isFetchingNextPage) return;
+    if (tab !== 'history' || !history.hasNextPage || history.isFetchingNextPage) return;
     const oldestLoadedDate = games.reduce<string | null>(
       (oldest, game) => (oldest === null || game.day_date < oldest ? game.day_date : oldest),
       null,
@@ -289,6 +293,7 @@ export function DailyOverviewScreen(): JSX.Element {
       void history.fetchNextPage();
     }
   }, [
+    tab,
     games,
     history.fetchNextPage,
     history.hasNextPage,
@@ -328,10 +333,8 @@ export function DailyOverviewScreen(): JSX.Element {
           <h1 className="bonus-games-catalog__title screen-title-on-arena">Ежедневная игра</h1>
         </div>
 
-        <section aria-label="Сегодняшняя игра" style={{ display: 'grid', gap: 8 }}>
-          <div className="section-label" style={{ margin: '0 0 0 0' }}>
-            Сегодня
-          </div>
+        <SegmentedTabs ariaLabel="Раздел ежедневной игры" items={[{id:'today',label:'Сегодня'},{id:'history',label:'История'}]} activeTab={tab} onChange={setTab} />
+        {tab === 'today' && <section aria-label="Сегодняшняя игра" style={{ display: 'grid', gap: 8 }}>
           <div
             className="glass"
             style={{
@@ -442,12 +445,9 @@ export function DailyOverviewScreen(): JSX.Element {
               На лёд
             </button>
           </div>
-        </section>
+        </section>}
 
-        <section aria-label="История дней" style={{ display: 'grid', gap: 8 }}>
-          <div className="section-label" style={{ margin: '0 0 0 0' }}>
-            История
-          </div>
+        {tab === 'history' && <section aria-label="История дней" style={{ display: 'grid', gap: 8 }}>
           {history.isLoading ? (
             <div className="glass" style={{ borderRadius: 22, padding: 16, color: 'var(--muted)' }}>
               Загрузка...
@@ -481,7 +481,7 @@ export function DailyOverviewScreen(): JSX.Element {
               />
             </div>
           )}
-        </section>
+        </section>}
       </section>
       {selectedGame ? (
         <DailyGameResultModal

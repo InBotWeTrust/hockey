@@ -40,7 +40,7 @@ export function venueSceneFor(pathname: string, search: string, level: Level): V
     const pages: VenuePage[] = [
       {
         id: 'open',
-        label: 'Открытая',
+        label: 'Тренировка',
         href: trainingHref('open'),
         position: 3,
         image: '/section-panoramas/yard-3.webp',
@@ -67,6 +67,7 @@ export function venueSceneFor(pathname: string, search: string, level: Level): V
         image: '/section-panoramas/yard-2.webp',
       },
     ].filter((page) => page.id !== 'daily' || level === 'beginner')
+      .sort((a, b) => level === 'beginner' ? Number(b.id === 'daily') - Number(a.id === 'daily') : 0)
       .map((page, position) => ({...page, position, image: `/section-panoramas/yard-${position}.webp`}));
     const selected = daily ? 'daily' : (params.get('section') ?? 'course');
     return {

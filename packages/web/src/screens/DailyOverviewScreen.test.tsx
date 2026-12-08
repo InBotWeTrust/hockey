@@ -105,6 +105,18 @@ function renderScreen(): void {
 }
 
 describe('DailyOverviewScreen', () => {
+  it('separates the current day and history behind tabs', async () => {
+    renderScreen();
+    expect(await screen.findByRole('tab',{name:'Сегодня'})).toHaveAttribute('aria-selected','true');
+    expect(screen.getByRole('region',{name:'Сегодняшняя игра'})).toBeVisible();
+    expect(screen.queryByRole('region',{name:'История дней'})).toBeNull();
+    fireEvent.click(screen.getByRole('tab',{name:'История'}));
+    expect(await screen.findByRole('region',{name:'Календарь ежедневных игр'})).toBeVisible();
+    expect(screen.queryByRole('region',{name:'Сегодняшняя игра'})).toBeNull();
+    fireEvent.click(screen.getByRole('tab',{name:'Сегодня'}));
+    expect(screen.getByRole('button',{name:'На лёд'})).toBeVisible();
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -158,6 +170,7 @@ describe('DailyOverviewScreen', () => {
 
   it('shows daily history as a calendar with completed, incomplete and missed days', async () => {
     renderScreen();
+    fireEvent.click(screen.getByRole('tab', { name: 'История' }));
 
     const historyHeading = await screen.findByRole('heading', { name: 'За всё время' });
     const historySummary = historyHeading.closest('article') as HTMLElement;
@@ -217,6 +230,7 @@ describe('DailyOverviewScreen', () => {
     });
 
     renderScreen();
+    fireEvent.click(screen.getByRole('tab', { name: 'История' }));
 
     const calendar = await screen.findByRole('region', { name: 'Календарь ежедневных игр' });
     expect(within(calendar).getByText('Сентябрь 2026')).toBeInTheDocument();
@@ -245,6 +259,7 @@ describe('DailyOverviewScreen', () => {
     });
 
     renderScreen();
+    fireEvent.click(screen.getByRole('tab', { name: 'История' }));
 
     const calendar = await screen.findByRole('region', { name: 'Календарь ежедневных игр' });
     const activeDays = within(calendar).getAllByRole('button', {
@@ -261,6 +276,7 @@ describe('DailyOverviewScreen', () => {
 
   it('opens a completed day result in a modal and navigates between calendar months', async () => {
     renderScreen();
+    fireEvent.click(screen.getByRole('tab', { name: 'История' }));
 
     const completedDay = await screen.findByRole('button', {
       name: /29 августа 2026: игра завершена/,
@@ -282,6 +298,7 @@ describe('DailyOverviewScreen', () => {
 
   it('keeps all period slots visible when a daily game ended after one period', async () => {
     renderScreen();
+    fireEvent.click(screen.getByRole('tab', { name: 'История' }));
 
     fireEvent.click(
       await screen.findByRole('button', {

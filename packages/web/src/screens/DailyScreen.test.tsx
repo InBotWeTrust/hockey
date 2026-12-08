@@ -4205,7 +4205,7 @@ describe('DailyScreen', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('pixi-stage-stub')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Понятно' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Продолжить' }));
 
     await waitFor(() => {
       expect(
@@ -4215,7 +4215,7 @@ describe('DailyScreen', () => {
     expect(screen.getByRole('button', { name: 'ЛЁД ГОТОВИТСЯ' })).toBeDisabled();
   });
 
-  it('returns to the hub after dismissing fresh period stats and shows them again on break re-entry', async () => {
+  it('stays on the rink after fresh period stats without reopening them', async () => {
     let periodCompleted = false;
     const future = new Date(Date.now() + 5 * 60 * 1000).toISOString();
     const activeState: DailyStateResponse = {
@@ -4232,6 +4232,8 @@ describe('DailyScreen', () => {
     const breakState: DailyStateResponse = {
       ...baseState,
       state: 'break_active',
+      amateur_qualifying_goals: 42,
+      amateur_unlock_goals_required: 100,
       current_period: 1,
       current_period_shots: 0,
       current_period_goals: 0,
@@ -4280,22 +4282,20 @@ describe('DailyScreen', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Итоги ежедневной игры' }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Понятно' }));
+    expect(screen.getByText('Путь в Любители')).toBeInTheDocument();
+    expect(await screen.findByText('осталось шайб: 58')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Продолжить' }));
 
-    expect(await findArenaCta('Ежедневная игра: Перерыв')).toBeInTheDocument();
-    expect(screen.getByLabelText('location')).toHaveTextContent('/sections?home=1');
-    expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: 'ЛЁД ГОТОВИТСЯ' })).toBeDisabled();
+    expect(screen.getByLabelText('location')).toHaveTextContent('/?view=daily');
+    expect(refreshAfterGameExit).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Итоги ежедневной игры' })).not.toBeInTheDocument();
-
-    fireEvent.click(await findArenaCta('Ежедневная игра: Перерыв'));
-
-    expect(
-      await screen.findByRole('dialog', { name: 'Итоги ежедневной игры' }),
-    ).toBeInTheDocument();
+    act(() => useDailyStore.getState().applyState({ ...breakState }));
+    expect(screen.queryByRole('dialog', { name: 'Итоги ежедневной игры' })).not.toBeInTheDocument();
     expect(screen.getByTestId('pixi-stage-stub')).toBeInTheDocument();
   });
 
-  it('refreshes onboarding after dismissing deferred finished-game stats', async () => {
+  it('stays on the rink after finished-game stats and defers onboarding until voluntary exit', async () => {
     const activeState: DailyStateResponse = {
       ...baseState,
       state: 'period_active',
@@ -4345,10 +4345,10 @@ describe('DailyScreen', () => {
     act(() => useDailyStore.getState().setDeferredState(closedState));
     const dialog = await screen.findByRole('dialog', { name: 'Игра завершена' });
     expect(refreshAfterGameExit).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Понятно' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ок, вернусь завтра' }));
 
-    expect(await screen.findByLabelText('location')).toHaveTextContent('/sections?home=1');
-    expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
+    expect(await screen.findByLabelText('location')).toHaveTextContent('/?view=daily');
+    expect(refreshAfterGameExit).not.toHaveBeenCalled();
   });
 
   it('shows the full game stats modal after the final period instead of a period-only summary', async () => {
@@ -4395,6 +4395,12 @@ describe('DailyScreen', () => {
           daily_seed: 'seed-abc',
           recent_periods: previousGame.periods,
           previous_game: previousGame,
+          completion_reward: { stars: 2, experience: 2 },
+          completion_comparison: {
+            kind: 'daily', currentDate: '2026-04-25',
+            current: { shots: 90, goals: 42, limit: 90 },
+            previous: { day: '2026-04-24', shots: 90, goals: 36, limit: 90, comparable: true },
+          },
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
@@ -4405,12 +4411,15 @@ describe('DailyScreen', () => {
     expect(await screen.findByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: '3-й период завершён' })).not.toBeInTheDocument();
     expect(screen.getByText('Дата: 25.04.2026')).toBeInTheDocument();
+    expect(screen.getByText('Прошлая игра · вчера')).toBeInTheDocument();
+    expect(screen.getByText('+7%')).toBeInTheDocument();
+    expect(screen.getByLabelText('Звёзды: 2')).toBeInTheDocument();
     expect(screen.getByLabelText('Итого: 42 голов из 90 бросков')).toBeInTheDocument();
     expect(
       screen.getByLabelText('3-й период: 15 голов из 30 бросков за 20:00'),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Понятно' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отлично, завтра продолжу' }));
 
     expect(await screen.findByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' })).toBeDisabled();
     expect(screen.queryByRole('dialog', { name: 'Игра завершена' })).not.toBeInTheDocument();
@@ -4603,6 +4612,14 @@ describe('DailyScreen', () => {
     });
     expect(within(trainingSetup).getByRole('tab', { name: '1 период' })).toBeInTheDocument();
     expect(within(trainingSetup).getByRole('button', { name: 'На лёд' })).toBeInTheDocument();
+    expect(screen.getByRole('tab',{name:'Сегодня'})).toHaveAttribute('aria-selected','true');
+    expect(screen.queryByText('За всё время')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab',{name:'История'}));
+    expect(screen.queryByRole('region',{name:'Настройка тренировки'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('region',{name:'Информация о тренировке'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab',{name:'Сегодня'}));
+    expect(screen.getByRole('region',{name:'Настройка тренировки'})).toBeInTheDocument();
+
   });
 
   it('opens the training rink with an ice car while the daily game is in progress', async () => {
@@ -4963,6 +4980,24 @@ describe('DailyScreen', () => {
     );
   });
 
+  it('opens beginner exercises during a break while open training remains locked', async () => {
+    const course = {
+      ...initialTrainingCatalog,
+      initial_course_gameplay_lock: null,
+      gameplay_lock: { blocked: true, reason: 'active_daily', ends_at: null, tournament_starts_at: null },
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const body = url.endsWith('/duel/training/course') ? course
+        : url.includes('/duel/training/state') ? trainingIdleState : baseState;
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    renderWith(['/?view=training&section=course']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Начать: Первый бросок' }));
+    expect(screen.queryByRole('dialog', { name: 'Тренировка недоступна' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('location')).toHaveTextContent('exercise=first-shot&play=1');
+  });
+
   it('explains an active daily-game lock before starting a beginner exercise', async () => {
     const lockedCatalog: InitialTrainingCatalogResponse = {
       ...initialTrainingCatalog,
@@ -4990,7 +5025,7 @@ describe('DailyScreen', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Начать: Первый бросок' }));
     expect(screen.getByRole('dialog', { name: 'Тренировка недоступна' })).toBeInTheDocument();
-    expect(screen.getByText('Сначала завершите ежедневную игру.')).toBeInTheDocument();
+    expect(screen.getByText('Дождитесь окончания текущего периода.')).toBeInTheDocument();
     expect(screen.getByLabelText('location')).toHaveTextContent('/?view=training&section=course');
     expect(
       fetchSpy.mock.calls.some(([url]) => String(url).includes('/first-shot/start')),
@@ -9981,7 +10016,7 @@ describe('floating game hub presentation',()=>{
   useDailyStore.setState({data:baseState,inFlight:true});
   useTrainingSessionStore.setState({data:trainingIdleState,inFlight:true});
   const enter=vi.fn();
-  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/sections']}><div className="app-shell"><GameHub presentation="floating" extraEntries={[{id:'bar-party',kind:'bar',dockState:'active',inProgress:true,attention:true,eyebrow:'Игры бара',title:'Бильярд',subtitle:'Партия продолжается',meta:'',ctaLabel:'Вернуться',onEnter:enter}]} onOpenDailyPlay={()=>{}} onOpenTraining={()=>{}} onOpenTrainingPlay={()=>{}} onOpenAmateurMatch={()=>{}}/></div></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/bar']}><div className="app-shell"><GameHub presentation="floating" extraEntries={[{id:'bar-party',kind:'bar',dockState:'active',inProgress:true,attention:true,eyebrow:'Игры бара',title:'Бильярд',subtitle:'Партия продолжается',meta:'',ctaLabel:'Вернуться',onEnter:enter}]} onOpenDailyPlay={()=>{}} onOpenTraining={()=>{}} onOpenTrainingPlay={()=>{}} onOpenAmateurMatch={()=>{}}/></div></MemoryRouter></QueryClientProvider>);
   expect(document.querySelector('.floating-shortcut__badge--pulse')).not.toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Открыть игры'}));
   expect(screen.getByRole('article',{name:'Игры бара: Бильярд'})).toBeVisible();
