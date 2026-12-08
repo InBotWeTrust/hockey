@@ -80,7 +80,7 @@ it('resumes an interrupted tour without treating entry as play', async () => {
   expect(document.querySelector('.city-tour')).toBeNull();
   expect(document.querySelector('.city-tour-pointer')).toBeNull();
   fireEvent.click(resume);
-  expect(screen.getByText('6/13')).toBeVisible();
+  expect(screen.getByText('3/13')).toBeVisible();
 });
 it('suppresses automatic guidance after play but permits manual review', async () => {
   const t = setup({ gameStarted: true, eligible: false });

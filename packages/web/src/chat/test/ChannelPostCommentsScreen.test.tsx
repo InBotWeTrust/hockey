@@ -7,7 +7,6 @@ import { ChannelPostCommentsScreen } from '../screens/ChannelPostCommentsScreen.
 import type { ChannelPostCommentDTO, ChatMessageDTO } from '../api.js';
 import * as api from '../api.js';
 import { useAuthStore } from '../../auth/authStore.js';
-import { socialApi } from '../../social/api.js';
 
 const post: ChatMessageDTO = {
   id: 'post-1',

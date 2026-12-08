@@ -7,7 +7,6 @@ import { ChatInfoScreen } from '../screens/ChatInfoScreen.js';
 import * as api from '../api.js';
 import * as adminApi from '../../admin/api.js';
 import { useAuthStore } from '../../auth/authStore.js';
-import { socialApi } from '../../social/api.js';
 
 function renderScreen(): HTMLElement {
   const qc = new QueryClient({
