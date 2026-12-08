@@ -20,6 +20,17 @@ const pages = ['Клюшки', 'Коньки', 'Питание'].map((label, i) 
   image: '/thumb.webp',
 }));
 beforeEach(() => sessionStorage.clear());
+it('keeps the page heading and selection while omitting duplicate dock identity', () => {
+  const change = vi.fn();
+  const view = render(<SectionPanorama label="Магазин" pages={pages} selected="0" onSelect={change} panorama="/shop.webp" storageKey="compact">
+    <h1>Клюшки</h1>
+  </SectionPanorama>);
+  expect(screen.getByRole('heading', { name: 'Клюшки', level: 1 })).toBeVisible();
+  expect(view.container.querySelector('.section-scene__identity')).toBeNull();
+  expect(screen.getByRole('link', { name: 'На карту' })).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Коньки' }));
+  expect(change).toHaveBeenCalledWith('1');
+});
 it('keeps circle navigation visible and delegates selection without submitting content', () => {
   const change = vi.fn();
   render(
@@ -199,7 +210,7 @@ it('drags overflowed section circles with a mouse and suppresses the release cli
 
 it('renders every internal menu item as an icon while keeping the panorama and badges',()=>{
  const sections=['profile','rewards','friends','settings','story','open','daily','course','advanced','duels','tournaments','tasks','challenges','bank','history','stick','skates','nutrition','recovery','bar','inventory','speed','accuracy','marksmanship','endurance','rhythm','challenge'];
- const view=render(<SectionPanorama navigationIcons label="Все разделы" pages={sections.map(id=>({id,label:id,image:'/thumb.webp',attention:id==='tasks'?7:0}))} selected="daily" onSelect={vi.fn()} panorama="/scene.webp" storageKey="all-icons"><p>Контент</p></SectionPanorama>);
+ const view=render(<SectionPanorama label="Все разделы" pages={sections.map(id=>({id,label:id,image:'/thumb.webp',attention:id==='tasks'?7:0}))} selected="daily" onSelect={vi.fn()} panorama="/scene.webp" storageKey="all-icons"><p>Контент</p></SectionPanorama>);
  const dock=screen.getByRole('tablist');
  expect(dock.querySelectorAll('img')).toHaveLength(0);
  for(const tab of screen.getAllByRole('tab'))expect(tab.querySelector('svg')).not.toBeNull();
@@ -223,12 +234,6 @@ it.each([true,false])('enables scene swiping only when swipeEnabled=%s and prese
   expect(change).toHaveBeenCalledWith('1');
 });
 
-it('retains existing production thumbnails unless icon navigation is requested',()=>{
- const view=render(<SectionPanorama label="Тренировка" pages={pages} selected="0" onSelect={vi.fn()} panorama={null} storageKey="production-thumbnails"><p>Контент</p></SectionPanorama>);
- expect(view.container.querySelector('.section-scene--icon-navigation')).toBeNull();
- expect(screen.getByRole('tablist').querySelectorAll('img')).toHaveLength(3);
-});
-
 it('does not apply fixed navigation label widths to reward counters', () => {
   render(<SectionPanorama label="Задания" pages={[{id:'tasks',label:'Задания',image:'/tasks.webp',attention:1}]} selected="tasks" onSelect={vi.fn()} panorama={null} storageKey="badge-width"><p>Tasks</p></SectionPanorama>);
   const badge = screen.getByLabelText('Есть награда');
@@ -239,7 +244,7 @@ it('does not apply fixed navigation label widths to reward counters', () => {
     const fixedLabelRules = Array.from(style.sheet!.cssRules).filter((rule): rule is CSSStyleRule => 'selectorText' in rule && (rule as CSSStyleRule).style.getPropertyValue('width') === '56px');
     expect(fixedLabelRules.length).toBeGreaterThan(0);
     expect(fixedLabelRules.some(rule => badge.matches(rule.selectorText))).toBe(false);
-    const label = screen.getByRole('tab', {name:'Задания'}).querySelector('span')!;
+    const label = screen.getByRole('tab', {name:'Задания'}).querySelector('span:not(.section-scene__icon):not(.section-scene__attention)')!;
     expect(fixedLabelRules.some(rule => label.matches(rule.selectorText))).toBe(true);
   } finally {
     style.remove();

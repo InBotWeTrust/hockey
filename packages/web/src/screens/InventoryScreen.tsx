@@ -365,7 +365,6 @@ export function InventoryScreen(): JSX.Element {
 
   return (
     <SectionPanorama
-      navigationIcons
       columns={bankScene?2:5} label={bankScene?'Банк':'Магазин'} pages={scenePages} selected={bankScene?activeTab:selectedCategory!}
       onSelect={selectScenePage} panorama={`/section-panoramas/${bankScene?'bank':'shop'}-v1.webp`}
       storageKey={`section-scroll:${ownerId??'guest'}:${bankScene?'bank':'shop'}`}

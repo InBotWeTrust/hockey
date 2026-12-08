@@ -48,7 +48,6 @@ export function SectionPanorama({
   overlays,
   sceneDecoration,
   disabled = false,
-  navigationIcons = false,
   swipeEnabled = true,
   className = '',
   columns = pages.length,
@@ -63,7 +62,6 @@ export function SectionPanorama({
   overlays?: ReactNode;
   sceneDecoration?: ReactNode;
   disabled?: boolean;
-  navigationIcons?: boolean;
   swipeEnabled?: boolean;
   className?: string;
   columns?: number;
@@ -156,7 +154,7 @@ export function SectionPanorama({
     }
   };
   return (
-    <main className={`screen section-scene ${navigationIcons ? 'section-scene--icon-navigation ' : ''}${className}`} aria-label={label}>
+    <main className={`screen section-scene ${className}`} aria-label={label}>
       <motion.div
         className="section-scene__panorama"
         aria-hidden="true"
@@ -247,12 +245,6 @@ export function SectionPanorama({
         </div>
       </motion.div>
       <section ref={panel} className="section-scene__panel" aria-label={`Навигация: ${label}`}>
-        <div className="section-scene__identity">
-          <strong>{pages[index]?.label}</strong>
-          <span>
-            {index + 1} / {pages.length}
-          </span>
-        </div>
         <div className="section-scene__navigation">
           <MapExitLink className="section-scene__exit">
             <span>
@@ -296,7 +288,7 @@ export function SectionPanorama({
                   (event.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();
                 }}
               >
-                {navigationIcons ? <SectionNavigationIcon id={page.id} label={page.label}/> : <img src={page.image} alt="" draggable={false} />}
+                <SectionNavigationIcon id={page.id} label={page.label}/>
                 <span>{page.shortLabel ?? page.label}</span>
                 {Number(page.attention) > 0 && (
                   <span className="section-scene__attention" aria-label="Есть награда">

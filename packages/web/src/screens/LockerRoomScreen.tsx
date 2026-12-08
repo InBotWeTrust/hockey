@@ -34,7 +34,6 @@ export function LockerRoomScreen(): JSX.Element {
   }
   return (
     <SectionPanorama
-      navigationIcons
       label="Раздевалка"
       className={`locker-room-scene locker-room-scene--cabinet${profile.data ? '' : ' locker-room-scene--pending'}`}
 

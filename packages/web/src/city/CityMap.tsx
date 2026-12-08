@@ -1,3 +1,4 @@
+import {useMapIconPosition} from '../app/mapIconPosition.js';
 import {MapActionButton} from './MapActionButton.js';
 import {useGameMenu} from './GameMenuContext.js';
 import {chatResumeRoute} from '../chat/chatResume.js';
@@ -17,7 +18,7 @@ import {CityCaretaker,useCaretakerVisit} from './CityCaretaker.js';
 import type {CaretakerKind} from './caretakerSchedule.js';
 import type {GameDockStatus} from './gameDockStatus.js';
 import {Fragment,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {Target,ChevronRight,User,ShieldCheck,Shirt,Newspaper,Fence,Store,ClipboardList,Landmark,Goal,Dumbbell,Beer,Trophy,Gamepad2,Shield,Map as MapIcon} from 'lucide-react';
+import {Target,User,ShieldCheck,Shirt,Newspaper,Fence,Store,ClipboardList,Landmark,Goal,Dumbbell,Beer,Trophy,Gamepad2,Shield,Map as MapIcon} from 'lucide-react';
 import './city-map.css';
 import {CityWeatherWidget} from './CityWeatherWidget.js';
 import {WeatherOverlay} from './WeatherOverlay.js';
@@ -63,7 +64,8 @@ export function CityMap(props:Props){
   update();const observer=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(update);observer?.observe(root);observer?.observe(menu);window.addEventListener('resize',update);
   return()=>{observer?.disconnect();window.removeEventListener('resize',update);};
  },[]);
- const {owner,level,daily,training,tasks,bonus,onNavigate}=props;
+ const {owner,level,onNavigate}=props;
+ const iconSide=useMapIconPosition(owner);
 
  const navigationKey=`city-navigation-collapsed-v1:${props.owner??'anonymous'}`;
  const [navigationCollapsed,setNavigationCollapsed]=useState(()=>{try{return localStorage.getItem(navigationKey)==='1';}catch{return false;}});
@@ -76,22 +78,6 @@ export function CityMap(props:Props){
  const [flash,setFlash]=useState<string|null>(null);
  const viewport=useRef<HTMLDivElement>(null),world=useRef<HTMLDivElement>(null),dock=useRef<HTMLElement>(null);
  const dockPan=useHorizontalPan(dock);
- useLayoutEffect(()=>{
-  const root=district.current,scroll=viewport.current;
-  const widget=world.current?.querySelector<HTMLElement>('.city-weather-widget');
-  if(!root||!scroll||!widget)return;
-  const update=()=>{
-   const r=root.getBoundingClientRect(),w=widget.getBoundingClientRect();
-   const overlaps=w.left<r.right&&w.right>r.right-82;
-   root.style.setProperty('--map-weather-clearance',overlaps?`${Math.ceil(w.bottom-r.top+8)}px`:'0px');
-  };
-  update();
-  scroll.addEventListener('scroll',update,{passive:true});
-  window.addEventListener('resize',update);
-  const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(update);
-  observer?.observe(widget);observer?.observe(root);
-  return()=>{scroll.removeEventListener('scroll',update);window.removeEventListener('resize',update);observer?.disconnect();root.style.removeProperty('--map-weather-clearance');};
- },[props.city,props.currentWeather,props.weatherLoading,props.weatherStale]);
  const previousCollapse=useRef(navigationCollapsed);
  useLayoutEffect(()=>{const reopening=previousCollapse.current&&!navigationCollapsed;previousCollapse.current=navigationCollapsed;if(!reopening)return;const menu=dock.current,active=menu?.querySelector<HTMLElement>('[aria-pressed="true"]');if(menu&&active)menu.scrollTo?.({left:active.offsetLeft-menu.offsetLeft-menu.clientWidth/2+active.offsetWidth/2,behavior:'auto'});},[navigationCollapsed]);
  const timer=useRef<ReturnType<typeof setTimeout>>();
@@ -171,29 +157,14 @@ export function CityMap(props:Props){
   if(p.id==='chat')rememberChatReturn(owner,'/sections');
   const routes:Record<string,string>={profile:'/profile',locker:'/locker-room',yard:'/?view=training&from=sections',stadium:'/?view=amateur&from=sections',shop:'/inventory',bank:'/inventory?tab=bank',tasks:'/achievements',bar:'/bar',bonus:'/bonus-games',chat:'/chat?view=feed'};
   const path=p.id===dailyId?'/daily':routes[p.id];
-  if(path)onNavigate(entryRoute(p.id,path));
+  if(path){if(tourFull)tour.record({action:'dismiss'});onNavigate(entryRoute(p.id,path));}
  };
- let description='';const actions:{label:string;path:string;}[]=[];
- if(selected==='locker'){description='Выбор инвентаря перед игрой';actions.push({label:'Открыть раздевалку',path:'/locker-room'});}
- if(selected==='profile'){description='Мой профиль, прогресс и настройки';actions.push({label:'Перейти в профиль',path:'/profile'});}
- if(selected==='yard'){description=level==='beginner'?`${daily} · Тренировка: ${training}`:'Открытая тренировка и упражнения';actions.push({label:'Войти во двор',path:selected===dailyId?'/daily':'/?view=training&from=sections'});}
- if(selected==='stadium'){description=level==='amateur'?daily:'Дуэли и турниры';actions.push({label:'Войти на стадион',path:selected===dailyId?'/daily':'/?view=amateur&from=sections'});}
- if(selected==='tasks'){description=tasks;actions.push({label:'Открыть задания',path:'/achievements'});}
- if(selected==='shop'){description='Инвентарь и валюта';actions.push({label:'Войти в магазин',path:'/inventory'});}
- if(selected==='bank'){description='Валюта и пополнение';actions.push({label:'Открыть банк',path:'/inventory?tab=bank'});}
- if(selected==='bar'){description='Трансляции, игры и общение';actions.push({label:'Войти в бар',path:'/bar'});}
- if(selected==='chat'){description='Новости и события игроков';}
- if(selected==='bonus'){description=bonus;actions.push({label:'Выбрать игру',path:'/bonus-games'});}
- if(selected==='gym')description='Физическая подготовка · в разработке';
- if(selected==='fame')description='Лучшие игроки и результаты · в разработке';
- if(selected==='pro')description=level==='professional'?`${daily} · Игры самого высокого уровня · в разработке`:'Игры самого высокого уровня · в разработке';
- if(selected==='pro'&&level==='professional')actions.push({label:'Войти на арену',path:'/daily'});
  const badge=(id:string)=>{
   const count=id==='chat'?props.chatCount:id==='stadium'?props.gameCount:id==='tasks'?props.taskCount:id==='bar'?props.barCount:0;
   const label=id==='chat'?'Непрочитанные':id==='stadium'?'Дуэли и турниры':id==='tasks'?'Задания и челленджи':'Приглашения в бар';
   return (count??0)>0?<small className="district-badge" aria-label={`${label}: ${count}`}>{count!>99?'99+':count}</small>:null;
  };
- return <section ref={district} className={`district${props.city?' district--weather':''}`} aria-label="Хоккейный район">
+ return <section ref={district} className={`district district--icons-${iconSide}${props.city?' district--weather':''}`} aria-label="Хоккейный район">
   <div ref={viewport} className="district-viewport" tabIndex={0} aria-label="Карта района"
    onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;blockUntil.current=0;drag.current={x:e.clientX,y:e.clientY,left:e.currentTarget.scrollLeft,type:e.pointerType,moved:false};e.currentTarget.scrollTo?.({left:e.currentTarget.scrollLeft,behavior:'instant' as ScrollBehavior});}}
    onPointerMove={e=>{const d=drag.current;if(!d)return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>8)d.moved=true;if(d.moved&&d.type==='mouse'){e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.scrollLeft=d.left+d.x-e.clientX;}}}
@@ -211,10 +182,10 @@ export function CityMap(props:Props){
   <aside className="map-action-rail" hidden={tourFocus} aria-label="Игровые режимы">
    <div className="map-game-actions-host" ref={setMapHost}/>
    {props.exercisesAction}
+   {!tourFocus&&props.weeklyPanel}
    {tour.mode==='resume'&&tour.state&&<MapActionButton label="Знакомство" note={`${tour.state.viewed.length}/${cityTourPlaces.length}`} icon={<MapIcon/>} onClick={explore}/>}
    <MapActionButton label="Сообщения" icon={<MessageCircle/>} count={props.chatCount??0} onClick={()=>{rememberChatReturn(props.owner,'/sections');onNavigate(chatResumeRoute(props.owner));}}/>
   </aside>
-  {!tourFocus&&props.weeklyPanel}
   {tourFocus&&<svg className="city-tour-pointer-layer" aria-hidden="true"><path className="city-tour-pointer"/></svg>}
   {props.noviceProgress&&props.noviceProgress.status!=='complete'&&<button type="button" className="district-novice-progress" onClick={()=>onNavigate('/daily')}>
    <strong><Target aria-hidden="true"/>Путь в Любители</strong>
@@ -225,7 +196,7 @@ export function CityMap(props:Props){
   {tour.state&&tour.mode!=='hidden'&&tour.mode!=='resume'&&<CityTourCard state={tour.state} mode={tour.mode} location={selected} onYard={yard} onExplore={explore} onNext={nextTour} syncError={tour.syncError} onRetry={tour.retry}/>}
   <section ref={panel} className={`district-panel${navigationCollapsed?' district-panel--collapsed navigation-collapsed-surface':''}`} aria-label="Выбранное место">
    <button type="button" className="icon-btn district-navigation-toggle" aria-label={navigationCollapsed?'Показать навигацию':'Свернуть навигацию'} title={navigationCollapsed?'Показать навигацию':'Свернуть навигацию'} aria-expanded={!navigationCollapsed} onClick={toggleNavigation}>{navigationCollapsed?<MapIcon aria-hidden="true"/>:<span className="district-navigation-handle" aria-hidden="true"/>}{navigationCollapsed&&navigationCount>0&&<small className="district-badge" aria-label={`Уведомления: ${navigationCount}`}>{navigationCount>99?'99+':navigationCount}</small>}</button>
-   {!navigationCollapsed&&<><div className="district-identity"><div><h1>{place.name}</h1><p>{description}{selected==='tasks'&&props.attention&&<span aria-label="Требуется действие"> · Есть награда</span>}</p></div><div className="district-actions">{actions.map(a=><button className="icon-btn" key={a.label} aria-label={a.label} title={a.label} onClick={()=>{if(tourFull)tour.record({action:'dismiss'});onNavigate(tourFull&&selected==='yard'?'/daily':entryRoute(selected,a.path));}}>{<ChevronRight/>}</button>)}</div></div>
+   {!navigationCollapsed&&<>
    <nav className="district-dock" ref={dock} {...dockPan} aria-label="Места района"><button aria-label="Открыть профиль" aria-pressed={selected==='profile'} title="Мой профиль" onClick={()=>openBuilding(places[0]!)}><span className="district-profile">{props.avatarUrl?<img src={props.avatarUrl} alt=""/>:<User aria-hidden="true"/>}</span><small className="district-dock__label">Профиль</small>{(props.referralCount??0)>0&&<small className="district-badge" aria-label={`Награды за приглашения: ${props.referralCount}`}>{props.referralCount!>99?'99+':props.referralCount}</small>}</button>{places.filter(p=>p.id!=='profile'&&p.id!=='chat').map(p=><Fragment key={p.id}><button className={p.id==='tasks'&&props.highlightTasks?'district-task-hint':undefined} aria-label={`Выбрать ${p.name}`} title={p.name} aria-pressed={selected===p.id} onClick={()=>openBuilding(p)}><LocationIcon id={p.id}/><small className="district-dock__label">{p.id==='yard'?'Двор':p.id==='stadium'?'Стадион':p.id==='pro'?'Арена':p.id==='bar'?'Бар':p.name}</small>{badge(p.id)}</button>{p.id==='tasks'&&(<button aria-label="Открыть ленту" title="Лента" aria-pressed={selected==='chat'} onClick={()=>openBuilding(places.find(p=>p.id==='chat')!)}><LocationIcon id="feed"/><small className="district-dock__label">Лента</small></button>)}</Fragment>)}{props.isAdmin&&<button aria-label="Открыть админку" title="Админ" onClick={()=>onNavigate('/admin')}><span className="district-profile district-admin"><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true"/></span><small className="district-dock__label">Админ</small>{(props.adminCount??0)>0&&<small className="district-badge" aria-label={`События администратора: ${props.adminCount}`}>{props.adminCount!>99?'99+':props.adminCount}</small>}</button>}</nav></>}
   </section>
  </section>;

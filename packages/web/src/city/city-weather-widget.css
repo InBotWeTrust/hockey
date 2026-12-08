@@ -2,10 +2,14 @@
   position: absolute;
   z-index: 5;
   top: calc(12px + var(--app-safe-top, 0px));
-  right: 12px;
-  display: grid;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 3px;
-  max-width: 160px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: left;
   box-sizing: border-box;
   padding: 12px;
   border-radius: 18px;
@@ -30,6 +34,7 @@
 .city-weather-widget__reading {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
 }
 .city-weather-widget__reading > span {
@@ -39,10 +44,16 @@
   font-variant-numeric: tabular-nums;
 }
 .city-weather-widget__description {
+  width: min-content;
+  max-width: 100px;
+  text-wrap: balance;
   font-size: 10px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: normal;
   color: var(--liquid-muted, rgba(248, 249, 251, 0.82));
 }
 .city-weather-widget__footer {
@@ -65,12 +76,8 @@
   --city-panel-open-top: calc(104px + var(--app-safe-top, 0px));
 }
 
-.district .map-weekly {
-  max-height: none;
-  overflow: visible;
-}
-
-.map-action-rail {
-  top: max(calc(var(--city-tour-safe-top, 16px) + 4px), var(--map-weather-clearance, 0px));
-  max-height: calc(100% - var(--map-actions-bottom, 200px) - max(calc(var(--city-tour-safe-top, 16px) + 4px), var(--map-weather-clearance, 0px)) - 8px);
+/* Weather stays on the opposite map edge from the action rail. */
+.district--icons-left .city-weather-widget {
+  left: auto;
+  right: 12px;
 }
