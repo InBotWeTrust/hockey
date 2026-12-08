@@ -216,7 +216,7 @@ it('labels every map circle while keeping badges and full accessible place names
 });
 
 for(const [level,place,label,path] of [['beginner','Дворовый каток','Войти во двор','/daily'],['amateur','Стадион «Центральный»','Войти на стадион','/daily'],['professional','Арена Ультимейт','Войти на арену','/daily']] as const){
- it(`uses one entrance for ${place}`,()=>{
+ it(`keeps dock entry and the header action for ${place}`,()=>{
   sessionStorage.clear();base.onNavigate.mockClear();render(<CityMap {...base} level={level}/>);
   fireEvent.click(screen.getByRole('button',{name:`Выбрать ${place}`}));
   expect(document.querySelectorAll('.district-actions button')).toHaveLength(1);

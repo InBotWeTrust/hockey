@@ -32,7 +32,7 @@ export function DailyResultFollowUp({ state, userId, novice, now, onOpenCourse }
   const invitation = useQuery({
     queryKey: ['training', 'initial-invitation', userId, state.recent_periods.at(-1)?.ended_at],
     queryFn: claimInitialTrainingInvitation,
-    enabled: Boolean(userId) && novice && exercisesEnabled && state.state === 'break_active' && breakRemaining > 0,
+    enabled: Boolean(userId) && novice && exercisesEnabled && state.state === 'closed',
     retry: false,
     staleTime: Infinity,
     refetchOnMount: false,
@@ -52,8 +52,8 @@ export function DailyResultFollowUp({ state, userId, novice, now, onOpenCourse }
       : 'Перерыв завершён'}</p>}
     {novice && state.state === 'break_active' && breakRemaining > 0 && state.recent_periods.at(-1)?.period_number === 1 && <NovicePushPrompt userId={userId}/>}
     {state.state === 'closed' && <p>На сегодня игра завершена.</p>}
-    {novice && exercise && breakRemaining > 0 && state.state === 'break_active' && <div className="daily-result-follow-up__invitation">
-      <p>Используй перерыв для тренировки: пройди упражнение «{exercise.title}» и отработай броски перед следующим периодом.</p>
+    {novice && exercise && state.state === 'closed' && <div className="daily-result-follow-up__invitation">
+      <p>Первая ежедневная игра позади. Попробуй упражнение «{exercise.title}», чтобы отработать броски.</p>
       <button type="button" className="btn btn--cta daily-result-action" onClick={() => onOpenCourse(exercise.key)}>Перейти к упражнению</button>
     </div>}
   </section>;

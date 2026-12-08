@@ -64,6 +64,7 @@ export function CityMap(props:Props){
   return()=>{observer?.disconnect();window.removeEventListener('resize',update);};
  },[]);
  const {owner,level,daily,training,tasks,bonus,onNavigate}=props;
+
  const navigationKey=`city-navigation-collapsed-v1:${props.owner??'anonymous'}`;
  const [navigationCollapsed,setNavigationCollapsed]=useState(()=>{try{return localStorage.getItem(navigationKey)==='1';}catch{return false;}});
  const toggleNavigation=()=>{setNavigationCollapsed(value=>{const next=!value;try{localStorage.setItem(navigationKey,next?'1':'0');}catch{/* Storage is optional. */}return next;});};

@@ -116,3 +116,4 @@
 .district-novice-progress progress::-webkit-progress-value {background:var(--blue-accent);border-radius:999px;}
 .district-novice-progress progress::-moz-progress-bar {background:var(--blue-accent);border-radius:999px;}
 .district-novice-progress:focus-visible {outline:2px solid currentColor;outline-offset:3px;}
+
