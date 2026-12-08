@@ -435,6 +435,17 @@ describe('InventoryScreen', () => {
     expect(vi.mocked(fetch).mock.calls.some(([url,options])=>String(url).includes('/purchase')&&options?.method==='POST')).toBe(false);
   });
 
+  it.each([['bank','Банк','Банк'],['history','История транзакций','История']])('places the %s section heading and balance in one row',async(tab,region,title)=>{
+    mockInventoryFetch({...inventoryWithItems,balances:{tokens:9588750,stars:2452,experience:0}});
+    renderInventory('/inventory?tab='+tab);
+    const section=await screen.findByRole('region',{name:region,exact:true});
+    const heading=within(section).getByRole('heading',{name:title,level:2});
+    const row=heading.closest('.inventory-catalog-summary')!;
+    expect(within(row as HTMLElement).getByLabelText(/^Монеты:/)).toHaveTextContent('9 588 750');
+    expect(within(row as HTMLElement).getByLabelText(/^Звёзды:/)).toHaveTextContent('2 452');
+    expect(screen.getAllByLabelText(/^Монеты:/)).toHaveLength(1);
+  });
+
   it('uses department circles and keeps bank history separate on direct links', async () => {
     mockInventoryFetch(inventoryWithItems);renderInventory('/inventory?category=stick');
     expect(await screen.findByRole('heading', {name:'Клюшки'})).toBeInTheDocument();

@@ -466,9 +466,6 @@ export function InventoryScreen(): JSX.Element {
           >
             {bankScene ? activeTab === 'history' ? 'История' : 'Банк' : SHOP_CATEGORY_META[selectedCategory!].title}
           </h1>
-          {activeTab !== 'goods' && (
-            <ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />
-          )}
         </div>
 
 
@@ -515,6 +512,7 @@ export function InventoryScreen(): JSX.Element {
           />
         ) : activeTab === 'bank' ? (
           <BankTab
+            balance={<ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />}
             activePackageId={paymentPackageId}
             error={
               paymentRedirectError ??
@@ -527,7 +525,7 @@ export function InventoryScreen(): JSX.Element {
             onPurchase={setReceiptPackage}
           />
         ) : (
-          <TransactionHistorySection />
+          <TransactionHistorySection balance={<ShopBalanceBar tokens={tokens} stars={inventory?.balances.stars ?? 0} />} />
         )}
       </section>
 
@@ -593,10 +591,12 @@ function GoodsCategoryCatalog({
 }
 
 function BankTab({
+  balance,
   activePackageId,
   error,
   onPurchase,
 }: {
+  balance: ReactNode;
   activePackageId: string | null;
   error: string | null;
   onPurchase: (pack: CoinPackage) => void;
@@ -608,9 +608,7 @@ function BankTab({
 
   return (
     <section aria-label="Банк" style={{ display: 'grid', gap: 8 }}>
-      <div className="section-label" style={{ margin: '0 0 0 0' }}>
-        Банк
-      </div>
+      <ShopCatalogHeading label="Банк" balance={balance} />
       {packagesQuery.isLoading ? (
         <SectionLoading />
       ) : null}
@@ -1106,7 +1104,7 @@ function ReceiptEmailModal({
   );
 }
 
-function TransactionHistorySection(): JSX.Element {
+function TransactionHistorySection({ balance }: { balance: ReactNode }): JSX.Element {
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const history = useInfiniteQuery({
     queryKey: ['inventory', 'transactions', filter],
@@ -1130,9 +1128,7 @@ function TransactionHistorySection(): JSX.Element {
 
   return (
     <section aria-label="История транзакций" style={{ display: 'grid', gap: 8 }}>
-      <div className="section-label" style={{ margin: '0 0 0 0' }}>
-        История
-      </div>
+      <ShopCatalogHeading label="История" balance={balance} />
       <div className="inventory-history-filters">
         <SegmentedTabs
           items={HISTORY_FILTERS}
