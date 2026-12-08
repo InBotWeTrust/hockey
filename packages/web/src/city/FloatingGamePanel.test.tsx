@@ -1,5 +1,5 @@
 import {fireEvent,render,screen,waitFor} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter,useLocation} from 'react-router-dom';
 import {afterEach,expect,it,vi} from 'vitest';
 import {FloatingGamePanel} from './FloatingGamePanel.js';
 import type {ArenaEntry} from '../screens/DailyScreen.js';
@@ -105,20 +105,34 @@ it.each(['/bar/games/match/current', '/bar/cards/match/current', '/?view=trainin
  });
 import {GameMenuProvider,useGameMenu} from './GameMenuContext.js';
 function MapHost(){const {setMapHost}=useGameMenu();return <aside ref={setMapHost}/>;}
-it('opens the selected map event in the full cube and keeps every activity navigable',async()=>{
- const a={...daily,id:'d1',kind:'duel' as const,title:'Alex',deadlineAt:Date.now()+60000};
- const b={...a,id:'d2',title:'Max'};
- render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><FloatingGamePanel {...props} entries={[daily,{...daily,id:'training',kind:'training',eyebrow:'Тренировка',title:'Training'},a,b,{...a,id:'bar1',kind:'bar',eyebrow:'Карты'},{...a,id:'bar2',kind:'bar',eyebrow:'Бильярд'}]}/></GameMenuProvider></MemoryRouter>);
+function CurrentRoute(){const location=useLocation();return <output aria-label="Current route">{location.pathname+location.search}</output>;}
+it.each([
+ ['daily','daily','Ежедневная','/daily'],
+ ['training','training','Тренировка','/?view=training&section=open&from=sections'],
+ ['duel','duel','Дуэли','/?view=amateur&section=duels&from=sections'],
+ ['cup','classic','Турнир','/?view=amateur&section=tournaments&from=sections'],
+ ['bar','bar','Бильярд','/bar?onlineGame=billiards'],
+] as const)('opens the %s section directly from the map without launching a game or cube',async(id,kind,label,path)=>{
+ const enter=vi.fn();
+ render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><CurrentRoute/><FloatingGamePanel {...props} entries={[{...daily,id,kind,eyebrow:kind==='bar'?'Бильярд':label,onEnter:enter}]}/></GameMenuProvider></MemoryRouter>);
  expect(screen.queryByRole('button',{name:'Открыть игры'})).toBeNull();
- fireEvent.click(await screen.findByRole('button',{name:'Дуэли, событий: 2'}));
- expect(screen.getByText('Alex')).toBeVisible();
- expect(screen.getByRole('group',{name:'Вкладки игр'}).querySelectorAll('button')).toHaveLength(6);
- fireEvent.click(screen.getByRole('button',{name:'Следующая игра'}));expect(screen.getByText('Max')).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Выбрать Тренировка'}));expect(screen.getByText('Training')).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Закрыть игры'}));
- fireEvent.click(screen.getByRole('button',{name:'Игры в баре, событий: 2'}));
- expect(screen.getByRole('group',{name:'Вкладки игр'}).querySelectorAll('button')).toHaveLength(6);
- expect(screen.getByRole('button',{name:'Следующая игра'})).toBeEnabled();
+ fireEvent.click(await screen.findByRole('button',{name:label}));
+ expect(screen.getByLabelText('Current route')).toHaveTextContent(path);
+ expect(screen.queryByRole('dialog',{name:'Игры'})).toBeNull();
+ expect(enter).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Открыть игры'}));
+ expect(screen.getByRole('dialog',{name:'Игры'})).toBeVisible();
+});
+it('opens the bar lobby directly for several bar events',async()=>{
+ render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><CurrentRoute/><FloatingGamePanel {...props} entries={[{...daily,id:'bar1',kind:'bar',eyebrow:'Карты'},{...daily,id:'bar2',kind:'bar',eyebrow:'Бильярд'}]}/></GameMenuProvider></MemoryRouter>);
+ fireEvent.click(await screen.findByRole('button',{name:'Игры в баре, событий: 2'}));
+ expect(screen.getByLabelText('Current route')).toHaveTextContent('/bar?onlineGame=cards');
+ expect(screen.queryByRole('dialog')).toBeNull();
+});
+it('never opens the cube on the map in response to an external request',()=>{
+ const view=render(<MemoryRouter initialEntries={['/sections']}><FloatingGamePanel {...props} openRequest={0}/></MemoryRouter>);
+ view.rerender(<MemoryRouter initialEntries={['/sections']}><FloatingGamePanel {...props} openRequest={1}/></MemoryRouter>);
+ expect(screen.queryByRole('dialog',{name:'Игры'})).toBeNull();
 });
 
 it('shows the first-open movement hint outside the cube content',()=>{
