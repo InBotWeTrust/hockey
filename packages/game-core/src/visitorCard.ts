@@ -10,7 +10,7 @@ export const visitorCharacters = [
 export interface VisitorProduct {
   id: string;
   title: string;
-  kind: 'card' | 'messages';
+  kind: 'card' | 'messages' | 'cue';
   amount: number;
   coins: number;
   stars: number;

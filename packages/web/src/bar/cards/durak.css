@@ -1650,3 +1650,28 @@
 .online-durak-invite .duel-card-heading {min-width:0;align-items:center;}
 .online-durak-invite .duel-card-heading .duel-card-opponent-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .online-durak-invite .duel-card-heading .duel-card-status {margin-top:0;}
+
+.durak-top-tools {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.durak-top-tools > .durak-turn-notice {
+  grid-column: 2;
+  justify-self: center;
+  max-width: 100%;
+  margin: 0;
+}
+.durak-top-tools > .icon-btn { width: 34px; height: 34px; padding: 0; }
+.durak-top-tools > .icon-btn:last-child { grid-column: 3; }
+.durak-controls { grid-template-columns: minmax(0, 1fr); }
+
+.durak-screen .durak-top-tools--reactions { grid-template-columns: 76px minmax(0, 1fr) 34px 34px; }
+.durak-screen .durak-top-tools--reactions > .icon-btn:last-child { grid-column: 4; }
+.durak-screen .durak-menu:has(.pool-reaction-control) { overflow: visible; position: relative; z-index: 20; }
+.durak-screen .pool-equipment-controls { display: flex; gap: 8px; align-items: center; }
+.pool-equipment-reserved { width: 34px; height: 34px; flex: 0 0 34px; visibility: hidden; }
+.durak-screen .durak-top-tools--reactions > .durak-turn-notice { min-width: 0; width: max-content; }

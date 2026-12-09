@@ -74,6 +74,7 @@ export function useMariaGame(): {
     opponent: view.opponent,
     error,
     controller: {
+      reactionMatch: {kind:"maria",id:view.id},
       game,
       dispatch: send,
       surrender: () => send('surrender'),

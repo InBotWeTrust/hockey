@@ -57,6 +57,11 @@ export async function readVisitorSettings(db: Pick<Pool, 'query'> | PoolClient) 
     )
   ).rows[0];
   if (!row) throw new AppError('bar_unavailable', 'Бар пока недоступен.', 503);
+  if(row.settings.products.some(p=>p.kind==='cue')){
+    const rate=(await db.query<{value:unknown}>("select value from game_settings where key='amateur.star_inventory_price_divisor'")).rows[0]?.value;
+    const parsed=Number(rate??50),divisor=Number.isFinite(parsed)&&parsed>=1?parsed:50;
+    row.settings={...row.settings,products:row.settings.products.map(p=>p.kind==='cue'?{...p,stars:Math.ceil(p.coins/divisor)}:p)};
+  }
   return row;
 }
 export async function visitorAccount(
@@ -291,6 +296,8 @@ export async function purchaseVisitorProduct(
         'update bar_visitor_accounts set purchased_at=coalesce(purchased_at,$2),expires_at=$3 where user_id=$1',
         [user, new Date(now), extendVisitorCard(account.expiresAt, settings.cardDays, now)],
       );
+    } else if(product.kind==='cue') {
+      await db.query('insert into bar_pool_cue_accounts(user_id,remaining_shots) values($1,$2) on conflict(user_id) do update set remaining_shots=bar_pool_cue_accounts.remaining_shots+excluded.remaining_shots',[user,product.amount]);
     } else
       await db.query(
         'update bar_visitor_accounts set paid_messages=paid_messages+$2 where user_id=$1',
@@ -308,6 +315,7 @@ export async function purchaseVisitorProduct(
         JSON.stringify({
           title: product.title,
           product_id: product.id,
+          cue_shots_added: product.kind==='cue'?product.amount:0,
           messages_added: product.kind === 'messages' ? product.amount : 0,
           card_days: product.kind === 'card' ? settings.cardDays : 0,
           payment_currency: input.currency,

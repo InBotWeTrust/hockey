@@ -1,3 +1,4 @@
+import type { CardReactionMatch } from './useCardReactions.js';
 import { useAuthStore } from '../../auth/authStore.js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -15,6 +16,7 @@ import type { ComputerOpponentId } from './computerOpponents.js';
 import { botView, chooseBotAction } from './bot.js';
 import type { CompletedCardGame } from './cardHistory.js';
 export interface DurakController {
+  reactionMatch?: CardReactionMatch;
   game: Game;
   dispatch: (action: Action) => void;
   surrender: () => void;

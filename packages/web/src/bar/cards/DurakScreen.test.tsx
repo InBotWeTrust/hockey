@@ -14,7 +14,7 @@ it('launches through existing modal with image and play button', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Играть' }));
   expect(play).toHaveBeenCalledOnce();
 });
-it('shows hand and deadline without menu exit or rules', () => {
+it('shows hand and deadline with exit and rules in the top menu', () => {
   vi.useFakeTimers();
   render(
     <MemoryRouter>
@@ -25,10 +25,10 @@ it('shows hand and deadline without menu exit or rules', () => {
   expect(screen.getByRole('group', { name: 'Твои карты' }).querySelectorAll('button')).toHaveLength(
     6,
   );
-  expect(screen.getByRole('region', { name: 'Меню игры' })).not.toContainElement(
+  expect(screen.getByRole('region', { name: 'Меню игры' })).toContainElement(
     screen.getByRole('button', { name: 'Выйти из игры' }),
   );
-  expect(screen.getByRole('region', { name: 'Меню игры' })).not.toContainElement(
+  expect(screen.getByRole('region', { name: 'Меню игры' })).toContainElement(
     screen.getByRole('button', { name: 'Правила' }),
   );
   expect(screen.getByRole('img', { name: 'Аватар: Мария' })).toBeInTheDocument();

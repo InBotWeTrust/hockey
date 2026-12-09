@@ -86,7 +86,7 @@ export function shopArtworkUrls(
       ? []
       : [
           ...(selectedCategory === 'bar'
-            ? ['/shop/products/bar-card-v1.webp', '/shop/products/bar-messages-10-v1.webp', '/shop/products/bar-messages-30-v1.webp', '/shop/products/bar-messages-100-v1.webp']
+            ? ['/shop/products/bar-card-v1.webp', '/shop/products/bar-pool-cue-carbon-blue-v1.webp', '/shop/products/bar-messages-10-v1.webp', '/shop/products/bar-messages-30-v1.webp', '/shop/products/bar-messages-100-v1.webp']
             : selectedCategory === 'uniform' || selectedCategory === 'arena' ? [SHOP_CATEGORY_META[selectedCategory].artworkUrl] : inventory.items[selectedCategory].map(artworkForInventoryItem)),
         ];
   return [

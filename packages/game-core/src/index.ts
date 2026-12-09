@@ -238,3 +238,6 @@ export * from './visitorPhrases.js';
 export * from './caretaker/drift.js';
 export * from './caretaker/blizzard.js';
 export * from './caretaker/game.js';
+
+export * from './barGames/poolCue.js';
+export * from './barGames/poolReactions.js';

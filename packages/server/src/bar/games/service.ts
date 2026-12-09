@@ -1,3 +1,5 @@
+import { createCharacterReactionPlan } from '../characterReactions.js';
+import {readPoolCue,equipPoolCue} from '../poolCueService.js';
 import { searchBarPlayers } from '../playerSearch.js';
 import { assertBarGameAccess } from '../gameAccess.js';
 import {BAR_INVITATION_MS} from '../invitationDeadline.js';
@@ -17,6 +19,9 @@ import {
   type BarGameCommand,
   type BarGameLobby,
   type BarGameInvite,
+  type PoolCueKind,
+  type PoolReaction,
+  addPoolReaction, emptyPoolReactions,
 } from '@hockey/game-core';
 import { cardTransaction, assertFree } from '../durakService.js';
 import { createPrivateOchko } from './ochkoDeck.js';
@@ -105,6 +110,8 @@ async function view(
           },
     ],
     runtime,
+    ...({ poolReactions: { ...(r.data.poolReactions ?? emptyPoolReactions()), serverNow: now } }),
+    ...(r.kind==='billiards'&&runtime.engineVersion>=26?{poolCue:await readPoolCue(c,user)}:{}),
     ...(r.data.stake ? { stake: r.data.stake } : {}),
     ready: r.data.ready,
     serverNow: matchTime(r, now),
@@ -154,6 +161,10 @@ async function create(
     },
     ended_at: null,
   };
+  if(character)row.data.characterReactions=createCharacterReactionPlan(`${id}:${character}`,now);
+  if(kind==='billiards'){
+    row.data.runtime.poolCues=[(await readPoolCue(c,a)).selected,b?(await readPoolCue(c,b)).selected:'standard'];
+  }
   if (kind === 'battleship') {
     const g = row.data.runtime.game as unknown as barBattleship.State;
     g.fleets[0] = [];
@@ -242,7 +253,15 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
       rate[player].push(now);
       row.data.inputRate = rate;
     }
-    if (input.action.type === 'rules-pause') {
+    if(input.action.type==='pool-cue'){
+      if(row.kind!=='billiards'||row.data.runtime.engineVersion<26||row.data.rulesClock?.pausedAt!=null)throw conflict();
+      if(row.data.ready){if(row.data.ready.startsAt!==null||row.data.ready.cancelled)throw conflict();}
+      else if(row.data.runtime.game.turn!==player||matchTime(row,now)<row.data.runtime.animationUntil||matchTime(row,now)>=row.data.runtime.deadline)throw conflict();
+      await equipPoolCue(c,user,input.action.cue);
+      const cues:[PoolCueKind,PoolCueKind]=[...(row.data.runtime.poolCues??['standard','standard'])];
+      cues[player]=input.action.cue;
+      row.data.runtime={...row.data.runtime,poolCues:cues,poolAim:row.data.runtime.poolAim?{...row.data.runtime.poolAim,power:Math.min(row.data.runtime.poolAim.power,input.action.cue==='carbon'?1:.8)}:null,revision:row.data.runtime.revision+1};
+    } else if (input.action.type === 'rules-pause') {
       if (!row.character || row.player_b !== null || player !== 0) throw conflict();
       const clock = row.data.rulesClock ?? { elapsed: 0, pausedAt: null };
       if (input.action.paused && clock.pausedAt === null) clock.pausedAt = now;
@@ -273,7 +292,14 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
         };
       } else
         try {
+          const paidCue=row.kind==='billiards'&&row.data.runtime.engineVersion>=26&&input.action.type==='shot'&&row.data.runtime.poolCues?.[player]==='carbon';
+          if(paidCue&&(await readPoolCue(c,user,true)).remainingShots<1)throw new Error('Empty cue');
           row.data.runtime = command(row.data.runtime, player, input.action, matchTime(row, now));
+          if(paidCue){
+            const left=(await c.query<{remaining_shots:number}>("update bar_pool_cue_accounts set remaining_shots=remaining_shots-1,selected=case when remaining_shots=1 then 'standard' else selected end where user_id=$1 and remaining_shots>0 returning remaining_shots",[user])).rows[0];
+            if(!left)throw new Error('Empty cue');
+            if(left.remaining_shots===0){const cues:[PoolCueKind,PoolCueKind]=[...row.data.runtime.poolCues!];cues[player]='standard';row.data.runtime.poolCues=cues;}
+          }
         } catch {
           throw conflict();
         }
@@ -544,5 +570,29 @@ export const startOchkoStake = (
     row.data.stake = { amount: input.stars, payout: null };
     row.data.stakeOfferId = input.offerId;
     await persist(c, row, now);
+    return view(c, row, user, now);
+  });
+
+/** Reactions share the match lock and receipts, but never consume a gameplay revision. */
+export const sendPoolReaction = (pool: Pool, user: string, id: string, requestId: string, emoji: PoolReaction) =>
+  tx(pool, async (c, now) => {
+    const row = await load(c, user, id, now);
+    const payload = JSON.stringify({ type: 'pool-reaction', emoji });
+    const receipt = (await c.query<{user_id:string;payload:string}>(
+      'select user_id,payload from bar_game_commands where match_id=$1 and request_id=$2', [id, requestId])).rows[0];
+    if (receipt) {
+      if (receipt.user_id !== user || receipt.payload !== payload) throw conflict();
+      return view(c, row, user, now);
+    }
+    if (row.ended_at || row.data.ready || row.data.rulesClock?.pausedAt != null)
+      throw new AppError('reaction_unavailable', 'Реакции доступны во время партии.', 409);
+    try {
+      row.data.poolReactions = addPoolReaction(row.data.poolReactions ?? emptyPoolReactions(), user === row.player_a ? 0 : 1, emoji, requestId, now);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'reaction_invalid';
+      throw new AppError(code, code === 'reaction_turn_limit' ? 'Можно отправить две реакции за ход.' : code === 'reaction_cooldown' ? 'Подожди три секунды между реакциями.' : 'Неизвестная реакция.', code === 'reaction_invalid' ? 400 : 429);
+    }
+    await persist(c, row, now);
+    await c.query('insert into bar_game_commands(match_id,request_id,user_id,payload) values($1,$2,$3,$4)', [id,requestId,user,payload]);
     return view(c, row, user, now);
   });

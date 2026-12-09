@@ -1,3 +1,4 @@
+import { resetCardReactions } from './cardReactionState.js';
 import {createDurakAchievementTelemetry,observeDurakTableTransition,qualifiersForDurakPlayer,type DurakAchievementTelemetry} from './durakAchievementAdapter.js';
 import {observeBarFeats,recordBarGameResult} from '../achievements/barProgress.js';
 import {BAR_INVITATION_MS} from './invitationDeadline.js';
@@ -80,6 +81,7 @@ function setFormats(room: Room, formats: number[]) {
   room.capacity = formats.includes(room.seats.length) ? room.seats.length : Math.max(...formats);
 }
 async function observeRoom(client:PoolClient,id:string,data:Room,before:durakTable.TableGame,after:durakTable.TableGame,actor:number,action:durakTable.TableAction|null,now:number) {
+  if(before.turn!==after.turn)await resetCardReactions(client,'room',id);
   const telemetry=data.achievementTelemetry;
   if(!telemetry||data.achievementStartedAt===undefined)return;
   if(action)observeDurakTableTransition(telemetry,before,after,actor,action);
