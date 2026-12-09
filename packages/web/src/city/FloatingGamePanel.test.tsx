@@ -107,26 +107,45 @@ import {GameMenuProvider,useGameMenu} from './GameMenuContext.js';
 function MapHost(){const {setMapHost}=useGameMenu();return <aside ref={setMapHost}/>;}
 function CurrentRoute(){const location=useLocation();return <output aria-label="Current route">{location.pathname+location.search}</output>;}
 it.each([
- ['daily','daily','Ежедневная','/daily'],
- ['training','training','Тренировка','/?view=training&section=open&from=sections'],
- ['duel','duel','Дуэли','/?view=amateur&section=duels&from=sections'],
- ['cup','classic','Турнир','/?view=amateur&section=tournaments&from=sections'],
- ['bar','bar','Бильярд','/bar?onlineGame=billiards'],
-] as const)('opens the %s section directly from the map without launching a game or cube',async(id,kind,label,path)=>{
+ ['daily','daily','Ежедневная'],
+ ['training','training','Тренировка'],
+ ['duel','duel','Дуэли'],
+ ['cup','classic','Турнир'],
+ ['bar','bar','Бильярд'],
+] as const)('launches the %s activity directly from the map without opening a section or cube',async(id,kind,label)=>{
  const enter=vi.fn();
  render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><CurrentRoute/><FloatingGamePanel {...props} entries={[{...daily,id,kind,eyebrow:kind==='bar'?'Бильярд':label,onEnter:enter}]}/></GameMenuProvider></MemoryRouter>);
- expect(screen.queryByRole('button',{name:'Открыть игры'})).toBeNull();
  fireEvent.click(await screen.findByRole('button',{name:label}));
- expect(screen.getByLabelText('Current route')).toHaveTextContent(path);
+ expect(enter).toHaveBeenCalledOnce();
+ expect(screen.getByLabelText('Current route')).toHaveTextContent('/sections');
  expect(screen.queryByRole('dialog',{name:'Игры'})).toBeNull();
- expect(enter).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole('button',{name:'Открыть игры'}));
- expect(screen.getByRole('dialog',{name:'Игры'})).toBeVisible();
 });
-it('opens the bar lobby directly for several bar events',async()=>{
- render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><CurrentRoute/><FloatingGamePanel {...props} entries={[{...daily,id:'bar1',kind:'bar',eyebrow:'Карты'},{...daily,id:'bar2',kind:'bar',eyebrow:'Бильярд'}]}/></GameMenuProvider></MemoryRouter>);
- fireEvent.click(await screen.findByRole('button',{name:'Игры в баре, событий: 2'}));
- expect(screen.getByLabelText('Current route')).toHaveTextContent('/bar?onlineGame=cards');
+it.each(['duel','classic','bar'] as const)('opens the nearest pending %s activity when several share an icon',async kind=>{
+ const later=vi.fn(),earlier=vi.fn(),completed=vi.fn();
+ const label={duel:'Дуэли',classic:'Турнир',bar:'Игры в баре'}[kind];
+ render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><CurrentRoute/><FloatingGamePanel {...props} entries={[
+  {...daily,id:'later',kind,deadlineAt:900,onEnter:later},
+  {...daily,id:'done',kind,deadlineAt:100,dockState:'done',onEnter:completed},
+  {...daily,id:'earlier',kind,deadlineAt:300,onEnter:earlier},
+ ]}/></GameMenuProvider></MemoryRouter>);
+ fireEvent.click(await screen.findByRole('button',{name:label+', событий: 3'}));
+ expect(earlier).toHaveBeenCalledOnce();expect(later).not.toHaveBeenCalled();expect(completed).not.toHaveBeenCalled();
+ expect(screen.getByLabelText('Current route')).toHaveTextContent('/sections');
+ expect(screen.queryByRole('dialog')).toBeNull();
+});
+it('does not launch a disabled activity from the map',async()=>{
+ const enter=vi.fn();
+ render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><FloatingGamePanel {...props} entries={[{...daily,disabled:true,onEnter:enter}]}/></GameMenuProvider></MemoryRouter>);
+ fireEvent.click(await screen.findByRole('button',{name:'Ежедневная'}));
+ expect(enter).not.toHaveBeenCalled();
+ expect(screen.queryByRole('dialog')).toBeNull();
+});
+it('opens pending invitation controls without accepting or starting a match',async()=>{
+ const enter=vi.fn();
+ render(<MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapHost/><CurrentRoute/><FloatingGamePanel {...props} entries={[{...daily,id:'invite',kind:'bar',eyebrow:'Бильярд',secondaryActions:<button>Принять</button>,onEnter:enter}]}/></GameMenuProvider></MemoryRouter>);
+ fireEvent.click(await screen.findByRole('button',{name:'Бильярд'}));
+ expect(enter).not.toHaveBeenCalled();
+ expect(screen.getByLabelText('Current route')).toHaveTextContent('/bar?onlineGame=billiards');
  expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('never opens the cube on the map in response to an external request',()=>{

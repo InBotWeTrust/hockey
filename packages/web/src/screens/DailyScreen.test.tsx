@@ -1,3 +1,4 @@
+import {GameMenuProvider,useGameMenu} from '../city/GameMenuContext.js';
 import { arenaDuelCtaLabel } from '../city/GameHub.js';
 import {GameEntryRoute} from '../app/GameEntryRoute.js';
 import {VenuePanorama} from '../components/VenuePanorama.js';
@@ -10034,5 +10035,20 @@ describe('floating game hub presentation',()=>{
   await waitFor(()=>expect(screen.getByRole('dialog',{name:'Игры'})).toBeVisible());
   expect(refresh).not.toHaveBeenCalled();
   expect(trainingRefresh).not.toHaveBeenCalled();
+ });
+});
+
+function MapActivityHost(){const {setMapHost}=useGameMenu();return <aside ref={setMapHost}/>;}
+describe('map activity launch',()=>{
+ it.each(['daily','training'] as const)('opens the real %s play view directly from its map icon',async mode=>{
+  useDailyStore.setState({data:baseState,inFlight:false});
+  useTrainingSessionStore.setState({data:trainingIdleState,inFlight:false});
+  const dailyPlay=vi.fn(),trainingPlay=vi.fn(),trainingSection=vi.fn();
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/sections']}><GameMenuProvider><MapActivityHost/><GameHub presentation="floating" onOpenDailyPlay={dailyPlay} onOpenTraining={trainingSection} onOpenTrainingPlay={trainingPlay} onOpenAmateurMatch={()=>{}}/></GameMenuProvider></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button',{name:mode==='daily'?'Ежедневная':'Тренировка'}));
+  await waitFor(()=>expect(mode==='daily'?dailyPlay:trainingPlay).toHaveBeenCalledOnce());
+  expect(trainingSection).not.toHaveBeenCalled();
+  expect(mode==='daily'?trainingPlay:dailyPlay).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog',{name:'Игры'})).toBeNull();
  });
 });
