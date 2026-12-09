@@ -45,7 +45,7 @@ export function FloatingGamePanel({owner,entries,activeIndex,onActiveIndexChange
  return <>
   <FloatingShortcutsHint owner={owner} visible={allowed&&!open&&!onMap&&!guideActive}/>
   <FloatingShortcut owner={owner} storagePrefix="floating-games-position-v1" side="left" initialTopFraction={.4} visible={allowed&&!open&&!onMap} playing={playing} label="Открыть игры" count={notices.count} badgeLabel="Незавершённых игр" neutralBadge={!notices.urgent} pulseBadge={notices.pulsing} className="floating-games" icon={<Monitor aria-hidden="true"/>} onOpen={show}/>
-  {onMap&&mapHost&&!chatOpen&&!guideActive&&createPortal(<MapGameActions entries={entries} now={now} onOpen={(group,entry)=>navigate(mapGameSectionRoute(group,entry?.eyebrow))}/>,mapHost)}
+  {onMap&&mapHost&&!chatOpen&&!guideActive&&createPortal(<MapGameActions entries={entries} now={now} onOpen={(group,entry)=>{if(entry?.secondaryActions){navigate(mapGameSectionRoute(group,entry.eyebrow));}else if(entry&&!entry.disabled){entry.onEnter();}}}/>,mapHost)}
   {open&&active&&allowed&&createPortal(
    <div className="floating-games-layer" style={{alignItems:'center'}}>
     <section role="dialog" aria-modal="false" aria-label="Игры" className="city-game-panel glass is-expanded floating-games-window" style={cardStyle} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setOpen(false);}}}>
