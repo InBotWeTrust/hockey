@@ -1,3 +1,4 @@
+import {PoolCueControl} from './PoolCueControl.js';
 import { useBarNovice, isRestrictedBarGame } from '../useBarNovice.js';
 import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
 import { useEffect, useRef, useState } from 'react';
@@ -58,6 +59,7 @@ export function BarGamesLobby({
           ariaLabel="Игра"
         />
       </div>
+      {activeKind==='billiards'&&<PoolCueControl/>}
       {activeKind === 'cards' ? (
         <OnlineDurakLobby
           embedded={embedded}

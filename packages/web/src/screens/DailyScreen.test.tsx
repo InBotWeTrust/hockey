@@ -4078,7 +4078,7 @@ describe('DailyScreen', () => {
     expect(refreshAfterGameExit).not.toHaveBeenCalled();
     fireEvent.click(back);
 
-    await screen.findByRole('article', { name: /Ежедневная игра/ });
+    expect(screen.getByLabelText('location')).toHaveTextContent('/sections?home=1');
     expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
   });
 
@@ -9743,7 +9743,7 @@ describe('DailyScreen', () => {
     fireEvent.click(exit);
     fireEvent.click(exit);
 
-    expect(screen.getByLabelText('location')).toHaveTextContent('/?view=arena');
+    expect(screen.getByLabelText('location')).toHaveTextContent('/sections?home=1');
     expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
   });
 

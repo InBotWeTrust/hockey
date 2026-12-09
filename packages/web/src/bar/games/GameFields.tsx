@@ -1,9 +1,10 @@
 import { DartsAimControl } from './DartsAimControl.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { gameClose } from './GameModals.js';
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties, type PointerEvent } from 'react';
 import {
   POOL_STROKE_MS,
+  POOL_CUE_RULES, poolGuide, type PoolCueKind,
   CHECKERS_STEP_MS,
   type CheckersMotion,
   type Runtime,
@@ -540,6 +541,7 @@ function PoolSpinPicker({
   );
 }
 export function PoolField({
+  cueKind='standard',engineVersion=25,equipmentControl,retainPowerWhenDisabled=false,veronikaCue=false,veronikaShot=false,
   game,
   balls,
   disabled,
@@ -551,6 +553,7 @@ export function PoolField({
   opponent = false,
   pregame = false,
 }: {
+  cueKind?: PoolCueKind;engineVersion?:number;equipmentControl?:ReactNode;retainPowerWhenDisabled?:boolean;veronikaCue?:boolean;veronikaShot?:boolean;
   aim?: Runtime['poolAim'];
   shot?: Runtime['poolShot'];
   animationStart?: number;
@@ -562,6 +565,7 @@ export function PoolField({
   disabled: boolean;
   send: Send;
 }) {
+  const maxPower=engineVersion>=26?POOL_CUE_RULES[cueKind].maxPower:1;
   const [angle, setAngle] = useState(-Math.PI / 2),
     [power, setPower] = useState(0);
   const [spin, setSpin] = useState<barDarts.Point>({ x: 0, y: 0 });
@@ -569,16 +573,18 @@ export function PoolField({
   const powerValue = useRef(0);
   const powerDrag = useRef<{ x: number; width: number; id: number } | null>(null);
   const updatePower = (value: number) => {
-    powerValue.current = value;
-    setPower(value);
+    const clamped=Math.max(0,Math.min(maxPower,value));
+    powerValue.current = clamped;
+    setPower(clamped);
   };
+  useEffect(()=>{if(powerValue.current>maxPower)updatePower(maxPower);},[maxPower]);
   useEffect(() => {
-    if (disabled || game.ballInHand) {
+    if ((disabled&&!retainPowerWhenDisabled) || game.ballInHand) {
       setSpinOpen(false);
       powerDrag.current = null;
       updatePower(0);
     }
-  }, [disabled, game.ballInHand]);
+  }, [disabled, game.ballInHand,retainPowerWhenDisabled]);
   const svg = useRef<SVGSVGElement>(null);
   const fired = useRef(false);
   useEffect(() => {
@@ -664,7 +670,11 @@ export function PoolField({
       }
     }
   }
-  const aimLength = 0.65 + 4 * (0.018 + 0.014);
+  const visibleCueKind=stroking?(shot?.cueKind??cueKind):cueKind;
+  const cueSprite=(stroking?veronikaShot:veronikaCue)?'/bar/games/cues/veronika-burgundy-v1.webp':visibleCueKind==='carbon'?'/bar/games/cues/carbon-blue-v1.webp':null;
+  const aimLength = engineVersion>=26?POOL_CUE_RULES[cueKind].aimLength:0.65 + 4 * (0.018 + 0.014);
+  const guideVisible=!game.ballInHand&&!stroking&&(!disabled||opponent&&!!remoteAim);
+  const guide=useMemo(()=>engineVersion>=26&&guideVisible?poolGuide(game,balls,displayAngle,displayPower,visibleSpin,cueKind):null,[engineVersion,guideVisible,game,balls,displayAngle,displayPower,visibleSpin.x,visibleSpin.y,cueKind]);
   const end =
     displayAngle === null
       ? cue
@@ -721,6 +731,7 @@ export function PoolField({
                     />
                   )}
 
+                  {cueSprite?<image href={cueSprite} x={-.745} y={-.018} width={.745} height={.036} preserveAspectRatio="none"/>:<g>
                   <path
                     d="M0 -.004 L-.73 -.014 Q-.745 0 -.73 .014 L0 .004Z"
                     fill="#261d16"
@@ -739,6 +750,7 @@ export function PoolField({
                   <path d="M-.018 0 L-.006 0" stroke="#f3e5ca" strokeWidth=".009" />
                   <path d="M-.006 0 L0 0" stroke="#76b9b6" strokeWidth=".01" />
                   <path d="M-.722 0 L-.738 0" stroke="#211b18" strokeWidth=".026" />
+                  </g>}
                 </g>
               </g>
             </g>
@@ -824,7 +836,8 @@ export function PoolField({
                 d={`M${cue.x + Math.cos(displayAngle) * (barPool.R + 0.018)} ${cue.y + Math.sin(displayAngle) * (barPool.R + 0.018)} L${end.x} ${end.y}`}
               />
             )}
-            {hit && length <= aimLength && (
+            {guide?.extension&&<path data-testid={`pool-guide-${guide.extension.kind}`} d={`M${guide.extension.from.x} ${guide.extension.from.y} L${guide.extension.to.x} ${guide.extension.to.y}`}/>}
+            {!guide && hit && length <= aimLength && (
               <path
                 d={`M${hit.x} ${hit.y} l${((hit.x - end.x) / Math.hypot(hit.x - end.x, hit.y - end.y)) * 0.18} ${((hit.y - end.y) / Math.hypot(hit.x - end.x, hit.y - end.y)) * 0.18}`}
               />
@@ -856,6 +869,7 @@ export function PoolField({
       </svg>
       <svg className="bar-pool-cue-overlay" viewBox="-.15 -.13 1.3 2.28" aria-hidden="true" {...cuePointerHandlers}>{cueGraphic}</svg>
       </div>
+      {equipmentControl}
       <div className="bar-pool-controls" aria-hidden={pregame || undefined}>
         <label className="bar-pool-power bar-pool-power--pull">
           <span>
@@ -866,7 +880,7 @@ export function PoolField({
             dir="rtl"
             aria-label="Сила удара"
             min="0"
-            max="100"
+            max={Math.round(maxPower*100)}
             value={Math.round(power * 100)}
             disabled={pregame || disabled || game.ballInHand}
             onPointerDown={(e) => {
@@ -888,7 +902,7 @@ export function PoolField({
               if (!drag || drag.id !== e.pointerId || disabled) return;
               const value = Math.max(
                 0,
-                Math.min(1, (drag.x - e.clientX) / Math.max(1, drag.width)),
+                Math.min(maxPower, (drag.x - e.clientX) / Math.max(1, drag.width)),
               );
               updatePower(value);
               if (performance.now() - published.current > 300) {

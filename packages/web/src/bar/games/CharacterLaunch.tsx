@@ -1,3 +1,4 @@
+import {PoolCueControl} from './PoolCueControl.js';
 import { VisitorGameGate } from '../VisitorGameGate.js';
 import { visitorChanged } from '../visitorApi.js';
 import { useRef, useState } from 'react';
@@ -55,6 +56,7 @@ export function CharacterLaunch({
           <OchkoStake onStarted={(r) => navigate(`/bar/games/match/${r.id}`)} />
         ) : (
           <>
+            {kind==='billiards'&&<PoolCueControl disabled={busy}/>}
             {error && <p role="alert">{error}</p>}
             <div className="modal-actions">
               <button

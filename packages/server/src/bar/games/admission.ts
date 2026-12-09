@@ -1,3 +1,5 @@
+import { updateCharacterReactions } from './characterReactions.js';
+import type { CharacterReactionPlan } from '../characterReactions.js';
 import { hiddenNoviceCharacters } from '../noviceAccess.js';
 import { refundVisitorReceipt } from '../visitorService.js';
 import type { PoolClient } from 'pg';
@@ -7,6 +9,7 @@ import {
   barBattleship,
   createMatch,
   type Runtime,
+  type PoolReactions,
   type GameReady,
   type BarGameId,
   type GameCharacter,
@@ -16,6 +19,8 @@ import { observeNonDurakTransition, type NonDurakTelemetry } from './achievement
 import { AppError } from '../../plugins/errors.js';
 export interface MatchData {
   runtime: Runtime;
+  poolReactions?: PoolReactions;
+  characterReactions?: CharacterReactionPlan;
   rulesClock?: { elapsed: number; pausedAt: number | null };
   ready: GameReady | null;
   starter: 0 | 1;
@@ -36,6 +41,13 @@ export interface MatchRow {
   created_at?: Date;
 }
 export async function persist(client: PoolClient, row: MatchRow, now: number, before?: Runtime, transitions?: Array<[Runtime, Runtime]>) {
+  if (row.data.poolReactions && before) {
+    const changes = transitions?.length ? transitions : [[before, row.data.runtime]];
+    if (changes.some(([from, to]) => from!.game.turn !== to!.game.turn)) {
+      row.data.poolReactions = { ...row.data.poolReactions, sequence: row.data.poolReactions.sequence + 1, used: [0, 0] };
+    }
+  }
+  updateCharacterReactions(row,now,matchTime(row,now),before,transitions);
   const ended = row.data.ready ? row.data.ready.cancelled : row.data.runtime.game.winner !== null;
   if (before && before !== row.data.runtime) {
     const observedTransitions = transitions?.length ? transitions : [[before, row.data.runtime] as [Runtime, Runtime]];
@@ -92,7 +104,10 @@ export function matchTime(row: MatchRow, now: number): number {
   return clock ? (clock.pausedAt ?? now) - clock.elapsed : now;
 }
 export async function reconcile(client: PoolClient, row: MatchRow, now: number): Promise<MatchRow> {
-  if (row.ended_at) return row;
+  if (row.ended_at) {
+    if(updateCharacterReactions(row,now,matchTime(row,now)))await client.query('update bar_game_matches set data=$2 where id=$1',[row.id,JSON.stringify(row.data)]);
+    return row;
+  }
   if (hiddenNoviceCharacters.has(row.character ?? '') || ['checkers', 'battleship'].includes(row.kind)) {
     const access = await client.query<{ novice: boolean }>(
       'select bool_or(not (amateur_onboarding_completed or amateur_access_preserved)) as novice from users where id=any($1::uuid[])',
@@ -170,6 +185,7 @@ export async function reconcile(client: PoolClient, row: MatchRow, now: number):
     };
   }
   if (row.data.runtime !== before || ready) await persist(client, row, wallNow, before, transitions);
+  else if(updateCharacterReactions(row,wallNow,now))await client.query('update bar_game_matches set data=$2 where id=$1',[row.id,JSON.stringify(row.data)]);
   return row;
 }
 export async function assertNewGamesFree(client: PoolClient, user: string, now: number) {

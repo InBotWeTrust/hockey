@@ -1,0 +1,150 @@
+.pool-reaction-control {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+}
+:root :is(.bar-game-screen,.durak-screen) .pool-reaction-control .pool-reaction-trigger {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  overflow: visible;
+  position: relative;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(18, 20, 23, 0.32);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.pool-reaction-trigger-emoji {
+  font-size: 21px;
+  line-height: 1;
+}
+.pool-reaction-trigger[data-waiting='true'] .pool-reaction-trigger-emoji {
+  opacity: 0.45;
+}
+.pool-reaction-cooldown {
+  position: absolute;
+  inset: -2px;
+  width: 38px;
+  height: 38px;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.pool-reaction-cooldown circle {
+  fill: none;
+  stroke: #f3d37e;
+  stroke-width: 2;
+}
+.pool-reaction-dismiss {
+  position: fixed;
+  inset: 0;
+  z-index: 425;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.pool-reaction-picker {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  z-index: 426;
+  width: 250px;
+  padding: 8px;
+  border-radius: 18px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  background: var(--liquid-inset-bg);
+  backdrop-filter: blur(28px);
+}
+.pool-reaction-picker button {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  font-size: 25px;
+  cursor: pointer;
+}
+.pool-reaction-picker button:hover,
+.pool-reaction-picker button:focus-visible {
+  background: var(--liquid-selected-bg);
+}
+
+.pool-reaction-error {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  width: 220px;
+  z-index: 426;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--liquid-selected-bg);
+  color: var(--ink);
+  font-size: 12px;
+}
+.pool-reaction-avatar {
+  position: relative;
+  flex-shrink: 0;
+}
+.pool-reaction-bubble {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  font-size: 36px;
+  left: 50%;
+  top: 4px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px #0007);
+  animation: pool-reaction-rise 3s ease-out both;
+}
+@keyframes pool-reaction-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.15);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -16px) scale(1);
+  }
+}
+.bar-game-screen--playing[data-game='billiards'] > .bar-game-menu:has(.pool-reaction-control) {
+  overflow: visible;
+}
+.bar-game-screen--playing[data-game='billiards'] .bar-game-notice-row:has(.pool-reaction-control) {
+  z-index: 20;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pool-reaction-bubble {
+    animation: none;
+    transform: translate(-50%, -4px);
+  }
+}
+
+.bar-game-screen--playing > .bar-game-menu:has(.pool-reaction-control) { overflow: visible; }
+.bar-game-screen--playing .bar-game-notice-row:has(.pool-reaction-control) { z-index: 20; }
+.pool-equipment-reserved { visibility: hidden; }
+.pool-reaction-trigger .pool-cue-compact-count {
+  position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); min-width: 20px; padding: 1px 4px;
+  border-radius: 12px; background: #182334; color: white; font-size: 9px;
+  line-height: 13px; font-weight: 800; border: 1px solid rgba(255,255,255,.7);
+}
+/* Every game must let its anchored picker extend below the fixed-height HUD. */
+:root .bar-game-screen--playing[data-game] > .bar-game-menu:has(.pool-reaction-control),
+:root .durak-screen > .durak-menu:has(.pool-reaction-control) {
+  overflow: visible;
+  position: relative;
+  z-index: 40;
+}

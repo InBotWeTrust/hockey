@@ -2,6 +2,7 @@ import { coalesceLobbyRequest } from '../lobbyRequest.js';
 import { useGameInvites } from './gameInviteStore.js';
 import type {
   BarGameId,
+  PoolReaction,
   GameCharacter,
   BarGameSnapshot,
   BarGameCommand,
@@ -12,6 +13,7 @@ import { apiFetch } from '../../api/apiFetch.js';
 export type GamePickerPlayer = GameParticipant & {lastSeenAt?:string|null};
 const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
 export const gameApi = {
+  reaction: (id:string,requestId:string,emoji:PoolReaction) => apiFetch<BarGameSnapshot>(`/bar/games/matches/${id}/reactions`, post({requestId,emoji})),
   ochkoOffer: () =>
     apiFetch<{ offerId: string; stars: number; balance: number; expiresAt: number }>(
       '/bar/games/ochko/offer',

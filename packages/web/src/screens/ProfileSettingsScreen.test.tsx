@@ -400,7 +400,9 @@ describe('ProfileSettingsScreen', () => {
         ),
       ).toBeTruthy(),
     );
-    expect(screen.getByAltText('Текущий аватар')).toHaveAttribute('src', 'custom.webp');
+    await waitFor(() =>
+      expect(screen.getByAltText('Текущий аватар')).toHaveAttribute('src', 'custom.webp'),
+    );
 
     const accountCard = screen.getByLabelText('Аккаунт Telegram');
     const restoreButton = within(accountCard).getByRole('button', {

@@ -132,3 +132,19 @@ it('renders insufficient funds and price changes without granting a card', async
     expect(screen.getByRole('button', { name: 'Купить за 300 звёзд' })).toBeEnabled(),
   );
 });
+it('shows cue details in the standard product layout before currency selection', async () => {
+  const cue = { id: 'pool-cue-carbon', title: 'Карбоновый кий', kind: 'cue', amount: 500, coins: 6450, stars: 129 };
+  vi.mocked(apiFetch).mockImplementation(async (url) => (url === '/bar/visitor'
+    ? { ...catalog, settings: { ...catalog.settings, products: [cue] } } : balances) as never);
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Подробнее о Карбоновый кий' }));
+  const dialog = screen.getByRole('dialog', { name: 'Карбоновый кий' });
+  expect(dialog).toHaveClass('inventory-item-modal-card');
+  expect(screen.getByText('Цена')).toBeInTheDocument();
+  expect(screen.getByText('Запас')).toBeInTheDocument();
+  const image = screen.getByRole('img', { name: 'Карбоновый кий' });
+  expect(image).toHaveClass('visitor-product-art--detail');
+  expect(dialog.textContent).toMatch(/Цена.*Запас.*500 ударов/s);
+  fireEvent.click(screen.getByRole('button', { name: 'Купить' }));
+  expect(screen.getByRole('button', { name: /Купить за 6.*450 монет/ })).toBeInTheDocument();
+});
