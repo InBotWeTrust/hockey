@@ -638,7 +638,7 @@ export function DailyScreen(): JSX.Element {
                 }
                 setSelectedLevel('beginner');
                 setBeginnerMode('daily');
-                leavePlaySurface('/?view=arena');
+                leavePlaySurface('/sections?home=1');
                 return;
               }
               setAmateurView('duels');

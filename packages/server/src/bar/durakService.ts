@@ -1,3 +1,6 @@
+import { createCharacterReactionPlan, observeMariaAction, queueCharacterReaction, tickCharacterReaction, type CharacterReactionPlan } from './characterReactions.js';
+import { emptyPoolReactions, type PoolReactions } from '@hockey/game-core';
+import { resetCardReactions } from './cardReactionState.js';
 import { releaseRestrictedWaitingRoom } from './durakRooms.js';
 import { assertBarGameAccess } from './gameAccess.js';
 import {BAR_INVITATION_MS} from './invitationDeadline.js';
@@ -24,7 +27,7 @@ type Match = {
   ended_at: Date | null;
   created_at: Date;
 };
-type MariaMatch = { id:string; user_id:string; state:{ game: durak.Game; telemetry: DurakAchievementTelemetry }; deadline_at:Date|null; ended_at:Date|null; started_at:Date };
+type MariaMatch = { id:string; user_id:string; state:{ game: durak.Game; telemetry: DurakAchievementTelemetry; characterReactions?: CharacterReactionPlan }; deadline_at:Date|null; ended_at:Date|null; started_at:Date };
 export async function cardTransaction<T>(
   pool: Pool,
   run: (client: PoolClient, now: number) => Promise<T>,
@@ -60,6 +63,7 @@ async function save(
   deadline: number,
   now: number,
 ) {
+  if(durak.activePlayer(match.state)!==durak.activePlayer(game)) await resetCardReactions(client,'online',match.id);
   await client.query(
     'update bar_card_matches set state=$2, deadline_at=$3, ended_at=$4 where id=$1',
     [
@@ -114,6 +118,7 @@ async function reconcile(client: PoolClient, match: Match, now: number): Promise
     if(next===game)break;
     if(game.telemetry)next.telemetry=observeDurakGameTransition(game.telemetry,game,next,player,action);
     await publishCardProgress(client,match,next,now);
+    if(durak.activePlayer(game)!==durak.activePlayer(next))await resetCardReactions(client,'online',match.id);
     game=next;deadline+=durak.turnDuration(game);
   }
   return game===match.state?match:save(client,match,game,deadline,now);
@@ -435,8 +440,19 @@ async function saveMaria(client: PoolClient, row: MariaMatch, now: number,surren
   await client.query('update bar_maria_matches set state=$2,deadline_at=$3,ended_at=$4 where id=$1', [row.id, JSON.stringify(row.state), row.deadline_at, row.ended_at]);
   if(ended)await saveMariaHistory(client,row,now,surrendered);
 }
+async function tickMariaReactions(client:PoolClient,row:MariaMatch,now:number,before?:durak.Game) {
+  if(row.ended_at&&!row.state.characterReactions)return;
+  let plan=row.state.characterReactions??createCharacterReactionPlan(`${row.id}:maria`,now);
+  if(before){const event=observeMariaAction(before,row.state.game,now);if(event)plan=queueCharacterReaction(plan,event);}
+  const state=(await client.query<{state:PoolReactions}>("select state from bar_card_reactions where kind='maria' and match_id=$1",[row.id])).rows[0]?.state??emptyPoolReactions();
+  const next=tickCharacterReaction(plan,state,now,row.state.game.result===null);
+  const changed=next.plan!==row.state.characterReactions;
+  row.state.characterReactions=next.plan;
+  if(next.reactions!==state)await client.query("insert into bar_card_reactions(kind,match_id,state) values('maria',$1,$2) on conflict(kind,match_id) do update set state=excluded.state",[row.id,JSON.stringify(next.reactions)]);
+  if(changed)await client.query('update bar_maria_matches set state=$2 where id=$1',[row.id,JSON.stringify(row.state)]);
+}
 async function reconcileMaria(client: PoolClient, row: MariaMatch, now: number) {
-  if (row.ended_at || !row.deadline_at) return row;
+  if (row.ended_at || !row.deadline_at) {await tickMariaReactions(client,row,now);return row;}
   let game = row.state.game;
   let deadline = row.deadline_at.getTime();
   for (let i=0;i<100 && game.result === null && deadline <= now;i++) {
@@ -445,6 +461,9 @@ async function reconcileMaria(client: PoolClient, row: MariaMatch, now: number) 
     if (!action) break;
     const next = durak.applyAction(game, actor, action);
     observeDurakGameTransition(row.state.telemetry, game, next, actor, action);
+    if(durak.activePlayer(game)!==durak.activePlayer(next))await resetCardReactions(client,'maria',row.id);
+    const event=observeMariaAction(game,next,now);
+    if(event)row.state.characterReactions=queueCharacterReaction(row.state.characterReactions??createCharacterReactionPlan(`${row.id}:maria`,now),event);
     game = next; deadline += mariaDuration(game);
     await observeBarFeats(client,row.user_id,`${row.id}:${next.revision}`,new Date(now),row.state.telemetry.participated[0]?qualifiersForDurakPlayer(row.state.telemetry,0,next.result===0):{},'character',{key:row.id,startedAt:row.started_at});
   }
@@ -454,6 +473,7 @@ async function reconcileMaria(client: PoolClient, row: MariaMatch, now: number) 
     if(game.result!==null)await saveMariaHistory(client,row,now);
     if (game.result !== null) await recordBarGameResult(client,{eventId:row.id,game:'durak',occurredAt:new Date(now),startedAt:row.started_at,mode:'character',eligible:row.state.telemetry.participated[0]===true,participants:[{userId:row.user_id,opponentId:'maria',won:game.result===0,outcome:game.result==='draw'?'draw':game.result===0?'win':'loss',qualifiers:qualifiersForDurakPlayer(row.state.telemetry,0,row.state.game.result===0)}]});
   }
+  await tickMariaReactions(client,row,now);
   return row;
 }
 export async function startMariaMatch(pool: Pool, user: string) {
@@ -464,7 +484,7 @@ export async function startMariaMatch(pool: Pool, user: string) {
     const id = randomUUID();
     await admitVisitorGame(client, user, 'maria', id, now);
     const game = durak.createGame(() => randomInt(0, 0x100000000) / 0x100000000);
-    const state = { game, telemetry: createDurakAchievementTelemetry(game) };
+    const state = { game, telemetry: createDurakAchievementTelemetry(game), characterReactions:createCharacterReactionPlan(`${id}:maria`,now) };
     const deadline = new Date(now + mariaDuration(game));
     await client.query('insert into bar_maria_matches(id,user_id,state,deadline_at) values($1,$2,$3,$4)',[id,user,JSON.stringify(state),deadline]);
     return mariaView({id,user_id:user,state,deadline_at:deadline,ended_at:null,started_at:new Date(now)}, now);
@@ -481,7 +501,9 @@ export async function getMariaMatch(pool: Pool, user: string, id: string, comman
       const next=command.action==='surrender'?{...before,phase:'ended' as const,result:1 as const,revision:before.revision+1}:durak.applyAction(before,0,command.action);
       if(next===before) throw new AppError('card_invalid_move','Этой картой сейчас нельзя ходить.',400);
       if(command.action!=='surrender')observeDurakGameTransition(row.state.telemetry,before,next,0,command.action);
+      if(durak.activePlayer(before)!==durak.activePlayer(next))await resetCardReactions(client,'maria',row.id);
       row.state.game=next; await saveMaria(client,row,now,command.action==='surrender');
+      if(command.action!=='surrender')await tickMariaReactions(client,row,now,before);
       await observeBarFeats(client,user,`${row.id}:${next.revision}`,new Date(now),qualifiersForDurakPlayer(row.state.telemetry,0,row.state.game.result===0),'character',{key:row.id,startedAt:row.started_at});
       if(next.result !== null) await recordBarGameResult(client,{eventId:row.id,game:'durak',occurredAt:new Date(now),startedAt:row.started_at,mode:'character',eligible:row.state.telemetry.participated[0]===true,participants:[{userId:user,opponentId:'maria',won:next.result===0,eligible:command.action!=='surrender',outcome:next.result==='draw'?'draw':next.result===0?'win':'loss',qualifiers:qualifiersForDurakPlayer(row.state.telemetry,0,row.state.game.result===0)}]});
     }

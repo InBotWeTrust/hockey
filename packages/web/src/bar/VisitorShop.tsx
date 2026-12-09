@@ -1,3 +1,4 @@
+import { CurrencyAmount } from '../shop/PurchaseAction.js';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ShopCatalogHeading } from '../shop/ShopCatalogHeading.js';
@@ -96,6 +97,7 @@ function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: 
       setSelectedId(null);
       setNotice('Покупка готова. Можно продолжать!');
       visitorChanged();
+      void queryClient.invalidateQueries({queryKey:['pool-cue',owner]});
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['profile'] }),
@@ -117,7 +119,9 @@ function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: 
     }
   };
   const copy = (product: VisitorProduct) =>
-    product.kind === 'messages'
+    product.kind==='cue'
+      ? 'Добавит 500 ударов карбоновым кием. Сила до 100%, длинный пунктир и подсказка одного отскока от борта с учётом вращения. Выбрать кий можно перед партией или на столе перед своим ударом.'
+      : product.kind === 'messages'
       ? `В запас добавится ${product.amount} сообщений для всех персонажей. Остаток не сгорает.`
       : data?.state.card.active
         ? `Добавим ${data.settings.cardDays} дней к оставшемуся сроку карты.`
@@ -156,7 +160,7 @@ function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: 
             description={
               product.kind === 'card'
                 ? `${data.settings.cardDays} дней`
-                : 'Запас без срока действия'
+                : product.kind==='cue'?'500 ударов':'Запас без срока действия'
             }
             coinPrice={product.coins}
             starPrice={product.stars}
@@ -203,9 +207,9 @@ function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: 
       {details && (
         <AccessibleModal
           title={visitorProductTitle(details)}
-          copy={copy(details)}
           backdropStyle={{ zIndex: 420 }}
-          cardStyle={{ width: 'min(390px, calc(100vw - 28px))' }}
+          cardClassName="inventory-item-modal-card"
+          cardStyle={{ width: 'min(430px, calc(100vw - 28px))', maxHeight: 'calc(100dvh - 48px - var(--app-safe-top) - var(--app-safe-bottom))', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
           onRequestClose={() => setDetails(null)}
           headerAction={
             <button className="icon-btn" aria-label="Закрыть" onClick={() => setDetails(null)}>
@@ -214,10 +218,29 @@ function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: 
           }
         >
           <img
-            className="visitor-product-art"
+            className="visitor-product-art visitor-product-art--detail"
             src={visitorProductArtwork(details)}
             alt={visitorProductTitle(details)}
           />
+          <div className="glass visitor-product-facts">
+            <div>
+              <span>Цена</span>
+              <strong className="visitor-product-price">
+                <CurrencyAmount amount={details.coins} currency="coins" />
+                <span>или</span>
+                <CurrencyAmount amount={details.stars} currency="stars" />
+              </strong>
+            </div>
+            <div>
+              <span>{details.kind === 'card' ? 'Срок' : 'Запас'}</span>
+              <strong>{details.kind === 'cue'
+                ? formatRussianCount(details.amount, 'удар', 'удара', 'ударов')
+                : details.kind === 'card'
+                  ? formatRussianCount(data?.settings.cardDays ?? 30, 'день', 'дня', 'дней')
+                  : formatRussianCount(details.amount, 'сообщение', 'сообщения', 'сообщений')}</strong>
+            </div>
+          </div>
+          <p className="modal-copy visitor-product-description">{copy(details)}</p>
           {details.kind === 'card' && data && (
             <p className="modal-copy">
               С картой {data.settings.cardMessages} сообщений в день и по{' '}

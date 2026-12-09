@@ -1,5 +1,6 @@
+import { PoolReactionBubble } from './PoolReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useOchkoReveal } from './useResultReady.js';
 import { LogOut } from 'lucide-react';
 import { formatRussianCount } from '../../lib/russianPlural.js';
@@ -96,7 +97,9 @@ export function GameMenu({
   onRules,
   notice,
   onRetry,
+  equipmentControl,
 }: {
+  equipmentControl?: ReactNode;
   view: BarGameSnapshot;
   now: number;
   onExit?: (() => void) | undefined;
@@ -288,12 +291,15 @@ export function GameMenu({
               <PoolGroup group={view.ready ? null : poolGroups?.[player]} />
             </span>
             <div className="durak-menu__identity">
+              <div className="pool-reaction-avatar">
               <UserAvatar
                 avatarUrl={view.participants[player]!.avatarUrl}
                 name={view.participants[player]!.displayName}
                 size={30}
                 alt="Твой аватар"
               />
+                <PoolReactionBubble event={view.poolReactions?.events[player]} serverNow={view.poolReactions?.serverNow ?? 0}/>
+              </div>
               <div className="bar-game-name-stack bar-game-name-stack--self">
               <CardPlayerName
                 name={view.participants[player]!.displayName}
@@ -351,12 +357,15 @@ export function GameMenu({
                 {view.ready?.players.includes(other) &&
                   !view.ready.cancelled && <small className="bar-game-ready-label">Готов</small>}
               </div>
+              <div className="pool-reaction-avatar">
               <UserAvatar
                 avatarUrl={view.participants[other]!.avatarUrl}
                 name={view.participants[other]!.displayName}
                 size={30}
                 alt={`Аватар: ${view.participants[other]!.displayName}`}
               />
+                <PoolReactionBubble event={view.poolReactions?.events[other]} serverNow={view.poolReactions?.serverNow ?? 0}/>
+              </div>
             </div>
           </div>
         </div>
@@ -367,8 +376,9 @@ export function GameMenu({
           <meter min={0} max={1} value={g.stamina[other]} aria-label="Выносливость соперника" />
         </div>
       )}
-      <div className="bar-game-notice-row">
-        {onExit && (
+      <div className={`bar-game-notice-row${equipmentControl ? " bar-game-notice-row--equipment" : ""}`}>
+        {equipmentControl}
+        {onExit && !equipmentControl && (
           <button className="icon-btn" aria-label="Выйти из партии" onClick={onExit}>
             <LogOut size={18} />
           </button>
@@ -391,6 +401,9 @@ export function GameMenu({
           <button className="icon-btn" aria-label="Правила игры" onClick={onRules}>
             <BarHelpIcon />
           </button>
+        )}
+        {equipmentControl && onExit && (
+          <button className="icon-btn" aria-label="Выйти из партии" onClick={onExit}><LogOut size={18} /></button>
         )}
       </div>
     </section>

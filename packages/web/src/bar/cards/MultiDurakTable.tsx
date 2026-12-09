@@ -1,3 +1,5 @@
+import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
+import { useCardReactions } from './useCardReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
 import { gameInteractionProps } from '../../game/gameInteraction.js';
 import { FittedNotice } from '../../game/FittedNotice.js';
@@ -53,6 +55,7 @@ export function MultiDurakTable({
     actions: [],
     result: null,
   };
+  const reactions=useCardReactions({kind:'room',id:view.id},g.turn,pregame||view.status==='ended');
   const ready = view.ready.includes(view.seats[player]!.userId);
   const pregameText =
     view.status === 'ended'
@@ -122,7 +125,7 @@ export function MultiDurakTable({
           <div className="game-scoreboard__row durak-menu__row" data-trump={showTrump}>
             <div className="game-scoreboard__metric">
               <div className="durak-menu__identity">
-                <UserAvatar name={self.displayName} avatarUrl={self.avatarUrl} size={28} />
+                <div className="pool-reaction-avatar"><UserAvatar name={self.displayName} avatarUrl={self.avatarUrl} size={28} /><PoolReactionBubble event={reactions.state.events[player]} serverNow={reactions.state.serverNow}/></div>
                 <div className="bar-game-name-stack bar-game-name-stack--self"><CardPlayerName name={self.displayName} count={pregame ? undefined : g.hand.length} />{pregame && view.status !== 'ended' && ready && <small className="bar-game-ready-label">Готов</small>}</div>
               </div>
             </div>
@@ -146,11 +149,11 @@ export function MultiDurakTable({
               {opponent ? (
                 <div className="durak-menu__identity durak-menu__identity--opponent">
                   <div className="bar-game-name-stack"><CardPlayerName name={opponent.displayName} count={opponent.count} countFirst />{pregame && view.status !== 'ended' && view.ready.includes(opponent.userId) && <small className="bar-game-ready-label">Готов</small>}</div>
-                  <UserAvatar
+                  <div className="pool-reaction-avatar">                  <UserAvatar
                     name={opponent.displayName}
                     avatarUrl={opponent.avatarUrl}
                     size={28}
-                  />
+                  /><PoolReactionBubble event={reactions.state.events[view.seats.findIndex(seat=>seat.userId===opponent.userId)]} serverNow={reactions.state.serverNow}/></div>
                 </div>
               ) : (
                 <FittedMenuLabel>{`${pregame ? `${view.seats.filter((s) => view.ready.includes(s.userId)).length} из ${view.seats.length}` : view.seats.filter((s) => s.status === 'playing').length} за столом`}</FittedMenuLabel>
@@ -167,6 +170,9 @@ export function MultiDurakTable({
             )}
           </div>
         </div>
+        <div className="durak-top-tools durak-top-tools--reactions">
+        <div className="pool-equipment-controls"><PoolReactionButton owner={userId??'preview'} state={reactions.state} player={reactions.player} onSend={reactions.send} disabled={pregame||view.status==='ended'}/><span className="pool-equipment-reserved" aria-hidden="true"/></div>
+
         <FittedNotice
           fit
           role="status"
@@ -177,6 +183,21 @@ export function MultiDurakTable({
         >
           {status}
         </FittedNotice>
+        {!pregame && (
+        <button className="icon-btn durak-tool" aria-label="Правила" onClick={() => setHelp(true)}>
+          <BarHelpIcon />
+        </button>
+        )}
+        {!pregame && (
+        <button
+          className="icon-btn durak-tool"
+          aria-label="Выйти из игры"
+          onClick={() => (pregame ? onCommand({ type: 'leave' }) : setExit(true))}
+        >
+          <LogOut size={20} />
+        </button>
+        )}
+        </div>
       </section>
       {opponent ? (
         <section className="durak-opponent" aria-label="Соперник за столом">
@@ -209,6 +230,7 @@ export function MultiDurakTable({
             const seat = view.seats[p]!;
             return (
               <DurakOpponentSeat
+                reaction={p===player ? null : <PoolReactionBubble event={reactions.state.events[p]} serverNow={reactions.state.serverNow}/>}
                 avatarSize={view.seats.length <= 4 ? 64 : 56}
                 seatLabel={String(p + 1)}
                 self={p === own}
@@ -289,13 +311,7 @@ export function MultiDurakTable({
       {pregame && <nav className="durak-return-nav"><button className="icon-btn durak-tool icon-btn--page-back" aria-label="Назад" onClick={() => navigate('/bar', {replace:true})}><ArrowLeft size={20}/></button></nav>}
       {!pregame && (
       <section className="durak-controls">
-        <button
-          className="icon-btn durak-tool"
-          aria-label="Выйти из игры"
-          onClick={() => (pregame ? onCommand({ type: 'leave' }) : setExit(true))}
-        >
-          <LogOut size={20} />
-        </button>
+
         <div className="durak-actions">
           {actions.some((a) => a.type === 'take') && (
             <button
@@ -316,9 +332,7 @@ export function MultiDurakTable({
             </button>
           )}
         </div>
-        <button className="icon-btn durak-tool" aria-label="Правила" onClick={() => setHelp(true)}>
-          <BarHelpIcon />
-        </button>
+
       </section>
       )}
       {pregame && view.status !== 'countdown' && (

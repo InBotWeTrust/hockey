@@ -1,0 +1,113 @@
+.pool-cue-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid var(--border-soft, rgba(148, 163, 184, 0.3));
+  border-radius: 16px;
+  padding: 8px 10px;
+  background: var(--surface-glass, rgba(255, 255, 255, 0.7));
+  color: var(--text-primary, #26354a);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.pool-cue-current {
+  max-width: 320px;
+  margin: 8px auto;
+  font-size: 12px;
+}
+.pool-cue-current img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.pool-cue-current span {
+  flex: 1;
+  min-width: 0;
+}
+.pool-cue-current strong,
+.pool-cue-current small {
+  display: block;
+}
+.pool-cue-current small {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-top: 3px;
+}
+.pool-cue-current:disabled,
+.pool-cue-options button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pool-cue-options {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+[data-theme='dark'] .pool-cue-current {
+  background: rgba(30, 41, 59, 0.86);
+  color: #e2e8f0;
+}
+.bar-game-field--billiards .pool-cue-current {
+  flex: none;
+  margin: 4px auto;
+}
+
+.bar-game-field--billiards .bar-pool-field:has(> .pool-cue-current) .bar-pool-table-stage {
+  margin-bottom: 0;
+}
+.pool-cue-current:disabled {
+  opacity: 0.8;
+}
+
+.bar-game-menu .bar-game-notice-row--equipment {
+  grid-template-columns: 76px minmax(0, 1fr) 34px 34px;
+}
+.bar-game-menu .bar-game-notice-row--equipment > .icon-btn:last-child { grid-column: 4; }
+.pool-cue-compact { position: relative; padding: 0; overflow: visible; }
+.pool-cue-compact img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.pool-cue-compact-count {
+  position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); min-width: 20px; padding: 1px 4px;
+  border-radius: 12px; background: #182334; color: white; font-size: 9px;
+  line-height: 13px; font-weight: 800; border: 1px solid rgba(255,255,255,.7);
+}
+.pool-cue-compact:disabled { opacity: .65; }
+
+.pool-equipment-controls { display: flex; align-items: center; gap: 8px; }
+:root .bar-game-screen .pool-equipment-controls > .icon-btn {
+  width: 34px; height: 34px; flex: 0 0 34px;
+  color: #fff; border: 1px solid rgba(255,255,255,.72); background: rgba(18,20,23,.32);
+}
+.pool-equipment-placeholder { pointer-events: none; }
+
+.pool-cue-modal .modal-actions { display: grid; gap: 10px; }
+.pool-cue-modal .modal-actions > button { width: 100%; margin: 0; }
+.pool-cue-modal .pool-cue-options { max-height: min(54dvh, 430px); overflow-y: auto; }
+
+:root .modal-card.pool-cue-modal .modal-actions > button {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+}
+/* Match the launch modal's content edges and inventory row typography. */
+.bonus-game-launch-modal .pool-cue-current {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  margin: 12px 0;
+  padding: 10px 12px;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.bonus-game-launch-modal .pool-cue-current img {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+.bonus-game-launch-modal .pool-cue-current small { font-size: 12px; }

@@ -1,11 +1,11 @@
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BarGameAction, BarGameCommand, BarGameSnapshot } from '@hockey/game-core';
+import type { BarGameAction, BarGameCommand, BarGameSnapshot, PoolReaction } from '@hockey/game-core';
 import { ApiError } from '../../api/apiFetch.js';
 import { queryClient } from '../../app/queryClient.js';
 import { gameApi } from './api.js';
 export function mergeGameSnapshot(current: BarGameSnapshot | null, next: BarGameSnapshot) {
-  return current && current.id === next.id && current.runtime.revision > next.runtime.revision
+  return current && current.id === next.id && (current.runtime.revision > next.runtime.revision || current.runtime.revision === next.runtime.revision && (current.poolReactions?.sequence ?? 0) > (next.poolReactions?.sequence ?? 0))
     ? current
     : next;
 }
@@ -16,6 +16,7 @@ export function useGameMatch(id: string | undefined) {
     [armBlocked, setArmBlocked] = useState(false),
     [busy, setBusy] = useState(false),
     [now, setNow] = useState(Date.now());
+  const reactionPending = useRef<{id:string;emoji:PoolReaction;matchId:string}|null>(null);
   const armAbort = useRef<AbortController | null>(null);
   const armSending = useRef(false),
     armQueued = useRef<Extract<BarGameAction, { type: 'arm-input' }> | null>(null);
@@ -196,8 +197,10 @@ export function useGameMatch(id: string | undefined) {
         action.type === 'rules-pause' || (pending.current.action.type === 'aim' &&
         action.type !== 'ready' &&
         queued.current?.type !== 'shot')
-      )
+      ) {
         queued.current = action;
+        if(action.type==='pool-cue')setBusy(true);
+      }
       return;
     }
     if (!current.current) return;
@@ -210,6 +213,20 @@ export function useGameMatch(id: string | undefined) {
   };
   return {
     view,
+    react: async (emoji:PoolReaction) => {
+      if(!id) return;
+      const attempt=reactionPending.current?.emoji===emoji && reactionPending.current.matchId===id ? reactionPending.current : {id:crypto.randomUUID(),emoji,matchId:id};
+      reactionPending.current=attempt;
+      const token=generation.current;
+      try {
+        const next=await withGameRequestTimeout(()=>gameApi.reaction(id,attempt.id,emoji));
+        if(token===generation.current){apply(next);reactionPending.current=null;}
+      } catch(error) {
+        if(error instanceof ApiError)reactionPending.current=null;
+        throw error;
+      }
+    },
+    cuePending:pending.current?.action.type==='pool-cue'||queued.current?.type==='pool-cue',
     armBlocked,
     error: error ?? readError,
     busy,

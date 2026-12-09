@@ -1,3 +1,4 @@
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import { fetchBarLayout } from '../layoutApi.js';
 import * as cardApi from '../cards/onlineApi.js';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -139,7 +140,7 @@ it('retains challenge mode while switching games', async () => {
   vi.mocked(gameApi.players).mockResolvedValue([]);
   render(
     <MemoryRouter>
-      <BarGamesLobby initial="darts" embedded />
+      <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><BarGamesLobby initial="darts" embedded /></QueryClientProvider>
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
@@ -174,7 +175,7 @@ it('preserves the meeting mode across cards and other games', async () => {
   vi.spyOn(cardApi, 'searchPlayers').mockResolvedValue([]);
   render(
     <MemoryRouter>
-      <BarGamesLobby initial="darts" embedded />
+      <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><BarGamesLobby initial="darts" embedded /></QueryClientProvider>
     </MemoryRouter>,
   );
   expect(screen.getByText('Выбор игры · 7')).toBeVisible();

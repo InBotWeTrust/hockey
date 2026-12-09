@@ -101,7 +101,7 @@ export function VisitorSettings({ onDirty }: { onDirty?: (dirty: boolean) => voi
                     type="number"
                     min="1"
                     value={product[key]}
-                    disabled={busy}
+                    disabled={busy||product.kind==='cue'&&key==='stars'}
                     onChange={(e) =>
                       setDraft({
                         ...draft,

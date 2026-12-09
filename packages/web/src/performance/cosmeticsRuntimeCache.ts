@@ -1,7 +1,7 @@
 /** Must remain self-contained: Workbox serializes this matcher into the worker. */
 export const cosmeticsRuntimeCache = {
   urlPattern: ({ url }: { url: URL }): boolean =>
-    url.origin === self.location.origin && /^\/(?:shop\/cosmetics|locker-room|bonus-games\/(?:nhl-cities|hockey-cities|world-tour)\/(?:arenas|goalkeepers))\/.+\.webp$/.test(url.pathname),
+    url.origin === self.location.origin && /^\/(?:shop\/cosmetics|shop\/products|bar\/games\/cues|locker-room|bonus-games\/(?:nhl-cities|hockey-cities|world-tour)\/(?:arenas|goalkeepers))\/.+\.webp$/.test(url.pathname),
   handler: 'CacheFirst' as const,
   options: {
     cacheName: 'hockey-cosmetics-v1',

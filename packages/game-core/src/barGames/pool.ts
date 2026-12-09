@@ -324,9 +324,10 @@ function clearPath(g: Game, a: Point, b: Point, ignored: number[]): boolean {
     return Math.hypot(ball.x-a.x-t*dx,ball.y-a.y-t*dy)>2*R+.002;
   });
 }
-export function bot(g: Game, smart = true, accuracyRoll?: number, strategySeed?: number, positionPlay = false): {placement: Point|null; shot: Shot} {
-  if (smart && positionPlay && !g.break) return positionalBot(g, accuracyRoll, strategySeed);
+export function bot(g: Game, smart = true, accuracyRoll?: number, strategySeed?: number, positionPlay = false, maxPower = 1): {placement: Point|null; shot: Shot} {
+  if (smart && positionPlay && !g.break) return positionalBot(g, accuracyRoll, strategySeed,maxPower);
   const fallback=legacyBot(g);
+  fallback.shot={...fallback.shot,power:Math.min(fallback.shot.power,maxPower)};
   if(!smart)return fallback;
   const variation = strategySeed === undefined ? null : createRng(String(strategySeed));
   const strategy = variation ? Math.floor(variation.next() * 3) : 0;
@@ -380,6 +381,7 @@ export function bot(g: Game, smart = true, accuracyRoll?: number, strategySeed?:
   let bestValue = -Infinity;
   let bestDifficulty = 0;
   const evaluate=(shot:Shot,difficulty:number)=>{
+    shot={...shot,power:Math.min(shot.power,maxPower)};
     const sim=shoot(state,shot,'responsive',false);
     const legalPocket=(id:number)=>id>0&&id!==8&&(!own||group(id)===own);
     let value=sim.game.winner===state.turn?10000:sim.game.winner!==null?-10000:
@@ -461,8 +463,9 @@ function positionalBot(
   g: Game,
   accuracyRoll?: number,
   strategySeed?: number,
+  maxPower = 1,
 ): { placement: Point | null; shot: Shot } {
-  const fallback = bot(g, true, undefined, strategySeed, false);
+  const fallback = bot(g, true, undefined, strategySeed, false,maxPower);
   const placements: { point: Point | null; cost: number }[] = [
     { point: fallback.placement, cost: Infinity },
   ];
@@ -507,6 +510,7 @@ function positionalBot(
   let best: Probe | null = null;
   let count = 0;
   const evaluate = (state: Game, placement: Point | null, shot: Shot, cost: number): void => {
+    shot={...shot,power:Math.min(shot.power,maxPower)};
     if (count >= 72) return;
     count++;
     const sim = shoot(state, shot, 'responsive', false);

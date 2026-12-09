@@ -1,3 +1,4 @@
+import {readPoolCue,selectPoolCue} from './poolCueService.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { createAdminPreHandlers } from '../admin/guards.js';
@@ -22,7 +23,7 @@ export const visitorSettingsSchema = z
           .object({
             id: z.string().regex(/^[a-z0-9-]{1,60}$/),
             title: z.string().trim().min(1).max(100),
-            kind: z.enum(['card', 'messages']),
+            kind: z.enum(['card', 'messages','cue']),
             amount: integer,
             coins: integer.max(100000000),
             stars: integer,
@@ -37,7 +38,9 @@ export const visitorSettingsSchema = z
     (s) =>
       s.cardMessages >= s.freeMessages &&
       new Set(s.products.map((p) => p.id)).size === s.products.length &&
-      s.products.filter((p) => p.kind === 'card').length === 1,
+      s.products.filter((p) => p.kind === 'card').length === 1 &&
+      s.products.filter(p=>p.kind==='cue').length<=1 &&
+      s.products.every(p=>p.kind!=='cue'||p.id==='pool-cue-carbon'&&p.amount===500),
     'Проверь лимиты и товары.',
   )
   .transform((settings) => ({
@@ -59,6 +62,8 @@ export const visitorSettingsSchema = z
   }));
 export const visitorRoutes: FastifyPluginAsync = async (app) => {
   const auth = { preHandler: [app.authenticate] };
+  app.get('/bar/pool-cue',auth,req=>readPoolCue(app.pg,req.user.id));
+  app.patch('/bar/pool-cue',auth,req=>selectPoolCue(app.pg,req.user.id,z.object({cue:z.enum(['standard','carbon'])}).strict().parse(req.body).cue));
   app.get('/bar/visitor', auth, (req) =>
     visitorTransaction(app.pg, req.user.id, async (db, now) => ({
       state: await visitorState(db, req.user.id, now),
