@@ -1,3 +1,4 @@
+import { seedPoolCue } from '../seedPoolCue.js';
 import { createCharacterReactionPlan } from '../characterReactions.js';
 import { createDurakAchievementTelemetry } from '../durakAchievementAdapter.js';
 import { cardReactions } from '../cardReactions.js';
@@ -66,6 +67,12 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       await pool.query(
         await readFile(new URL('../../../db/migrations/' + file, import.meta.url), 'utf8'),
       );
+    // Migrations must not expose an unknown product to the still-running old server.
+    expect((await readVisitorSettings(pool)).settings.products.some(p => p.kind === 'cue')).toBe(false);
+    await seedPoolCue(pool);
+    const seeded = await readVisitorSettings(pool);
+    await seedPoolCue(pool);
+    expect(await readVisitorSettings(pool)).toEqual(seeded);
     // Reapply current migrations to prove their idempotence without restoring old constraints.
     for (const file of ['228_bar_battleship.sql'])
       await pool.query(

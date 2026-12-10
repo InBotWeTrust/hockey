@@ -65,10 +65,18 @@ export const visitorRoutes: FastifyPluginAsync = async (app) => {
   app.get('/bar/pool-cue',auth,req=>readPoolCue(app.pg,req.user.id));
   app.patch('/bar/pool-cue',auth,req=>selectPoolCue(app.pg,req.user.id,z.object({cue:z.enum(['standard','carbon'])}).strict().parse(req.body).cue));
   app.get('/bar/visitor', auth, (req) =>
-    visitorTransaction(app.pg, req.user.id, async (db, now) => ({
-      state: await visitorState(db, req.user.id, now),
-      ...(await readVisitorSettings(db)),
-    })),
+    visitorTransaction(app.pg, req.user.id, async (db, now) => {
+      const catalog = await readVisitorSettings(db);
+      // Cached clients predate cue products and render all unknown kinds as messages.
+      const products = req.headers['x-hockey-visitor-cues'] === '1'
+        ? catalog.settings.products
+        : catalog.settings.products.filter((product) => product.kind !== 'cue');
+      return {
+        state: await visitorState(db, req.user.id, now),
+        ...catalog,
+        settings: { ...catalog.settings, products },
+      };
+    }),
   );
   app.post('/bar/visitor/purchases', auth, (req) =>
     purchaseVisitorProduct(

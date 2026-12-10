@@ -1,3 +1,4 @@
+import { fetchVisitor } from './visitorApi.js';
 import { useAuthStore } from '../auth/authStore.js';
 import type * as ApiModule from '../api/apiFetch.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -147,4 +148,12 @@ it('shows cue details in the standard product layout before currency selection',
   expect(dialog.textContent).toMatch(/Цена.*Запас.*500 ударов/s);
   fireEvent.click(screen.getByRole('button', { name: 'Купить' }));
   expect(screen.getByRole('button', { name: /Купить за 6.*450 монет/ })).toBeInTheDocument();
+});
+
+it('declares cue catalog support so old cached clients can keep the legacy catalog', async () => {
+  vi.mocked(apiFetch).mockResolvedValue(catalog);
+  await fetchVisitor();
+  expect(apiFetch).toHaveBeenCalledWith('/bar/visitor', {
+    headers: { 'x-hockey-visitor-cues': '1' },
+  });
 });
