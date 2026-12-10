@@ -95,3 +95,73 @@ it('previews the carbon cushion rebound before power is selected without changin
   expect(spun.extension?.to.y).not.toBeCloseTo(idle.extension!.to.y, 3);
   expect(poolGuide(game, game.balls, 0, 0, { x: 0, y: 0 }, 'standard').extension).toBeNull();
 });
+
+it('adds two dashes to the carbon target-ball continuation without extending a direct bank guide', () => {
+  const game = { ...pool.create(0), balls: [
+    { id: 0, x: 0.2, y: 1.4, pocketed: false },
+    { id: 1, x: 0.5, y: 1.4, pocketed: false },
+  ] };
+  const extension = poolGuide(game, game.balls, 0, 0, { x: 0, y: 0 }, 'carbon').extension!;
+  expect(extension.kind).toBe('ball');
+  expect(extension.to.x - extension.from.x).toBeCloseTo(0.18 - pool.R + 2 * 0.032);
+  expect(extension.via).toBeUndefined();
+  const railGame = { ...game, balls: [{ ...game.balls[0]!, x: 0.8 }] };
+  const bank = poolGuide(railGame, railGame.balls, 0, 0, { x: 0, y: 0 }, 'carbon').extension!;
+  expect(Math.hypot(bank.to.x - bank.from.x, bank.to.y - bank.from.y)).toBeCloseTo(0.18);
+});
+
+it('continues a carbon target-ball guide through a cushion bounce using the remaining length', () => {
+  for (const x of [0.9, 1 - pool.R]) {
+    const game = { ...pool.create(0), balls: [
+      { id: 0, x: 0.5, y: 1.4, pocketed: false },
+      { id: 1, x, y: 1.4, pocketed: false },
+    ] };
+    const extension = poolGuide(game, game.balls, 0, 0, { x: 0, y: 0 }, 'carbon').extension!;
+    expect(extension.via).toEqual({ x: 1 - pool.R, y: 1.4 });
+    expect(extension.to.x).toBeCloseTo(1 - pool.R - (0.244 - (1 - pool.R - x)));
+    expect(extension.to.y).toBeCloseTo(1.4);
+    expect(poolGuide(game, game.balls, 0, 0, { x: 0, y: 0 }, 'standard').extension?.via).toBeUndefined();
+  }
+});
+
+it('does not reflect the carbon target-ball guide out of a pocket', () => {
+  const game = { ...pool.create(0), balls: [
+    { id: 0, x: 0.5, y: 0.04, pocketed: false },
+    { id: 1, x: 0.9, y: 0.04, pocketed: false },
+  ] };
+  const extension = poolGuide(game, game.balls, 0, 0, { x: 0, y: 0 }, 'carbon').extension!;
+  expect(extension.to.x).toBeLessThanOrEqual(1 - pool.R);
+  expect(extension.via).toBeUndefined();
+});
+
+it('uses the object-ball cushion response for an angled carbon continuation', () => {
+  const game = { ...pool.create(0), balls: [
+    { id: 0, x: 0.5, y: 1.4, pocketed: false },
+    { id: 1, x: 0.9, y: 1.42, pocketed: false },
+  ] };
+  const extension = poolGuide(game, game.balls, 0, 0, { x: 1, y: 0 }, 'carbon').extension!;
+  const via = extension.via!;
+  expect(via.x).toBeCloseTo(1 - pool.R);
+  const incomingSlope = (via.y - 1.42) / (via.x - 0.9);
+  const reflectedSlope = (extension.to.y - via.y) / (via.x - extension.to.x);
+  expect(reflectedSlope).toBeCloseTo(incomingSlope / 0.85);
+  expect(Math.hypot(via.x - 0.9, via.y - 1.42) +
+    Math.hypot(extension.to.x - via.x, extension.to.y - via.y)).toBeCloseTo(0.244);
+});
+
+it.each([
+  { cue: { x: 0.5, y: 1.4 }, target: { x: 0.1, y: 1.4 }, angle: Math.PI, rail: { x: pool.R, y: 1.4 } },
+  { cue: { x: 0.4, y: 0.5 }, target: { x: 0.4, y: 0.1 }, angle: -Math.PI / 2, rail: { x: 0.4, y: pool.R } },
+  { cue: { x: 0.4, y: 1.5 }, target: { x: 0.4, y: 1.9 }, angle: Math.PI / 2, rail: { x: 0.4, y: 2 - pool.R } },
+])('reflects the target-ball guide at the other cushions: $angle', ({ cue, target, angle, rail }) => {
+  const game = { ...pool.create(0), balls: [
+    { id: 0, ...cue, pocketed: false }, { id: 1, ...target, pocketed: false },
+  ] };
+  const extension = poolGuide(game, game.balls, angle, 0, { x: 0, y: 0 }, 'carbon').extension!;
+  expect(extension.via?.x).toBeCloseTo(rail.x);
+  expect(extension.via?.y).toBeCloseTo(rail.y);
+  expect(extension.to.x).toBeGreaterThanOrEqual(pool.R);
+  expect(extension.to.x).toBeLessThanOrEqual(1 - pool.R);
+  expect(extension.to.y).toBeGreaterThanOrEqual(pool.R);
+  expect(extension.to.y).toBeLessThanOrEqual(2 - pool.R);
+});
