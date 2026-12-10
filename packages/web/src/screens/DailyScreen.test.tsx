@@ -10052,3 +10052,43 @@ describe('map activity launch',()=>{
   expect(screen.queryByRole('dialog',{name:'Игры'})).toBeNull();
  });
 });
+
+describe('training access after daily completion', () => {
+  it.each(['beginner', 'amateur'] as const)('refreshes a cached daily lock on direct training entry for %s', async (level) => {
+    useAuthStore.setState({ user: { id: 'u1', displayName: 'Tester', competitionLevel: level } });
+    useDailyStore.setState({ data: { ...baseState, state: 'closed',
+      lifetime_total_goals: level === 'amateur' ? 1000 : 0 } });
+    useTrainingSessionStore.setState({ data: { ...trainingIdleState, gameplay_lock: {
+      blocked: true, reason: 'active_daily', ends_at: null, tournament_starts_at: null,
+    } } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = input instanceof Request ? input.url : String(input);
+      return new Response(JSON.stringify(url.includes('/duel/training/state')
+        ? { ...trainingIdleState, gameplay_lock: null }
+        : url.includes('/duel/training/course') ? initialTrainingCatalog : { ...baseState, state: 'closed' }),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    renderWith(['/?view=training&section=open&play=1']);
+    expect(await screen.findByRole('button', { name: 'НАЧАТЬ' })).toBeEnabled();
+    expect(screen.queryByText('Завершите ежедневную игру')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/duel/training/state'))).toBe(true);
+    expect(useTrainingSessionStore.getState().data?.gameplay_lock).toBeNull();
+  });
+});
+
+it('keeps training locked when the refreshed server snapshot still has an unfinished daily game', async () => {
+  const locked = { ...trainingIdleState, gameplay_lock: {
+    blocked: true, reason: 'active_daily' as const, ends_at: null, tournament_starts_at: null,
+  } };
+  useDailyStore.setState({ data: baseState });
+  useTrainingSessionStore.setState({ data: locked });
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(
+    JSON.stringify(String(input).includes('/duel/training/state') ? locked : baseState),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  ));
+  renderWith(['/?view=training&section=open&play=1']);
+  await waitFor(() => expect(fetchMock.mock.calls.some(([input]) =>
+    String(input).includes('/duel/training/state'))).toBe(true));
+  expect(screen.getByText('Завершите ежедневную игру')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'НАЧАТЬ' })).not.toBeInTheDocument();
+});

@@ -1313,9 +1313,10 @@ function TrainingPlaceholder({
     void refreshCourseCatalog();
   }, [refreshCourseCatalog]);
 
+  // Daily completion can invalidate a cached training lock while this screen is unmounted.
   useEffect(() => {
-    if (data === null) void refresh();
-  }, [data, refresh]);
+    void refresh();
+  }, [refresh]);
 
   useEffect(() => {
     if (data?.selected_period === 1 || data?.selected_period === 2 || data?.selected_period === 3) {

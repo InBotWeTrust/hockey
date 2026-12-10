@@ -32,7 +32,10 @@ export const BLADE_OFFSET: Record<'left' | 'right', Vec2> = {
 
 export class Puck {
   readonly container = new Container();
-  private readonly trail = new Graphics();
+  private readonly trail = new Container();
+  private readonly trailOuter = new Graphics();
+  private readonly trailInner = new Graphics();
+  private geometryScale = Number.NaN;
   private readonly shadow = new Graphics();
   private readonly body = new Graphics();
   private readonly offset: Vec2;
@@ -76,6 +79,7 @@ export class Puck {
     this.visualYOffset = options.visualYOffset ?? 0;
     this.flightVisualYOffset = options.flightVisualYOffset ?? 0;
     this.container.rotation = options.rotation ?? 0;
+    this.trail.addChild(this.trailOuter, this.trailInner);
     this.container.addChild(this.trail);
     this.container.addChild(this.shadow);
     this.container.addChild(this.body);
@@ -206,13 +210,22 @@ export class Puck {
   ): void {
     const rx = PUCK_RADIUS * scale.factor * this.radiusScaleX;
     const ry = PUCK_RADIUS * scale.factor * this.radiusScaleY;
+    if (this.geometryScale !== scale.factor) {
+      this.geometryScale = scale.factor;
+      this.shadow.clear()
+        .ellipse(scale.factor * 0.8, scale.factor * 1.8, rx * 1.75, Math.max(1, ry * 0.7))
+        .fill(PUCK_SHADOW);
+      this.body.clear().ellipse(0, 0, rx, ry).fill(PUCK_BLACK);
+      const width = Math.max(1.05, PUCK_RADIUS * scale.factor * 0.52);
+      // Unit-length trails are transformed each frame, never retessellated in flight.
+      this.trailOuter.clear().rect(0, -width * 1.7 / 2, 1, width * 1.7)
+        .fill({ color: PUCK_TRAIL_OUTER, alpha: 0.24 });
+      this.trailInner.clear().rect(0, -width / 2, 0.9, width)
+        .fill({ color: PUCK_TRAIL_INNER, alpha: 0.42 });
+    }
     this.drawTrail(p, scale, flightTrail);
-    this.shadow
-      .clear()
-      .ellipse(scale.factor * 0.8, scale.factor * 1.8, rx * 1.75, Math.max(1, ry * 0.7))
-      .fill({ color: PUCK_SHADOW, alpha: flightTrail ? 0.2 : 0.12 });
-    this.body.clear();
-    this.body.ellipse(0, 0, rx, ry).fill(PUCK_BLACK);
+    this.shadow.visible = true;
+    this.shadow.alpha = flightTrail ? 0.2 : 0.12;
 
     this.container.position.set(
       p.x * scale.factor + scale.offsetX,
@@ -226,7 +239,7 @@ export class Puck {
     scale: Scale,
     flightTrail: { start: Vec2; progress: number } | null,
   ): void {
-    this.trail.clear();
+    this.trail.visible = false;
     if (!flightTrail) return;
 
     const dx = (flightTrail.start.x - p.x) * scale.factor;
@@ -234,35 +247,15 @@ export class Puck {
     const distance = Math.hypot(dx, dy);
     if (distance < TRAIL_MIN_DISTANCE) return;
 
-    const length = Math.min(TRAIL_MAX_LENGTH * scale.factor, distance);
-    const ux = dx / distance;
-    const uy = dy / distance;
-    const x = ux * length;
-    const y = uy * length;
-    const fade = Math.max(0.28, 1 - flightTrail.progress * 0.46);
-    const width = Math.max(1.05, PUCK_RADIUS * scale.factor * 0.52);
-
-    this.trail
-      .moveTo(0, 0)
-      .lineTo(x, y)
-      .stroke({
-        width: width * 1.7,
-        color: PUCK_TRAIL_OUTER,
-        alpha: 0.24 * fade,
-      });
-    this.trail
-      .moveTo(0, 0)
-      .lineTo(x * 0.9, y * 0.9)
-      .stroke({
-        width,
-        color: PUCK_TRAIL_INNER,
-        alpha: 0.42 * fade,
-      });
+    this.trail.visible = true;
+    this.trail.rotation = Math.atan2(dy, dx);
+    this.trail.scale.set(Math.min(TRAIL_MAX_LENGTH * scale.factor, distance), 1);
+    this.trail.alpha = Math.max(0.28, 1 - flightTrail.progress * 0.46);
   }
 
   private clearMotionEffects(): void {
-    this.trail.clear();
-    this.shadow.clear();
+    this.trail.visible = false;
+    this.shadow.visible = false;
   }
 
   destroy(): void {

@@ -9,13 +9,13 @@ export interface PoolCueInventory {
 export const POOL_CUE_SHOTS = 500;
 export const POOL_CUE_RULES = {
   standard: { maxPower: 0.8, aimLength: 0.65 + 2 * 0.032, continuation: 2 * 0.032 },
-  carbon: { maxPower: 1, aimLength: 0.65 + 4 * 0.032, continuation: 0.18 },
+  carbon: { maxPower: 1, aimLength: 0.65 + 4 * 0.032, continuation: 0.18, targetContinuation: 0.18 + 2 * 0.032 },
 } as const;
 export interface PoolGuide {
   from: Point;
   to: Point;
   distance: number;
-  extension: { kind: 'ball' | 'rail'; from: Point; to: Point } | null;
+  extension: { kind: 'ball' | 'rail'; from: Point; to: Point; via?: Point } | null;
 }
 function collision(balls: pool.Ball[], origin: Point, dx: number, dy: number, skip: number[]) {
   let distance = Math.min(
@@ -38,7 +38,7 @@ function collision(balls: pool.Ball[], origin: Point, dx: number, dy: number, sk
   }
   return { distance: Math.max(0, distance), hit };
 }
-/** One contact preview only. Rail direction comes from the same spin/cloth simulation as a shot. */
+/** Carbon previews one cushion bounce, including after a target-ball contact. */
 export function poolGuide(
   game: pool.Game,
   balls: pool.Ball[],
@@ -60,8 +60,35 @@ export function poolGuide(
     const ball = contact.hit,
       n = Math.hypot(ball.x - to.x, ball.y - to.y);
     const ux=(ball.x-to.x)/n, uy=(ball.y-to.y)/n;
+    if (kind === 'carbon') {
+      const budget = POOL_CUE_RULES.carbon.targetContinuation;
+      const obstacle = collision(balls, ball, ux, uy, [0, ball.id]);
+      const before = Math.min(budget, obstacle.distance);
+      // A ball touching a cushion has no visible incoming segment outside its silhouette.
+      const start = Math.min(pool.R, before);
+      const from = { x: ball.x + ux * start, y: ball.y + uy * start };
+      const cushion = { x: ball.x + ux * before, y: ball.y + uy * before };
+      result.extension = { kind: 'ball', from, to: cushion };
+      if (obstacle.hit || obstacle.distance >= budget ||
+        pool.POCKETS.some((p) => Math.hypot(cushion.x - p.x, cushion.y - p.y) < 0.059))
+        return result;
+      // Object balls have no side spin in pool.shoot; only the normal velocity loses 15%.
+      const vertical = Math.abs(cushion.x - pool.R) < 1e-8 ||
+        Math.abs(cushion.x - (1 - pool.R)) < 1e-8;
+      const horizontal = Math.abs(cushion.y - pool.R) < 1e-8 ||
+        Math.abs(cushion.y - (2 - pool.R)) < 1e-8;
+      const rx = ux * (vertical ? -0.85 : 1), ry = uy * (horizontal ? -0.85 : 1);
+      const norm = Math.hypot(rx, ry);
+      const next = collision(balls, cushion, rx / norm, ry / norm, [0, ball.id]);
+      const remaining = Math.min(budget - before, next.distance);
+      result.extension = {
+        kind: 'ball', from, via: cushion,
+        to: { x: cushion.x + rx / norm * remaining, y: cushion.y + ry / norm * remaining },
+      };
+      return result;
+    }
     const from={x:ball.x+ux*pool.R,y:ball.y+uy*pool.R};
-    const visibleLength=kind==='standard'?rules.continuation:rules.continuation-pool.R;
+    const visibleLength=rules.continuation;
     result.extension = {
       kind: 'ball',
       from,
