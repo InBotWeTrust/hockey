@@ -16,6 +16,7 @@ vi.hoisted(() => {
 });
 import { render, screen, waitFor, fireEvent, act, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDuelStumbleRandomness,
@@ -3991,6 +3992,44 @@ describe('DailyScreen', () => {
       expect(cubes).toHaveLength(0);
       expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
     } finally {observer.disconnect();}
+  });
+
+  it.each(['active', 'closed'] as const)('keeps the %s training rink visible while the destination map is still loading', async trainingState => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(
+      JSON.stringify(String(input).includes('/duel/training/state') ? { ...trainingActiveState, state: trainingState, shots_taken: trainingState === 'closed' ? trainingActiveState.shots_limit : 4 } : baseState),
+      { headers: { 'content-type': 'application/json' } },
+    ));
+    let mapReady = false;
+    let mapRequests = 0;
+    let resolveMap!: () => void;
+    const loadingMap = new Promise<void>(resolve => { resolveMap = resolve; });
+    function DelayedMap() {
+      mapRequests++;
+      if (!mapReady) throw loadingMap;
+      return <div>Карта района</div>;
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/?view=training&play=1']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Suspense fallback={<div>Загрузка карты</div>}>
+          <Routes>
+            <Route path="/" element={<DailyScreen />} />
+            <Route path="/sections" element={<DelayedMap />} />
+          </Routes>
+        </Suspense>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'К тренировке' }));
+    try {
+      await waitFor(() => expect(mapRequests).toBeGreaterThan(0));
+      expect(document.querySelector('.mode-shell')).toBeNull();
+      expect(screen.getByRole('button', { name: 'К тренировке' })).toBeInTheDocument();
+      expect(screen.queryByText('Загрузка карты')).not.toBeInTheDocument();
+    } finally {
+      await act(async () => { mapReady = true; resolveMap(); });
+    }
+    expect(await screen.findByText('Карта района')).toBeInTheDocument();
+    expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes onboarding once after leaving active training, never while still playing', async () => {

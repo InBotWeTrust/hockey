@@ -91,7 +91,8 @@ it('uses saved default when no page has been selected', async () => {
   );
   await waitFor(()=>expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page'));
 });
-it('does not reset a selected stable slot on delayed reordered data', async () => {
+it('does not reset a saved stable slot on delayed reordered data', async () => {
+  sessionStorage.setItem('bar-active-slot', 'bar-3');
   let resolve: (s: BarLayoutSnapshot) => void = () => {};
   vi.mocked(fetchBarLayout).mockImplementation(
     () =>
@@ -104,15 +105,14 @@ it('does not reset a selected stable slot on delayed reordered data', async () =
       <BarPanorama />
     </MemoryRouter>,
   );
-  fireEvent.focus(screen.getByRole('button', { name: /^Мария$/ }));
-  fireEvent.click(screen.getByRole('button', { name: /^Мария$/ }));
+  expect(screen.queryByRole('button', { name: /^Мария$/ })).not.toBeInTheDocument();
   const data = fixture();
   data.layout.slots.reverse();
   data.layout.defaultSlotId = 'bar-1';
   await act(async () => resolve(data));
   expect(screen.getByRole('button',{name:'Мария'})).toHaveAttribute('aria-current','page');
 });
-it('retains usable defaults on error and retries the read', async () => {
+it('keeps unverified characters hidden on error and retries the read', async () => {
   vi.mocked(fetchBarLayout)
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValue(fixture());
@@ -122,10 +122,12 @@ it('retains usable defaults on error and retries the read', async () => {
     </MemoryRouter>,
   );
   await screen.findByText('Не удалось загрузить расстановку.');
-  expect(screen.getByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
+  expect(screen.queryByRole('button',{name:'Вероника'})).not.toBeInTheDocument();
+  expect(fetchConversation).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
   await act(async () => {});
   expect(fetchBarLayout).toHaveBeenCalledTimes(2);
+  expect(await screen.findByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
 });
 
 it('restores the selected character and keeps conversation controls available', async () => {
@@ -314,4 +316,36 @@ it('saves the target synchronously before routing away and restores it on return
   expect(localStorage.getItem('section-scroll:guest:bar:selected')).toBe(target.id);fireEvent.click(back);
   await waitFor(()=>expect(screen.getByRole('button',{name:data.layout.profiles.broadcasts.name})).toHaveAttribute('aria-current','page'));
  }finally{vi.unstubAllEnvs();}
+});
+
+it('never mounts the full default cast before a novice layout arrives', async () => {
+ let resolveLayout!: (value: BarLayoutSnapshot & {novice:boolean}) => void;
+ vi.mocked(fetchBarLayout).mockReturnValue(new Promise(resolve => {resolveLayout=resolve;}));
+ render(<MemoryRouter><BarPanorama/></MemoryRouter>);
+ for(const name of ['Мария','Тимофей','Арсенич']) expect(screen.queryByRole('button',{name})).not.toBeInTheDocument();
+ expect(fetchConversation).not.toHaveBeenCalled();
+ const data=fixture();
+ data.layout.slots=data.layout.slots.filter(slot=>!['maria','timofey','arsenich'].includes(slot.occupantId??''));
+ await act(async()=>resolveLayout({...data,novice:true}));
+ expect(await screen.findByRole('button',{name:'Игорь'})).toBeInTheDocument();
+ for(const name of ['Мария','Тимофей','Арсенич']) expect(screen.queryByRole('button',{name})).not.toBeInTheDocument();
+});
+
+it('opens and reopens the amateur bar without waiting for unused profile images', async () => {
+ const image=globalThis.Image;
+ const requested:string[]=[];
+ vi.stubGlobal('Image',class{onload=null;onerror=null;set src(value:string){requested.push(value);}});
+ try{
+  const data=fixture();
+  data.layout.profiles.maria.avatar='/bar/unused-avatar.webp';
+  data.layout.profiles.maria.composition='/bar/unused-composition.webp';
+  vi.mocked(fetchBarLayout).mockResolvedValue({...data,novice:false});
+  const view=render(<MemoryRouter><BarPanorama/></MemoryRouter>);
+  expect(await screen.findByRole('button',{name:'Мария'})).toBeInTheDocument();
+  view.unmount();
+  render(<MemoryRouter><BarPanorama/></MemoryRouter>);
+  expect(await screen.findByRole('button',{name:'Тимофей'})).toBeInTheDocument();
+  expect(requested).not.toContain('/bar/unused-avatar.webp');
+  expect(requested).not.toContain('/bar/unused-composition.webp');
+ }finally{vi.stubGlobal('Image',image);}
 });

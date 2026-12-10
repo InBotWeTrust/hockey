@@ -7,7 +7,7 @@ vi.mock('./BarConversation.js',()=>({BarConversation:({name}:{name:string})=><di
 beforeEach(()=>{vi.clearAllMocks();vi.mocked(fetchConversation).mockResolvedValue({greeting:'Привет',revision:0,pending:false,turns:[]});});
 it('disables new gestures after uncertain delivery and retries the same incident explicitly',async()=>{
  vi.mocked(sendPhysicalIncident).mockRejectedValueOnce(new Error('offline')).mockResolvedValue({greeting:'Привет',revision:1,pending:false,turns:[]});
- render(<MemoryRouter><BarPanorama/></MemoryRouter>);fireEvent.click(screen.getByRole('button',{name:'maria'}));await screen.findByText('Не удалось вызвать Олега.');
+ render(<MemoryRouter><BarPanorama/></MemoryRouter>);fireEvent.click(await screen.findByRole('button',{name:'maria'}));await screen.findByText('Не удалось вызвать Олега.');
  expect(screen.getByRole('button',{name:'daria'})).toBeDisabled();fireEvent.click(screen.getByRole('button',{name:'daria'}));expect(sendPhysicalIncident).toHaveBeenCalledTimes(1);
  const first=vi.mocked(sendPhysicalIncident).mock.calls[0];fireEvent.click(screen.getByRole('button',{name:'Повторить'}));await waitFor(()=>expect(sendPhysicalIncident).toHaveBeenCalledTimes(2));expect(vi.mocked(sendPhysicalIncident).mock.calls[1]).toEqual(first);await screen.findByText('Разговор: Мария');
 });

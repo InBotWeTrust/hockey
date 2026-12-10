@@ -35,11 +35,12 @@ export default defineConfig({
         prune('locker-room');
         prune('shop/cosmetics');
         // Keep source artwork in the repository; ship the WebP runtime copy only.
-        const caretaker = resolve(output, 'caretaker');
-        if (existsSync(caretaker)) {
-          for (const entry of readdirSync(caretaker)) {
-            if (entry.endsWith('.png') && existsSync(resolve(caretaker, entry.replace(/\.png$/, '.webp'))))
-              rmSync(resolve(caretaker, entry));
+        for (const directory of ['caretaker', 'bar/novice-furniture-v1']) {
+          const artwork = resolve(output, directory);
+          if (!existsSync(artwork)) continue;
+          for (const entry of readdirSync(artwork)) {
+            if (entry.endsWith('.png') && existsSync(resolve(artwork, entry.replace(/\.png$/, '.webp'))))
+              rmSync(resolve(artwork, entry));
           }
         }
       },
