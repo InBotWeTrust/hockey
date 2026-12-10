@@ -1,4 +1,4 @@
-name: Inspect Dev Storage
+name: Clean Unused Dev Images
 on: workflow_dispatch
 permissions:
   contents: read
@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Inspect dev image storage without changing data
+      - name: Remove only unused previous dev release images
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -21,7 +21,18 @@ jobs:
           ssh-keyscan -H "$HOST" > "$task_ssh_dir/known_hosts"
           ssh -i "$task_ssh_dir/key" -o UserKnownHostsFile="$task_ssh_dir/known_hosts" -o BatchMode=yes "$SSH_USER@$HOST" bash -s <<'REMOTE'
           set -euo pipefail
+          python3 - <<'PYCLEAN'
+          import subprocess,json
+          containers=subprocess.check_output(['docker','ps','-aq'],text=True).split()
+          protected=set(subprocess.check_output(['docker','inspect','--format','{{.Image}}',*containers],text=True).split()) if containers else set()
+          refs=['ghcr.io/inbotwetrust/hockey-'+kind+':dev-sha-'+tag for tag in ['0ec6f0d','cfc669c'] for kind in ['web','server']]
+          removed=[]
+          for ref in refs:
+              info=json.loads(subprocess.check_output(['docker','image','inspect',ref],text=True))[0]
+              if info['Id'] in protected: raise RuntimeError('Refusing to remove container image '+ref)
+              subprocess.run(['docker','image','rm',ref],check=True)
+              removed.append(ref)
+          print('CLEANUP_RESULT='+json.dumps({'removed':removed,'protectedContainerImages':len(protected)}))
+          PYCLEAN
           df -h /
-          docker ps -a --format '{{.Names}} {{.Image}}'
-          docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -E 'hockey-(web|server):dev-sha' || true
           REMOTE
