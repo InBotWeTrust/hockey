@@ -1,4 +1,4 @@
-name: Release Dev Storage Recovery
+name: Verify Dev Release Runtime
 on: workflow_dispatch
 permissions:
   contents: read
@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Remove unused superseded dev image tags
+      - name: Read dev container and frontend identities
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -19,25 +19,38 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$task_ssh_dir/key"
           chmod 600 "$task_ssh_dir/key"
           ssh-keyscan -H "$HOST" > "$task_ssh_dir/known_hosts"
-          ssh -i "$task_ssh_dir/key" -o UserKnownHostsFile="$task_ssh_dir/known_hosts" -o BatchMode=yes "$SSH_USER@$HOST" bash -s <<'REMOTE'
+          ssh -i "$task_ssh_dir/key" -o UserKnownHostsFile="$task_ssh_dir/known_hosts" -o BatchMode=yes "$SSH_USER@$HOST" bash -s > runtime-sha.txt <<'REMOTE'
           set -euo pipefail
-          df -h /
-          used_ids=$(docker ps -aq | xargs -r docker inspect --format '{{.Image}}')
-          for ref in \
-            ghcr.io/inbotwetrust/hockey-web:dev-sha-af50aa9 \
-            ghcr.io/inbotwetrust/hockey-web:dev-sha-191cfb2 \
-            ghcr.io/inbotwetrust/hockey-web:dev-sha-352bb67 \
-            ghcr.io/inbotwetrust/hockey-server:dev-sha-af50aa9 \
-            ghcr.io/inbotwetrust/hockey-server:dev-sha-191cfb2 \
-            ghcr.io/inbotwetrust/hockey-server:dev-sha-352bb67 \
-            ghcr.io/inbotwetrust/hockey-server:dev-sha-36e9ef6; do
-            id=$(docker image inspect --format '{{.Id}}' "$ref")
-            if printf '%s\n' "$used_ids" | grep -Fxq "$id"; then
-              echo "Refusing to remove container image: $ref" >&2
-              exit 1
-            fi
-            docker image rm "$ref"
-          done
-          df -h /
-          docker ps --format '{{.Names}} {{.Image}}'
+          docker ps --format '{{.Names}} {{.Image}}' | grep -E 'server-dev|web-dev|push-worker-dev'
+          docker exec ultimate-hockey-web-dev-1 sh -c 'sha256sum /usr/share/nginx/html/index.html; grep -l "pool-ball-hint" /usr/share/nginx/html/assets/*.js /usr/share/nginx/html/assets/*.css | xargs sha256sum'
           REMOTE
+          cat runtime-sha.txt
+      - name: Verify published dev bytes and cache
+        run: |
+          python3 - <<'PYVERIFY'
+          import json, hashlib, re, urllib.request
+          from pathlib import Path
+          base='https://dev.ultimatehockey.ru'
+          def get(path):
+              with urllib.request.urlopen(base+path,timeout=30) as r: return r.read(),dict(r.headers)
+          health=json.loads(get('/api/health')[0]); assert health['ok'] and health['gameCoreVersion']==134
+          notes={'items': ['У карбонового кия удлинён пунктир после шара и добавлено продолжение с отражением от борта.', 'В начале своего хода карбоновый кий дважды подсвечивает шар с удобным прямым ударом, если такой есть.', 'Исправлена устаревшая блокировка тренировки после завершения ежедневной игры.', 'Снижена нагрузка на отрисовку шайбы, тени и следа при серии бросков.']}
+          nb=json.dumps(notes,ensure_ascii=False,separators=(',',':')).encode()
+          worker='/release-notes-'+hashlib.sha256(nb).hexdigest()[:16]+'.js'
+          assert nb in get(worker)[0], 'Wrong release text'
+          identities=Path('runtime-sha.txt').read_text()
+          assert 'dev-sha-0ec6f0d' in identities, 'Wrong dev image'
+          files=[]
+          for digest,path in re.findall(r'([a-f0-9]{64})  (/usr/share/nginx/html/[^\s]+)',identities):
+              url=path.removeprefix('/usr/share/nginx/html')
+              assert hashlib.sha256(get(url)[0]).hexdigest()==digest,url
+              files.append(url)
+          assert '/index.html' in files and any(p.endswith('.js') for p in files) and any(p.endswith('.css') for p in files)
+          sw=get('/sw.js')[0]; assert b'cues' in sw and b'CacheFirst' in sw
+          images={'bar/games/cues/carbon-blue-v1.webp': '1427f97fdc0f2e82a0a969cd4bad49efc9ca1ba5766e7c923eb81b50a3ea7b58', 'bar/games/cues/veronika-burgundy-v1.webp': 'efcc8ac89480340c4c2adf385900b68b552001c5b2380b3a77ba86336f3f0dc1', 'shop/products/bar-pool-cue-carbon-blue-v1.webp': '9ac13048b1d2fd4061a4ed9f1e5a2d55be030784a919b610da26ba0c600d13be', 'shop/products/bar-pool-cue-standard-v1.webp': 'aef258dc9cade98b865f600f4bfefa75c55bbafaf74eca46c146c72584a35fdf'}
+          for path,digest in images.items():
+              data,headers=get('/'+path)
+              assert hashlib.sha256(data).hexdigest()==digest,path
+              assert 'max-age=2592000' in headers.get('Cache-Control',headers.get('cache-control','')),path
+          print('RUNTIME_RESULT='+json.dumps({'health':health,'worker':worker,'files':files,'imagesVerified':len(images),'releaseNotesMatch':True,'imageCacheMatch':True,'containerBytesMatch':True}))
+          PYVERIFY
