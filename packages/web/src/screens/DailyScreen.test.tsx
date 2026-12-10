@@ -63,6 +63,7 @@ import { dailyGoalkeeperOptions } from '../game/dailyGoalkeeper.js';
 import { PlayView, duelFatigueNoticeLabel, duelPrimaryButtonLabel } from '../game/PlayView.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { useDailyStore } from '../stores/dailyStore.js';
+import { setLastSeenAt } from '../stores/seenPeriods.js';
 import { useTrainingSessionStore } from '../stores/trainingSessionStore.js';
 import { useClassicTournamentStore } from '../stores/classicTournamentStore.js';
 import { useAmateurDuelStore } from '../stores/amateurDuelStore.js';
@@ -4355,7 +4356,7 @@ describe('DailyScreen', () => {
     expect(refreshAfterGameExit).not.toHaveBeenCalled();
   });
 
-  it('shows the full game stats modal after the final period instead of a period-only summary', async () => {
+  it.each([false, true])('shows and preserves final results, including with archived periods only: %s', async (archivedOnly) => {
     const previousGame = {
       day_date: '2026-04-25',
       total_shots: 90,
@@ -4397,7 +4398,7 @@ describe('DailyScreen', () => {
           daily_total_shots: 90,
           daily_total_goals: 42,
           daily_seed: 'seed-abc',
-          recent_periods: previousGame.periods,
+          recent_periods: archivedOnly ? [] : previousGame.periods,
           previous_game: previousGame,
           completion_reward: { stars: 2, experience: 2 },
           completion_comparison: {
@@ -4410,7 +4411,8 @@ describe('DailyScreen', () => {
       ),
     );
 
-    renderWith(['/?view=daily']);
+    setLastSeenAt('u1', previousGame.periods[2]!.ended_at);
+    const view = renderWith(['/?view=daily']);
 
     expect(await screen.findByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: '3-й период завершён' })).not.toBeInTheDocument();
@@ -4423,11 +4425,25 @@ describe('DailyScreen', () => {
       screen.getByLabelText('3-й период: 15 голов из 30 бросков за 20:00'),
     ).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('dialog', { name: 'Игра завершена' }));
+    expect(screen.getByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Отлично, завтра продолжу' }));
 
-    expect(await screen.findByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' })).toBeEnabled();
     expect(screen.queryByRole('dialog', { name: 'Игра завершена' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'День завершён' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' }));
+    expect(await screen.findByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Звёзды: 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Отлично, завтра продолжу' }));
+    expect(screen.queryByRole('dialog', { name: 'Игра завершена' })).not.toBeInTheDocument();
+    act(() => useDailyStore.getState().applyState({ ...useDailyStore.getState().data! }));
+    expect(screen.queryByRole('dialog', { name: 'Игра завершена' })).not.toBeInTheDocument();
+
+    view.unmount();
+    renderWith(['/?view=daily']);
+    expect(await screen.findByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
   });
 
   it('can leave an idle daily rink without starting a period', async () => {

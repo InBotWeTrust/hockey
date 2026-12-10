@@ -860,6 +860,8 @@ export function PoolField({
               />
             )}
             {guide?.extension&&<path data-testid={`pool-guide-${guide.extension.kind}`} d={`M${guide.extension.from.x} ${guide.extension.from.y} ${guide.extension.via ? `L${guide.extension.via.x} ${guide.extension.via.y} ` : ""}L${guide.extension.to.x} ${guide.extension.to.y}`}/>}
+            {guide?.targetExtension && <path data-testid="pool-guide-ball"
+              d={`M${guide.targetExtension.from.x} ${guide.targetExtension.from.y} L${guide.targetExtension.to.x} ${guide.targetExtension.to.y}`} />}
             {!guide && hit && length <= aimLength && (
               <path
                 d={`M${hit.x} ${hit.y} l${((hit.x - end.x) / Math.hypot(hit.x - end.x, hit.y - end.y)) * 0.18} ${((hit.y - end.y) / Math.hypot(hit.x - end.x, hit.y - end.y)) * 0.18}`}
