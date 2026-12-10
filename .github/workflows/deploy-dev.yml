@@ -1,4 +1,4 @@
-name: Diagnose Dev Release Storage
+name: Release Dev Storage Recovery
 on: workflow_dispatch
 permissions:
   contents: read
@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Read storage and image usage
+      - name: Remove unused superseded dev image tags
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -21,9 +21,23 @@ jobs:
           ssh-keyscan -H "$HOST" > "$task_ssh_dir/known_hosts"
           ssh -i "$task_ssh_dir/key" -o UserKnownHostsFile="$task_ssh_dir/known_hosts" -o BatchMode=yes "$SSH_USER@$HOST" bash -s <<'REMOTE'
           set -euo pipefail
-          df -h / /tmp
-          docker system df
-          docker ps -a --format '{{.Names}} {{.Image}}'
-          docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | head -60
-          du -sh /tmp/hockey-staging-images.* 2>/dev/null || true
+          df -h /
+          used_ids=$(docker ps -aq | xargs -r docker inspect --format '{{.Image}}')
+          for ref in \
+            ghcr.io/inbotwetrust/hockey-web:dev-sha-af50aa9 \
+            ghcr.io/inbotwetrust/hockey-web:dev-sha-191cfb2 \
+            ghcr.io/inbotwetrust/hockey-web:dev-sha-352bb67 \
+            ghcr.io/inbotwetrust/hockey-server:dev-sha-af50aa9 \
+            ghcr.io/inbotwetrust/hockey-server:dev-sha-191cfb2 \
+            ghcr.io/inbotwetrust/hockey-server:dev-sha-352bb67 \
+            ghcr.io/inbotwetrust/hockey-server:dev-sha-36e9ef6; do
+            id=$(docker image inspect --format '{{.Id}}' "$ref")
+            if printf '%s\n' "$used_ids" | grep -Fxq "$id"; then
+              echo "Refusing to remove container image: $ref" >&2
+              exit 1
+            fi
+            docker image rm "$ref"
+          done
+          df -h /
+          docker ps --format '{{.Names}} {{.Image}}'
           REMOTE
