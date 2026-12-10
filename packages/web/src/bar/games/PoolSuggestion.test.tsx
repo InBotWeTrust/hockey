@@ -6,7 +6,7 @@ import { PoolField } from './GameFields.js';
 const table = (): barPool.Game => ({...barPool.create(0),break:false,groups:['solids','stripes'],balls:[
   {id:0,x:.7,y:1,pocketed:false},{id:1,x:.3,y:1,pocketed:false},
 ]});
-beforeEach(()=>vi.useFakeTimers());
+beforeEach(()=>{vi.useFakeTimers();});
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.useRealTimers();});
 function field(game:barPool.Game, props:Partial<Parameters<typeof PoolField>[0]>={}) {
   return <PoolField game={game} balls={game.balls} engineVersion={26} cueKind="carbon" disabled={false} send={()=>{}} {...props}/>;
