@@ -1921,3 +1921,15 @@
   background: #34465a;
   color: #e5edf5;
 }
+
+.bar-pool-ball-hint {
+  opacity: 0;
+  animation: pool-ball-hint 700ms ease-in-out 2;
+}
+@keyframes pool-ball-hint {
+  0%, 100% { opacity: 0; }
+  45%, 60% { opacity: .95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-pool-ball-hint { animation: none; opacity: .75; }
+}

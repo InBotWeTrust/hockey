@@ -1,3 +1,4 @@
+import { recommendedPoolBall } from './poolSuggestion.js';
 import { DartsAimControl } from './DartsAimControl.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { gameClose } from './GameModals.js';
@@ -601,6 +602,28 @@ export function PoolField({
   if (strokeClock.current.start !== animationStart)
     strokeClock.current = { start: animationStart, delay: Math.max(0, now - animationStart) };
   const stroking = !!shot && now >= animationStart && now < animationStart + POOL_STROKE_MS + 500;
+  const hintPosition = `${game.turn}:${game.break}:${game.ballInHand}:${game.winner}:${game.groups.join(':')}:${game.balls.map(b=>`${b.id}:${b.x}:${b.y}:${b.pocketed}`).join(',')}`;
+  const hintAllowed = engineVersion >= 26 && cueKind === 'carbon' && !disabled && !opponent &&
+    !pregame && !stroking && !game.ballInHand && game.winner === null;
+  const lastHintPosition = useRef<string | null>(null);
+  const [ballHint, setBallHint] = useState<{id:number;position:string} | null>(null);
+  useEffect(() => {
+    if (cueKind !== 'carbon' || opponent || pregame || game.winner !== null)
+      lastHintPosition.current = null;
+    if (!hintAllowed) { setBallHint(null); return; }
+    if (lastHintPosition.current === hintPosition) return;
+    lastHintPosition.current = hintPosition;
+    const id = recommendedPoolBall(game);
+    setBallHint(id === null ? null : {id,position:hintPosition});
+  }, [hintAllowed, hintPosition, cueKind, opponent, pregame, game]);
+  useEffect(() => {
+    if (ballHint === null) return;
+    const timer = window.setTimeout(() => setBallHint(null), 1400);
+    return () => window.clearTimeout(timer);
+  }, [ballHint]);
+
+  const suggestedBall = hintAllowed && ballHint?.position === hintPosition
+    ? balls.find(ball => ball.id === ballHint.id && !ball.pocketed) : undefined;
   const cue = stroking ? shot.cue : balls.find((b) => b.id === 0)!;
   const remoteAim = aim?.actor === game.turn ? aim : null;
   const displayAngle = stroking
@@ -836,7 +859,7 @@ export function PoolField({
                 d={`M${cue.x + Math.cos(displayAngle) * (barPool.R + 0.018)} ${cue.y + Math.sin(displayAngle) * (barPool.R + 0.018)} L${end.x} ${end.y}`}
               />
             )}
-            {guide?.extension&&<path data-testid={`pool-guide-${guide.extension.kind}`} d={`M${guide.extension.from.x} ${guide.extension.from.y} L${guide.extension.to.x} ${guide.extension.to.y}`}/>}
+            {guide?.extension&&<path data-testid={`pool-guide-${guide.extension.kind}`} d={`M${guide.extension.from.x} ${guide.extension.from.y} ${guide.extension.via ? `L${guide.extension.via.x} ${guide.extension.via.y} ` : ""}L${guide.extension.to.x} ${guide.extension.to.y}`}/>}
             {!guide && hit && length <= aimLength && (
               <path
                 d={`M${hit.x} ${hit.y} l${((hit.x - end.x) / Math.hypot(hit.x - end.x, hit.y - end.y)) * 0.18} ${((hit.y - end.y) / Math.hypot(hit.x - end.x, hit.y - end.y)) * 0.18}`}
@@ -847,6 +870,11 @@ export function PoolField({
         {balls.map((ball) => (
           <PoolBall key={ball.id} ball={ball} />
         ))}
+        {suggestedBall && <g key={hintPosition} data-testid="pool-ball-hint" data-ball-id={suggestedBall.id}
+          role="img" aria-label={`Рекомендуемый шар: ${suggestedBall.id}`} pointerEvents="none">
+          <circle className="bar-pool-ball-hint" cx={suggestedBall.x} cy={suggestedBall.y}
+            r={barPool.R + .009} fill="#ffe6a0" fillOpacity=".12" stroke="#ffe6a0" strokeWidth=".004" />
+        </g>}
         {shot &&
           now >= animationStart + POOL_STROKE_MS &&
           now < animationStart + POOL_STROKE_MS + 300 && (

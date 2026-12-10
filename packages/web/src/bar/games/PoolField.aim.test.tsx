@@ -128,3 +128,17 @@ it('renders Veronikas personal wooden cue on her aim and keeps it for her stroke
  view.rerender(<PoolField game={game} balls={game.balls} engineVersion={26} cueKind="standard" veronikaShot disabled opponent send={vi.fn()} now={1000} animationStart={1000} shot={{angle:0,power:.5,cue:{x:.5,y:1.5},cueKind:'standard'}}/>);
  expect(view.container.querySelector('.bar-pool-cue-body image')).toHaveAttribute('href','/bar/games/cues/veronika-burgundy-v1.webp');
 });
+
+it('renders the carbon target-ball continuation as a connected path through the cushion', () => {
+  const game = { ...barPool.create(1), balls: [
+    { id: 0, x: 0.5, y: 1.4, pocketed: false },
+    { id: 1, x: 0.9, y: 1.4, pocketed: false },
+  ] };
+  const view = render(<PoolField game={game} balls={game.balls} engineVersion={26}
+    cueKind="carbon" disabled opponent aim={{ actor: 1, angle: 0, power: 0 }} send={vi.fn()} />);
+  const path = view.getByTestId('pool-guide-ball').getAttribute('d')!;
+  expect(path.match(/L/g)).toHaveLength(2);
+  const coordinates = path.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g)!.map(Number);
+  expect(coordinates[2]).toBeCloseTo(1 - barPool.R);
+  expect(coordinates[4]).toBeLessThan(coordinates[2]!);
+});

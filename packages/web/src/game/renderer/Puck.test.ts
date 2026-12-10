@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Graphics, type Container } from 'pixi.js';
 import { Puck } from './Puck.js';
 
 describe('Puck', () => {
@@ -128,4 +129,64 @@ it('finishes a zero-duration sampled flight without leaving the puck flying', ()
   expect(puck.container.position.y).toBe(200);
   puck.update(1100, { factor: 1, offsetX: 0, offsetY: 0 });
   expect(puck.container.position.y).toBe(200);
+});
+
+
+it('reuses puck, shadow and trail geometry through repeated shots and held frames', () => {
+  const puck = new Puck('right');
+  const scale = { factor: 0.6, offsetX: 0, offsetY: 0 };
+  puck.resetAtStart(scale);
+  puck.playShot({ x: 100, y: 500 }, { x: 140, y: 100 }, 0, 300);
+  puck.update(100, scale);
+  const dirty = vi.fn();
+  const observe = (node: Container): void => {
+    if (node instanceof Graphics) node.context.on('update', dirty);
+    for (const child of node.children ?? []) observe(child);
+  };
+  observe(puck.container);
+  const children = puck.container.children.length;
+  for (let shot = 0; shot < 90; shot++) {
+    const start = shot * 2000;
+    puck.release();
+    puck.resetAtStart(scale, 100 + shot);
+    puck.playShot({ x: 100 + shot, y: 500 }, { x: 140, y: 100 }, start, 300);
+    for (let ms = 16; ms < 300; ms += 16) puck.update(start + ms, scale);
+    puck.update(start + 300, scale);
+    for (let ms = 320; ms < 1000; ms += 16) puck.update(start + ms, scale);
+  }
+  expect(dirty.mock.calls.length).toBe(0);
+  expect(puck.container.children).toHaveLength(children);
+  expect(puck.isHeld()).toBe(true);
+  expect(puck.container.position.x).toBe(140 * scale.factor);
+  puck.destroy();
+});
+
+it('rebuilds cached geometry on resize and keeps flight trail and shadow visibility', () => {
+  const puck = new Puck('right');
+  const scale = { factor: 1, offsetX: 0, offsetY: 0 };
+  puck.resetAtStart(scale);
+  const trail = puck.container.children[0] as Container;
+  const shadow = puck.container.children[1] as Graphics;
+  const body = puck.container.children[2] as Graphics;
+  const dirty = vi.fn();
+  body.context.on('update', dirty);
+  puck.playShot({ x: 100, y: 500 }, { x: 140, y: 100 }, 0, 300);
+  puck.update(100, scale);
+  expect(trail.visible).toBe(true);
+  expect(trail.rotation).toBeCloseTo(Math.atan2(400, -40));
+  expect(shadow.alpha).toBe(0.2);
+  expect(dirty.mock.calls.length).toBe(0);
+  const originalWidth = body.width;
+  puck.update(150, { ...scale, factor: 0.5 });
+  expect(body.width).toBeCloseTo(originalWidth / 2);
+  expect(dirty.mock.calls.length).toBeGreaterThan(0);
+  dirty.mockClear();
+  puck.update(300, { ...scale, factor: 0.5 });
+  expect(trail.visible).toBe(false);
+  expect(shadow.visible).toBe(false);
+  puck.update(320, { ...scale, factor: 0.5 });
+  expect(shadow.visible).toBe(true);
+  expect(shadow.alpha).toBe(0.12);
+  expect(dirty.mock.calls.length).toBe(0);
+  puck.destroy();
 });
