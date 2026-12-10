@@ -1,38 +1,63 @@
-name: Clean Unused Dev Images
-on: workflow_dispatch
+name: Verify Bar Dev Runtime
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Expected dev merge commit
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Remove only unused previous dev release images
+      - name: Verify published dev files and cache without changing data
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOST: ${{ secrets.DEPLOY_HOST }}
           SSH_USER: ${{ secrets.DEPLOY_USER }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
           set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           task_ssh_dir=$(mktemp -d)
           trap 'rm -rf -- "$task_ssh_dir"' EXIT
           printf '%s\n' "$SSH_KEY" > "$task_ssh_dir/key"
           chmod 600 "$task_ssh_dir/key"
           ssh-keyscan -H "$HOST" > "$task_ssh_dir/known_hosts"
-          ssh -i "$task_ssh_dir/key" -o UserKnownHostsFile="$task_ssh_dir/known_hosts" -o BatchMode=yes "$SSH_USER@$HOST" bash -s <<'REMOTE'
+          ssh -i "$task_ssh_dir/key" -o UserKnownHostsFile="$task_ssh_dir/known_hosts" -o BatchMode=yes "$SSH_USER@$HOST" bash -s -- "$EXPECTED_SHA" <<'REMOTE'
           set -euo pipefail
-          python3 - <<'PYCLEAN'
-          import subprocess,json
-          containers=subprocess.check_output(['docker','ps','-aq'],text=True).split()
-          protected=set(subprocess.check_output(['docker','inspect','--format','{{.Image}}',*containers],text=True).split()) if containers else set()
-          refs=['ghcr.io/inbotwetrust/hockey-'+kind+':dev-sha-'+tag for tag in ['0ec6f0d','cfc669c'] for kind in ['web','server']]
-          removed=[]
-          for ref in refs:
-              info=json.loads(subprocess.check_output(['docker','image','inspect',ref],text=True))[0]
-              if info['Id'] in protected: raise RuntimeError('Refusing to remove container image '+ref)
-              subprocess.run(['docker','image','rm',ref],check=True)
-              removed.append(ref)
-          print('CLEANUP_RESULT='+json.dumps({'removed':removed,'protectedContainerImages':len(protected)}))
-          PYCLEAN
-          df -h /
+          python3 - "$1" <<'PYVERIFY'
+          import hashlib,json,re,subprocess,sys,urllib.request
+          expected='dev-sha-'+sys.argv[1][:7]
+          names=['ultimate-hockey-web-dev-1','ultimate-hockey-server-dev-1','ultimate-hockey-push-worker-dev-1','ultimate-hockey-web-1','ultimate-hockey-server-1']
+          images={name:subprocess.check_output(['docker','inspect','--format','{{.Config.Image}}',name],text=True).strip() for name in names}
+          for name,tag in images.items():
+           if '-dev-' in name: assert tag.endswith(':'+expected),(name,tag,expected)
+          web='ultimate-hockey-web-dev-1'
+          files=subprocess.check_output(['docker','exec',web,'sh','-c','sha256sum /usr/share/nginx/html/index.html /usr/share/nginx/html/assets/BarScreen-*.js /usr/share/nginx/html/assets/DailyScreen-*.js /usr/share/nginx/html/assets/index-*.css'],text=True)
+          base='https://dev.ultimatehockey.ru'
+          def get(path):
+           with urllib.request.urlopen(base+path,timeout=30) as r: return r.read(),', '.join(r.headers.get_all('Cache-Control') or [])
+          health=json.loads(get('/api/health')[0]);assert health['ok'] and health['checks']['db'] and health['checks']['redis']
+          verified=[]
+          for digest,path in re.findall(r'([a-f0-9]{64})  (/usr/share/nginx/html/[^\s]+)',files):
+           url=path.removeprefix('/usr/share/nginx/html'); data,cache=get(url)
+           assert hashlib.sha256(data).hexdigest()==digest,url
+           if url.endswith('.js') or url.endswith('.css'):assert 'immutable' in cache,url
+           verified.append(url)
+          assert '/index.html' in verified and len(verified)>=4
+          expected_artwork={'/bar/novice-furniture-v1/cards-table.webp': '697e2f28e3ee05169d848a877ae1f98eb5133492ea32183b7e73369cf4222149', '/bar/novice-furniture-v1/battleship-table.webp': '5d91cd52c2a752c6ccfa7a2683ed312354411196f03594ea651e6f9fc1b84b51', '/bar/novice-furniture-v1/arsenich-chair.webp': 'b3a1722f305c4fbdfdfed83c4e0f5c8b22cc4b7b8381991c063237427512af9f', '/bar/novice-furniture-v1/timofey-chair.webp': '07e81d896715060fb1a6cf2fcc8abd6f1d963bfe8767c07b513ee07201af554b', '/bar/novice-furniture-v1/maria-chair.webp': '4412607e566a5c0a68724ff6f5981aac0c5b13529d2f816b9d408ded68056dfb', '/bar/novice-furniture-v1/checkers-table.webp': 'e5a73b950362dea068d11a74c4fe76724290db23aeb19c1cc18f1ab11af539a3'}
+          for path,digest in expected_artwork.items():
+           data,cache=get(path);assert hashlib.sha256(data).hexdigest()==digest,path;assert 'max-age=2592000' in cache,path
+          pngs=subprocess.check_output(['docker','exec',web,'find','/usr/share/nginx/html/bar/novice-furniture-v1','-name','*.png'],text=True)
+          assert not pngs.strip(),pngs
+          notes={'items': ['Ускорена загрузка бара при первом и повторном входе.', 'У новичков больше не появляются на мгновение ещё недоступные персонажи бара.', 'Изображения мебели бара переведены в WebP и сжаты.', 'При выходе из тренировки карта открывается без промежуточного экрана раздела.']}
+          payload=json.dumps(notes,ensure_ascii=False,separators=(',',':')).encode();worker='/release-notes-'+hashlib.sha256(payload).hexdigest()[:16]+'.js'
+          assert payload in get(worker)[0],worker
+          assert worker.lstrip('/').encode() in get('/sw.js')[0]
+          print('RUNTIME_RESULT='+json.dumps({'images':images,'health':health,'verifiedFiles':verified,'verifiedFurnitureWebp':len(expected_artwork),'pngSourcesExcluded':True,'releaseWorker':worker,'releaseNotesMatch':True,'cacheVerified':True},ensure_ascii=False))
+          PYVERIFY
           REMOTE
