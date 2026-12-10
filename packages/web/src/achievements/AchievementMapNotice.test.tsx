@@ -49,14 +49,15 @@ it('leaves a background-tab notification pending until the tab becomes visible',
 });
 
 it('automatically dismisses after five visible seconds',async()=>{
- setup();
- await screen.findByRole('status');
+ // Install one clock before effects schedule timers; never mix real and fake timer IDs.
  vi.useFakeTimers();
  try {
-   fireEvent(document,new Event('visibilitychange'));
-   act(()=>vi.advanceTimersByTime(4999));
+   await act(async()=>{setup();});
+   await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
    expect(screen.getByRole('status')).toBeInTheDocument();
-   act(()=>vi.advanceTimersByTime(1));
+   await act(async()=>{await vi.advanceTimersByTimeAsync(4999);});
+   expect(screen.getByRole('status')).toBeInTheDocument();
+   await act(async()=>{await vi.advanceTimersByTimeAsync(1);});
    expect(screen.queryByRole('status')).not.toBeInTheDocument();
  } finally {vi.useRealTimers();}
 });
