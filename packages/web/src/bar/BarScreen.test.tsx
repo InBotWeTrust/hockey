@@ -1,3 +1,5 @@
+import {createDefaultBarLayout} from '@hockey/game-core';
+vi.mock('./layoutApi.js',()=>({fetchBarLayout:vi.fn(async()=>({revision:1,layout:createDefaultBarLayout(),novice:false}))}));
 import type * as BarNoviceModule from './useBarNovice.js';
 vi.mock('./useBarNovice.js', async (importOriginal) => ({
   ...(await importOriginal<typeof BarNoviceModule>()),
@@ -154,7 +156,7 @@ describe('bar board', () => {
   });
 });
 
-it('opens the bar at the manager and pages to the online terminal', () => {
+it('opens the bar at the manager and pages to the online terminal', async () => {
   render(
     <MemoryRouter>
       <Routes>
@@ -163,7 +165,7 @@ it('opens the bar at the manager and pages to the online terminal', () => {
       </Routes>
     </MemoryRouter>,
   );
-  expect(screen.getByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
+  expect(await screen.findByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
   expect(
     screen.getByRole('navigation', { name: 'Места в баре' }).querySelectorAll('button'),
   ).toHaveLength(10);

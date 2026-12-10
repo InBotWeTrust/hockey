@@ -1595,15 +1595,12 @@ function TrainingPlaceholder({
   }
 
   if (data && autoPlay && playTraining) {
+    // Keep the rink visible until the destination route commits, including lazy map loading.
     const shouldPlayEntrance = playEntranceOnStart || localPlayEntrance;
     return (
       <TrainingPlayView
         selectedPeriod={selectedPeriod}
-        onBack={() => {
-          setLocalPlayEntrance(false);
-          setPlayTraining(false);
-          (onPlayHome ?? onBack)();
-        }}
+        onBack={onPlayHome ?? onBack}
         playEntranceOnMount={shouldPlayEntrance}
         onEntranceConsumed={() => {
           setLocalPlayEntrance(false);
