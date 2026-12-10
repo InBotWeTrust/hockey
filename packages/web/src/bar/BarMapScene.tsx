@@ -120,7 +120,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
     <img key={background} className={`bar-map-background${layered&&lighting.previous?' bar-map-background--enter':''}`} data-bar-map-background src={background} alt="" draggable={false}/>
     {layered&&(['timofey','arsenich','maria'] as const).filter(id=>!layout.slots.some(slot=>slot.occupantId===id)).map(id=>{
      const place=layeredPlaces[id]!;const width=place.height*2/9;
-     return <img key={id} data-map-empty-chair={id} className="bar-map-character" src={`/bar/novice-furniture-v1/${id}-chair.png`} alt="" draggable={false}
+     return <img key={id} data-map-empty-chair={id} className="bar-map-character" src={`/bar/novice-furniture-v1/${id}-chair.webp`} alt="" draggable={false}
       style={{left:`${place.x-width/2}%`,top:`${place.floor-place.height}%`,width:`${width}%`,height:`${place.height}%`,objectFit:'contain',pointerEvents:'none'}}/>;
     })}
     {layout.slots.map(s=>{
@@ -144,7 +144,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
      const target=layeredTargets.find(target=>target.id===prop.target);
      const empty=target&&!layout.slots.some(slot=>slot.occupantId===target.owner);
      const emptyAsset=prop.id==='battleship-table'?'battleship-table':prop.id==='checkers-table'?'checkers-table':prop.id==='maria-cards-table'?'cards-table':null;
-     return <img key={prop.id} data-map-prop={prop.id} className="bar-map-prop" src={empty&&emptyAsset?`/bar/novice-furniture-v1/${emptyAsset}.png`:'asset' in prop?prop.asset:`/bar/map-v30/${prop.id}-v1.webp`} style={rectangle(prop.box)} alt="" draggable={false}/>;
+     return <img key={prop.id} data-map-prop={prop.id} className="bar-map-prop" src={empty&&emptyAsset?`/bar/novice-furniture-v1/${emptyAsset}.webp`:'asset' in prop?prop.asset:`/bar/map-v30/${prop.id}-v1.webp`} style={rectangle(prop.box)} alt="" draggable={false}/>;
     })}
     {!hideIdentity&&targets.filter(target=>layout.slots.some(slot=>slot.occupantId===target.owner)).map(target=><button key={target.id} className="bar-map-target" data-map-target={target.id} aria-label={target.label} style={rectangle(target.box)} onClick={()=>{
      if(!ready(target.owner))return;

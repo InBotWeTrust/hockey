@@ -14,7 +14,7 @@ describe('nativeCorsPlugin', () => {
       headers: {
         origin: 'https://localhost',
         'access-control-request-method': 'GET',
-        'access-control-request-headers': 'authorization,content-type',
+        'access-control-request-headers': 'authorization,content-type,x-hockey-visitor-cues',
       },
     });
 
@@ -22,6 +22,7 @@ describe('nativeCorsPlugin', () => {
     expect(response.headers['access-control-allow-origin']).toBe('https://localhost');
     expect(response.headers['access-control-allow-methods']).toContain('GET');
     expect(response.headers['access-control-allow-headers']).toContain('authorization');
+    expect(response.headers['access-control-allow-headers']).toContain('x-hockey-visitor-cues');
     expect(response.headers.vary).toContain('Origin');
 
     await app.close();

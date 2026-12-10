@@ -638,7 +638,7 @@ export function DailyScreen(): JSX.Element {
                 }
                 setSelectedLevel('beginner');
                 setBeginnerMode('daily');
-                leavePlaySurface('/?view=arena');
+                leavePlaySurface('/sections?home=1');
                 return;
               }
               setAmateurView('duels');
@@ -887,8 +887,10 @@ export function DailyGameStatsModal({
   comparison,
   reward,
   onClose,
+  dismissOnBackdrop = true,
 }: {
   stats: DailyGameStats | null;
+  dismissOnBackdrop?: boolean;
   totalPeriods: number;
   title?: string;
   ariaLabel?: string;
@@ -908,7 +910,7 @@ export function DailyGameStatsModal({
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
-      onClick={onClose}
+      onClick={dismissOnBackdrop ? onClose : undefined}
       style={{
         position: 'fixed',
         inset: 0,
@@ -1313,9 +1315,10 @@ function TrainingPlaceholder({
     void refreshCourseCatalog();
   }, [refreshCourseCatalog]);
 
+  // Daily completion can invalidate a cached training lock while this screen is unmounted.
   useEffect(() => {
-    if (data === null) void refresh();
-  }, [data, refresh]);
+    void refresh();
+  }, [refresh]);
 
   useEffect(() => {
     if (data?.selected_period === 1 || data?.selected_period === 2 || data?.selected_period === 3) {
@@ -1592,15 +1595,12 @@ function TrainingPlaceholder({
   }
 
   if (data && autoPlay && playTraining) {
+    // Keep the rink visible until the destination route commits, including lazy map loading.
     const shouldPlayEntrance = playEntranceOnStart || localPlayEntrance;
     return (
       <TrainingPlayView
         selectedPeriod={selectedPeriod}
-        onBack={() => {
-          setLocalPlayEntrance(false);
-          setPlayTraining(false);
-          (onPlayHome ?? onBack)();
-        }}
+        onBack={onPlayHome ?? onBack}
         playEntranceOnMount={shouldPlayEntrance}
         onEntranceConsumed={() => {
           setLocalPlayEntrance(false);
@@ -6669,23 +6669,35 @@ function DailyPlayView({
   const [now, setNow] = useState(Date.now());
   const [statsModal, setStatsModal] = useState<DailyStatsModalState | null>(null);
 
+  const shownCompletedDay = useRef<string | null>(null);
+
   useEffect(() => {
     if (statsModal !== null) return;
 
     if (deferredState && deferredState.state !== 'period_active') {
       const stats = dailyGameStatsFromState(deferredState);
       if (stats) {
+        if (deferredState.state === 'closed') shownCompletedDay.current = stats.day_date;
         setStatsModal({ stats, source: 'deferred', state: deferredState.state, snapshot: deferredState });
       }
       return;
     }
 
-    const unseenPeriod = findUnseenPeriodSummary(data, userId);
-    if (!unseenPeriod) return;
-
-    if (data.state === 'break_active' || data.state === 'closed') {
-      const stats = dailyGameStatsFromState(data);
-      if (stats) setStatsModal({ stats, source: 'state', state: data.state, snapshot: data });
+    if (data.state !== 'break_active' && data.state !== 'closed') return;
+    const stats = dailyGameStatsFromState(data);
+    // Completed daily results open once per visit, even if dismissed on an earlier visit.
+    if (data.state === 'closed') {
+      if (stats && shownCompletedDay.current !== stats.day_date) {
+        shownCompletedDay.current = stats.day_date;
+        setStatsModal({ stats, source: 'state', state: data.state, snapshot: data });
+      }
+      return;
+    }
+    if (!userId) return;
+    const watermark = getLastSeenAt(userId);
+    // Check the same periods that the modal displays, including archived final results.
+    if (stats?.periods.some(period => watermark === null || period.ended_at > watermark)) {
+      setStatsModal({ stats, source: 'state', state: data.state, snapshot: data });
     }
   }, [data, deferredState, statsModal, userId]);
 
@@ -6864,9 +6876,14 @@ function DailyPlayView({
                   ? 'ИГРА ЗАВЕРШЕНА'
                   : undefined
         }
-        inactiveAction={canStartPeriod && !caretaker.active ? handleStartPeriod : undefined}
+        inactiveAction={isClosed && dailyGameStatsFromState(data)
+          ? () => {
+              const stats = dailyGameStatsFromState(data);
+              if (stats) setStatsModal({ stats, source: 'state', state: data.state, snapshot: data });
+            }
+          : canStartPeriod && !caretaker.active ? handleStartPeriod : undefined}
         primaryActionBlocked={needsReconcile || isActiveDailyLocked || caretaker.active}
-        entranceBeforeInactiveAction={true}
+        entranceBeforeInactiveAction={!isClosed}
         periodEndsAt={data.state === 'period_active' ? periodEndsAt : undefined}
         onTimerExpired={refresh}
         optimisticAddShot={optimisticAddShot}
@@ -6879,6 +6896,7 @@ function DailyPlayView({
       {statsModal && (
         <DailyGameStatsModal
           stats={statsModal.stats}
+          dismissOnBackdrop={statsModal.state !== 'closed'}
           reward={statsModal.snapshot.completion_reward ?? null}
           comparison={statsModal.snapshot.completion_comparison ?? null}
           totalPeriods={data.total_periods}

@@ -7,7 +7,7 @@ export interface VisitorCatalog {
   revision: number;
 }
 export const VISITOR_CHANGED = 'bar-visitor-changed';
-export const fetchVisitor = () => apiFetch<VisitorCatalog>('/bar/visitor');
+export const fetchVisitor = () => apiFetch<VisitorCatalog>('/bar/visitor', { headers: { 'x-hockey-visitor-cues': '1' } });
 export const visitorChanged = () => window.dispatchEvent(new Event(VISITOR_CHANGED));
 export function useVisitor(enabled = true) {
   const [data, setData] = useState<VisitorCatalog | null>(null);

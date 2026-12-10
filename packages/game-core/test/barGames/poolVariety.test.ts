@@ -117,7 +117,7 @@ it('uses ball-in-hand planning only in new version-25 matches and preserves vers
   {id:8,x:.85,y:1.7,pocketed:false},{id:9,x:.1,y:.8,pocketed:false},
   {id:10,x:.2,y:.8,pocketed:false},{id:11,x:.3,y:.8,pocketed:false},
  ]};
- const current=createMatch('billiards',1,0,true,7);
+ const current=createMatch('billiards',1,0,true,7,25);
  const legacy=createMatch('billiards',1,0,true,7,24);
  current.game=structuredClone(game);legacy.game=structuredClone(game);
  const modern=advance(current,current.animationUntil),old=advance(legacy,legacy.animationUntil);

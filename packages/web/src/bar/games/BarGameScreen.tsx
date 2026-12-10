@@ -1,3 +1,6 @@
+import { PoolReactionButton } from './PoolReactions.js';
+import type { PoolReaction } from '@hockey/game-core';
+import {PoolCueControl} from './PoolCueControl.js';
 import { visitorChanged } from '../visitorApi.js';
 import { gameInteractionProps } from '../../game/gameInteraction.js';
 import { POOL_STROKE_MS } from '@hockey/game-core';
@@ -97,6 +100,8 @@ export function BarGameScreen() {
           <GameTable
             view={view}
             now={match.now}
+            cueChanging={match.cuePending}
+            onReaction={match.react}
             disabled={match.busy || match.armBlocked || rulesOpen || exit}
             send={match.send}
             onExit={() =>
@@ -166,6 +171,8 @@ export function BarGameScreen() {
   );
 }
 export function GameTable({
+  cueChanging=false,
+  onReaction,
   view,
   now,
   disabled,
@@ -175,6 +182,8 @@ export function GameTable({
   notice,
   onRetry,
 }: {
+  cueChanging?:boolean;
+  onReaction?: (emoji:PoolReaction)=>Promise<void>;
   view: BarGameSnapshot;
   now: number;
   disabled: boolean;
@@ -227,6 +236,11 @@ export function GameTable({
         now={now}
         onExit={onExit}
         onRules={onRules}
+        equipmentControl={<div className="pool-equipment-controls">
+          {game.kind==='billiards' && m.engineVersion>=26 && view.poolCue && <PoolCueControl compact inventory={view.poolCue} disabled={disabled||!!view.rulesPaused||game.winner!==null||(view.ready?view.ready.startsAt!==null:game.turn!==player||animation||now>=m.deadline)} onSelect={cue=>send({type:'pool-cue',cue})}/>}
+          {view.poolReactions && onReaction ? <PoolReactionButton key={view.participants[player]!.userId} owner={view.participants[player]!.userId} state={view.poolReactions} player={player} onSend={onReaction} disabled={!!view.ready||!!view.rulesPaused||game.winner!==null}/> : <span className="icon-btn pool-equipment-placeholder" aria-hidden="true" />}
+          {!(game.kind==='billiards' && m.engineVersion>=26 && view.poolCue) && <span className="icon-btn pool-equipment-placeholder pool-equipment-reserved" aria-hidden="true"/>}
+        </div>}
         notice={notice ?? (game.kind === 'battleship' && !view.ready?.players.includes(player) ? navalHint : null)}
         onRetry={onRetry}
       />
@@ -288,6 +302,11 @@ export function GameTable({
           />
         ) : (
           <PoolField
+            engineVersion={m.engineVersion}
+            cueKind={m.poolCues?.[game.turn]??'standard'}
+            veronikaCue={view.character==='veronika'&&game.turn===1}
+            veronikaShot={view.character==='veronika'&&m.feedback?.type==='shot'&&m.feedback.actor===1}
+            retainPowerWhenDisabled={cueChanging}
             game={game}
             balls={balls}
             disabled={!active}

@@ -1,3 +1,5 @@
+import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
+import { useCardReactions } from './useCardReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
 import { gameInteractionProps } from '../../game/gameInteraction.js';
 import { FittedNotice } from '../../game/FittedNotice.js';
@@ -13,7 +15,7 @@ import { DurakResultModal, art } from './DurakModals.js';
 import { computerOpponent, opponentArt, type ComputerOpponentId } from './computerOpponents.js';
 import { useDurakGame } from './useDurakGame.js';
 import { useMariaGame } from './useMariaGame.js';
-import { automaticAction, cardOrder, legalActions, type Card, type Game } from './rules.js';
+import { automaticAction, activePlayer, cardOrder, legalActions, type Card, type Game } from './rules.js';
 import '../bar.css';
 import './durak.css';
 const symbols = { clubs: '♣', spades: '♠', hearts: '♥', diamonds: '♦' };
@@ -98,6 +100,7 @@ export function DurakTable({
   const profile = useAuthStore((state) => state.user);
   const user = profile ?? previewPlayer;
   const { game, dispatch, restart, surrender, remainingSeconds, thinking } = controller;
+  const reactions=useCardReactions(controller.reactionMatch,activePlayer(game),!!pregame||game.result!==null);
   const [help, setHelp] = useState(false);
   const [exit, setExit] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -176,12 +179,15 @@ export function DurakTable({
           <div className="game-scoreboard__row durak-menu__row">
             <div className="game-scoreboard__metric">
               <div className="durak-menu__identity">
+                <div className="pool-reaction-avatar">
                 <UserAvatar
                   avatarUrl={user?.avatarUrl}
                   name={user?.displayName ?? 'Игрок'}
                   size={28}
                   alt="Твой аватар"
                 />
+                  <PoolReactionBubble event={reactions.state.events[reactions.player]} serverNow={reactions.state.serverNow}/>
+                </div>
                 <div className="bar-game-name-stack bar-game-name-stack--self"><CardPlayerName name={user?.displayName ?? 'Игрок'} count={pregame ? undefined : game.hands[0].length} />{pregame?.ready && !pregame.cancelled && <small className="bar-game-ready-label">Готов</small>}</div>
               </div>
             </div>
@@ -205,6 +211,7 @@ export function DurakTable({
             <div className="game-scoreboard__metric">
               <div className="durak-menu__identity durak-menu__identity--opponent">
                 <div className="bar-game-name-stack"><CardPlayerName name={opponent?.displayName ?? computer.name} count={pregame ? undefined : game.hands[1].length} countFirst />{pregame?.opponentReady && !pregame.cancelled && <small className="bar-game-ready-label">Готов</small>}</div>
+                <div className="pool-reaction-avatar">
                 <UserAvatar
                   avatarUrl={
                     online ? (opponent?.avatarUrl ?? undefined) : opponentArt(opponentId, 'avatar')
@@ -213,10 +220,15 @@ export function DurakTable({
                   size={28}
                   alt={online ? 'Аватар соперника' : `Аватар: ${computer.name}`}
                 />
+                  <PoolReactionBubble event={reactions.state.events[1-reactions.player]} serverNow={reactions.state.serverNow}/>
+                </div>
               </div>
             </div>
           </div>
         </div>
+        <div className="durak-top-tools durak-top-tools--reactions">
+        <div className="pool-equipment-controls"><PoolReactionButton owner={profile?.id ?? 'preview'} state={reactions.state} player={reactions.player} onSend={reactions.send} disabled={!!pregame||game.result!==null}/><span className="pool-equipment-reserved" aria-hidden="true"/></div>
+
         <FittedNotice
           fit
           role="status"
@@ -233,6 +245,21 @@ export function DurakTable({
         >
           {status}
         </FittedNotice>
+        {!pregame && (
+        <button className="icon-btn durak-tool" aria-label="Правила" onClick={() => setHelp(true)}>
+          <BarHelpIcon />
+        </button>
+        )}
+        {!pregame && (
+        <button
+          className="icon-btn durak-tool"
+          aria-label="Выйти из игры"
+          onClick={() => setExit(true)}
+        >
+          <LogOut size={20} />
+        </button>
+        )}
+        </div>
       </section>
       {online ? (
         <section className="durak-opponent" aria-label="Соперник за столом">
@@ -294,13 +321,7 @@ export function DurakTable({
       {pregame && <nav className="durak-return-nav"><button className="icon-btn durak-tool icon-btn--page-back" aria-label="Назад" onClick={() => navigate('/bar', {replace:true})}><ArrowLeft size={20}/></button></nav>}
       {!pregame && (
       <section className="durak-controls">
-        <button
-          className="icon-btn durak-tool"
-          aria-label="Выйти из игры"
-          onClick={() => setExit(true)}
-        >
-          <LogOut size={20} />
-        </button>
+
         <div
           className={`durak-actions${!online && opponentId === 'grigory' ? ' durak-actions--grigory' : ''}`}
         >
@@ -326,9 +347,7 @@ export function DurakTable({
             </button>
           )}
         </div>
-        <button className="icon-btn durak-tool" aria-label="Правила" onClick={() => setHelp(true)}>
-          <BarHelpIcon />
-        </button>
+
       </section>
       )}
       {pregame && (!pregame.countdown || pregame.cancelled) && (

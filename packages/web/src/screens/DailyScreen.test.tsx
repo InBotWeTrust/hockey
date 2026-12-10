@@ -17,6 +17,7 @@ vi.hoisted(() => {
 });
 import { render, screen, waitFor, fireEvent, act, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDuelStumbleRandomness,
@@ -64,6 +65,7 @@ import { dailyGoalkeeperOptions } from '../game/dailyGoalkeeper.js';
 import { PlayView, duelFatigueNoticeLabel, duelPrimaryButtonLabel } from '../game/PlayView.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { useDailyStore } from '../stores/dailyStore.js';
+import { setLastSeenAt } from '../stores/seenPeriods.js';
 import { useTrainingSessionStore } from '../stores/trainingSessionStore.js';
 import { useClassicTournamentStore } from '../stores/classicTournamentStore.js';
 import { useAmateurDuelStore } from '../stores/amateurDuelStore.js';
@@ -3989,6 +3991,44 @@ describe('DailyScreen', () => {
     } finally {observer.disconnect();}
   });
 
+  it.each(['active', 'closed'] as const)('keeps the %s training rink visible while the destination map is still loading', async trainingState => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(
+      JSON.stringify(String(input).includes('/duel/training/state') ? { ...trainingActiveState, state: trainingState, shots_taken: trainingState === 'closed' ? trainingActiveState.shots_limit : 4 } : baseState),
+      { headers: { 'content-type': 'application/json' } },
+    ));
+    let mapReady = false;
+    let mapRequests = 0;
+    let resolveMap!: () => void;
+    const loadingMap = new Promise<void>(resolve => { resolveMap = resolve; });
+    function DelayedMap() {
+      mapRequests++;
+      if (!mapReady) throw loadingMap;
+      return <div>Карта района</div>;
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/?view=training&play=1']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Suspense fallback={<div>Загрузка карты</div>}>
+          <Routes>
+            <Route path="/" element={<DailyScreen />} />
+            <Route path="/sections" element={<DelayedMap />} />
+          </Routes>
+        </Suspense>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'К тренировке' }));
+    try {
+      await waitFor(() => expect(mapRequests).toBeGreaterThan(0));
+      expect(document.querySelector('.mode-shell')).toBeNull();
+      expect(screen.getByRole('button', { name: 'К тренировке' })).toBeInTheDocument();
+      expect(screen.queryByText('Загрузка карты')).not.toBeInTheDocument();
+    } finally {
+      await act(async () => { mapReady = true; resolveMap(); });
+    }
+    expect(await screen.findByText('Карта района')).toBeInTheDocument();
+    expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
+  });
+
   it('refreshes onboarding once after leaving active training, never while still playing', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -4075,7 +4115,7 @@ describe('DailyScreen', () => {
     expect(refreshAfterGameExit).not.toHaveBeenCalled();
     fireEvent.click(back);
 
-    await screen.findByRole('article', { name: /Ежедневная игра/ });
+    expect(screen.getByLabelText('location')).toHaveTextContent('/sections?home=1');
     expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
   });
 
@@ -4352,7 +4392,7 @@ describe('DailyScreen', () => {
     expect(refreshAfterGameExit).not.toHaveBeenCalled();
   });
 
-  it('shows the full game stats modal after the final period instead of a period-only summary', async () => {
+  it.each([false, true])('shows and preserves final results, including with archived periods only: %s', async (archivedOnly) => {
     const previousGame = {
       day_date: '2026-04-25',
       total_shots: 90,
@@ -4394,7 +4434,7 @@ describe('DailyScreen', () => {
           daily_total_shots: 90,
           daily_total_goals: 42,
           daily_seed: 'seed-abc',
-          recent_periods: previousGame.periods,
+          recent_periods: archivedOnly ? [] : previousGame.periods,
           previous_game: previousGame,
           completion_reward: { stars: 2, experience: 2 },
           completion_comparison: {
@@ -4407,7 +4447,8 @@ describe('DailyScreen', () => {
       ),
     );
 
-    renderWith(['/?view=daily']);
+    setLastSeenAt('u1', previousGame.periods[2]!.ended_at);
+    const view = renderWith(['/?view=daily']);
 
     expect(await screen.findByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: '3-й период завершён' })).not.toBeInTheDocument();
@@ -4420,11 +4461,25 @@ describe('DailyScreen', () => {
       screen.getByLabelText('3-й период: 15 голов из 30 бросков за 20:00'),
     ).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('dialog', { name: 'Игра завершена' }));
+    expect(screen.getByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Отлично, завтра продолжу' }));
 
-    expect(await screen.findByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' })).toBeEnabled();
     expect(screen.queryByRole('dialog', { name: 'Игра завершена' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'День завершён' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' }));
+    expect(await screen.findByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Звёзды: 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Отлично, завтра продолжу' }));
+    expect(screen.queryByRole('dialog', { name: 'Игра завершена' })).not.toBeInTheDocument();
+    act(() => useDailyStore.getState().applyState({ ...useDailyStore.getState().data! }));
+    expect(screen.queryByRole('dialog', { name: 'Игра завершена' })).not.toBeInTheDocument();
+
+    view.unmount();
+    renderWith(['/?view=daily']);
+    expect(await screen.findByRole('dialog', { name: 'Игра завершена' })).toBeInTheDocument();
   });
 
   it('can leave an idle daily rink without starting a period', async () => {
@@ -9716,7 +9771,7 @@ describe('DailyScreen', () => {
     fireEvent.click(exit);
     fireEvent.click(exit);
 
-    expect(screen.getByLabelText('location')).toHaveTextContent('/?view=arena');
+    expect(screen.getByLabelText('location')).toHaveTextContent('/sections?home=1');
     expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
   });
 
@@ -10051,4 +10106,44 @@ describe('map activity launch',()=>{
   expect(mode==='daily'?trainingPlay:dailyPlay).not.toHaveBeenCalled();
   expect(screen.queryByRole('dialog',{name:'Игры'})).toBeNull();
  });
+});
+
+describe('training access after daily completion', () => {
+  it.each(['beginner', 'amateur'] as const)('refreshes a cached daily lock on direct training entry for %s', async (level) => {
+    useAuthStore.setState({ user: { id: 'u1', displayName: 'Tester', competitionLevel: level } });
+    useDailyStore.setState({ data: { ...baseState, state: 'closed',
+      lifetime_total_goals: level === 'amateur' ? 1000 : 0 } });
+    useTrainingSessionStore.setState({ data: { ...trainingIdleState, gameplay_lock: {
+      blocked: true, reason: 'active_daily', ends_at: null, tournament_starts_at: null,
+    } } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = input instanceof Request ? input.url : String(input);
+      return new Response(JSON.stringify(url.includes('/duel/training/state')
+        ? { ...trainingIdleState, gameplay_lock: null }
+        : url.includes('/duel/training/course') ? initialTrainingCatalog : { ...baseState, state: 'closed' }),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    renderWith(['/?view=training&section=open&play=1']);
+    expect(await screen.findByRole('button', { name: 'НАЧАТЬ' })).toBeEnabled();
+    expect(screen.queryByText('Завершите ежедневную игру')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/duel/training/state'))).toBe(true);
+    expect(useTrainingSessionStore.getState().data?.gameplay_lock).toBeNull();
+  });
+});
+
+it('keeps training locked when the refreshed server snapshot still has an unfinished daily game', async () => {
+  const locked = { ...trainingIdleState, gameplay_lock: {
+    blocked: true, reason: 'active_daily' as const, ends_at: null, tournament_starts_at: null,
+  } };
+  useDailyStore.setState({ data: baseState });
+  useTrainingSessionStore.setState({ data: locked });
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(
+    JSON.stringify(String(input).includes('/duel/training/state') ? locked : baseState),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  ));
+  renderWith(['/?view=training&section=open&play=1']);
+  await waitFor(() => expect(fetchMock.mock.calls.some(([input]) =>
+    String(input).includes('/duel/training/state'))).toBe(true));
+  expect(screen.getByText('Завершите ежедневную игру')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'НАЧАТЬ' })).not.toBeInTheDocument();
 });

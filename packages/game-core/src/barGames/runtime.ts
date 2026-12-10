@@ -1,3 +1,5 @@
+import type { PoolReactions } from './poolReactions.js';
+import {POOL_CUE_RULES,type PoolCueKind,type PoolCueInventory} from './poolCue.js';
 import * as darts from './darts.js';
 import * as checkers from './checkers.js';
 import * as pool from './pool.js';
@@ -23,6 +25,7 @@ export type BarGameAction =
   | { type: 'dart'; gesture: darts.Gesture }
   | { type: 'checkers'; path: number[] }
   | { type: 'place'; point: darts.Point }
+  | { type: 'pool-cue'; cue: PoolCueKind }
   | ({ type: 'shot' } & pool.Shot)
   | ({ type: 'aim' } & pool.Shot)
   | { type: 'ochko-hit' | 'ochko-stand'; seq: number; round?: number | undefined }
@@ -34,7 +37,7 @@ export type BarGameAction =
   | { type: 'naval-attack'; x: number; y: number; salvo: boolean; vertical: boolean }
   | { type: 'naval-move'; x: number; y: number }
   | { type: 'surrender' };
-export const ENGINE_VERSION = 25;
+export const ENGINE_VERSION = 26;
 export const CHECKERS_STEP_MS = 450;
 export const TURN_MS = 40000;
 export const DART_FLIGHT_MS = 700;
@@ -68,6 +71,7 @@ function supportedVersion(version: number): boolean {
     version === 22 ||
     version === 23 ||
     version === 24 ||
+    version === 25 ||
     version === ENGINE_VERSION
   );
 }
@@ -127,8 +131,9 @@ export interface Runtime {
   lastDart: darts.Point | null;
   dartHits?: darts.Point[];
   dartRotation?: { from: number; to: number; start: number; until: number };
+  poolCues?: [PoolCueKind, PoolCueKind];
   poolAim?: (pool.Shot & { actor: darts.Player }) | null;
-  poolShot?: (pool.Shot & { cue: darts.Point }) | null;
+  poolShot?: (pool.Shot & { cue: darts.Point; cueKind?: PoolCueKind }) | null;
   poolFrames: pool.Ball[][];
   animationStart: number;
   revision: number;
@@ -249,10 +254,12 @@ function perform(m: Runtime, action: BarGameAction, now: number, manual: boolean
     n.feedback = { type: 'place', actor: p };
     return n;
   } else if (m.game.kind === 'billiards' && action.type === 'shot') {
+    const cueKind=m.poolCues?.[p]??'standard';
+    if(m.engineVersion>=26 && action.power>POOL_CUE_RULES[cueKind].maxPower)throw new Error('Cue power exceeded');
     const sim = pool.shoot(m.game, action, m.engineVersion >= 6 ? 'responsive' : 'classic');
     n.poolAim = null;
     const cue = m.game.balls.find((b) => b.id === 0)!;
-    n.poolShot = { ...action, cue: { x: cue.x, y: cue.y } };
+    n.poolShot = { ...action, ...(m.engineVersion>=26?{cueKind}:{}), cue: { x: cue.x, y: cue.y } };
     n.game = sim.game;
     n.poolFrames = sim.frames;
     n.feedback = {
@@ -376,6 +383,12 @@ export function command(
   }
   if (m.game.turn !== player || now >= m.deadline || now < m.animationUntil)
     throw new Error('Not your turn');
+  if (action.type === 'pool-cue') {
+    if(m.game.kind!=='billiards'||m.engineVersion<26||!['standard','carbon'].includes(action.cue))throw new Error('Invalid cue');
+    const cues:[PoolCueKind,PoolCueKind]=[...(m.poolCues??['standard','standard'])];
+    cues[player]=action.cue;
+    return {...m,poolCues:cues,poolAim:m.poolAim?{...m.poolAim,power:Math.min(m.poolAim.power,POOL_CUE_RULES[action.cue].maxPower)}:null,revision:m.revision+1};
+  }
   if (action.type === 'aim') {
     if (
       m.game.kind !== 'billiards' ||
@@ -384,7 +397,7 @@ export function command(
       !Number.isFinite(action.power) ||
       !pool.validSpin(action.spin) ||
       action.power < 0.03 ||
-      action.power > 1
+      action.power > (m.engineVersion>=26?POOL_CUE_RULES[m.poolCues?.[player]??'standard'].maxPower:1)
     )
       throw new Error('Invalid aim');
     return {
@@ -496,12 +509,12 @@ function advanceInternal(m: Runtime, now: number, transitions?: Array<[Runtime, 
           let roll = n.engineVersion >= 21 ? random(decision) : undefined;
           if (roll !== undefined && n.engineVersion >= 24) roll = .5 + (roll - .5) * .9;
           const strategySeed = n.engineVersion >= 23 ? Math.floor(random(decision) * 0x100000000) : undefined;
-          const b = pool.bot(n.game, n.engineVersion >= 10, roll, strategySeed, n.engineVersion >= 25);
+          const b = pool.bot(n.game, n.engineVersion >= 10, roll, strategySeed, n.engineVersion >= 25,n.engineVersion>=26?POOL_CUE_RULES[n.poolCues?.[1]??'standard'].maxPower:1);
           n = decision;
           if (b.placement) n = perform(n, { type: 'place', point: b.placement }, at, false);
           n = {
             ...n,
-            poolAim: { ...b.shot, actor: 1 },
+            poolAim: { ...b.shot, ...(n.engineVersion>=26?{power:Math.min(b.shot.power,POOL_CUE_RULES[n.poolCues?.[1]??'standard'].maxPower)}:{}), actor: 1 },
             poolShot: null,
             poolFrames: [],
             animationUntil: at + (n.engineVersion === 1 ? 1800 : POOL_AIM_MS),
@@ -624,6 +637,8 @@ export interface BarGameSnapshot {
   ready: GameReady | null;
   serverNow: number;
   rulesPaused?: boolean;
+  poolCue?: PoolCueInventory;
+  poolReactions?: PoolReactions & { serverNow: number };
   stake?: { amount: number; payout: number | null };
 }
 export interface BarGameCommand {

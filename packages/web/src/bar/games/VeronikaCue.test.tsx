@@ -1,0 +1,23 @@
+import { render, cleanup } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { createMatch, type BarGameSnapshot } from '@hockey/game-core';
+import { GameTable } from './BarGameScreen.js';
+afterEach(cleanup);
+it('reserves the custom cue for Veronika and preserves her stroke identity across a turn handover',()=>{
+ const runtime=createMatch('billiards',1,1000,true,3);
+ runtime.poolCues=['carbon','standard'];runtime.poolAim={actor:1,angle:-Math.PI/2,power:.45};
+ const view:BarGameSnapshot={id:'cue-preview',kind:'billiards',character:'veronika',player:0,participants:[{userId:'a',displayName:'Игрок',avatarUrl:null},{userId:'veronika',displayName:'Вероника',avatarUrl:null}],runtime,ready:null,serverNow:1000};
+ const show=()=> <MemoryRouter><GameTable view={view} now={1100} disabled={false} send={()=>{}}/></MemoryRouter>;
+ const result=render(show());
+ expect(result.container.querySelector('.bar-pool-cue-body image')).toHaveAttribute('href','/bar/games/cues/veronika-burgundy-v1.webp');
+ runtime.game.turn=0;runtime.poolAim=null;runtime.animationUntil=1000;
+ result.rerender(show());
+ expect(result.container.querySelector('.bar-pool-cue-body image')).toHaveAttribute('href','/bar/games/cues/carbon-blue-v1.webp');
+ runtime.feedback={type:'shot',actor:1};runtime.animationStart=1100;runtime.animationUntil=3000;runtime.poolShot={angle:-Math.PI/2,power:.45,cue:{x:.5,y:1.5},cueKind:'standard'};
+ result.rerender(show());
+ expect(result.container.querySelector('.bar-pool-cue-body image')).toHaveAttribute('href','/bar/games/cues/veronika-burgundy-v1.webp');
+ view.character=null;
+ result.rerender(show());
+ expect(result.container.querySelector('image[href="/bar/games/cues/veronika-burgundy-v1.webp"]')).toBeNull();
+});

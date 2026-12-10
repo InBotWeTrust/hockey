@@ -113,6 +113,7 @@ export function OnlineDurakScreen() {
           onReady: () => void send('ready'),
         }}
         controller={{
+          reactionMatch:{kind:"online",id:view.id},
           game: tableState(view),
           dispatch: () => {},
           surrender: () => navigate('/bar', { replace: true }),
@@ -130,6 +131,7 @@ export function OnlineDurakScreen() {
       opponent={view.opponent}
       error={error}
       controller={{
+          reactionMatch:{kind:"online",id:view.id},
         game,
         dispatch: (action) => void send(action),
         surrender: () => void send('surrender'),

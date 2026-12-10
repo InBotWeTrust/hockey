@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import { CardPlayerName } from './FittedMenuLabel.js';
 
 export function DurakOpponentSeat({
+  reaction,
   name,
   avatarUrl,
   count,
@@ -14,6 +16,7 @@ export function DurakOpponentSeat({
   self = false,
   taking = false,
 }: {
+  reaction?: ReactNode;
   name: string;
   avatarUrl: string | null;
   count: number;
@@ -35,7 +38,7 @@ export function DurakOpponentSeat({
       data-taking={taking}
     >
       {seatLabel && <span className="durak-seat-position">{seatLabel}</span>}
-      <UserAvatar name={name} avatarUrl={avatarUrl} size={avatarSize} />
+      <div className="pool-reaction-avatar"><UserAvatar name={name} avatarUrl={avatarUrl} size={avatarSize} />{reaction}</div>
       <CardPlayerName name={name} count={showCount ? count : undefined} />
       <span>{description}</span>
     </div>

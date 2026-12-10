@@ -1,3 +1,14 @@
+import { seedPoolCue } from '../seedPoolCue.js';
+import { createCharacterReactionPlan } from '../characterReactions.js';
+import { createDurakAchievementTelemetry } from '../durakAchievementAdapter.js';
+import { cardReactions } from '../cardReactions.js';
+import { getCardMatch, getMariaMatch } from '../durakService.js';
+import { readCardRoom, commandCardRoom } from '../durakRooms.js';
+import { durak, durakTable } from '@hockey/game-core';
+import { sendPoolReaction } from './service.js';
+import {purchaseVisitorProduct,readVisitorSettings} from '../visitorService.js';
+import {readPoolCue,selectPoolCue} from '../poolCueService.js';
+import {createMatch} from '@hockey/game-core';
 import {installInactiveBarAchievementSchema} from '../achievementTestSchema.js';
 import { findOrCreateDM, sendMessage } from '../../chat/service.js';
 import { installBarInviteSchema } from '../inviteChatTestSchema.js';
@@ -39,6 +50,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     );
     await pool.query(`create table user_currency_account(user_id uuid primary key references users(id), balance int not null default 0, reserved_balance int not null default 0);
       create table currency_ledger(id bigserial primary key,user_id uuid not null references users(id),reason text not null,available_delta int not null,reserved_delta int not null,balance_after int not null,reserved_after int not null,metadata jsonb not null default '{}',created_at timestamptz not null default now());`);
+    await pool.query('create table game_settings(key text primary key,value jsonb); alter table user_currency_account add column updated_at timestamptz');
     for (const file of [
       '196_online_durak.sql',
       '197_durak_tables.sql',
@@ -49,10 +61,18 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       '226_bar_ochko_history.sql',
       '228_bar_battleship.sql',
       '229_bar_visitor_card.sql',
+      '236_bar_visitor_purchase_ledger.sql',
+      '282_pool_cue.sql',
     ])
       await pool.query(
         await readFile(new URL('../../../db/migrations/' + file, import.meta.url), 'utf8'),
       );
+    // Migrations must not expose an unknown product to the still-running old server.
+    expect((await readVisitorSettings(pool)).settings.products.some(p => p.kind === 'cue')).toBe(false);
+    await seedPoolCue(pool);
+    const seeded = await readVisitorSettings(pool);
+    await seedPoolCue(pool);
+    expect(await readVisitorSettings(pool)).toEqual(seeded);
     // Reapply current migrations to prove their idempotence without restoring old constraints.
     for (const file of ['228_bar_battleship.sql'])
       await pool.query(
@@ -79,8 +99,159 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     vi.spyOn(ochkoDeck, 'createPrivateOchko').mockImplementation((now,version=12,character=true) => version>=12?barOchkoSeries.create(Array.from({length:36},(_,i)=>35-i),now,character,0):barOchko.createOchko(1, now));
     await pool.query('update users set xp=100,amateur_onboarding_completed=true,amateur_access_preserved=false');
     await pool.query(
-      'truncate message_reactions,messages,chat_members,chats,bar_visitor_receipts,bar_visitor_accounts,currency_ledger,bar_game_stakes,bar_ochko_offers,bar_game_commands,bar_game_queue,bar_game_invites,bar_game_matches,bar_local_card_sessions,bar_card_queue,bar_card_invites,bar_card_room_players,bar_card_rooms,bar_card_matches',
+      'truncate bar_card_reaction_receipts,bar_card_reactions,bar_maria_matches,game_settings,user_currency_account,bar_pool_cue_accounts,message_reactions,messages,chat_members,chats,bar_visitor_receipts,bar_visitor_accounts,currency_ledger,bar_game_stakes,bar_ochko_offers,bar_game_commands,bar_game_queue,bar_game_invites,bar_game_matches,bar_local_card_sessions,bar_card_queue,bar_card_invites,bar_card_room_players,bar_card_rooms,bar_card_matches',
     );
+  });
+  it('rolls back cue resource and payment together when the purchase ledger fails',async()=>{
+    await pool.query('insert into user_currency_account(user_id,balance) values($1,20000)',[a]);
+    const catalog=await readVisitorSettings(pool);
+    await pool.query("alter table currency_ledger add constraint cue_ledger_failure check(reason<>'bar_purchase')");
+    try{
+      await expect(purchaseVisitorProduct(pool,a,{id:randomUUID(),productId:'pool-cue-carbon',currency:'coins',expectedPrice:6450,expectedRevision:catalog.revision})).rejects.toMatchObject({code:'23514'});
+      expect((await readPoolCue(pool,a)).remainingShots).toBe(0);
+      expect((await pool.query('select balance from user_currency_account where user_id=$1',[a])).rows[0].balance).toBe(20000);
+    }finally{await pool.query('alter table currency_ledger drop constraint cue_ledger_failure');}
+  });
+  async function cueMatch(){
+    const invite=await inviteGame(pool,a,b,'billiards');
+    const state=await respondGame(pool,b,invite.id,'accept');
+    const id=state.matchId!;
+    await pool.query("update bar_game_matches set data=jsonb_set(jsonb_set(data,'{runtime}',$2::jsonb),'{ready}','null') where id=$1",[id,JSON.stringify(createMatch('billiards',0,Date.now(),false,3))]);
+    return readGame(pool,a,id);
+  }
+  it('delivers reactions independently of game revision and enforces replay, cooldown and turn quota', async () => {
+    const match = await cueMatch();
+    let now = Date.now(); const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const requestId = randomUUID();
+    const first = await sendPoolReaction(pool, b, match.id, requestId, '👍');
+    expect(first.runtime.revision).toBe(match.runtime.revision);
+    expect(first.poolReactions?.used).toEqual([0, 1]);
+    expect((await readGame(pool, a, match.id)).poolReactions?.events[1]?.emoji).toBe('👍');
+    await sendPoolReaction(pool, b, match.id, requestId, '👍');
+    expect((await readGame(pool, b, match.id)).poolReactions?.used[1]).toBe(1);
+    await expect(sendPoolReaction(pool, b, match.id, randomUUID(), '🔥')).rejects.toMatchObject({code:'reaction_cooldown'});
+    now += 3000;
+    await sendPoolReaction(pool, b, match.id, randomUUID(), '🎯');
+    now += 3000;
+    await expect(sendPoolReaction(pool, b, match.id, randomUUID(), '😡')).rejects.toMatchObject({code:'reaction_turn_limit'});
+    await expect(sendPoolReaction(pool, c, match.id, randomUUID(), '👍')).rejects.toMatchObject({statusCode:404});
+    await expect(sendPoolReaction(pool, a, match.id, randomUUID(), 'invalid' as never)).rejects.toMatchObject({code:'reaction_invalid'});
+    const prior = await readGame(pool, a, match.id);
+    // Timeout transfers the turn and resets the allowance for both players.
+    now = prior.runtime.deadline + 1;
+    const changed = await readGame(pool, a, match.id);
+    expect(changed.runtime.game.turn).not.toBe(prior.runtime.game.turn);
+    expect(changed.poolReactions?.used).toEqual([0, 0]);
+    expect((await sendPoolReaction(pool, b, match.id, randomUUID(), '😎')).poolReactions?.used[1]).toBe(1);
+    clock.mockRestore();
+  });
+  it.each(['darts','checkers','ochko','armwrestling','battleship'] as const)('supports reactions outside billiards: %s',async kind=>{
+    const match=await cueMatch();
+    const runtime=createMatch(kind,0,Date.now(),false,5);
+    await pool.query("update bar_game_matches set kind=$2,data=jsonb_set(data,'{runtime}',$3::jsonb) where id=$1",[match.id,kind,JSON.stringify(runtime)]);
+    const reacted=await sendPoolReaction(pool,b,match.id,randomUUID(),'🔥');
+    expect(reacted.poolReactions?.events[1]?.emoji).toBe('🔥');
+    expect(reacted.runtime.game.kind).toBe(kind);
+  });
+  it('shares online card reactions without changing card revision and resets on the next active player',async()=>{
+    const id=randomUUID(),game={...durak.createGame(()=>.4),attacker:0 as const};
+    await pool.query('insert into bar_card_matches(id,player_a,player_b,state,deadline_at) values($1,$2,$3,$4,$5)',[id,a,b,JSON.stringify(game),new Date(Date.now()+100000)]);
+    const requestId=randomUUID();
+    const first=await cardReactions(pool,b,'online',id,{requestId,emoji:'👍'});
+    expect(first.player).toBe(1);expect(first.state.used).toEqual([0,1]);
+    expect((await cardReactions(pool,a,'online',id)).state.events[1]?.emoji).toBe('👍');
+    expect((await getCardMatch(pool,a,id)).revision).toBe(game.revision);
+    await cardReactions(pool,b,'online',id,{requestId,emoji:'👍'});
+    await expect(cardReactions(pool,b,'online',id,{requestId:randomUUID(),emoji:'🔥'})).rejects.toMatchObject({code:'reaction_cooldown'});
+    await expect(cardReactions(pool,c,'online',id)).rejects.toMatchObject({statusCode:404});
+    const action=durak.legalActions(game,0)[0]!;
+    await getCardMatch(pool,a,id,{revision:game.revision,action});
+    expect((await cardReactions(pool,b,'online',id)).state.used).toEqual([0,0]);
+  });
+  it('delivers room reactions at their original seat and resets on a room move',async()=>{
+    const id=randomUUID(),game=durakTable.createTable(3,()=>.4);
+    const data={seats:[a,b,c],capacity:3,owner:a,status:'playing',ready:[],searchUntil:null,countdownAt:null,proposed:true,revision:0,game,deadline:Date.now()+100000};
+    await pool.query('insert into bar_card_rooms(id,data) values($1,$2)',[id,JSON.stringify(data)]);
+    const first=await cardReactions(pool,c,'room',id,{requestId:randomUUID(),emoji:'🎯'});
+    expect(first.player).toBe(2);expect(first.state.used).toEqual([0,0,1]);
+    expect((await cardReactions(pool,a,'room',id)).state.events[2]?.emoji).toBe('🎯');
+    const view=await readCardRoom(pool,[a,b,c][game.turn]!,id);
+    const action=view.game!.actions[0]!;
+    await commandCardRoom(pool,[a,b,c][game.turn]!,id,view.revision,{type:'move',action});
+    expect((await cardReactions(pool,c,'room',id)).state.used).toEqual([0,0,0]);
+  });
+  it('allows reactions during a Maria game and preserves her game revision',async()=>{
+    const id=randomUUID(),game={...durak.createGame(()=>.4),attacker:0 as const};
+    const state={game,telemetry:createDurakAchievementTelemetry(game)};
+    await pool.query('insert into bar_maria_matches(id,user_id,state,deadline_at,started_at) values($1,$2,$3,$4,$5)',[id,a,JSON.stringify(state),new Date(Date.now()+100000),new Date()]);
+    const first=await cardReactions(pool,a,'maria',id,{requestId:randomUUID(),emoji:'👏'});
+    expect(first.player).toBe(0);expect(first.state.used[0]).toBe(1);
+    expect((await getMariaMatch(pool,a,id)).revision).toBe(game.revision);
+    const action=durak.legalActions(game,0)[0]!;
+    await getMariaMatch(pool,a,id,{revision:game.revision,action});
+    expect((await cardReactions(pool,a,'maria',id)).state.used).toEqual([0,0]);
+  });
+  it('delivers a queued NPC reaction once after animation without changing the gameplay revision',async()=>{
+    const match=await cueMatch();let now=Date.now();const clock=vi.spyOn(Date,'now').mockImplementation(()=>now);
+    const runtime=createMatch('billiards',0,now,true,3);
+    const plan={...createCharacterReactionPlan(`${match.id}:veronika`,now),budget:5,nextAmbientAt:now+100000,pending:{id:'great-shot',emoji:'🔥',dueAt:now+5000,strong:true}};
+    await pool.query("update bar_game_matches set player_b=null,character='veronika',data=jsonb_set(jsonb_set(data,'{runtime}',$2::jsonb),'{characterReactions}',$3::jsonb) where id=$1",[match.id,JSON.stringify(runtime),JSON.stringify(plan)]);
+    expect((await readGame(pool,a,match.id)).poolReactions?.events[1]).toBeNull();
+    now+=5000;
+    const first=await readGame(pool,a,match.id);
+    expect(first.poolReactions?.events[1]?.emoji).toBe('🔥');
+    expect(first.runtime.revision).toBe(runtime.revision);
+    const retry=await readGame(pool,a,match.id);
+    expect(retry.poolReactions?.sequence).toBe(first.poolReactions?.sequence);
+    expect((await pool.query('select data from bar_game_matches where id=$1',[match.id])).rows[0].data.characterReactions.sent).toBe(1);
+    clock.mockRestore();
+  });
+  it('delivers Maria reactions from the card reaction channel exactly once',async()=>{
+    let now=Date.now();const clock=vi.spyOn(Date,'now').mockImplementation(()=>now);
+    const id=randomUUID(),game={...durak.createGame(()=>.4),attacker:0 as const};
+    const plan={...createCharacterReactionPlan(`${id}:maria`,now),budget:5,nextAmbientAt:now+100000,pending:{id:'defended',emoji:'👏',dueAt:now+1000,strong:true}};
+    const state={game,telemetry:createDurakAchievementTelemetry(game),characterReactions:plan};
+    await pool.query('insert into bar_maria_matches(id,user_id,state,deadline_at,started_at) values($1,$2,$3,$4,$5)',[id,a,JSON.stringify(state),new Date(now+100000),new Date(now)]);
+    now+=1000;
+    const first=await cardReactions(pool,a,'maria',id);
+    expect(first.state.events[1]?.emoji).toBe('👏');
+    expect((await cardReactions(pool,a,'maria',id)).state.sequence).toBe(first.state.sequence);
+    expect((await getMariaMatch(pool,a,id)).revision).toBe(game.revision);
+    clock.mockRestore();
+  });
+  it('purchases 500 cue shots once, reprices stars, and adds resource on rebuy',async()=>{
+    await pool.query('insert into user_currency_account(user_id,balance) values($1,20000)',[a]);
+    const catalog=await readVisitorSettings(pool);
+    const item=catalog.settings.products.find(p=>p.kind==='cue')!;
+    expect(item).toMatchObject({amount:500,coins:6450,stars:129});
+    const input={id:randomUUID(),productId:item.id,currency:'coins' as const,expectedPrice:6450,expectedRevision:catalog.revision};
+    await Promise.all([purchaseVisitorProduct(pool,a,input),purchaseVisitorProduct(pool,a,input)]);
+    expect(await readPoolCue(pool,a)).toEqual({selected:'standard',remainingShots:500});
+    expect((await pool.query('select balance from user_currency_account where user_id=$1',[a])).rows[0].balance).toBe(13550);
+    await pool.query("insert into game_settings(key,value) values('amateur.star_inventory_price_divisor','25') on conflict(key) do update set value='25'");
+    expect((await readVisitorSettings(pool)).settings.products.find(p=>p.kind==='cue')!.stars).toBe(258);
+    await purchaseVisitorProduct(pool,a,{...input,id:randomUUID()});
+    expect((await readPoolCue(pool,a)).remainingShots).toBe(1000);
+    await pool.query('delete from game_settings');
+  });
+  it('debits only a successful owner shot once and preserves the last carbon stroke for the opponent',async()=>{
+    const match=await cueMatch();
+    await expect(selectPoolCue(pool,a,'carbon')).rejects.toMatchObject({statusCode:409});
+    await expect(actGame(pool,a,match.id,{requestId:randomUUID(),revision:match.runtime.revision,action:{type:'shot',angle:0,power:1}})).rejects.toMatchObject({statusCode:409});
+    await pool.query("insert into bar_pool_cue_accounts(user_id,remaining_shots) values($1,1)",[a]);
+    const equipped=await actGame(pool,a,match.id,{requestId:randomUUID(),revision:match.runtime.revision,action:{type:'pool-cue',cue:'carbon'}});
+    expect((await readGame(pool,b,match.id)).runtime.poolCues?.[0]).toBe('carbon');
+    await expect(actGame(pool,a,match.id,{requestId:randomUUID(),revision:equipped.runtime.revision,action:{type:'shot',angle:0,power:1.1}})).rejects.toMatchObject({statusCode:409});
+    expect((await readPoolCue(pool,a)).remainingShots).toBe(1);
+    const input={requestId:randomUUID(),revision:equipped.runtime.revision,action:{type:'shot' as const,angle:0,power:1}};
+    const results=await Promise.all([actGame(pool,a,match.id,input),actGame(pool,a,match.id,input)]);
+    expect(results[0]!.runtime.poolShot?.cueKind).toBe('carbon');
+    expect(await readPoolCue(pool,a)).toEqual({selected:'standard',remainingShots:0});
+    expect(await readPoolCue(pool,b)).toEqual({selected:'standard',remainingShots:0});
+    const other=await readGame(pool,b,match.id);
+    expect(other.runtime.poolShot?.cueKind).toBe('carbon');
+    expect(other.runtime.poolCues?.[0]).toBe('standard');
+    await expect(actGame(pool,a,match.id,{requestId:randomUUID(),revision:other.runtime.revision,action:{type:'pool-cue',cue:'carbon'}})).rejects.toMatchObject({statusCode:409});
   });
   it('releases a paused legacy game with a hidden NPC before admitting another game',async()=>{
     const match=await startComputer(pool,a,'arsenich',randomUUID());

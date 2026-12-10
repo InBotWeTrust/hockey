@@ -105,3 +105,54 @@ it('can reach full pullback from the middle of the available power track', () =>
   pointer('pointerUp',slider,0,220);
   expect(send).toHaveBeenCalledWith(expect.objectContaining({type:'shot',power:1}));
 });
+
+it('shows the 80% standard limit in new matches and clamps power on downgrade',()=>{
+ const game=barPool.create(0),send=vi.fn();
+ const view=render(<PoolField game={game} balls={game.balls} disabled={false} send={send} engineVersion={26} cueKind="carbon"/>);
+ const slider=screen.getByRole('slider',{name:'Сила удара'});
+ fireEvent.change(slider,{target:{value:'100'}});
+ view.rerender(<PoolField game={game} balls={game.balls} disabled={false} send={send} engineVersion={26} cueKind="standard"/>);
+ expect(slider).toHaveAttribute('max','80');expect(slider).toHaveValue('80');
+ view.rerender(<PoolField game={game} balls={game.balls} disabled={false} send={send} engineVersion={26} cueKind="carbon"/>);
+ expect(slider).toHaveAttribute('max','100');expect(slider).toHaveValue('80');
+});
+it('shows the actual carbon cue during an opponents final carbon stroke after resource exhaustion',()=>{
+ const game=barPool.create(1);
+ const {container}=render(<PoolField game={game} balls={game.balls} disabled send={vi.fn()} engineVersion={26} cueKind="standard" opponent now={1000} animationStart={1000} shot={{angle:0,power:1,cue:{x:.5,y:1.5},cueKind:'carbon'}}/>);
+ expect(container.querySelector('.bar-pool-cue-body image')).toHaveAttribute('href','/bar/games/cues/carbon-blue-v1.webp');
+});
+it('renders Veronikas personal wooden cue on her aim and keeps it for her stroke after the turn changes',()=>{
+ const game=barPool.create(1);
+ const view=render(<PoolField game={game} balls={game.balls} engineVersion={26} cueKind="standard" veronikaCue disabled opponent aim={{actor:1,angle:0,power:.5}} send={vi.fn()} now={1000}/>);
+ expect(view.container.querySelector('.bar-pool-cue-body image')).toHaveAttribute('href','/bar/games/cues/veronika-burgundy-v1.webp');
+ view.rerender(<PoolField game={game} balls={game.balls} engineVersion={26} cueKind="standard" veronikaShot disabled opponent send={vi.fn()} now={1000} animationStart={1000} shot={{angle:0,power:.5,cue:{x:.5,y:1.5},cueKind:'standard'}}/>);
+ expect(view.container.querySelector('.bar-pool-cue-body image')).toHaveAttribute('href','/bar/games/cues/veronika-burgundy-v1.webp');
+});
+
+it('renders the carbon target-ball continuation as a connected path through the cushion', () => {
+  const game = { ...barPool.create(1), balls: [
+    { id: 0, x: 0.5, y: 1.4, pocketed: false },
+    { id: 1, x: 0.9, y: 1.4, pocketed: false },
+  ] };
+  const view = render(<PoolField game={game} balls={game.balls} engineVersion={26}
+    cueKind="carbon" disabled opponent aim={{ actor: 1, angle: 0, power: 0 }} send={vi.fn()} />);
+  const path = view.getByTestId('pool-guide-ball').getAttribute('d')!;
+  expect(path.match(/L/g)).toHaveLength(2);
+  const coordinates = path.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g)!.map(Number);
+  expect(coordinates[2]).toBeCloseTo(1 - barPool.R);
+  expect(coordinates[4]).toBeLessThan(coordinates[2]!);
+});
+
+it('draws the struck-ball guide after a carbon cue-ball cushion rebound', () => {
+  const game = { ...barPool.create(1), balls: [
+    { id: 0, x: 0.8, y: 0.6, pocketed: false },
+    { id: 1, x: 0.88, y: 0.87, pocketed: false },
+  ] };
+  const view = render(<PoolField game={game} balls={game.balls} engineVersion={26}
+    cueKind="carbon" disabled opponent aim={{ actor: 1, angle: Math.PI / 4, power: 0 }} send={vi.fn()} />);
+  expect(view.getByTestId('pool-guide-rail')).toBeInTheDocument();
+  const continuation = view.getByTestId('pool-guide-ball').getAttribute('d')!;
+  const coords = continuation.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g)!.map(Number);
+  expect(coords[2]).toBeLessThan(coords[0]!);
+  expect(coords[3]).toBeGreaterThan(coords[1]!);
+});

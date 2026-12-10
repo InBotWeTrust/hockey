@@ -1,3 +1,5 @@
+import { cardReactions } from '../cardReactions.js';
+import { POOL_REACTIONS } from '@hockey/game-core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import * as service from './service.js';
@@ -30,6 +32,7 @@ export const gameAction = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('place'), point }).strict(),
+  z.object({type:z.literal('pool-cue'),cue:z.enum(['standard','carbon'])}).strict(),
   z
     .object({
       type: z.literal('aim'),
@@ -167,9 +170,22 @@ export const barGameRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolea
       z.object({ action: z.enum(['accept', 'decline', 'cancel']) }).parse(req.body).action,
     ),
   );
+  const cardReactionParams=z.object({kind:z.enum(['online','maria','room']),id:z.string().uuid()});
+  app.get('/bar/games/cards/:kind/:id/reactions',auth,req=>{
+    const p=cardReactionParams.parse(req.params);return cardReactions(app.pg,req.user.id,p.kind,p.id);
+  });
+  app.post('/bar/games/cards/:kind/:id/reactions',auth,req=>{
+    const p=cardReactionParams.parse(req.params);
+    const input=z.object({requestId:z.string().uuid(),emoji:z.enum(POOL_REACTIONS)}).strict().parse(req.body);
+    return cardReactions(app.pg,req.user.id,p.kind,p.id,input);
+  });
   app.get('/bar/games/matches/:id', auth, (req) =>
     service.readGame(app.pg, req.user.id, id.parse(req.params).id),
   );
+  app.post('/bar/games/matches/:id/reactions', auth, (req) => {
+    const body = z.object({requestId:z.string().uuid(),emoji:z.enum(POOL_REACTIONS)}).strict().parse(req.body);
+    return service.sendPoolReaction(app.pg, req.user.id, id.parse(req.params).id, body.requestId, body.emoji);
+  });
   app.post('/bar/games/matches/:id', auth, (req) =>
     service.actGame(
       app.pg,
