@@ -121,9 +121,9 @@ it('does not render removed novice characters or their game targets',()=>{
  for(const id of ['maria','arsenich','timofey'])expect(view.container.querySelector(`[data-map-character="${id}"]`)).toBeNull();
  expect(screen.getByRole('button',{name:'Игорь'})).toBeInTheDocument();
  expect(view.container.querySelectorAll('[data-map-empty-chair]')).toHaveLength(3);
- expect(view.container.querySelector('[data-map-prop="battleship-table"]')).toHaveAttribute('src','/bar/novice-furniture-v1/battleship-table.png');
- expect(view.container.querySelector('[data-map-prop="checkers-table"]')).toHaveAttribute('src','/bar/novice-furniture-v1/checkers-table.png');
- expect(view.container.querySelector('[data-map-prop="maria-cards-table"]')).toHaveAttribute('src','/bar/novice-furniture-v1/cards-table.png');
+ expect(view.container.querySelector('[data-map-prop="battleship-table"]')).toHaveAttribute('src','/bar/novice-furniture-v1/battleship-table.webp');
+ expect(view.container.querySelector('[data-map-prop="checkers-table"]')).toHaveAttribute('src','/bar/novice-furniture-v1/checkers-table.webp');
+ expect(view.container.querySelector('[data-map-prop="maria-cards-table"]')).toHaveAttribute('src','/bar/novice-furniture-v1/cards-table.webp');
  expect(view.container.querySelector('[data-map-prop="grigory-cards-table"]')).toHaveAttribute('src','/bar/map-v36/cards-table-v1.webp');
 });
 

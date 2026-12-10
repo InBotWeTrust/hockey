@@ -1,3 +1,6 @@
+import {SectionLoading} from '../components/SectionLoading.js';
+import {barMapBackground} from './barMapArtwork.js';
+import {barTimeOfDay} from './barLighting.js';
 import {onlineBarGame} from './barLobbyNavigation.js';
 import {apiFetch} from '../api/apiFetch.js';
 import {readSectionTab,saveSectionTab} from '../city/sectionEntry.js';
@@ -106,7 +109,7 @@ export function BarPanorama() {
   const selectedCharacter = layout.slots.find((s) => s.id === slot)?.occupantId;
   useEffect(() => {
     setGreeting(null);
-    if (!visible || !selectedCharacter || !barCharacters.includes(selectedCharacter as BarCharacter)) return;
+    if (!layoutReady || !visible || !selectedCharacter || !barCharacters.includes(selectedCharacter as BarCharacter)) return;
     let cancelled = false;
     let timer:ReturnType<typeof setTimeout>|undefined;
     const character = selectedCharacter as BarCharacter;
@@ -127,37 +130,15 @@ export function BarPanorama() {
     return () => {
       cancelled = true;clearTimeout(timer);
     };
-  }, [selectedCharacter,account,day,visible]);
+  }, [selectedCharacter,account,day,visible,layoutReady]);
   useEffect(() => {
     let cancelled = false;
     setError(false);
+    // Start the actual scene background alongside the layout request, without blocking it.
+    const background = new Image();
+    background.src = barMapBackground(barTimeOfDay());
     void fetchBarLayout()
-      .then(async (snapshot) => {
-        await Promise.all(
-          Object.values(snapshot.layout.profiles)
-            .flatMap((p) => [p.avatar, p.composition])
-            .filter((src): src is string => !!src)
-            .map(
-              (src) =>
-                new Promise<void>((resolve) => {
-                  const img = new Image();
-                  const timer = setTimeout(() => {
-                    img.onload = null;
-                    img.onerror = null;
-                    resolve();
-                  }, 6000);
-                  const done = () => {
-                    clearTimeout(timer);
-                    img.onload = null;
-                    img.onerror = null;
-                    resolve();
-                  };
-                  img.onload = done;
-                  img.onerror = done;
-                  img.src = src;
-                }),
-            ),
-        );
+      .then((snapshot) => {
         if (cancelled) return;
         setNovice(snapshot.novice === true);
         setLayout(snapshot.layout);
@@ -196,6 +177,11 @@ export function BarPanorama() {
     else if (kind === 'online') navigate('/bar/cards/online', { state: { mode: 'online' } });
     else navigate('/bar/broadcasts');
   };
+  // The default layout is editor data, not the current player's allowed cast.
+  if (!layoutReady) return <main className="bar-space"><SectionLoading
+    message={error ? 'Не удалось загрузить расстановку.' : 'Загружаем бар…'}
+    {...(error ? {retry: () => setRetry(v => v + 1)} : {})}
+  /></main>;
   return (
     <>
       <BarScene
