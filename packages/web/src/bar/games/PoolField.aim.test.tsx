@@ -142,3 +142,17 @@ it('renders the carbon target-ball continuation as a connected path through the 
   expect(coordinates[2]).toBeCloseTo(1 - barPool.R);
   expect(coordinates[4]).toBeLessThan(coordinates[2]!);
 });
+
+it('draws the struck-ball guide after a carbon cue-ball cushion rebound', () => {
+  const game = { ...barPool.create(1), balls: [
+    { id: 0, x: 0.8, y: 0.6, pocketed: false },
+    { id: 1, x: 0.88, y: 0.87, pocketed: false },
+  ] };
+  const view = render(<PoolField game={game} balls={game.balls} engineVersion={26}
+    cueKind="carbon" disabled opponent aim={{ actor: 1, angle: Math.PI / 4, power: 0 }} send={vi.fn()} />);
+  expect(view.getByTestId('pool-guide-rail')).toBeInTheDocument();
+  const continuation = view.getByTestId('pool-guide-ball').getAttribute('d')!;
+  const coords = continuation.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g)!.map(Number);
+  expect(coords[2]).toBeLessThan(coords[0]!);
+  expect(coords[3]).toBeGreaterThan(coords[1]!);
+});

@@ -165,3 +165,27 @@ it.each([
   expect(extension.to.y).toBeGreaterThanOrEqual(pool.R);
   expect(extension.to.y).toBeLessThanOrEqual(2 - pool.R);
 });
+
+it.each([0, 0.8])('continues from an object ball reached after a carbon bank with side spin %s', spinX => {
+  const game = { ...pool.create(0), balls: [{ id: 0, x: 0.8, y: 0.6, pocketed: false }] };
+  const spin = { x: spinX, y: 0 };
+  const bank = poolGuide(game, game.balls, Math.PI / 4, 0, spin, 'carbon').extension!;
+  const length = Math.hypot(bank.to.x - bank.from.x, bank.to.y - bank.from.y);
+  const ux = (bank.to.x - bank.from.x) / length, uy = (bank.to.y - bank.from.y) / length;
+  // An off-centre contact after the cushion must use the ball contact normal.
+  const target = { id: 1, x: bank.from.x + ux * 0.13 - uy * 0.014,
+    y: bank.from.y + uy * 0.13 + ux * 0.014, pocketed: false };
+  const balls = [...game.balls, target];
+  const guide = poolGuide({ ...game, balls }, balls, Math.PI / 4, 0, spin, 'carbon');
+  expect(guide.extension?.kind).toBe('rail');
+  const continuation = guide.targetExtension!;
+  expect(continuation).toBeDefined();
+  const nx = target.x - guide.extension!.to.x, ny = target.y - guide.extension!.to.y;
+  const norm = Math.hypot(nx, ny);
+  expect(continuation.from.x).toBeCloseTo(target.x + nx / norm * pool.R);
+  expect(continuation.from.y).toBeCloseTo(target.y + ny / norm * pool.R);
+  expect(continuation.to.x).toBeCloseTo(target.x + nx / norm * POOL_CUE_RULES.carbon.targetContinuation);
+  expect(continuation.to.y).toBeCloseTo(target.y + ny / norm * POOL_CUE_RULES.carbon.targetContinuation);
+  expect(poolGuide(game, game.balls, Math.PI / 4, 0, spin, 'carbon').targetExtension).toBeUndefined();
+  expect(poolGuide({ ...game, balls }, balls, Math.PI / 4, 0, spin, 'standard').targetExtension).toBeUndefined();
+});
