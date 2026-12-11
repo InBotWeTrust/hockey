@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
 import { resolveCosmeticAppearance } from './cosmeticAppearance.js';
 const sprites = {
   'ultimate-player-left': '/new/left.webp',
@@ -67,7 +68,7 @@ describe('cosmetic appearance', () => {
       goalie,
     });
   });
-  it('uses the home city goalie before retro goalie and retains geometry', () => {
+  it('uses the selected uniform before the city goalie and retains geometry', () => {
     const result = resolveCosmeticAppearance(
       {},
       { sizeScale: 1.134 },
@@ -75,8 +76,8 @@ describe('cosmetic appearance', () => {
       sprites,
     );
     expect(result.goalie).toMatchObject({
-      idleSpriteUrl: '/bonus-games/nhl-cities/goalkeepers/toronto-ready.webp',
-      saveSpriteUrl: '/bonus-games/nhl-cities/goalkeepers/toronto-save.webp',
+      idleSpriteUrl: '/retro/ready.webp',
+      saveSpriteUrl: '/retro/save.webp',
       sizeScale: 1.134,
     });
   });
@@ -96,35 +97,48 @@ it('uses the opponent keeper instead of the shooters retro keeper in a duel',()=
   expect(result.player.spriteUrls?.left).toBe('/new/left.webp');
   expect(result.goalie).toMatchObject({idleSpriteUrl:'/opponent/ready.webp',saveSpriteUrl:'/opponent/save.webp',sizeScale:1.134});
 });
-it('does not dress a default opponent in the shooters kit and preserves the city fallback',()=>{
+it('does not use the shooters kit or home arena for a default opponent',()=>{
   expect(resolveCosmeticAppearance({}, {idleSpriteUrl:'/base.webp'}, undefined, sprites, null).goalie.idleSpriteUrl).toBe('/base.webp');
-  expect(resolveCosmeticAppearance({}, {}, '/bonus-games/nhl-cities/arenas/toronto.webp', sprites, null).goalie.idleSpriteUrl).toBe('/bonus-games/nhl-cities/goalkeepers/toronto-ready.webp');
+  expect(resolveCosmeticAppearance({}, {idleSpriteUrl:'/base.webp'}, '/bonus-games/nhl-cities/arenas/toronto.webp', sprites, null).goalie.idleSpriteUrl).toBe('/base.webp');
 });
-it('applies an explicit opponent kit before the city keeper but preserves the city outside a duel',()=>{
+it('applies an explicit opponent kit before the city keeper and the selected own kit outside a duel',()=>{
   const opponent={'goalie-ready':'/opponent/ready.webp','goalie-save':'/opponent/save.webp'};
   expect(resolveCosmeticAppearance({}, {}, '/bonus-games/nhl-cities/arenas/toronto.webp',sprites,opponent).goalie.idleSpriteUrl).toBe('/opponent/ready.webp');
-  expect(resolveCosmeticAppearance({}, {}, '/bonus-games/nhl-cities/arenas/toronto.webp',sprites).goalie.idleSpriteUrl).toContain('/toronto-ready.webp');
+  expect(resolveCosmeticAppearance({}, {}, '/bonus-games/nhl-cities/arenas/toronto.webp',sprites).goalie.idleSpriteUrl).toBe('/retro/ready.webp');
 });
 
-it('falls back to the selected city for every ordinary kit without a dedicated goalkeeper',async()=>{
+it('every catalog uniform supplies both goalkeeper poses and beats every arena', async () => {
   const {readFileSync,existsSync}=await import('node:fs');
   const {resolve}=await import('node:path');
   const products=JSON.parse(readFileSync(resolve('../../artifacts/cosmetics-dev-release/catalog.json'),'utf8')) as Array<{kind:string;sprites:Record<string,string>;images:Array<{src:string}>}>;
-  const ordinary=products.filter(product=>product.kind==='uniform'&&!product.sprites['goalie-ready']);
+  const uniforms=products.filter(product=>product.kind==='uniform');
   const cities=products.filter(product=>product.kind==='arena');
-  expect(ordinary).toHaveLength(13);
+  expect(uniforms).toHaveLength(21);
   expect(cities).toHaveLength(50);
-  for(const city of cities){
-    const ice=city.images.find(image=>image.src.startsWith('/bonus-games/'))!.src;
-    const keeperRoot=ice.replace('/arenas/','/goalkeepers/').replace(/\.webp$/,'');
-    for(const kit of ordinary){
-      const keeper=resolveCosmeticAppearance({}, {}, ice+'?v=cache-version',sprites,kit.sprites).goalie;
-      expect(keeper.idleSpriteUrl).toBe(keeperRoot+'-ready.webp');
-      expect(keeper.saveSpriteUrl).toBe(keeperRoot+'-save.webp');
+  for(const kit of uniforms){
+    for(const pose of ['ready','save']){
+      const url=kit.sprites['goalie-'+pose];
+      expect(url).toBeTruthy();
+      expect(existsSync(resolve('public',url!.slice(1)))).toBe(true);
+      expect(kit.images.some(image=>image.src===url)).toBe(true);
     }
-    expect(existsSync(resolve('public', keeperRoot.slice(1)+'-ready.webp'))).toBe(true);
-    expect(existsSync(resolve('public', keeperRoot.slice(1)+'-save.webp'))).toBe(true);
+    for(const city of cities){
+      const ice=city.images.find(image=>image.src.startsWith('/bonus-games/'))!.src;
+      for(const mode of ['all','training'] as const){
+        const own=resolveCosmeticAppearance({}, {}, ice,kit.sprites,undefined,mode).goalie;
+        expect(own.idleSpriteUrl).toBe(cosmeticArtworkUrl(kit.sprites['goalie-ready']!));
+        expect(own.saveSpriteUrl).toBe(cosmeticArtworkUrl(kit.sprites['goalie-save']!));
+      }
+      const opponent=resolveCosmeticAppearance({}, {}, '/bonus-games/world-tour/arenas/prague.webp',null,kit.sprites,'all',ice+'?v=cache-version').goalie;
+      expect(opponent.idleSpriteUrl).toBe(cosmeticArtworkUrl(kit.sprites['goalie-ready']!));
+      expect(opponent.saveSpriteUrl).toBe(cosmeticArtworkUrl(kit.sprites['goalie-save']!));
+    }
   }
+});
+it('uses the selected arena when no uniform goalkeeper is available', () => {
+  const keeper=resolveCosmeticAppearance({}, {}, '/bonus-games/world-tour/arenas/prague.webp',null,null,'all','/bonus-games/nhl-cities/arenas/toronto.webp').goalie;
+  expect(keeper.idleSpriteUrl).toBe('/bonus-games/nhl-cities/goalkeepers/toronto-ready.webp');
+  expect(keeper.saveSpriteUrl).toBe('/bonus-games/nhl-cities/goalkeepers/toronto-save.webp');
 });
 it('uses the ordinary amateur goalkeeper without a dedicated kit or city',async()=>{
   const {PERSPECTIVE_GOALIE_OPTIONS}=await import('./perspectiveActors.js');
@@ -136,3 +150,25 @@ it('uses the ordinary amateur goalkeeper without a dedicated kit or city',async(
     expect(result.goalie.saveSpriteUrl).toBe('/sprites/test-goalie-black-save.webp');
   }
 });
+
+const duelHome = [
+  { name: 'default', arena: null, kit: null, ready: '/base/ready.webp', save: '/base/save.webp' },
+  { name: 'arena', arena: '/bonus-games/nhl-cities/arenas/toronto.webp', kit: null, ready: '/bonus-games/nhl-cities/goalkeepers/toronto-ready.webp', save: '/bonus-games/nhl-cities/goalkeepers/toronto-save.webp' },
+  { name: 'retro', arena: null, kit: { 'goalie-ready': '/home/retro-ready.webp', 'goalie-save': '/home/retro-save.webp' }, ready: '/home/retro-ready.webp', save: '/home/retro-save.webp' },
+  { name: 'arena+retro', arena: '/bonus-games/nhl-cities/arenas/toronto.webp', kit: { 'goalie-ready': '/home/retro-ready.webp', 'goalie-save': '/home/retro-save.webp' }, ready: '/home/retro-ready.webp', save: '/home/retro-save.webp' },
+];
+const duelAway = [
+  { name: 'default', arena: null, kit: null, ready: '/base/ready.webp', save: '/base/save.webp' },
+  { name: 'arena', arena: '/bonus-games/world-tour/arenas/helsinki.webp', kit: null, ready: '/bonus-games/world-tour/goalkeepers/helsinki-ready.webp', save: '/bonus-games/world-tour/goalkeepers/helsinki-save.webp' },
+  { name: 'retro', arena: null, kit: { 'goalie-ready': '/away/retro-ready.webp', 'goalie-save': '/away/retro-save.webp' }, ready: '/away/retro-ready.webp', save: '/away/retro-save.webp' },
+  { name: 'arena+retro', arena: '/bonus-games/world-tour/arenas/helsinki.webp', kit: { 'goalie-ready': '/away/retro-ready.webp', 'goalie-save': '/away/retro-save.webp' }, ready: '/away/retro-ready.webp', save: '/away/retro-save.webp' },
+];
+it.each(duelHome.flatMap(home => duelAway.map(away => ({home,away,name:`${home.name} vs ${away.name}`}))))(
+  'uses opposite keepers on the same home ice: $name', ({home,away}) => {
+    const base = {idleSpriteUrl:'/base/ready.webp', saveSpriteUrl:'/base/save.webp', sizeScale:1.134};
+    const homeView = resolveCosmeticAppearance({}, base, home.arena ?? undefined, home.kit, away.kit, 'all', away.arena);
+    const awayView = resolveCosmeticAppearance({}, base, home.arena ?? undefined, away.kit, home.kit, 'all', home.arena);
+    expect(homeView.goalie).toMatchObject({idleSpriteUrl:away.ready,saveSpriteUrl:away.save,sizeScale:1.134});
+    expect(awayView.goalie).toMatchObject({idleSpriteUrl:home.ready,saveSpriteUrl:home.save,sizeScale:1.134});
+  },
+);

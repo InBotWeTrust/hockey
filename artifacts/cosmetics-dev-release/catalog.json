@@ -1037,6 +1037,14 @@
       {
         "src": "/shop/cosmetics/uniforms/amber/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/amber/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1045,7 +1053,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/amber/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/amber/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/amber/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/amber/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/amber/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/amber/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/amber/goalie-save.webp"
     },
     "description": "Золотистый свитер с чёрными плечами. Чёрные и кремовые полосы идут по рукавам, нижнему краю и гамашам."
   },
@@ -1087,6 +1097,14 @@
       {
         "src": "/shop/cosmetics/uniforms/aurora/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/aurora/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1095,7 +1113,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/aurora/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/aurora/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/aurora/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/aurora/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/aurora/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/aurora/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/aurora/goalie-save.webp"
     },
     "description": "Голубая вставка с тканым узором занимает верх спины и тянется по рукавам. Тёмно-синий низ сочетается с фигурными вставками на гамашах."
   },
@@ -1137,6 +1157,14 @@
       {
         "src": "/shop/cosmetics/uniforms/diagonal/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/diagonal/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1145,7 +1173,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/diagonal/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/diagonal/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/diagonal/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/diagonal/goalie-save.webp"
     },
     "description": "Через спину синего свитера проходит широкая светлая полоса с красными краями. На рукавах и гамашах такая же отделка."
   },
@@ -1187,6 +1217,14 @@
       {
         "src": "/shop/cosmetics/uniforms/flame/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/flame/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1195,7 +1233,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/flame/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/flame/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/flame/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/flame/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/flame/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/flame/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/flame/goalie-save.webp"
     },
     "description": "Оранжевая форма с чёрными плечами, которые сходятся углом на спине. Фигурный нижний край свитера выделен светлым кантом."
   },
@@ -1237,6 +1277,14 @@
       {
         "src": "/shop/cosmetics/uniforms/forest/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/forest/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1245,7 +1293,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/forest/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/forest/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/forest/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/forest/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/forest/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/forest/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/forest/goalie-save.webp"
     },
     "description": "Тёмно-зелёная форма с кремовыми плечами. Бордовый кант проходит по краю светлых вставок на свитере и гамашах."
   },
@@ -1287,6 +1337,14 @@
       {
         "src": "/shop/cosmetics/uniforms/graphite/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/graphite/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1295,7 +1353,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/graphite/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/graphite/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/graphite/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/graphite/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/graphite/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/graphite/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/graphite/goalie-save.webp"
     },
     "description": "Светло-серая спина, графитовые рукава и тонкая красная отделка. Заострённые вставки на предплечьях повторяют рисунок гамаш."
   },
@@ -1337,6 +1397,14 @@
       {
         "src": "/shop/cosmetics/uniforms/impulse/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/impulse/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1345,7 +1413,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/impulse/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/impulse/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/impulse/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/impulse/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/impulse/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/impulse/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/impulse/goalie-save.webp"
     },
     "description": "Тёмно-синий свитер с золотистыми плечами и вставками на предплечьях. На гамашах вытянутые золотистые панели, на шортах тонкие полосы по бокам."
   },
@@ -1387,6 +1457,14 @@
       {
         "src": "/shop/cosmetics/uniforms/obsidian/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/obsidian/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1395,7 +1473,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/obsidian/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/obsidian/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/obsidian/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/obsidian/goalie-save.webp"
     },
     "description": "Чёрная форма с бордовыми плечами и фигурными вставками на рукавах. Золотистый кант идёт по их краям, такой же рисунок есть на шортах и гамашах."
   },
@@ -1437,6 +1517,14 @@
       {
         "src": "/shop/cosmetics/uniforms/polar/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/polar/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1445,7 +1533,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/polar/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/polar/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/polar/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/polar/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/polar/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/polar/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/polar/goalie-save.webp"
     },
     "description": "Светлый свитер с синими и голубыми плечами. Голубая отделка на рукавах и гамашах сочетается с тёмными перчатками и шортами."
   },
@@ -1487,6 +1577,14 @@
       {
         "src": "/shop/cosmetics/uniforms/red-line/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/red-line/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1495,7 +1593,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/red-line/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/red-line/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/red-line/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/red-line/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/red-line/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/red-line/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/red-line/goalie-save.webp"
     },
     "description": "Бордовый свитер с тёмно-синими плечами. Светлые полосы на рукавах сочетаются с гамашами, шлем и перчатки в цвет свитера."
   },
@@ -1717,6 +1817,14 @@
       {
         "src": "/shop/cosmetics/uniforms/start/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/start/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1725,7 +1833,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/start/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/start/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/start/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/start/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/start/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/start/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/start/goalie-save.webp"
     },
     "description": "Синий свитер с белым воротом и манжетами. На тёмных шортах тонкие светлые полосы по бокам."
   },
@@ -1767,6 +1877,14 @@
       {
         "src": "/shop/cosmetics/uniforms/tide/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/tide/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1775,7 +1893,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/tide/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/tide/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/tide/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/tide/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/tide/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/tide/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/tide/goalie-save.webp"
     },
     "description": "Бирюзовый свитер с чёрными вставками по бокам и на рукавах. Светлая окантовка повторяет их изгибы и продолжается на гамашах."
   },
@@ -1817,6 +1937,14 @@
       {
         "src": "/shop/cosmetics/uniforms/white-gold/player-rest.webp",
         "label": "Усталость"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/goalie-ready.webp",
+        "label": "Вратарь · стойка"
+      },
+      {
+        "src": "/shop/cosmetics/uniforms/white-gold/goalie-save.webp",
+        "label": "Вратарь · сейв"
       }
     ],
     "sprites": {
@@ -1825,7 +1953,9 @@
       "ultimate-player-left": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left.webp",
       "ultimate-player-right": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right.webp",
       "ultimate-player-left-shoot": "/shop/cosmetics/uniforms/white-gold/ultimate-player-left-shoot.webp",
-      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right-shoot.webp"
+      "ultimate-player-right-shoot": "/shop/cosmetics/uniforms/white-gold/ultimate-player-right-shoot.webp",
+      "goalie-ready": "/shop/cosmetics/uniforms/white-gold/goalie-ready.webp",
+      "goalie-save": "/shop/cosmetics/uniforms/white-gold/goalie-save.webp"
     },
     "description": "Светлый свитер с синими плечами и нижней частью рукавов. Тонкая золотистая отделка обрамляет вставки и полосы на гамашах."
   },

@@ -43,7 +43,7 @@ it('rejects excessive shared aim and resets an overpowered aim on downgrade', ()
     spin: { x: 0.5, y: 0 },
   });
 });
-it('uses two shorter basic dashes and two extra target dashes', () => {
+it('keeps the basic aiming reach and shows four dashes after the target ball', () => {
   expect(POOL_CUE_RULES.standard.aimLength).toBeCloseTo(0.714);
   const game = {
     ...pool.create(0),
@@ -60,7 +60,7 @@ it('uses two shorter basic dashes and two extra target dashes', () => {
       guide.extension!.to.x - guide.extension!.from.x,
       guide.extension!.to.y - guide.extension!.from.y,
     ),
-  ).toBeCloseTo(0.064);
+  ).toBeCloseTo(0.128);
 });
 it('shows only a carbon rail preview, with real spin and sufficient power', () => {
   const game = { ...pool.create(0), balls: [{ id: 0, x: 0.65, y: 0.6, pocketed: false }] };

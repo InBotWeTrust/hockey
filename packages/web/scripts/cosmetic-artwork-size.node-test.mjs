@@ -29,7 +29,7 @@ test('keeps shared game/gallery sprites below 832px while preserving their logic
     const old=basename.startsWith('goalie-')?{width:1,height:1}:await sharp(path.join(web,'public/sprites',basename)).metadata();
     assert.ok(Math.abs(meta.width/meta.height-old.width/old.height)<.01,`Sprite aspect changed: ${url}`);
   }
-  assert.equal(sprites.size,142);
+  assert.equal(sprites.size,168);
 });
 test('ships all five national retro products with matching cabinet and gallery assets',async()=>{
   const catalog=JSON.parse(await readFile(path.resolve(web,'../../artifacts/cosmetics-dev-release/catalog.json'),'utf8'));
