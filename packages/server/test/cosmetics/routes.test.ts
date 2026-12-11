@@ -87,6 +87,27 @@ describe.skipIf(!hasIntegrationEnv)('permanent cosmetic shop', () => {
       50,
     );
   });
+  it('includes ready/save goalkeepers in every uniform and equipped appearance', async () => {
+    const res = await app.inject({method:'GET',url:'/cosmetics',headers});
+    const uniforms = res.json().products.filter((p: {kind:string})=>p.kind==='uniform');
+    for(const kit of uniforms){
+      expect(kit.sprites['goalie-ready']).toBeTruthy();
+      expect(kit.sprites['goalie-save']).toBeTruthy();
+      expect(kit.images).toEqual(expect.arrayContaining([
+        expect.objectContaining({src:kit.sprites['goalie-ready']}),
+        expect.objectContaining({src:kit.sprites['goalie-save']}),
+      ]));
+    }
+    await buy();
+    const equip = await app.inject({method:'PATCH',url:'/cosmetics/selection',headers,payload:{kind:'uniform',product_id:'uniform-start'}});
+    expect(equip.statusCode).toBe(200);
+    const {selectedUniformSprites}=await import('../../src/cosmetics/appearance.js');
+    const selected=await selectedUniformSprites(app.pg,[userId]);
+    expect(selected.get(userId)).toMatchObject({
+      'goalie-ready':'/shop/cosmetics/uniforms/start/goalie-ready.webp',
+      'goalie-save':'/shop/cosmetics/uniforms/start/goalie-save.webp',
+    });
+  });
   it.each(['canada-1972','usa-1980','sweden-1978','finland-1980','czechia-1998'])('offers and equips national retro %s without bonus completion', async (slug) => {
     const id = `uniform-retro-${slug}`;
     const response = await app.inject({ method:'GET', url:'/cosmetics', headers });

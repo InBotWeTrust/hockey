@@ -9,13 +9,16 @@ describe('shared daily goalkeeper rotation', () => {
     expect(DAILY_GOALKEEPERS).toHaveLength(69);
     expect(new Set(DAILY_GOALKEEPERS.map(keeper => keeper.idleSpriteUrl)).size).toBe(69);
     const catalog = JSON.parse(readFileSync(resolve('../../artifacts/cosmetics-dev-release/catalog.json'), 'utf8')) as Array<{
-      kind: string; sprites: Record<string, string>; images: Array<{ src: string }>;
+      id: string; kind: string; sprites: Record<string, string>; images: Array<{ src: string }>;
     }>;
     for (const product of catalog) {
       const ready = product.kind === 'arena'
         ? product.images.find(image => image.src.startsWith('/bonus-games/'))!.src.replace('/arenas/', '/goalkeepers/').replace('.webp', '-ready.webp')
         : product.sprites['goalie-ready'];
-      if (ready) expect(DAILY_GOALKEEPERS.some(keeper => keeper.idleSpriteUrl?.split('?')[0] === ready)).toBe(true);
+      if (ready) {
+        const inDailyRoster = product.kind === 'arena' || product.id === 'uniform-red-machine' || product.id.startsWith('uniform-retro-');
+        expect(DAILY_GOALKEEPERS.some(keeper => keeper.idleSpriteUrl?.split('?')[0] === ready)).toBe(inDailyRoster);
+      }
     }
     expect(DAILY_GOALKEEPERS.some(keeper => keeper.idleSpriteUrl === PERSPECTIVE_GOALIE_OPTIONS.idleSpriteUrl)).toBe(true);
     for (const keeper of DAILY_GOALKEEPERS) for (const url of [keeper.idleSpriteUrl, keeper.saveSpriteUrl]) {

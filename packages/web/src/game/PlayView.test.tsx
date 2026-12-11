@@ -178,6 +178,23 @@ const beachGoalie: GoalieConfig = {
 };
 
 describe('PlayView', () => {
+  it('renders the opposite arena keeper on unchanged host ice and refreshes it with opponent selection', async () => {
+    appearanceProbe.goalie.mockClear();
+    const common = { suppressedByModal:false,showIceCar:false,onBack:()=>undefined,
+      active:true,seed:'opposite-keeper',goalieId:'rookie',periodNumber:1,goals:0,shots:0,
+      opponentUniformSprites:null,longCourtBackground:'/bonus-games/nhl-cities/arenas/toronto.webp',
+      optimisticAddShot:()=>undefined,submitShot:()=>new Promise<never>(()=>undefined),applyState:()=>undefined };
+    const view = render(<PlayView {...common} opponentArenaBackground="/bonus-games/world-tour/arenas/helsinki.webp"/>);
+    await waitFor(()=>expect(appearanceProbe.goalie).toHaveBeenLastCalledWith(expect.objectContaining({
+      idleSpriteUrl:'/bonus-games/world-tour/goalkeepers/helsinki-ready.webp',
+      saveSpriteUrl:'/bonus-games/world-tour/goalkeepers/helsinki-save.webp',
+    })));
+    view.rerender(<PlayView {...common} opponentArenaBackground={null}/>);
+    await waitFor(()=>expect(appearanceProbe.goalie).toHaveBeenLastCalledWith(expect.objectContaining({
+      idleSpriteUrl:'/sprites/test-goalie-black.webp',saveSpriteUrl:'/sprites/test-goalie-black-save.webp',
+    })));
+  });
+
   it.each([
     { mode: 'player-only', amateur: true }, { mode: 'none', amateur: true },
     { mode: 'training', amateur: true }, { mode: 'training', amateur: false },

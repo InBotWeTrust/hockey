@@ -2233,7 +2233,7 @@ describe('DailyScreen', () => {
     );
   });
 
-  it.each(['period_active', 'accepted'] as const)('passes the opponent kit and selected court into the %s duel scene', async state => {
+  it.each((['period_active', 'accepted'] as const).flatMap(state => (['challenge','tournament'] as const).map(source => ({state,source}))))('passes the opposite keeper arena on unchanged home ice in $source / $state', async ({state,source}) => {
     let props: PlayViewModule.PlayViewProps<AmateurDuelMatchState> | undefined;
     vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(value => {
       props=value as PlayViewModule.PlayViewProps<AmateurDuelMatchState>;
@@ -2241,13 +2241,13 @@ describe('DailyScreen', () => {
     });
     const now=Date.now();
     const opponentSprites={'goalie-ready':'/shop/cosmetics/uniforms/red-machine/goalie-ready.webp','goalie-save':'/shop/cosmetics/uniforms/red-machine/goalie-save.webp'};
-    const snapshot: AmateurDuelMatchState={...settledDuelMatch,status:'active',outcome:null,settled_at:null,
+    const snapshot: AmateurDuelMatchState={...settledDuelMatch,source,status:'active',outcome:null,settled_at:null,
       starts_at:new Date(now-1000).toISOString(),ends_at:new Date(now+3600000).toISOString(),server_now:new Date(now).toISOString(),
       period_started_at:state==='period_active'?new Date(now).toISOString():null,
       period_ends_at:state==='period_active'?new Date(now+1200000).toISOString():null,
       arena:{...settledDuelMatch.arena,artwork_url:'/bonus-games/nhl-cities/arenas/toronto.webp'},
       me:{...settledDuelMatch.me,state,current_period:state==='period_active'?1:0,uniform_sprites:{'goalie-ready':'/own/keeper.webp'}},
-      opponent:{...settledDuelMatch.opponent,uniform_sprites:opponentSprites}};
+      opponent:{...settledDuelMatch.opponent,uniform_sprites:opponentSprites,home_arena_artwork_url:'/bonus-games/world-tour/arenas/helsinki.webp'}};
     vi.spyOn(globalThis,'fetch').mockImplementation(async input=>new Response(JSON.stringify(
       String(input).includes('/matches/')?{match:snapshot}:{sticks:[],skates:[],nutrition:[],inventory:[],items:[]}),
       {status:200,headers:{'content-type':'application/json'}}));
@@ -2255,6 +2255,7 @@ describe('DailyScreen', () => {
     render(<QueryClientProvider client={client}><MemoryRouter><AmateurDuelPlayView matchId={snapshot.id} tournamentId={null} tournamentFixtureId={null} directPlayOnly onBack={()=>{}}/></MemoryRouter></QueryClientProvider>);
     await screen.findByTestId('opponent-duel-appearance');
     expect(props?.opponentUniformSprites).toEqual(opponentSprites);
+    expect(props?.opponentArenaBackground).toBe('/bonus-games/world-tour/arenas/helsinki.webp');
     expect(props?.longCourtBackground).toBe('/bonus-games/nhl-cities/arenas/toronto.webp');
   });
 

@@ -1,3 +1,4 @@
+import { goalkeeperSpriteLayout, type GoalkeeperSpriteLayout } from '../goalkeeperSpriteLayout.js';
 import { Assets, Container, Sprite, Texture } from 'pixi.js';
 import { type GoalieState } from '@hockey/game-core';
 import type { Scale } from '../coords.js';
@@ -37,6 +38,8 @@ export class Goalie {
   private readonly idleSizeScale: number;
   private readonly saveSizeScale: number;
   private readonly saveVisualYOffset: number;
+  private idleLayout: GoalkeeperSpriteLayout;
+  private saveLayout: GoalkeeperSpriteLayout;
   private idleTex: Texture = Texture.EMPTY;
   private saveTex: Texture = Texture.EMPTY;
   private isSaving = false;
@@ -56,6 +59,8 @@ export class Goalie {
     this.idleSizeScale = options.idleSizeScale ?? 1;
     this.saveSizeScale = options.saveSizeScale ?? 1;
     this.saveVisualYOffset = options.saveVisualYOffset ?? 0;
+    this.idleLayout = goalkeeperSpriteLayout(options.idleSpriteUrl ?? '/sprites/goalkeeper.webp');
+    this.saveLayout = goalkeeperSpriteLayout(options.saveSpriteUrl ?? '/sprites/save.webp');
     this.sprite = new Sprite(Texture.EMPTY);
     this.sprite.anchor.set(0.5, 0.5);
     this.container.addChild(this.sprite);
@@ -80,6 +85,7 @@ export class Goalie {
     const key=JSON.stringify(urls);if(key===this.appearanceKey)return;this.appearanceKey=key;const revision=++this.appearanceRevision;
     void Promise.all(urls.map(url=>Assets.load<Texture>(url))).then(textures=>{
       if(this.destroyed||revision!==this.appearanceRevision)return;
+      this.idleLayout=goalkeeperSpriteLayout(urls[0]!);this.saveLayout=goalkeeperSpriteLayout(urls[1]!);
       this.idleTex=textures[0]!;this.saveTex=textures[1]!;this.setSavePose(this.isSaving);
     }).catch(()=>{if(revision===this.appearanceRevision)this.appearanceKey='';});
   }
@@ -104,8 +110,9 @@ export class Goalie {
       ((this.isSaving || this.isSlipping) ? SAVE_SIZE * this.saveSizeScale : IDLE_SIZE * this.idleSizeScale) *
       this.sizeScale *
       s;
-    this.sprite.width = size;
-    this.sprite.height = size;
+    const layout = (this.isSaving || this.isSlipping) ? this.saveLayout : this.idleLayout;
+    this.sprite.width = size * layout.scale;
+    this.sprite.height = size * layout.scale;
     // Без визуального clamp — диапазон движения задан patterns.ts /
     // game-core. Дополнительный clamp здесь создавал плато у бортов.
     const scaledX =
@@ -116,8 +123,8 @@ export class Goalie {
     );
     const poseYOffset = (this.isSaving || this.isSlipping) ? this.saveVisualYOffset : 0;
     this.sprite.position.set(
-      x * s,
-      (state.position.y * this.visualYScale + this.visualYOffset + poseYOffset) * s,
+      x * s + size * layout.offsetX,
+      (state.position.y * this.visualYScale + this.visualYOffset + poseYOffset) * s + size * layout.offsetY,
     );
     this.container.position.set(scale.offsetX, scale.offsetY);
   }

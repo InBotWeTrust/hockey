@@ -24,6 +24,7 @@ import './design-system.css';
 import './liquid-glass.css';
 import './light-theme.css';
 import './classic-light-theme.css';
+import '../bar/bar-route-surface.css';
 import { LoginScreen } from '../screens/LoginScreen.js';
 import { PrivateRoute } from '../auth/PrivateRoute.js';
 import { useAuthStore } from '../auth/authStore.js';
@@ -272,6 +273,10 @@ export function RouteLoading(): JSX.Element {
 }
 
 export function appBackdropClassName(pathname: string, search = ''): string {
+  if (pathname === '/bar' || pathname.startsWith('/bar/')) {
+    return 'app-shell--arena app-shell--bar';
+  }
+
   if (pathname === '/login') {
     return 'app-shell--login';
   }

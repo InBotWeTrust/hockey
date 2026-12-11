@@ -1,0 +1,13 @@
+/* Eager route surface: it survives lazy chunks, access checks and game teardown.
+   Keep arena glass styling, but never render a hockey rink underneath the bar. */
+:root .app-shell.app-shell--bar {
+  background: #21160e;
+}
+.app-shell--bar::before,
+.app-shell--bar::after,
+.app-shell--bar .arena-ambient-lights {
+  display: none;
+}
+.app-shell--bar .section-loading {
+  color: #f4eadf;
+}
