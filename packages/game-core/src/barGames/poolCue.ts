@@ -8,7 +8,7 @@ export interface PoolCueInventory {
 }
 export const POOL_CUE_SHOTS = 500;
 export const POOL_CUE_RULES = {
-  standard: { maxPower: 0.8, aimLength: 0.65 + 2 * 0.032, continuation: 2 * 0.032 },
+  standard: { maxPower: 0.8, aimLength: 0.65 + 2 * 0.032, continuation: 4 * 0.032 },
   carbon: { maxPower: 1, aimLength: 0.65 + 4 * 0.032, continuation: 0.18, targetContinuation: 0.18 + 2 * 0.032 },
 } as const;
 export interface PoolGuide {

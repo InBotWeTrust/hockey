@@ -4733,6 +4733,42 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(loaded.json().match.arena.slug).toBe('beach');
   });
 
+  it.each([
+    { home: false, away: false }, { home: true, away: false },
+    { home: false, away: true }, { home: true, away: true },
+  ])('returns opposite selected arenas without changing home ice: $home / $away', async ({home,away}) => {
+    if (home) await setHomeArena(userA, 'beach');
+    if (away) await setHomeArena(userB, 'castle');
+    const created = await challenge(await createTemplate());
+    expect(created.statusCode).toBe(200);
+    const matchId = created.json().match.id;
+    const expectedHome = home ? '/arenas/beach.webp' : null;
+    const expectedAway = away ? '/arenas/castle.webp' : null;
+    expect(created.json().match.me.home_arena_artwork_url).toBe(expectedHome);
+    expect(created.json().match.opponent.home_arena_artwork_url).toBe(expectedAway);
+    const guest = await app.inject({method:'GET',url:`/duel/amateur/matches/${matchId}`,headers:auth(tokenB)});
+    expect(guest.statusCode).toBe(200);
+    expect(guest.json().match.me.home_arena_artwork_url).toBe(expectedAway);
+    expect(guest.json().match.opponent.home_arena_artwork_url).toBe(expectedHome);
+    expect(guest.json().match.arena.slug).toBe(home ? 'beach' : 'default');
+    const started = await acceptReadyAndStart(matchId);
+    expect(started.statusCode).toBe(200);
+    expect(started.json().match.me.home_arena_artwork_url).toBe(expectedHome);
+    expect(started.json().match.opponent.home_arena_artwork_url).toBe(expectedAway);
+  });
+
+  it('ignores unowned and unavailable keeper arenas while retaining the home snapshot', async () => {
+    const arenaId = await setHomeArena(userA, 'beach');
+    await pool.query('update users set home_arena_theme_id=$1 where id=$2',[arenaId,userB]);
+    const created = await challenge(await createTemplate());
+    expect(created.statusCode).toBe(200);
+    expect(created.json().match.opponent.home_arena_artwork_url).toBeNull();
+    await pool.query('update arena_theme set is_selectable=false where id=$1',[arenaId]);
+    const loaded = await app.inject({method:'GET',url:`/duel/amateur/matches/${created.json().match.id}`,headers:auth(tokenB)});
+    expect(loaded.json().match.opponent.home_arena_artwork_url).toBeNull();
+    expect(loaded.json().match.arena.slug).toBe('beach');
+  });
+
   it('exposes independent owned uniform sprites for both sides and clears the opponent default', async () => {
     for(const id of ['red-machine','retro-1980'])await pool.query(`insert into cosmetic_product(id,kind,data) values($1,'uniform',$2::jsonb)`,['uniform-'+id,JSON.stringify({sprites:{'goalie-ready':`/shop/cosmetics/uniforms/${id}/goalie-ready.webp`,'goalie-save':`/shop/cosmetics/uniforms/${id}/goalie-save.webp`}})]);
     await pool.query(`insert into user_cosmetic_ownership(user_id,product_id) values($1,'uniform-red-machine'),($2,'uniform-retro-1980')`,[userA,userB]);

@@ -156,3 +156,16 @@ it('draws the struck-ball guide after a carbon cue-ball cushion rebound', () => 
   expect(coords[2]).toBeLessThan(coords[0]!);
   expect(coords[3]).toBeGreaterThan(coords[1]!);
 });
+
+it('shows four standard-cue dashes after the target ball', () => {
+  const game = { ...barPool.create(1), ballInHand:false, balls: [
+    {id:0,x:0.3,y:1.5,pocketed:false}, {id:1,x:0.7,y:1.5,pocketed:false},
+  ] };
+  const view=render(<PoolField game={game} balls={game.balls} engineVersion={26}
+    cueKind="standard" disabled opponent aim={{actor:1,angle:0,power:0}} send={vi.fn()}/>);
+  const path=view.getByTestId('pool-guide-ball');
+  const points=path.getAttribute('d')!.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g)!.map(Number);
+  const dash=path.parentElement!.getAttribute('stroke-dasharray')!.split(/\s+/).map(Number);
+  const length=Math.hypot(points[2]!-points[0]!,points[3]!-points[1]!);
+  expect(length/(dash[0]!+dash[1]!)).toBeCloseTo(4);
+});

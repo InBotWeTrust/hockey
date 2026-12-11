@@ -12,6 +12,7 @@ export function resolveCosmeticAppearance(
   sprites: Record<string, string> | null,
   opponentSprites?: Record<string, string> | null,
   mode: CosmeticAppearanceMode = 'all',
+  opponentArenaBackground?: string | null,
 ) {
   if (mode === 'none' || (mode !== 'training' && Object.values(player.spriteUrls ?? {}).some((url) => url.includes('street-player'))))
     return { player, goalie };
@@ -48,7 +49,10 @@ export function resolveCosmeticAppearance(
       : basePlayer;
   // Bonus attempts own their goalkeeper URLs, cache revisions and visual framing.
   if (mode === 'player-only') return { player: nextPlayer, goalie };
-  const city = background?.split(/[?#]/)[0]?.match(
+  // In duels the match background belongs to the host, but each keeper belongs
+  // to the opponent. Missing opponent selection must fall back to the amateur.
+  const keeperBackground = opponentSprites === undefined ? background : opponentArenaBackground;
+  const city = keeperBackground?.split(/[?#]/)[0]?.match(
     /^(\/bonus-games\/(?:nhl-cities|hockey-cities|world-tour))\/arenas\/([^/]+)\.webp$/,
   );
   const keeperSprites = opponentSprites === undefined ? sprites : opponentSprites;
@@ -66,8 +70,6 @@ export function resolveCosmeticAppearance(
         saveSpriteUrl: `${city[1]}/goalkeepers/${city[2]}-save.webp`,
       }
     : null;
-  const nextGoalie = opponentSprites === undefined
-    ? cityKeeper ?? selectedKeeper ?? goalie
-    : selectedKeeper ?? cityKeeper ?? goalie;
+  const nextGoalie = selectedKeeper ?? cityKeeper ?? goalie;
   return { player: nextPlayer, goalie: nextGoalie };
 }

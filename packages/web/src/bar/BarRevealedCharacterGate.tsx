@@ -1,3 +1,4 @@
+import {SectionLoading} from '../components/SectionLoading.js';
 import {useEffect, useState, type ReactNode} from 'react';
 import {Navigate,useParams} from 'react-router-dom';
 import {fetchBarLayout} from './layoutApi.js';
@@ -17,5 +18,6 @@ export function BarRevealedCharacterGate({children,character}:{children:ReactNod
   if(!restricted)return <>{children}</>;
   if(allowed===false)return <Navigate to="/bar" replace/>;
   if(allowed===true)return <>{children}</>;
-  return <main><p role={failed?'alert':'status'}>{failed?'Не удалось проверить доступ.':'Загружаем…'}</p>{failed&&<button className="btn" onClick={()=>setAttempt(value=>value+1)}>Повторить</button>}</main>;
+  return <SectionLoading message={failed?'Не удалось проверить доступ.':'Загружаем…'}
+    {...(failed?{retry:()=>setAttempt(value=>value+1)}:{})}/>;
 }
