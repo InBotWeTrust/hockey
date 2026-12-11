@@ -1,0 +1,212 @@
+{
+  "/shop/cosmetics/uniforms/red-machine/goalie-ready.webp": {
+    "scale": 1,
+    "offsetX": 0,
+    "offsetY": 0
+  },
+  "/shop/cosmetics/uniforms/red-machine/goalie-save.webp": {
+    "scale": 1,
+    "offsetX": 0,
+    "offsetY": 0
+  },
+  "/shop/cosmetics/uniforms/retro-1960/goalie-ready.webp": {
+    "scale": 0.99855072,
+    "offsetX": 0,
+    "offsetY": -0.00060096
+  },
+  "/shop/cosmetics/uniforms/retro-1960/goalie-save.webp": {
+    "scale": 1,
+    "offsetX": 0.00180288,
+    "offsetY": -0.00120192
+  },
+  "/shop/cosmetics/uniforms/retro-1980/goalie-ready.webp": {
+    "scale": 0.94642857,
+    "offsetX": 0.00113753,
+    "offsetY": -0.00287603
+  },
+  "/shop/cosmetics/uniforms/retro-1980/goalie-save.webp": {
+    "scale": 1.01818182,
+    "offsetX": 0.00487325,
+    "offsetY": 0.01488199
+  },
+  "/shop/cosmetics/uniforms/retro-canada-1972/goalie-ready.webp": {
+    "scale": 0.98710602,
+    "offsetX": -0.00118643,
+    "offsetY": -0.00060096
+  },
+  "/shop/cosmetics/uniforms/retro-canada-1972/goalie-save.webp": {
+    "scale": 0.98823529,
+    "offsetX": 0.00357749,
+    "offsetY": 0.01175057
+  },
+  "/shop/cosmetics/uniforms/retro-czechia-1998/goalie-ready.webp": {
+    "scale": 0.9828816,
+    "offsetX": 0.0023627,
+    "offsetY": -0.00119164
+  },
+  "/shop/cosmetics/uniforms/retro-czechia-1998/goalie-save.webp": {
+    "scale": 1.0044843,
+    "offsetX": 0.00059827,
+    "offsetY": 0.02117648
+  },
+  "/shop/cosmetics/uniforms/retro-finland-1980/goalie-ready.webp": {
+    "scale": 0.8878866,
+    "offsetX": 0.00053359,
+    "offsetY": 0.00260055
+  },
+  "/shop/cosmetics/uniforms/retro-finland-1980/goalie-save.webp": {
+    "scale": 1.00149031,
+    "offsetX": 0.00120192,
+    "offsetY": 0.00784026
+  },
+  "/shop/cosmetics/uniforms/retro-sweden-1978/goalie-ready.webp": {
+    "scale": 0.9828816,
+    "offsetX": -0.00118135,
+    "offsetY": 0.00117106
+  },
+  "/shop/cosmetics/uniforms/retro-sweden-1978/goalie-save.webp": {
+    "scale": 0.99261448,
+    "offsetX": 0.0006054,
+    "offsetY": 0.00051663
+  },
+  "/shop/cosmetics/uniforms/retro-usa-1980/goalie-ready.webp": {
+    "scale": 0.89480519,
+    "offsetX": 0,
+    "offsetY": 0.02090878
+  },
+  "/shop/cosmetics/uniforms/retro-usa-1980/goalie-save.webp": {
+    "scale": 1.01818182,
+    "offsetX": 0.00181381,
+    "offsetY": 0.00876311
+  },
+  "/shop/cosmetics/uniforms/amber/goalie-ready.webp": {
+    "scale": 0.9596100278551531,
+    "offsetX": -0.0011533774373259544,
+    "offsetY": -0.010981358474394687
+  },
+  "/shop/cosmetics/uniforms/amber/goalie-save.webp": {
+    "scale": 1.037037037037037,
+    "offsetX": 0.00307158119658127,
+    "offsetY": 0.005386396011396066
+  },
+  "/shop/cosmetics/uniforms/aurora/goalie-ready.webp": {
+    "scale": 0.9529737206085754,
+    "offsetX": -0.0017181016597510048,
+    "offsetY": -0.010336870943717436
+  },
+  "/shop/cosmetics/uniforms/aurora/goalie-save.webp": {
+    "scale": 1.032258064516129,
+    "offsetX": 0.0024426178660050097,
+    "offsetY": 0.005932071960297769
+  },
+  "/shop/cosmetics/uniforms/diagonal/goalie-ready.webp": {
+    "scale": 0.9451303155006858,
+    "offsetX": 0,
+    "offsetY": -0.006848818191410755
+  },
+  "/shop/cosmetics/uniforms/diagonal/goalie-save.webp": {
+    "scale": 1.0275229357798166,
+    "offsetX": 0.0005844213126323467,
+    "offsetY": 0.004002734650670359
+  },
+  "/shop/cosmetics/uniforms/flame/goalie-ready.webp": {
+    "scale": 0.9477303988995874,
+    "offsetX": -0.0017086485557083583,
+    "offsetY": -0.0068660062427257085
+  },
+  "/shop/cosmetics/uniforms/flame/goalie-save.webp": {
+    "scale": 1.0338461538461539,
+    "offsetX": 0.0012019230769231282,
+    "offsetY": 0.004093934911242547
+  },
+  "/shop/cosmetics/uniforms/forest/goalie-ready.webp": {
+    "scale": 0.9477303988995874,
+    "offsetX": 0.0034172971114167696,
+    "offsetY": -0.008005105279864588
+  },
+  "/shop/cosmetics/uniforms/forest/goalie-save.webp": {
+    "scale": 1.024390243902439,
+    "offsetX": 0.0012019230769231282,
+    "offsetY": 0.008882504690431503
+  },
+  "/shop/cosmetics/uniforms/graphite/goalie-ready.webp": {
+    "scale": 0.9516574585635359,
+    "offsetX": -0.0005719095303867647,
+    "offsetY": -0.007463875903102435
+  },
+  "/shop/cosmetics/uniforms/graphite/goalie-save.webp": {
+    "scale": 1.0228310502283104,
+    "offsetX": 0.006734062170706066,
+    "offsetY": 0.005779109589041043
+  },
+  "/shop/cosmetics/uniforms/impulse/goalie-ready.webp": {
+    "scale": 0.9529737206085754,
+    "offsetX": -0.002863502766251745,
+    "offsetY": -0.009191469837216804
+  },
+  "/shop/cosmetics/uniforms/impulse/goalie-save.webp": {
+    "scale": 1.0338461538461539,
+    "offsetX": 0.0018232248520710836,
+    "offsetY": 0.005336538461538476
+  },
+  "/shop/cosmetics/uniforms/obsidian/goalie-ready.webp": {
+    "scale": 0.9542936288088643,
+    "offsetX": -0.0022939750692520695,
+    "offsetY": -0.00862987428084383
+  },
+  "/shop/cosmetics/uniforms/obsidian/goalie-save.webp": {
+    "scale": 1.0228310502283104,
+    "offsetX": 0.0024312873199859968,
+    "offsetY": 0.008237838075166815
+  },
+  "/shop/cosmetics/uniforms/polar/goalie-ready.webp": {
+    "scale": 0.9125827814569536,
+    "offsetX": 0.0005484271523179042,
+    "offsetY": -0.006633660213958226
+  },
+  "/shop/cosmetics/uniforms/polar/goalie-save.webp": {
+    "scale": 1.0338461538461539,
+    "offsetX": 0.0012019230769231282,
+    "offsetY": 0.005336538461538476
+  },
+  "/shop/cosmetics/uniforms/red-line/goalie-ready.webp": {
+    "scale": 0.9529737206085754,
+    "offsetX": 0.0005727005532503702,
+    "offsetY": -0.010336870943717436
+  },
+  "/shop/cosmetics/uniforms/red-line/goalie-save.webp": {
+    "scale": 1.030674846625767,
+    "offsetX": 0.0012019230769231282,
+    "offsetY": 0.007764570552147243
+  },
+  "/shop/cosmetics/uniforms/start/goalie-ready.webp": {
+    "scale": 0.9582753824756607,
+    "offsetX": 0,
+    "offsetY": -0.009239261260297504
+  },
+  "/shop/cosmetics/uniforms/start/goalie-save.webp": {
+    "scale": 1.0259541984732825,
+    "offsetX": 0.0005853640634175234,
+    "offsetY": 0.007062903699353973
+  },
+  "/shop/cosmetics/uniforms/tide/goalie-ready.webp": {
+    "scale": 0.9542936288088643,
+    "offsetX": -0.0028674688365651134,
+    "offsetY": -0.010923849350095882
+  },
+  "/shop/cosmetics/uniforms/tide/goalie-save.webp": {
+    "scale": 1.0275229357798166,
+    "offsetX": 0.0012019230769231282,
+    "offsetY": 0.004002734650670359
+  },
+  "/shop/cosmetics/uniforms/white-gold/goalie-ready.webp": {
+    "scale": 0.9569444444444444,
+    "offsetX": -0.002875434027777794,
+    "offsetY": -0.009802350427350393
+  },
+  "/shop/cosmetics/uniforms/white-gold/goalie-save.webp": {
+    "scale": 1.030674846625767,
+    "offsetX": 0.0005825271354412707,
+    "offsetY": 0.0052869867862198605
+  }
+}

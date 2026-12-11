@@ -3,7 +3,7 @@ import type * as PlayViewModule from '../game/PlayView.js';
 
 vi.mock('./devOnlyFeatures.js', () => ({ MARKSMANSHIP_CONSTRUCTOR_ENABLED: true }));
 import { queryClient } from './queryClient.js';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginScreen } from '../screens/LoginScreen.js';
@@ -132,6 +132,22 @@ describe('App routing + auth', () => {
       receivedAtPerformanceMs: null,
     });
     useAmateurAccessToastStore.setState({ toast: null, sequence: 0 });
+  });
+
+  it('keeps a bar surface through deferred game entry and return routes', async () => {
+    useAuthStore.getState().setSession({accessToken:'test',refreshToken:'test',user:{id:'bar-transition-fixture',displayName:'Test',competitionLevel:'amateur'}});
+    // Slow chunks, access, layout and match reads must never expose an arena.
+    vi.spyOn(globalThis,'fetch').mockImplementation(()=>new Promise<Response>(()=>{}));
+    window.history.replaceState({},'', '/bar');
+    render(<App/>);
+    await waitFor(()=>expect(document.querySelector('.app-shell')).toHaveClass('app-shell--bar'));
+    for (const path of ['/bar/cards/computer/maria','/bar/cards/maria','/bar/cards/match/online','/bar/cards/room/table',
+      ...['darts','billiards','checkers','battleship','armwrestling','ochko'].map(kind=>`/bar/games/match/${kind}`)]) {
+      for (const next of [path,'/bar']) {
+        act(()=>{window.history.pushState({},'',next);window.dispatchEvent(new PopStateEvent('popstate'));});
+        expect(document.querySelector('.app-shell')).toHaveClass('app-shell--bar');
+      }
+    }
   });
 
   it.each(['/locker-room', '/profile/equipment'])('opens private standalone locker from %s', async path => {
@@ -583,6 +599,13 @@ describe('app backdrop variants', () => {
     expect(appBackdropClassName('/profile')).toBe('app-shell--arena');
     expect(appBackdropClassName('/inventory')).toBe('app-shell--arena');
   });
+
+  it.each(['/bar','/bar/','/bar/games','/bar/cards/online','/bar/cards/maria','/bar/cards/computer/maria','/bar/cards/match/online','/bar/cards/room/table',
+    ...['darts','billiards','checkers','battleship','armwrestling','ochko'].map(kind=>`/bar/games/match/${kind}`)])(
+    'selects a bar surface before chunks or API responses on %s',path=>{
+      expect(appBackdropClassName(path).split(' ')).toContain('app-shell--bar');
+    },
+  );
 
   it('keeps the arena hub background but removes it from ordinary gameplay', () => {
     expect(appBackdropClassName('/', '')).toBe('app-shell--arena');

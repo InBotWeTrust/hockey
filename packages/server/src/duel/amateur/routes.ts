@@ -1,6 +1,6 @@
 import { createGameplayRequestTiming, type GameplayRequestTiming } from '../requestTiming.js';
 import { randomInt } from 'node:crypto';
-import { selectedUniformSprites } from '../../cosmetics/appearance.js';
+import { selectedHomeArenaArtwork, selectedUniformSprites } from '../../cosmetics/appearance.js';
 import { sniperBreakdown, type SniperCategory } from './sniperBreakdown.js';
 import { createRhythmMovementSampler, projectRhythm, compareRhythmSeries } from '@hockey/game-core';
 import { projectMarathon, restoreScoredSceneClocks, compareScoredDuel, type MarathonWindowMs } from './scoredFormats.js';
@@ -785,6 +785,7 @@ interface DuelRulesSnapshot {
 
 interface DuelParticipantDTO {
   uniform_sprites: Record<string, string> | null;
+  home_arena_artwork_url: string | null;
   last_shot_ends_ms?: number;
   scene_elapsed_ms?: number;
   shooter_elapsed_ms?: number;
@@ -3828,6 +3829,7 @@ function participantDto(
   return {
     clock: getParticipantClock(participant, getDuelPeriodRule(rules, Math.max(1, participant.current_period)).durationMs, nowMs),
     uniform_sprites: null,
+    home_arena_artwork_url: null,
     recovery_until: participant.state === 'period_active' ? participant.recovery_until?.toISOString() ?? null : null,
     fight_aid_until: participant.state === 'period_active' ? participant.fight_aid_until?.toISOString() ?? null : null,
     user_id: participant.user_id,
@@ -4049,6 +4051,7 @@ async function buildMatchDto(
   const opponent = participants.find((participant) => participant.user_id !== currentUserId);
   if (!me || !opponent) throw new AppError('forbidden', 'duel match access denied', 403);
   const uniformSprites = await selectedUniformSprites(client, [me.user_id, opponent.user_id]);
+  const homeArenaArtwork = await selectedHomeArenaArtwork(client, [me.user_id, opponent.user_id]);
   const rules = parseRulesSnapshot(match.rules_snapshot);
   const earnedReward =
     match.status === 'settled' && match.source !== 'tournament'
@@ -4190,11 +4193,13 @@ async function buildMatchDto(
         meCurrentStats,
       ),
       uniform_sprites: uniformSprites.get(me.user_id) ?? null,
+      home_arena_artwork_url: homeArenaArtwork.get(me.user_id) ?? null,
     },
     opponent: {
       ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
       ...(await scoredParticipantFields(client, match, opponent, rules, now)),
       uniform_sprites: uniformSprites.get(opponent.user_id) ?? null,
+      home_arena_artwork_url: homeArenaArtwork.get(opponent.user_id) ?? null,
     },
   };
 }
@@ -4269,11 +4274,13 @@ async function buildMatchStateDto(
         me.state === 'period_active' ? currentStats : null,
       ),
       uniform_sprites: dto.me.uniform_sprites,
+      home_arena_artwork_url: dto.me.home_arena_artwork_url,
     },
     opponent: {
       ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
       ...(await scoredParticipantFields(client, match, opponent, rules, now)),
       uniform_sprites: dto.opponent.uniform_sprites,
+      home_arena_artwork_url: dto.opponent.home_arena_artwork_url,
     },
     server_now: now.toISOString(),
     match_seed:
