@@ -171,12 +171,34 @@
 .city-guest-skating {
   animation: guest-skate linear forwards;
 }
+.city-guest-local {
+  animation:
+    guest-arrival 0.45s ease-out,
+    guest-glide 4.8s ease-in-out -1.2s infinite;
+}
+@keyframes guest-glide {
+  0%,
+  100% {
+    transform: translate(-120%, -92%) scaleX(-1);
+  }
+  49.99% {
+    transform: translate(20%, -92%) scaleX(-1);
+  }
+  50% {
+    transform: translate(20%, -92%) scaleX(1);
+  }
+  99.99% {
+    transform: translate(-120%, -92%) scaleX(1);
+  }
+}
+.city-guest-local.is-break,
 .city-guest-skating.is-break {
   animation-play-state: paused;
 }
 .city-guest-skating .city-guest-body {
   scale: -1 1;
 }
+.city-guest-local.is-idle .city-guest-body,
 .city-guest-skating.is-idle .city-guest-body {
   transform-origin: 50% 92%;
   animation: guest-stride 0.7s ease-in-out infinite alternate;
@@ -194,7 +216,39 @@
     transform: rotate(4deg) translateY(-2%);
   }
 }
+.city-snow-dust {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 28dvh;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+.city-snow-dust i {
+  position: absolute;
+  top: -6px;
+  aspect-ratio: 1;
+  background: #f5fbff;
+  border-radius: 50%;
+  box-shadow: 0 0 3px #d1eaff99;
+  animation: guest-dust-fall ease-in both;
+}
+@keyframes guest-dust-fall {
+  0% {
+    opacity: 0.9;
+  }
+  40% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), var(--fall));
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .city-snow-dust {
+    display: none;
+  }
   .city-celebration *,
   .city-guest-flake::before,
   .city-guest.is-cheer .city-guest-body {

@@ -36,6 +36,7 @@ it('assembles the snowman after a tap and lets the player tap again', () => {
   scene();
   advance(5000);
   const snow = screen.getByRole('button', { name: 'Рассыпать снеговика' });
+  expect(snow.parentElement).toHaveClass('city-guest-local');
   const center = parseFloat(snow.parentElement!.style.left) * 24 - 900;
   expect(center - 44 / 2).toBeGreaterThan(0);
   expect(center + 44 / 2).toBeLessThan(390);
@@ -109,6 +110,7 @@ it('skates from outside the viewport, survives two taps and leaves only at the m
   const snow = screen.getByRole('button', { name: 'Рассыпать снеговика' });
   const guest = snow.parentElement!;
   expect(guest).toHaveClass('city-guest-skating');
+  expect(guest).not.toHaveClass('city-guest-local');
   expect(guest.style.left).toBe('35.5%');
   expect(guest.style.top).toBe('76%');
   for (let i = 0; i < 2; i++) {
@@ -135,12 +137,14 @@ it.each([0.1, 0.35])('shakes the map once per snowman collapse (roll %s)', (roll
   for (let n = 1; n <= 2; n++) {
     fireEvent.click(snow);
     fireEvent.click(snow);
+    expect(document.querySelectorAll('.city-snow-dust')).toHaveLength(1);
     expect(world.animate).toHaveBeenCalledTimes(n);
     expect(world.animate).toHaveBeenCalledWith(
       expect.arrayContaining([{ transform: 'translateX(-5px)' }]),
       200,
     );
     advance(3200);
+    expect(document.querySelector('.city-snow-dust')).toBeNull();
     expect(world.animate).toHaveBeenCalledTimes(n);
   }
 });
@@ -153,6 +157,7 @@ it('keeps the map steady with reduced motion', () => {
     advance(5000);
     fireEvent.click(screen.getByRole('button', { name: 'Рассыпать снеговика' }));
     expect(world.animate).not.toHaveBeenCalled();
+    expect(document.querySelector('.city-snow-dust')).toBeNull();
   } finally {
     vi.unstubAllGlobals();
   }

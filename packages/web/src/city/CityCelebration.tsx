@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { impactShake } from '../newYear/impactShake';
 import './city-celebration.css';
@@ -44,8 +45,32 @@ function bounds(layer: HTMLElement) {
   };
 }
 
+function SnowDust() {
+  return createPortal(
+    <div className="city-snow-dust" aria-hidden="true">
+      {Array.from({ length: 36 }, (_, i) => (
+        <i
+          key={i}
+          style={
+            {
+              left: ((i * 37.7) % 100) + '%',
+              width: 2 + (i % 5) + 'px',
+              animationDelay: ((i * 53) % 140) + 'ms',
+              animationDuration: 570 + ((i * 71) % 320) + 'ms',
+              '--fall': 7 + ((i * 7) % 14) + (i % 6) + 'dvh',
+              '--drift': ((i * 17) % 43) - 21 + 'px',
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
 function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeave: () => void }) {
   const skating = guest === 'skater';
+  const movement = skating ? ' city-guest-skating' : guest === 'snowman' ? ' city-guest-local' : '';
   const [action, setAction] = useState<Action>('idle');
   useEffect(() => {
     if (skating && action === 'idle') return;
@@ -58,7 +83,7 @@ function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeav
   const snow = guest !== 'maiden';
   return (
     <div
-      className={'city-guest is-' + action + (skating ? ' city-guest-skating' : '')}
+      className={'city-guest is-' + action + movement}
       style={{
         left: spot[0] + '%',
         top: spot[1] + '%',
@@ -79,6 +104,9 @@ function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeav
           setAction(snow ? 'break' : 'cast');
         }}
       />
+      {action === 'break' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && (
+        <SnowDust />
+      )}
       {(action === 'cast' || action === 'cheer') && (
         <div className="city-guest-flight">
           {action === 'cast' && (
