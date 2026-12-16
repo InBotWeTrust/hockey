@@ -79,3 +79,21 @@ it.each([
     advance(g, 1.1);
   }
 });
+
+it.each([
+  [2, 814, 1191, 'miss'],
+  [2, 2886, 3146, 'save'],
+  [3, 878, 993, 'goal'],
+  [3, 2862, 3137, 'miss'],
+] as const)('checks the pile edge in a storm on level %i at ticks %i, %i', (level, first, second, oldResult) => {
+  const ticks = [first, second];
+  expect(replayCup(level, 'ustyug', ticks, 2)?.result).toBe(oldResult);
+  const g = createGame(level);
+  for (const tick of ticks) {
+    advanceToTick(g, tick);
+    expect(shoot(g)).toBe(true);
+    advanceToTick(g, tick + 55);
+  }
+  expect(g.result).toBe('scatter');
+  expect(replayCup(level, 'ustyug', ticks)?.result).toBe(g.result);
+});
