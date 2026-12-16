@@ -1,3 +1,4 @@
+import { Ornament, ornamentStory } from './Ornaments';
 import { victoryDuration } from './victory.js';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api/apiFetch';
@@ -117,7 +118,10 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
         style={{ objectPosition: 'center top' }}
         alt="Великий Устюг и Дед Мороз"
       />
-      <p className="modal-copy bonus-game-preview-modal__story">{stories[level - 1]}</p>
+      <p className="modal-copy bonus-game-preview-modal__story">
+        {stories[level - 1]}{' '}
+        {!cleared.has(level) && 'За первую победу на каждом уровне получишь шар для ёлки на карте.'}
+      </p>
       <p className="bonus-game-preview-modal__condition">
         <Target size={20} className="bonus-game-preview-modal__condition-icon" />
         {'Забей 27 голов за 3 минуты'}
@@ -175,6 +179,7 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
             <TrendingUp />
             {reward.experience}
           </span>
+          <Ornament level={level} />
         </div>
         <div className="bonus-game-levels__choices" role="group" aria-label="Уровень сложности">
           {[1, 2, 3].map((n) => (
@@ -287,8 +292,8 @@ function Finale({ g, final, levels }) {
       ]
     : ['Хоккеист опирается на клюшку после сирены', 'Снеговик протягивает хоккеисту шайбу'];
   const story = won
-    ? final
-      ? 'Все 27 огней горят! Ты прошёл три уровня. Дед Мороз дарит тебе каток в Великом Устюге.'
+    ? g.firstClear
+      ? ornamentStory(g.level, final)
       : 'Шайба влетела в девятку, и на гирлянде вспыхнул последний огонёк. Дед Мороз первым поздравил тебя с победой!'
     : 'Прозвучала сирена. Снеговик уже подобрал шайбу и протягивает её тебе. Сыграешь ещё раз?';
   const metrics = [
@@ -337,6 +342,7 @@ function Finale({ g, final, levels }) {
         <div className="bonus-game-result-reward">
           <span className="bonus-game-result-reward-label">Награда</span>
           <div className="bonus-game-result-reward-values">
+            <Ornament level={g.level} />
             <span className="bonus-game-result-reward-value" style={{ color: rewardColor('star') }}>
               <Star size={15} fill="currentColor" />
               {reward.stars}
@@ -359,8 +365,11 @@ function Finale({ g, final, levels }) {
     </AccessibleModal>
   );
 }
-export default function Cup({ close }) {
+export default function Cup({ close, onProgress }) {
   const [data, update] = useState(null);
+  useEffect(() => {
+    if (data) onProgress?.(data.cleared);
+  }, [data, onProgress]);
   const [error, fail] = useState(false);
   const [retry, again] = useState(0);
   useEffect(() => {
