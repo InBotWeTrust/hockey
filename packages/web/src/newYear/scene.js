@@ -1,3 +1,4 @@
+import { impactShake } from './impactShake';
 import {
   playerFrozen,
   counterFlight,
@@ -249,17 +250,7 @@ export function renderer(canvas, images, lights) {
   function round(t, g, ending, cleared, idle, entrance) {
     if (g.impact?.bucket && g.t - g.impact.at < 0.135 && lastShake !== g.impact) {
       lastShake = g.impact;
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-        canvas.animate?.(
-          [
-            { transform: 'translateX(0)' },
-            { transform: 'translateX(-1.6px)' },
-            { transform: 'translateX(1.2px)' },
-            { transform: 'translateX(-0.7px)' },
-            { transform: 'translateX(0)' },
-          ],
-          135,
-        );
+      impactShake(canvas);
     }
     const a = actors(g),
       frozen = g.t < g.freeze,

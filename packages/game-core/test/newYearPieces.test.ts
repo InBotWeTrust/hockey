@@ -61,7 +61,7 @@ it.each([
   advance(g, 1);
   const part = g.groups[0]!.parts.find((p) => p.kind === kind)!;
   g.groups[0]!.parts = [part];
-  const initial = { ...part.to };
+
   for (let i = 0; i < 2; i++) {
     const x = part.to.x;
     expect(shoot(g)).toBe(true);
@@ -71,11 +71,48 @@ it.each([
     advance(g, 0.45);
     expect(Math.abs(g.contact!.slope)).toBe(bend);
     expect(g.result === 'block').toBe(kind === 'base');
-    if (kind === 'carrot') expect(part.to).toEqual(initial);
-    else {
-      expect(part.to.x).not.toBe(x);
-      expect(g.impact?.bucket).toBe(kind === 'bucket');
-    }
+    expect(part.to.x).not.toBe(x);
+    expect(g.impact?.bucket).toBe(kind === 'bucket');
     advance(g, 1.1);
   }
 });
+
+it.each([
+  [2, 814, 1191, 'miss'],
+  [2, 2886, 3146, 'save'],
+  [3, 878, 993, 'goal'],
+  [3, 2862, 3137, 'miss'],
+] as const)(
+  'checks the pile edge in a storm on level %i at ticks %i, %i',
+  (level, first, second, oldResult) => {
+    const ticks = [first, second];
+    expect(replayCup(level, 'ustyug', ticks, 2)?.result).toBe(oldResult);
+    const g = createGame(level);
+    for (const tick of ticks) {
+      advanceToTick(g, tick);
+      expect(shoot(g)).toBe(true);
+      advanceToTick(g, tick + 55);
+    }
+    expect(g.result).toBe('scatter');
+    expect(replayCup(level, 'ustyug', ticks)?.result).toBe(g.result);
+  },
+);
+
+it.each([
+  [2, 814, 1191, 1246, 'base'],
+  [3, 878, 993, 1057, 'head'],
+  [3, 2862, 3137, 3415, 'middle'],
+] as const)(
+  'tracks a wind-blown puck against moving or settled parts on level %i (%i, %i, %i)',
+  (level, first, second, third, kind) => {
+    const g = createGame(level);
+    for (const tick of [first, second, third]) {
+      advanceToTick(g, tick);
+      expect(shoot(g)).toBe(true);
+      advanceToTick(g, tick + 55);
+    }
+    const part = g.groups.flatMap((group) => group?.parts ?? []).find((p) => p.kind === kind);
+    expect(part!.at).toBeGreaterThan(third / 120);
+    expect(g.result === 'block').toBe(kind === 'base');
+  },
+);
