@@ -1,3 +1,4 @@
+import { usePlayLayout } from '../game/usePlayLayout';
 import { ornamentStory } from './Ornaments';
 import { victoryDuration } from './victory.js';
 import { useEffect, useRef, useState } from 'react';
@@ -421,6 +422,11 @@ function Game({ data, update, close }) {
     idle = mode === 'idle',
     g = game.current,
     condition = g && fatigue(g);
+  // The city dock stays mounted behind the portal and takes no space in the Cup.
+  const { playRootRef, rinkAreaRef, controlsRef, playLayout } = usePlayLayout(1212 / 2000, {
+    active: !city,
+    reserveNav: false,
+  });
   function play() {
     requestId.current = crypto.randomUUID();
     game.current = createGame(level, requestId.current);
@@ -526,11 +532,16 @@ function Game({ data, update, close }) {
       />
     );
   return (
-    <div className="ny-page">
-      <main className="screen ny-play" data-game-interaction="">
-        <div className="ny-ice">
-          <canvas ref={canvas} width="1212" height="2000" />
-          <Board g={g} condition={condition} />
+    <div className="ny-page app-shell app-shell--gameplay app-shell--unified-glass">
+      <main ref={playRootRef} className="screen ny-play" data-game-interaction="">
+        <div ref={rinkAreaRef} className="ny-rink-slot" style={{ height: playLayout?.rinkSlotHeight }}>
+          <div
+            className="ny-ice"
+            style={{ width: playLayout?.rinkWidth, height: playLayout?.rinkHeight }}
+          >
+            <canvas ref={canvas} width="1212" height="2000" />
+            <Board g={g} condition={condition} />
+          </div>
         </div>
         {mode === 'play' && g.t < g.next && ['goal', 'save', 'miss'].includes(g.result) && (
           <ResultModal
@@ -539,7 +550,7 @@ function Game({ data, update, close }) {
             durationMs={SHOT_RESULT_PAUSE_MS}
           />
         )}
-        <div className="play-controls">
+        <div ref={controlsRef} className="play-controls">
           <button
             className="icon-btn icon-btn--dark"
             aria-label="На карту"
