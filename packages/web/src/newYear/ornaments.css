@@ -49,3 +49,16 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
+
+.bonus-game-level-reward.ny-level-rewards {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+}
+.ny-ball-reward {
+  gap: 7px;
+  font-size: 13px;
+}
+.ny-ball-reward > span {
+  display: inline-flex;
+}

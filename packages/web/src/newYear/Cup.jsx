@@ -1,4 +1,4 @@
-import { Ornament, ornamentStory } from './Ornaments';
+import { OrnamentReward, ornamentStory } from './Ornaments';
 import { victoryDuration } from './victory.js';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api/apiFetch';
@@ -118,9 +118,7 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
         style={{ objectPosition: 'center top' }}
         alt="Великий Устюг и Дед Мороз"
       />
-      <p className="modal-copy bonus-game-preview-modal__story">
-        {stories[level - 1]} За каждую победу получишь шар для ёлки на карте.
-      </p>
+      <p className="modal-copy bonus-game-preview-modal__story">{stories[level - 1]}</p>
       <p className="bonus-game-preview-modal__condition">
         <Target size={20} className="bonus-game-preview-modal__condition-icon" />
         {'Забей 27 голов за 3 минуты'}
@@ -164,21 +162,20 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
         )}
       </ul>
       <div className="modal-actions">
-        <div
-          className={
-            'bonus-game-level-reward' +
-            (cleared.has(level) ? ' bonus-game-level-reward--received' : '')
-          }
-        >
-          <span style={{ color: rewardColor('star') }}>
-            <Star fill="currentColor" />
-            {reward.stars}
-          </span>
-          <span style={{ color: rewardColor('experience') }}>
-            <TrendingUp />
-            {reward.experience}
-          </span>
-          <Ornament level={level} />
+        <div className="bonus-game-level-reward ny-level-rewards">
+          <OrnamentReward level={level} preview />
+          {!cleared.has(level) && (
+            <>
+              <span style={{ color: rewardColor('star') }}>
+                <Star fill="currentColor" />
+                {reward.stars}
+              </span>
+              <span style={{ color: rewardColor('experience') }}>
+                <TrendingUp />
+                {reward.experience}
+              </span>
+            </>
+          )}
         </div>
         <div className="bonus-game-levels__choices" role="group" aria-label="Уровень сложности">
           {[1, 2, 3].map((n) => (
@@ -339,7 +336,7 @@ function Finale({ g, final, levels }) {
         <div className="bonus-game-result-reward">
           <span className="bonus-game-result-reward-label">Награда</span>
           <div className="bonus-game-result-reward-values">
-            <Ornament level={g.level} />
+            <OrnamentReward level={g.level} />
             {g.firstClear && (
               <>
                 <span
