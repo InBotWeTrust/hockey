@@ -17,6 +17,7 @@ import {
   PERSPECTIVE_PUCK_OPTIONS as puck,
   PERSPECTIVE_GOAL_OPTIONS as gate,
 } from '../game/perspectiveActors';
+import { celebration, melt } from './victory.js';
 import { PUCK_START, GOAL_OPENING } from '@hockey/game-core';
 export function renderer(canvas, images, lights) {
   const c = canvas.getContext('2d');
@@ -262,8 +263,8 @@ export function renderer(canvas, images, lights) {
     }
     const a = actors(g),
       frozen = g.t < g.freeze,
-      wind = storm(g),
       won = g.status === 'won',
+      wind = won ? 0 : storm(g),
       end = won ? t - ending : 0;
     sprite('arena-v3', 303, 500, 606, 1000);
     sprite('wire', 303, 307, 544, 51);
@@ -288,18 +289,20 @@ export function renderer(canvas, images, lights) {
       gy,
       101,
     );
-    const m = a.maiden;
+    const m = won
+      ? celebration(a.maiden, g.maidenSides[Math.floor(g.t / stormCycle)], end)
+      : a.maiden;
     const phase = g.t % stormCycle;
     if (m) {
-      const pose = won ? 'win' : !a.casting ? 'idle' : phase < 3.65 ? 'raise' : 'cast';
+      const pose = won ? m.pose : !a.casting ? 'idle' : phase < 3.65 ? 'raise' : 'cast';
       c.save();
-      c.translate(m.x, m.y - 15);
+      c.translate(m.x, won ? m.y : m.y - 15);
       if (!m.right) c.scale(-1, 1);
-      sprite('snegurochka-' + pose, 0, 0, maidenSize);
+      sprite('snegurochka-' + pose, 0, 0, won ? m.size : maidenSize);
       c.restore();
     }
     for (const d of a.defenders) {
-      if (d.pieces.length) {
+      if (d.pieces.length && !won) {
         d.pieces.forEach(piece);
         continue;
       }
@@ -308,12 +311,16 @@ export function renderer(canvas, images, lights) {
         const step = Math.min(d.age, snowmanRecovery - d.age);
         pose = step < 0.1 ? 'hit' : 'break-' + Math.min(4, Math.floor(step * 9) + 1);
       } else if (frozen) pose = 'frozen';
+      if (won) {
+        melt(c, d, pose, end, piece, sprite, dot);
+        continue;
+      }
       const x = entrance ? (d.right ? 606 - entrance.x : entrance.x) : d.x;
       const y = d.y + (iceY(350) - d.y) * (entrance?.remaining ?? 0);
       sprite('snowman-' + pose, x, y, 94);
     }
-    impact(g);
-    if (a.flake) {
+    if (!won) impact(g);
+    if (!won && a.flake) {
       c.save();
       c.translate(a.flake.x, a.flake.y);
       c.rotate(t * 1.6);
@@ -322,7 +329,7 @@ export function renderer(canvas, images, lights) {
       sprite('snowflake', 0, 0, 57 + 4 * Math.sin(t * 6));
       c.restore();
     }
-    if (m && phase >= 3.65 && phase < 4) {
+    if (!won && m && phase >= 3.65 && phase < 4) {
       const u = (phase - 3.65) / 0.35;
       const origin = m.x + (m.right ? -56 : 56);
       sprite(
@@ -352,7 +359,7 @@ export function renderer(canvas, images, lights) {
       width,
       width / (resting ? player.restSpriteAspect : player.spriteAspect),
     );
-    if (!entrance || entrance.done) drawPuck(g, a);
+    if (!won && (!entrance || entrance.done)) drawPuck(g, a);
     const flakes = 40 + Math.floor(Math.abs(wind) * 355);
     for (let i = 0; i < flakes; i++) {
       const y = (i * 173 + t * (40 + (i % 11) * 8)) % 1000;
@@ -382,7 +389,8 @@ export function renderer(canvas, images, lights) {
           );
         }
       }
-      if (cleared.size === 3) sprite(end > 0.95 ? 'sack-open' : 'sack-closed', 303, 572, 172);
+      if (cleared.size === 3 && end > 2.45)
+        sprite(end > 2.9 ? 'sack-open' : 'sack-closed', 303, 740, 152);
     }
   }
   return { round };

@@ -1,3 +1,5 @@
+import { ornamentStory } from './Ornaments';
+import { victoryDuration } from './victory.js';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api/apiFetch';
 import lights from './garland.json';
@@ -60,11 +62,11 @@ const artwork = [
   'ustyug-loss-2.webp',
   'ustyug-win-1.webp',
   'ustyug-win-2.webp',
-  'wire.png',
+  'wire.webp',
 ];
 async function loadArt() {
   const sources = [
-    ...artwork.map((file) => '/new-year/' + file),
+    ...artwork.map((file) => '/new-year/' + file + '?v=2'),
     ...[
       'test-goal-clean',
       'ultimate-player-right',
@@ -160,21 +162,18 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
         )}
       </ul>
       <div className="modal-actions">
-        <div
-          className={
-            'bonus-game-level-reward' +
-            (cleared.has(level) ? ' bonus-game-level-reward--received' : '')
-          }
-        >
-          <span style={{ color: rewardColor('star') }}>
-            <Star fill="currentColor" />
-            {reward.stars}
-          </span>
-          <span style={{ color: rewardColor('experience') }}>
-            <TrendingUp />
-            {reward.experience}
-          </span>
-        </div>
+        {!cleared.has(level) && (
+          <div className="bonus-game-level-reward">
+            <span style={{ color: rewardColor('star') }}>
+              <Star fill="currentColor" />
+              {reward.stars}
+            </span>
+            <span style={{ color: rewardColor('experience') }}>
+              <TrendingUp />
+              {reward.experience}
+            </span>
+          </div>
+        )}
         <div className="bonus-game-levels__choices" role="group" aria-label="Уровень сложности">
           {[1, 2, 3].map((n) => (
             <button
@@ -259,13 +258,15 @@ function Board({ g, condition }) {
               : 'Передышка · бросок недоступен'}
           </FittedNotice>
         )}
-        {message && (
-          <div
+        {g.status === 'playing' && message && (
+          <FittedNotice
+            fit
             role="status"
+            aria-live="polite"
             className="initial-training-feedback-notice initial-training-feedback-notice--scoreboard bonus-challenge-environment-notice"
           >
             {message}
-          </div>
+          </FittedNotice>
         )}
       </div>
     </div>
@@ -286,9 +287,7 @@ function Finale({ g, final, levels }) {
       ]
     : ['Хоккеист опирается на клюшку после сирены', 'Снеговик протягивает хоккеисту шайбу'];
   const story = won
-    ? final
-      ? 'Все 27 огней горят! Ты прошёл три уровня. Дед Мороз дарит тебе каток в Великом Устюге.'
-      : 'Шайба влетела в девятку, и на гирлянде вспыхнул последний огонёк. Дед Мороз первым поздравил тебя с победой!'
+    ? ornamentStory(g.level, final)
     : 'Прозвучала сирена. Снеговик уже подобрал шайбу и протягивает её тебе. Сыграешь ещё раз?';
   const metrics = [
     ['Голы', g.goals],
@@ -358,8 +357,11 @@ function Finale({ g, final, levels }) {
     </AccessibleModal>
   );
 }
-export default function Cup({ close }) {
+export default function Cup({ close, onProgress }) {
   const [data, update] = useState(null);
+  useEffect(() => {
+    if (data) onProgress?.(data.ornaments ?? data.cleared);
+  }, [data, onProgress]);
   const [error, fail] = useState(false);
   const [retry, again] = useState(0);
   useEffect(() => {
@@ -495,7 +497,7 @@ function Game({ data, update, close }) {
           advanceToTick(g, Math.floor((g.elapsed * ticksPerSecond) / 1000));
           if (g.status !== 'playing') {
             ending ??= t;
-            if (t - ending > (g.status === 'won' ? 2.8 : 0.35)) {
+            if (t - ending > (g.status === 'won' ? victoryDuration : 0.35)) {
               set(g.status === 'won' ? 'saving' : 'result');
               return;
             }

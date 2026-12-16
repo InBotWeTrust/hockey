@@ -10,7 +10,12 @@ import { environmentPhase } from './environment-state.mjs';
 
 
 export function mountCityMotion({ world, getState, image }) {
-  const enabled={traffic:true,accident:false,plane:true,grigory:false};
+  const holidayAssets = [
+    {id:'extra-traffic-truck',src:'/new-year/truck.webp',bbox:[0,0,640,119]},
+    {id:'extra-traffic-sleigh',src:'/new-year/sleigh.webp',bbox:[0,0,512,153]},
+  ];
+  const assets = [...getState().assets, ...holidayAssets];
+  const enabled={newYear:false,traffic:true,accident:false,plane:true,grigory:false};
   const signal={value:'auto'}, directionSelect={value:'auto'},signalStatus={textContent:''};
   let paused=false,disposed=false,animationFrame;
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -28,11 +33,33 @@ export function mountCityMotion({ world, getState, image }) {
   let elapsed = 0;
   let incident = createIncident();
   let vehicles = createVehicles();
+  // Match the physical footprint to the sprite at mode changes and respawns.
+  // Keep the front bumper fixed, then move following cars back if necessary.
+  function sizeTraffic() {
+    let changed = false;
+    for (const car of vehicles) {
+      if (car.model !== 'bus' && car.model !== 'bus-red') continue;
+      const width = !enabled.newYear ? 7.5 : car.model === 'bus-red' ? 19 : 4.7;
+      if (car.width === width) continue;
+      if (car.direction > 0) car.x += car.width - width;
+      car.width = width;
+      changed = true;
+    }
+    if (!changed) return;
+    for (let lane = 0; lane < 4; lane++) {
+      const row = vehicles.filter(car => car.lane === lane).sort((a,b) => (b.x-a.x)*a.direction);
+      for (let i=1; i<row.length; i++) {
+        const car = row[i], lead = row[i-1];
+        car.x = car.direction > 0 ? Math.min(car.x, lead.x-car.width-1.2)
+          : Math.max(car.x, lead.x+lead.width+1.2);
+      }
+    }
+  }
   let previous = 0;
   let lastPaint = 0;
 
   function source(id) {
-    const asset = getState().assets.find(entry => entry.id === 'extra-' + id || entry.id === id);
+    const asset = assets.find(entry => entry.id === 'extra-' + id || entry.id === id);
     if (!asset) return;
     if (!loaded.has(asset.src)) {
       loaded.set(asset.src, null);
@@ -56,16 +83,16 @@ export function mountCityMotion({ world, getState, image }) {
   function paintVehicle(actor) {
     const im = source(actor.id);
     if (!im) return;
-    const asset = getState().assets.find(entry => entry.id === 'extra-' + actor.id);
+    const asset = assets.find(entry => entry.id === 'extra-' + actor.id);
     const [left, top, right, bottom] = asset.bbox;
-    const height = actor.width * 30 * vehicleAspect(actor.id,getState().assets);
+    const height = actor.width * 30 * vehicleAspect(actor.id,assets);
     context.save();
     context.translate(actor.x * 30, actor.baseline * 10 - height * vehicleWheelAnchor(actor.id));
     if (actor.mirror) { context.translate(actor.width * 30, 0); context.scale(-1, 1); }
     const prepared=spriteCache.get(im,[left,top,right,bottom],actor.width*30,height,environmentPhase(getState().environment)==='night'?'brightness(.72)':'none');
     context.drawImage(prepared,0,0,actor.width*30,height);
     context.restore();
-    if (['night','sunset'].includes(environmentPhase(getState().environment))) {
+    if (actor.id !== 'traffic-sleigh' && ['night','sunset'].includes(environmentPhase(getState().environment))) {
       const x=(actor.x+(actor.mirror?0:actor.width))*30,y=actor.baseline*10-height*.3;
       context.save();context.translate(x,y);if(actor.mirror)context.scale(-1,1);
       const beam=context.createLinearGradient(0,0,55,0);beam.addColorStop(0,'#fff3bf50');beam.addColorStop(1,'#fff3bf00');
@@ -113,7 +140,9 @@ export function mountCityMotion({ world, getState, image }) {
       for (const car of vehicles) {
         // Keep ordinary traffic out of the incident lane while the scenario runs.
         if (enabled.accident && !trafficAllowed(car,frame)) continue;
-        actors.push({ id: 'traffic-' + car.model, x: car.x, baseline: laneBaselines[car.lane], width: car.width, mirror: car.direction < 0 });
+        const model = enabled.newYear && car.model === 'bus-red' ? 'truck'
+          : enabled.newYear && car.model === 'bus' ? 'sleigh' : car.model;
+        actors.push({ id: 'traffic-' + model, x: car.x, baseline: laneBaselines[car.lane], width: car.width, mirror: car.direction < 0 });
       }
     }
     if(enabled.accident)actors.push(...incidentActors(frame,laneBaselines));
@@ -174,7 +203,7 @@ export function mountCityMotion({ world, getState, image }) {
     if (!document.hidden && !paused && !motion.matches) {
       elapsed += delta;
       const phase = signal.value === 'auto' ? signalPhase(elapsed) : signal.value;
-      if (enabled.traffic) vehicles = stepVehicles(vehicles, delta, phase);
+      if (enabled.traffic) { vehicles = stepVehicles(vehicles, delta, phase); if (enabled.newYear) sizeTraffic(); }
       if(enabled.accident){if(incident.phase==='idle'&&directionSelect.value!=='auto')incident={...incident,direction:Number(directionSelect.value)};incident=stepIncident(incident,delta,phase);}
       if(enabled.accident){const f=incidentFrame(incident);vehicles=vehicles.map(car=>trafficAllowed(car,f)?car:{...car,x:car.direction>0?-12-(car.id%5)*24:112+(car.id%5)*24});}
     }
@@ -182,5 +211,5 @@ export function mountCityMotion({ world, getState, image }) {
     if(!disposed)animationFrame=requestAnimationFrame(tick);
   }
   animationFrame=requestAnimationFrame(tick);
-  return {update(options){Object.assign(enabled,options);draw();},dispose(){disposed=true;cancelAnimationFrame(animationFrame);surfaceObserver.disconnect();window.removeEventListener('resize',onResize);viewport.removeEventListener('scroll',onScroll);spriteCache.clear();canvas.remove();}};
+  return {update(options){Object.assign(enabled,options);sizeTraffic();draw();},dispose(){disposed=true;cancelAnimationFrame(animationFrame);surfaceObserver.disconnect();window.removeEventListener('resize',onResize);viewport.removeEventListener('scroll',onScroll);spriteCache.clear();canvas.remove();}};
 }

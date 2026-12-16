@@ -1,1 +1,4 @@
-export default function Cup(props: { close: () => void }): JSX.Element;
+export default function Cup(props: {
+  close: () => void;
+  onProgress?: (levels: number[]) => void;
+}): JSX.Element;

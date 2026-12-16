@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { cupRulesVersion, replayCup, duration, ticksPerSecond } from '@hockey/game-core/newYear';
+import { NEW_YEAR_MODE } from '../duel/gameSettings.js';
 import { AppError } from '../plugins/errors.js';
 import { observeCareerExperience } from '../achievements/service.js';
 
@@ -37,14 +38,15 @@ const finish = z
   .strict();
 
 async function progress(client: PoolClient, user: string, limit: number) {
-  const { rows } = await client.query<{ cleared: number[]; used: number }>(
+  const { rows } = await client.query<{ cleared: number[]; ornaments: number[]; used: number }>(
     `select coalesce(array_agg(a.level order by a.level) filter (where first_clear),'{}') as cleared,
+       coalesce(array_agg(a.level order by a.won_at, a.id) filter (where a.won_at is not null),'{}') as ornaments,
        count(*) filter (where play_day=(now() at time zone u.timezone)::date)::int as used
      from new_year_cup_attempt a join users u on u.id=a.user_id where a.user_id=$1`,
     [user],
   );
-  const { cleared, used } = rows[0]!;
-  return { cleared, remaining: Math.max(0, limit - used), limit };
+  const { cleared, ornaments, used } = rows[0]!;
+  return { cleared, ornaments, remaining: Math.max(0, limit - used), limit };
 }
 
 async function grant(client: PoolClient, user: string, attempt: Attempt) {
@@ -82,7 +84,18 @@ async function grant(client: PoolClient, user: string, attempt: Attempt) {
   }
 }
 
-// Registered on dev only. The test event opens ahead of the public season.
+async function isEnabled(db: Pick<PoolClient, 'query'>) {
+  const { rows } = await db.query<{ value: unknown }>(
+    'select value from game_settings where key=$1',
+    [NEW_YEAR_MODE],
+  );
+  return rows[0]?.value === 'enabled';
+}
+
+async function requireEnabled(db: Pick<PoolClient, 'query'>) {
+  if (!(await isEnabled(db))) throw new AppError('event_closed', 'Кубок Деда Мороза закрыт', 403);
+}
+
 export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, { limit }) => {
   async function locked<T>(user: string, fn: (client: PoolClient) => Promise<T>) {
     const client = await app.pg.connect();
@@ -99,9 +112,13 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
       client.release();
     }
   }
+  app.get('/new-year/mode', { preHandler: [app.authenticate] }, async () => ({
+    enabled: await isEnabled(app.pg),
+  }));
   app.get('/new-year', { preHandler: [app.authenticate] }, async (req) => {
     const client = await app.pg.connect();
     try {
+      await requireEnabled(client);
       return await progress(client, req.user.id, limit);
     } finally {
       client.release();
@@ -111,6 +128,7 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
     const { level, requestId } = start.parse(req.body);
     const user = req.user.id;
     return locked(user, async (client) => {
+      await requireEnabled(client);
       const current = await progress(client, user, limit);
       const old = (
         await client.query<Attempt>(
@@ -134,6 +152,7 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
       return { ...current, remaining: current.remaining - 1, id: rows[0]!.id };
     });
   });
+  // Allow attempts started before shutdown to finish within their existing deadline.
   app.post('/new-year/finish', { preHandler: [app.authenticate] }, async (req) => {
     const { id, shots } = finish.parse(req.body);
     const user = req.user.id;

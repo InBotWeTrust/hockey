@@ -1,4 +1,4 @@
 export const studioMapManifest = {
   "sceneUrl": "/maps/studio-20261110/scene-53c437333aee.json",
-  "motionUrl": "/maps/studio-20261110/motion-2e4915a917e7.mjs"
+  "motionUrl": "/maps/studio-20261110/motion-1c974b6ec068.mjs"
 } as const;

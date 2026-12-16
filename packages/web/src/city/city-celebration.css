@@ -1,0 +1,209 @@
+.city-celebration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  overflow: hidden;
+}
+.city-guest {
+  position: absolute;
+  width: clamp(44px, 5.7dvh, 76px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -92%);
+  animation: guest-arrival 0.45s ease-out;
+}
+.city-guest:has(.city-guest-maiden) {
+  width: clamp(52.5px, 7.98dvh, 107.1px);
+}
+.city-guest button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: pan-x;
+  -webkit-tap-highlight-color: transparent;
+}
+.city-guest button:disabled {
+  pointer-events: none;
+  opacity: 1;
+}
+.city-guest-body {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-position: 0 50%;
+  filter: drop-shadow(1px 2px 1px #11274555);
+}
+.city-guest-snowman {
+  background-image: url('/new-year/city-snowman.webp');
+  background-size: 500% 100%;
+}
+.city-guest-maiden {
+  background-image: url('/new-year/city-maiden.webp');
+  background-size: 400% 100%;
+}
+.city-guest.is-break .city-guest-body {
+  animation: guest-collapse 3.2s steps(1, end) forwards;
+}
+.city-guest.is-cast .city-guest-body {
+  animation: guest-spell 1.6s steps(1, end) forwards;
+}
+.city-guest.is-cheer .city-guest-body {
+  background-position: 100% 50%;
+  animation: guest-jump 0.56s ease-in-out 2;
+}
+.city-guest-flight {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: clamp(48px, 7dvh, 90px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -19dvh);
+  animation: guest-launch 1.25s 0.25s cubic-bezier(0.15, 0.55, 0.3, 1) backwards;
+}
+.city-guest-flake {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+.city-guest-flake::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/new-year/snowflake.webp?v=2');
+  background-size: contain;
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #49e5ff);
+  animation: guest-spin 6s linear infinite;
+}
+.city-guest-burst i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 9px;
+  background: #dfffff;
+  border-radius: 50%;
+  box-shadow: 0 0 4px 2px #23cbff;
+  animation: guest-shard 0.8s ease-out forwards;
+}
+.city-fireworks {
+  position: absolute;
+  top: 0;
+  width: 7%;
+  height: 21%;
+  transform: translateX(-50%);
+}
+@keyframes guest-arrival {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+@keyframes guest-collapse {
+  0%,
+  100% {
+    background-position: 0 50%;
+  }
+  3%,
+  97% {
+    background-position: 25% 50%;
+  }
+  7%,
+  93% {
+    background-position: 50% 50%;
+  }
+  12%,
+  88% {
+    background-position: 75% 50%;
+  }
+  18%,
+  82% {
+    background-position: 100% 50%;
+  }
+}
+@keyframes guest-spell {
+  0%,
+  80% {
+    background-position: 33.333% 50%;
+  }
+  20% {
+    background-position: 66.667% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+@keyframes guest-jump {
+  50% {
+    translate: 0 -16%;
+  }
+}
+@keyframes guest-launch {
+  from {
+    opacity: 0;
+    transform: translate(-76%, 0) scale(0.1);
+  }
+  30% {
+    opacity: 1;
+  }
+  65% {
+    transform: translate(-36%, -15dvh) scale(0.85);
+  }
+}
+@keyframes guest-spin {
+  to {
+    transform: rotate(180deg);
+  }
+}
+@keyframes guest-shard {
+  from {
+    transform: rotate(var(--angle));
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(var(--distance)) scale(0.3);
+  }
+}
+.city-guest-skating {
+  animation: guest-skate linear forwards;
+}
+.city-guest-skating.is-break {
+  animation-play-state: paused;
+}
+.city-guest-skating .city-guest-body {
+  scale: -1 1;
+}
+.city-guest-skating.is-idle .city-guest-body {
+  transform-origin: 50% 92%;
+  animation: guest-stride 0.7s ease-in-out infinite alternate;
+}
+@keyframes guest-skate {
+  to {
+    left: 102%;
+  }
+}
+@keyframes guest-stride {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg) translateY(-2%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-celebration *,
+  .city-guest-flake::before,
+  .city-guest.is-cheer .city-guest-body {
+    animation: none !important;
+  }
+  .city-guest.is-break .city-guest-body {
+    background-position: 100% 50%;
+  }
+  .city-guest-burst {
+    display: none;
+  }
+}

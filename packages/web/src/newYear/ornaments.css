@@ -1,0 +1,51 @@
+.ny-ball {
+  display: inline-block;
+  position: relative;
+  width: 1.2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 29% 24%, white 3%, transparent 16%),
+    radial-gradient(
+      circle at 42% 33%,
+      var(--light),
+      var(--glass) 42%,
+      var(--dark) 68%,
+      var(--glass) 80%
+    );
+  box-shadow:
+    inset 0 0 2px #fff9,
+    0 2px 3px #16070099;
+}
+.ny-ball::before {
+  content: '';
+  position: absolute;
+  left: 34%;
+  top: -18%;
+  width: 32%;
+  height: 22%;
+  border-radius: 25%;
+  background: linear-gradient(90deg, #925518, #fff4ad, #c18114);
+  box-shadow: 0 -2px 0 -1px #ffda7a;
+}
+.ny-ball--1 {
+  --light: #ffa995;
+  --glass: #ff0b2e;
+  --dark: #780019;
+}
+.ny-ball--2 {
+  --light: #c5ffff;
+  --glass: #0abcff;
+  --dark: #053f98;
+}
+.ny-ball--3 {
+  --light: #fffdd1;
+  --glass: #ffce16;
+  --dark: #ae4c00;
+}
+.district-holiday-tree > .ny-ball {
+  position: absolute;
+  width: 8%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
