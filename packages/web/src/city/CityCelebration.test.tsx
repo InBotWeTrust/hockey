@@ -73,3 +73,29 @@ it.each([
   view.unmount();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it.each([0, 0.5, 0.9999])('waits 30–90 seconds after a guest leaves (roll %s)', (roll) => {
+  vi.spyOn(Math, 'random').mockReturnValue(roll);
+  scene();
+  advance(3500 + roll * 7500);
+  expect(screen.getByRole('button')).toBeVisible();
+  advance(18000);
+  expect(screen.queryByRole('button')).toBeNull();
+  advance(Math.floor(30000 + roll * 60000) - 1);
+  expect(screen.queryByRole('button')).toBeNull();
+  advance(1);
+  expect(screen.getByRole('button')).toBeVisible();
+});
+
+it.each([0, 0.5, 0.9999])('waits 40–120 seconds after the last sparks (roll %s)', (roll) => {
+  vi.spyOn(Math, 'random').mockReturnValue(roll);
+  const view = scene();
+  advance(9000 + roll * 24000);
+  const first = view.container.querySelector('canvas')!;
+  advance((Number(first.dataset.launches) - 1) * 560 + 2200);
+  expect(first).not.toBeInTheDocument();
+  advance(Math.floor(40000 + roll * 80000) - 1);
+  expect(view.container.querySelector('canvas')).toBeNull();
+  advance(1);
+  expect(view.container.querySelector('canvas')).toBeInTheDocument();
+});

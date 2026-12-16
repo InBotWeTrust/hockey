@@ -175,6 +175,8 @@ function Fireworks({ x, count }: Salute) {
 
 export function CityCelebration() {
   const layer = useRef<HTMLDivElement>(null);
+  const hasVisited = useRef(false);
+  const hasLaunched = useRef(false);
   const [visit, setVisit] = useState<{ guest: Guest; spot: Spot } | null>(null);
   const leave = useCallback(() => setVisit(null), []);
   const [show, setShow] = useState<Salute | null>(null);
@@ -194,9 +196,13 @@ export function CityCelebration() {
         timer = window.setTimeout(arrive, 3000);
         return;
       }
+      hasVisited.current = true;
       setVisit({ guest: Math.random() < 0.5 ? 'snowman' : 'maiden', spot });
     }
-    timer = window.setTimeout(arrive, 3500 + Math.random() * 7500);
+    const delay = hasVisited.current
+      ? 30_000 + Math.random() * 60_000
+      : 3500 + Math.random() * 7500;
+    timer = window.setTimeout(arrive, delay);
     return () => window.clearTimeout(timer);
   }, [visit]);
   useEffect(() => {
@@ -205,16 +211,21 @@ export function CityCelebration() {
     function launch() {
       const view = layer.current && bounds(layer.current);
       if (show !== null) setShow(null);
-      else if (view && !document.hidden)
+      else if (view && !document.hidden) {
+        hasLaunched.current = true;
         setShow({
           x: view.left + (0.2 + Math.random() * 0.6) * (view.right - view.left),
           count: randomCount(),
         });
-      else timer = window.setTimeout(launch, 4000);
+      } else timer = window.setTimeout(launch, 4000);
     }
     timer = window.setTimeout(
       launch,
-      show === null ? 9000 + Math.random() * 24000 : showSeconds(show.count) * 1000,
+      show !== null
+        ? showSeconds(show.count) * 1000
+        : hasLaunched.current
+          ? 40_000 + Math.random() * 80_000
+          : 9000 + Math.random() * 24000,
     );
     return () => window.clearTimeout(timer);
   }, [show]);
