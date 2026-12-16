@@ -1,3 +1,5 @@
+import {lazy,Suspense} from 'react';
+import {createPortal} from 'react-dom';
 import {useMapIconPosition} from '../app/mapIconPosition.js';
 import {MapActionButton} from './MapActionButton.js';
 import {useGameMenu} from './GameMenuContext.js';
@@ -47,7 +49,9 @@ const homeVenues = {beginner:'yard',amateur:'stadium',professional:'pro'} as con
 const lockerPositions = {
  beginner: {x:21.21965028706964,y:59.78234381487841}, amateur: {x:44.49,y:46}, professional: {x:85.77,y:50},
 } as const;
+const Cup=lazy(()=>import('../newYear/Cup.jsx'));
 export function CityMap(props:Props){
+ const [cupOpen,setCupOpen]=useState(false);
  useFunnelObservation('city_first_seen');
  const {setMapHost,setGuideActive}=useGameMenu();
  const tour=useCityTour(props.owner,props.tourRequested,import.meta.env.DEV?props.tourPreviewApi:undefined);
@@ -174,6 +178,8 @@ export function CityMap(props:Props){
    onPointerCancel={()=>{blockUntil.current=performance.now()+500;drag.current=null;}}
    onClickCapture={e=>{if(e.detail!==0&&(drag.current?.moved||performance.now()<blockUntil.current)){e.preventDefault();e.stopPropagation();}}}>
    <div ref={world} className="district-world">{props.city&&<CityWeatherWidget cityName={props.city.name} weather={props.currentWeather} stale={props.weatherStale??false} loading={props.weatherLoading??false} night={image.includes('city-night-')}/>}<CityBackground image={image}/><StudioCityMotion phase={image.includes('city-night-')?'night':image.includes('city-sunset-')?'sunset':image.includes('city-morning-')?'morning':'day'} owner={owner} preview={import.meta.env.DEV&&Boolean(props.trafficPreview)} accidentPreview={import.meta.env.DEV&&Boolean(props.accidentPreview)} flood={!props.maintenanceBlocked&&(props.caretakerPreview??caretaker)==='flood'}/>{!props.maintenanceBlocked&&(props.caretakerPreview??caretaker)==="scrape"&&<CityCaretaker kind={(props.caretakerPreview??caretaker)!} venue={dailyId as 'yard'|'stadium'|'pro'}/> }
+    {(import.meta.env.DEV || import.meta.env.VITE_CHALLENGES_ENABLED === true) &&
+      <button type="button" className="district-holiday-tree" aria-label="Открыть Кубок Деда Мороза" onClick={()=>setCupOpen(true)}/>}
     {places.map(p=><button key={p.id} aria-label={`На карте: ${p.name}`} className={`district-hit${p.id==='profile'?' district-apartment':p.id==='locker'?' district-locker':''}${flash===p.id?' is-flashing':''}${p.id==='tasks'&&props.highlightTasks?' district-task-hint':''}`} style={{zIndex:p.id==='pro'?1:2,left:`${p.x}%`,top:`${p.y}%`,width:p.id==='locker'?44:`${p.w}%`,height:p.id==='locker'?44:`${p.h}%`}} onClick={()=>openBuilding(p)}>{p.id==='locker'&&<Shirt size={22} aria-hidden="true"/>}</button>)}
     {/* Keep the glass on the map layer: nested transformed buttons can prevent backdrop sampling. */}
     <span className="district-apartment-avatar" aria-hidden="true" style={{left:`${apartment.x}%`,top:`${apartment.y-apartment.h*.1}%`}}><User/></span>
@@ -181,6 +187,7 @@ export function CityMap(props:Props){
   </div>
     {props.gamePanel&&<div className="district-game-anchor" data-venue={dailyId} onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}>{props.gamePanel}</div>}
   <WeatherOverlay key={props.weatherOverride??weather} weather={props.weatherOverride??weather}/>
+  {cupOpen && createPortal(<Suspense fallback={<div role="status">Готовим площадку…</div>}><Cup close={()=>setCupOpen(false)}/></Suspense>,document.body)}
   <aside className="map-action-rail" hidden={tourFocus} aria-label="Игровые режимы">
    <div className="map-game-actions-host" ref={setMapHost}/>
    {props.exercisesAction}

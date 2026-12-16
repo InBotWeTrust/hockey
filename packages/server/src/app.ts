@@ -1,3 +1,4 @@
+import { newYearRoutes } from './bonusGames/newYear.js';
 import { cosmeticRoutes } from './cosmetics/routes.js';
 import {caretakerRoutes} from './duel/daily/caretakerRoutes.js';
 import {cityTourRoutes} from './analytics/cityTourRoutes.js';
@@ -234,6 +235,9 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(referralAdminRoutes);
   if (config.NODE_ENV !== 'test') await app.register(referralRiskCleanupPlugin);
   await app.register(arenaRoutes);
+  if (config.DEPLOYMENT_ENV === 'dev' || config.NODE_ENV !== 'production') {
+    await app.register(newYearRoutes, { limit: resolveBonusDailyAttemptLimit(config) });
+  }
   await app.register(bonusGameRoutes, {
     bonusSeedSecret: config.DAILY_SEED_SECRET,
     dailyAttemptLimit: resolveBonusDailyAttemptLimit(config),

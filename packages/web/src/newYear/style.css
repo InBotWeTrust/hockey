@@ -1,0 +1,67 @@
+.ny-page {position:fixed;inset:0;z-index:250;background:#101827;display:grid;place-items:center;overflow:hidden}
+.ny-play canvas {display:block;width:100%;height:100%}
+.ny-play {
+  position: fixed;
+  inset: calc(var(--app-safe-top) + 6px) 0
+    calc(var(--app-play-safe-bottom) + 6px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 10px;
+}
+.ny-ice {
+  position: relative;
+  aspect-ratio: 1212/2000;
+  width: min(
+    100%,
+    calc(
+      (100dvh - var(--app-safe-top) - var(--app-play-safe-bottom) - 88px) *
+        0.606
+    )
+  );
+  border: 3px solid #1e3a5f;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #eaf1f8;
+}
+.ny-ice .game-scoreboard-overlay {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  width: 86%;
+  max-width: 404px;
+  transform: translateX(-50%);
+  container-type: inline-size;
+}
+.ny-play .play-controls {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  gap: 10px;
+  align-items: center;
+  width: calc(100% + 28px);
+  max-width: 344px;
+  padding: 0 14px;
+}
+.ny-play .play-controls .icon-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 20px;
+}
+.ny-play .play-controls .btn {
+  grid-column: 2;
+  width: 100%;
+  min-height: 58px;
+  padding: 0 22px;
+  letter-spacing: 0.12em;
+  font-size: 16px;
+}
+.ny-sound {
+  position: absolute;
+  bottom: 15%;
+  border-radius: 16px;
+  background: #102840ed;
+  color: white;
+  padding: 10px 18px;
+}
