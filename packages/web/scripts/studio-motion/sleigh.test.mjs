@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSleighMagic } from '../../public/maps/studio-20261110/sleigh-magic-86257f394518.mjs';
+import { createSleighMagic } from '../../public/maps/studio-20261110/sleigh-magic-150cc5644537.mjs';
 
-function fixture(random = () => 0, layers = []) {
+function fixture(random = () => 0, layers = [], inks = [], strokes = []) {
   const targets = new Set();
   const world = {
     append(el) {
@@ -23,6 +23,11 @@ function fixture(random = () => 0, layers = []) {
   const ctx = new Proxy(
     {},
     {
+      set: (_, key, value) => {
+        if (key === 'strokeStyle') strokes.push(value);
+        if (key === 'fillStyle' || key === 'strokeStyle') inks.push(value);
+        return true;
+      },
       get: (_, key) =>
         key === 'roundRect' ? () => layers.push('gift') : () => ({ addColorStop() {} }),
     },
@@ -98,4 +103,31 @@ test('traffic occludes landed gifts while airborne gifts fly above it', () => {
   layers.length = 0;
   draw(2);
   assert.deepEqual(layers, ['gift', 'gift', 'gift', 'traffic']);
+});
+
+test('ice follows the road without a solid rounded panel', () => {
+  const layers = [];
+  const ice = fixture(() => 0.99, layers);
+  ice.tap();
+  ice.draw(1);
+  assert.ok(!layers.includes('gift'));
+});
+test('rocket launch keeps white stars off the sleigh', () => {
+  const inks = [];
+  const rocket = fixture(() => 0.45, [], inks);
+  rocket.tap();
+  rocket.draw(0.15);
+  rocket.draw(0.35);
+  assert.ok(inks.length > 0);
+  assert.ok(!inks.includes('white'));
+});
+
+test('snow and rocket have no drawn staff over the driver', () => {
+  for (const roll of [0.25, 0.45]) {
+    const strokes = [];
+    const scene = fixture(() => roll, [], [], strokes);
+    scene.tap();
+    scene.draw(0.12);
+    assert.ok(strokes.every((color) => color === '#efffff'));
+  }
 });

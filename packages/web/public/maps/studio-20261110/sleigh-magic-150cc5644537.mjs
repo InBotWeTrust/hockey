@@ -234,29 +234,56 @@ export function createSleighMagic(world, c, random = Math.random) {
     if (active?.kind !== 'ice') return;
     const { edge, x, baseline, dir, start } = active,
       t = now - start;
-    const length = (Math.abs(edge - x) + 310) * clamp(t * 2);
+    // Fix the texture to the asphalt as the runners expose more of the frozen track.
+    const travelled = (edge - x) * dir;
+    const tail = -310 * clamp(t * 2);
+    const fade = clamp(t * 3) * clamp(6 - t);
     c.save();
-    c.translate(edge, baseline * 10 - 3);
-    c.scale(-dir, 1);
-    c.globalAlpha = clamp(6 - t);
-    const gradient = c.createLinearGradient(0, -14, 0, 14);
-    gradient.addColorStop(0, '#e1ffffb5');
-    gradient.addColorStop(0.5, '#58cdff99');
-    gradient.addColorStop(1, '#cffaffce');
+    c.translate(x, baseline * 10 - 3);
+    c.scale(dir, 1);
+    const gradient = c.createLinearGradient(0, -16, 0, 16);
+    gradient.addColorStop(0, '#c9e6ff00');
+    gradient.addColorStop(0.24, '#cce8ff55');
+    gradient.addColorStop(0.5, '#91bbdb40');
+    gradient.addColorStop(0.8, '#d9f1ff66');
+    gradient.addColorStop(1, '#c9e6ff00');
     c.fillStyle = gradient;
+    c.globalAlpha = fade * 0.78;
     c.beginPath();
-    c.roundRect(0, -14, length, 28, 14);
+    for (const side of [-1, 1]) {
+      const first = side < 0 ? tail : travelled;
+      const last = side < 0 ? travelled : tail;
+      for (let i = first; (i - last) * side > 0; i -= side * 4) {
+        const taper = clamp((i - tail) / 88) * clamp((travelled - i) / 32);
+        const edgeWidth = 15 + 2 * Math.sin(i * 0.12) + 1.4 * Math.cos(i * 0.38 + side);
+        c.lineTo(i, side * edgeWidth * taper);
+      }
+    }
+    c.closePath();
     c.fill();
-    for (let i = 12; i < length - 15; i += 23) {
-      const y = Math.sin(i) * 8;
-      line(c, i, y, i + 15, y - 4, 2, '#eeffffcc');
-      star(c, i, y, 4 + Math.sin(i + t * 6) * 3, 'white');
+    // Two fine runner marks and broken reflections.
+    for (let i = Math.floor(tail / 5) * 5; i < travelled; i += 5) {
+      const taper = clamp((i - tail) / 72) * clamp((travelled - i) / 32);
+      const noise = Math.sin(i * 1.351) * Math.cos(i * 0.32);
+      const offset = 2 * Math.sin(i * 0.07) + noise * 2;
+      c.globalAlpha = fade * taper * (0.78 + 0.22 * noise);
+
+      if (i % 15 === 0) {
+        for (const side of [-1, 1]) {
+          const y = side * 6 + Math.sin(i * 0.033) * 0.6;
+          line(c, i, y, i + 14, y + 0.25, 1, '#ebf8ff80');
+        }
+      }
+      const y = offset + noise * 11;
+      line(c, i, y, i + 5 + noise * 5, y - 0.6, 0.85, '#d7f0ff95');
+      c.fillStyle = '#e6f4ff99';
+      c.fillRect(i + 2, offset + 11 * Math.sin(i * 6.2), 1.6, 0.9);
     }
     c.restore();
   }
   function paint() {
     if (!active) return;
-    const { kind, start, x, y, dir, car } = active,
+    const { kind, start, x, dir, car } = active,
       t = now - start;
     c.save();
     c.lineCap = 'round';
@@ -280,38 +307,41 @@ export function createSleighMagic(world, c, random = Math.random) {
       for (let i = 0; i < 5; i++)
         burst(c, x + Math.sin(i * 4) * 122, 220 + (i % 3) * 74, t - i * 0.44, 125, colors[i]);
     }
-    if (kind === 'snow' || kind === 'rocket') {
-      const tipX = center(car) - dir * 32,
-        tipY = car.baseline * 10 - 30;
-      if (t < 0.75) {
+    if (kind === 'snow') snowfall(c, left, right, t);
+    if (kind === 'rocket' && t >= 0.22) {
+      // Launch from the luggage behind the driver, without drawing over his figure.
+      active.launchX ??= center(car) - dir * 55;
+      const origin = active.launchX;
+      const end = clamp(origin + dir * 55, left + 95, right - 95);
+      const progress = (t - 0.22) / 1.03;
+      if (progress < 1) {
+        const height = car.baseline * 10 - 31 - 252;
+        const vx = (end - origin) * progress;
+        const rise = progress * (1.55 - 0.55 * progress);
+        const px = origin + vx,
+          py = 252 + height * (1 - rise);
+        const brightness = clamp(0.24 + progress * 2.7);
         c.save();
-        c.translate(tipX, tipY);
-        c.rotate(dir * (0.6 * Math.cos(t * 7)));
-        line(c, 0, 9, 0, -40, 4, '#ffcd57');
-        star(c, 0, -40, 17, 'white');
+        c.globalAlpha = brightness;
+        const glow = c.createRadialGradient(px, py, 0, px, py, 14);
+        glow.addColorStop(0, '#ffdb98aa');
+        glow.addColorStop(1, '#fd904000');
+        c.fillStyle = glow;
+        c.fillRect(px - 14, py - 14, 28, 28);
+        for (let i = 0; i < 20; i++) {
+          const age = i * 0.005;
+          if (age > progress) break;
+          const a = progress - age;
+          const u = origin + (end - origin) * a + Math.sin(i * 7 + t * 16) * i * 0.17;
+          const v = 252 + height * (1 - a * (1.55 - 0.55 * a));
+          c.globalAlpha = brightness * (1 - i / 20) ** 2;
+          line(c, u, v, u, v + 3, 1.8 - i * 0.06, i < 3 ? '#ffe6ad' : '#efa258');
+        }
         c.restore();
       }
-      if (kind === 'snow') snowfall(c, left, right, t);
-      else if (t >= 0.3) {
-        active.launchX ??= tipX + 40 * Math.sin(dir * 0.6 * Math.cos(0.3 * 7));
-        const end = clamp(active.launchX, left + 105, right - 105);
-        const progress = clamp((t - 0.3) / 0.95);
-        if (t > 0.3 && progress < 1) {
-          for (let i = 0; i < 24; i++) {
-            const a = clamp(progress - i * 0.006);
-            star(
-              c,
-              active.launchX + (end - active.launchX) * a + 14 * Math.sin(a * tau),
-              y - 38 + (290 - y) * a,
-              10 - i * 0.4,
-              i % 2 ? '#ffb729' : 'white',
-            );
-          }
-        }
-        burst(c, end, 252, t - 1.25, 180, '#ff568b');
-        burst(c, end, 252, t - 1.43, 118, '#52dfff');
-        burst(c, end, 252, t - 1.64, 68, '#ffe864');
-      }
+      burst(c, end, 252, t - 1.25, 172, '#f59673');
+      burst(c, end, 252, t - 1.43, 112, '#8dc6dd');
+      burst(c, end, 252, t - 1.64, 64, '#ffd181');
     }
     if (kind === 'flight') {
       const altitude = lift(car);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mountCityMotion } from '../../public/maps/studio-20261110/motion-7bbfad3f3a3a.mjs';
+import { mountCityMotion } from '../../public/maps/studio-20261110/motion-8ab20a1e5e35.mjs';
 test('seasonal traffic has distinct sizes and keeps its distance at lights', () => {
   let tick;
   const canvas = {
