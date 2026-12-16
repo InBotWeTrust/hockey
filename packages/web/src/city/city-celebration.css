@@ -74,7 +74,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background-image: url('/new-year/snowflake.webp');
+  background-image: url('/new-year/snowflake.webp?v=2');
   background-size: contain;
   filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #49e5ff);
   animation: guest-spin 6s linear infinite;

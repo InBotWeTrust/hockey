@@ -62,11 +62,11 @@ const artwork = [
   'ustyug-loss-2.webp',
   'ustyug-win-1.webp',
   'ustyug-win-2.webp',
-  'wire.png',
+  'wire.webp',
 ];
 async function loadArt() {
   const sources = [
-    ...artwork.map((file) => '/new-year/' + file),
+    ...artwork.map((file) => '/new-year/' + file + '?v=2'),
     ...[
       'test-goal-clean',
       'ultimate-player-right',
