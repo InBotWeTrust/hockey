@@ -71,3 +71,37 @@ it('fits freeze messages like other bonus challenge scoreboard notices', async (
     vi.unstubAllGlobals();
   }
 });
+
+it('uses the gameplay background and keeps the controls below the flexible rink slot', async () => {
+  vi.mocked(apiFetch).mockResolvedValueOnce({ cleared: [], remaining: 100, limit: 100 });
+  const bounds = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 390, this.matches('.play-controls') ? 68 : 838);
+    });
+  const css = document.createElement('style');
+  css.textContent = styles + ' .play-controls { margin: 0 auto }';
+  document.head.append(css);
+  vi.stubGlobal(
+    'Image',
+    class {
+      decode() {
+        return Promise.resolve();
+      }
+    },
+  );
+  try {
+    render(<Cup close={vi.fn()} />);
+    fireEvent.click(await screen.findByText('К игре'));
+    const controls = screen.getByText('НАЧАТЬ').parentElement!;
+    expect(controls.closest('.app-shell--gameplay')).toBeTruthy();
+    expect(controls.previousElementSibling).toHaveStyle({ height: '756px' });
+    expect(controls.previousElementSibling?.querySelector('.ny-ice')).toHaveStyle({
+      width: '362px',
+    });
+  } finally {
+    bounds.mockRestore();
+    css.remove();
+    vi.unstubAllGlobals();
+  }
+});

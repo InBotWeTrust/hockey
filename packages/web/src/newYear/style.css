@@ -1,26 +1,39 @@
-.ny-page {position:fixed;inset:0;z-index:250;background:#101827;display:grid;place-items:center;overflow:hidden}
-.ny-play canvas {display:block;width:100%;height:100%}
-.ny-play {
+.ny-page {
   position: fixed;
-  inset: calc(var(--app-safe-top) + 6px) 0
-    calc(var(--app-play-safe-bottom) + 6px);
+  inset: 0;
+  z-index: 250;
+  /* The city shell behind this portal sets dark colors on :root. */
+  --app-bg-top: #c9dcf0;
+  --app-bg-bottom: #9cbfdf;
+}
+.ny-play canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ny-page > .ny-play {
+  position: fixed;
+  inset: calc(var(--app-safe-top) + 6px) 0 auto;
+  height: calc(
+    var(--app-viewport-height, 100dvh) - var(--app-safe-top) - 6px - var(--app-play-safe-bottom)
+  );
+  min-height: 0;
+  overflow: hidden;
+  align-items: center;
+}
+.ny-rink-slot {
+  width: 100%;
+  flex: none;
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px 10px;
+  padding: 0 14px 8px;
 }
 .ny-ice {
   position: relative;
   aspect-ratio: 1212/2000;
-  width: min(
-    100%,
-    calc(
-      (100dvh - var(--app-safe-top) - var(--app-play-safe-bottom) - 88px) *
-        0.606
-    )
-  );
+  width: 100%;
+  flex: none;
   border: 3px solid #1e3a5f;
   border-radius: 28px;
   overflow: hidden;
@@ -40,9 +53,9 @@
   grid-template-columns: 56px minmax(0, 1fr) 56px;
   gap: 10px;
   align-items: center;
-  width: calc(100% + 28px);
+  width: 100%;
   max-width: 344px;
-  padding: 0 14px;
+  padding: 0 14px 10px;
 }
 .ny-play .play-controls .icon-btn {
   width: 56px;

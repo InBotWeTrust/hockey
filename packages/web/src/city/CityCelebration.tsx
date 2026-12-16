@@ -1,4 +1,6 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { impactShake } from '../newYear/impactShake';
 import './city-celebration.css';
 
 // Foot positions on the ice, paths and pavement in the city panorama.
@@ -31,7 +33,7 @@ type Guest = 'snowman' | 'maiden' | 'skater';
 function sidewalkVisit(left: number): { guest: Guest; spot: Spot } {
   return { guest: 'skater', spot: [left - 2, 76] };
 }
-type Action = 'idle' | 'break' | 'cast' | 'cheer';
+type Action = 'idle' | 'break' | 'scatter' | 'cast' | 'cheer';
 
 function bounds(layer: HTMLElement) {
   const box = layer.getBoundingClientRect();
@@ -43,21 +45,54 @@ function bounds(layer: HTMLElement) {
   };
 }
 
+function SnowDust() {
+  return createPortal(
+    <div className="city-snow-dust" aria-hidden="true">
+      {Array.from({ length: 36 }, (_, i) => (
+        <i
+          key={i}
+          style={
+            {
+              left: ((i * 37.7) % 100) + '%',
+              width: 2 + (i % 5) + 'px',
+              animationDelay: ((i * 53) % 140) + 'ms',
+              animationDuration: 570 + ((i * 71) % 320) + 'ms',
+              '--fall': 7 + ((i * 7) % 14) + (i % 6) + 'dvh',
+              '--drift': ((i * 17) % 43) - 21 + 'px',
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
 function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeave: () => void }) {
   const skating = guest === 'skater';
+  const movement = skating ? ' city-guest-skating' : guest === 'snowman' ? ' city-guest-local' : '';
+  const [pileReady, setPileReady] = useState(false);
   const [action, setAction] = useState<Action>('idle');
   useEffect(() => {
     if (skating && action === 'idle') return;
+    // Only the settled pile accepts another tap, before the reverse frames begin.
+    const ready = action === 'break' ? window.setTimeout(() => setPileReady(true), 580) : undefined;
+    const gathering =
+      action === 'break' ? window.setTimeout(() => setPileReady(false), 2620) : undefined;
     const timer = window.setTimeout(
-      action === 'break' ? () => setAction('idle') : onLeave,
-      { idle: 18000, break: 3200, cast: 6400, cheer: 2150 }[action],
+      action === 'break' || action === 'scatter' ? () => setAction('idle') : onLeave,
+      { idle: 18000, break: 3200, scatter: 3200, cast: 6400, cheer: 2150 }[action],
     );
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(ready);
+      window.clearTimeout(gathering);
+      window.clearTimeout(timer);
+    };
   }, [action, onLeave, skating]);
   const snow = guest !== 'maiden';
   return (
     <div
-      className={'city-guest is-' + action + (skating ? ' city-guest-skating' : '')}
+      className={'city-guest is-' + action + movement}
       style={{
         left: spot[0] + '%',
         top: spot[1] + '%',
@@ -71,10 +106,33 @@ function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeav
       <button
         type="button"
         className={'city-guest-body city-guest-' + (snow ? 'snowman' : 'maiden')}
-        aria-label={snow ? 'Рассыпать снеговика' : 'Попросить Снегурочку запустить снежинку'}
-        disabled={action !== 'idle'}
-        onClick={() => setAction(snow ? 'break' : 'cast')}
+        aria-label={
+          pileReady
+            ? 'Разбросать части снеговика'
+            : snow
+              ? 'Рассыпать снеговика'
+              : 'Попросить Снегурочку запустить снежинку'
+        }
+        disabled={action !== 'idle' && !pileReady}
+        onClick={(event) => {
+          if (snow) impactShake(event.currentTarget.closest('.district-world'), 'snowman');
+          if (pileReady) {
+            setPileReady(false);
+            setAction('scatter');
+          } else setAction(snow ? 'break' : 'cast');
+        }}
       />
+      {action === 'scatter' && (
+        <div className="city-snow-parts" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <i key={i} className="city-snow-piece" />
+          ))}
+        </div>
+      )}
+      {(action === 'break' || action === 'scatter') &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && (
+          <SnowDust key={action} />
+        )}
       {(action === 'cast' || action === 'cheer') && (
         <div className="city-guest-flight">
           {action === 'cast' && (

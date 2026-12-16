@@ -52,7 +52,7 @@ const velocity = 1.25,
   shooterFrequency = 0.75;
 export const freezeDuration = 6;
 export const snowmanRecovery = 6;
-export const cupRulesVersion = 2;
+export const cupRulesVersion = 3;
 export const scatteredDuration = 10;
 const gatherDuration = 0.65;
 const layout = [
@@ -90,8 +90,9 @@ function scatter(x: number, y: number, at: number, i: number): Scatter {
     })),
   };
 }
+const partSlideSeconds = 0.76;
 function position(part: Piece, now: number, group: Scatter, x: number, y: number) {
-  const u = 1 - (1 - clamp((now - part.at) / 0.76, 0, 1)) ** 3;
+  const u = 1 - (1 - clamp((now - part.at) / partSlideSeconds, 0, 1)) ** 3;
   const gather = clamp((now - group.at - scatteredDuration) / gatherDuration, 0, 1) ** 2;
   return {
     kind: part.kind,
@@ -269,6 +270,42 @@ function finish(g: Game, result: string) {
   g.shot = null;
   if (result === 'goal' && ++g.goals === target) g.status = 'won';
 }
+// Project the whole tick onto the pile ellipse, expanded by the puck radius.
+// The settled 94px sprite has an 86 x 43px footprint below the standing centre.
+function crossesPile(oldX: number, oldY: number, shot: Point, defender: Point) {
+  const x = (oldX - defender.x) / 48;
+  const y = (oldY - defender.y - 24) / 25;
+  const dx = (shot.x - oldX) / 48;
+  const dy = (shot.y - oldY) / 25;
+  const lengthSquared = dx * dx + dy * dy;
+  const u = lengthSquared ? clamp(-(x * dx + y * dy) / lengthSquared, 0, 1) : 0;
+  return (x + dx * u) ** 2 + (y + dy * u) ** 2 <= 1;
+}
+
+// Work in the moving part's frame. Settled pieces need no extra position evaluation.
+function pieceSide(
+  oldX: number,
+  oldY: number,
+  shot: Shot,
+  p: Point,
+  before: Point,
+  radius: number,
+) {
+  const x = oldX - before.x,
+    y = oldY - before.y;
+  const endX = shot.x - p.x,
+    endY = shot.y - p.y;
+  if ((y > radius && endY > radius) || (y < -radius && endY < -radius)) return 0;
+  const dx = endX - x,
+    dy = endY - y;
+  const lengthSquared = dx * dx + dy * dy;
+  const u = lengthSquared ? clamp(-(x * dx + y * dy) / lengthSquared, 0, 1) : 0;
+  const hitX = x + dx * u,
+    hitY = y + dy * u;
+  if (hitX * hitX + hitY * hitY > radius * radius) return 0;
+  return hitX < 0 ? -1 : 1;
+}
+
 function tick(g: Game, dt: number) {
   const speed = g.level === 3 ? fatigue(g).shooterSpeedMultiplier : 1;
   g.t += dt;
@@ -312,12 +349,21 @@ function tick(g: Game, dt: number) {
       if (g.t - group.at >= scatteredDuration) continue;
       for (const [j, p] of d.pieces.entries()) {
         const key = i * layout.length + j;
-        if (p.kind === 'carrot' || s.touched.includes(key) || prev <= p.y || s.y > p.y) continue;
-        const x = oldX + ((s.x - oldX) * (prev - p.y)) / (prev - s.y);
-        if (Math.abs(x - p.x) > p.radius + 4) continue;
-        s.touched.push(key);
+        if (s.touched.includes(key)) continue;
         const part = group.parts[j]!;
-        const side = x < p.x ? -1 : 1;
+        let side: number;
+        if (g.rulesVersion >= 3) {
+          const before =
+            g.t - dt - part.at >= partSlideSeconds ? p : position(part, g.t - dt, group, d.x, d.y);
+          side = pieceSide(oldX, prev, s, p, before, p.radius + 4);
+          if (!side) continue;
+        } else {
+          if (p.kind === 'carrot' || prev <= p.y || s.y > p.y) continue;
+          const x = oldX + ((s.x - oldX) * (prev - p.y)) / (prev - s.y);
+          if (Math.abs(x - p.x) > p.radius + 4) continue;
+          side = x < p.x ? -1 : 1;
+        }
+        s.touched.push(key);
         const dx = (s.x - oldX) / (prev - s.y);
         const push = clamp(dx * 45 - side * 32, -85, 85);
         const tx = p.x + push,
@@ -330,11 +376,16 @@ function tick(g: Game, dt: number) {
         part.to = { x: tx < 65 ? p.x + 45 : tx > 541 ? p.x - 45 : tx, y: ty < 415 ? p.y + 46 : ty };
         g.impact = { x: p.x, y: p.y, at: g.t, bucket: p.kind === 'bucket' };
         if (p.kind === 'base') return finish(g, 'block');
-        s.slope = side * part.bend;
+        if (p.kind !== 'carrot') s.slope = side * part.bend;
       }
       continue;
     }
-    if (g.rulesVersion >= 2 && d.age < snowmanRecovery && hit({ x: d.x, y: d.y + 27 }, 44)) {
+    if (
+      d.age < snowmanRecovery &&
+      (g.rulesVersion >= 3
+        ? crossesPile(oldX, prev, s, d)
+        : g.rulesVersion === 2 && hit({ x: d.x, y: d.y + 27 }, 44))
+    ) {
       g.groups[i] = scatter(d.x, d.y, g.t, i);
       g.impact = { x: d.x, y: d.y + 27, at: g.t, bucket: false };
       return finish(g, 'scatter');
