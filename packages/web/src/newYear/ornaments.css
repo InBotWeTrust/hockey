@@ -32,28 +32,20 @@
   --light: #ffa995;
   --glass: #ff0b2e;
   --dark: #780019;
-  --ball-x: 28%;
-  --ball-y: 33%;
 }
 .ny-ball--2 {
   --light: #c5ffff;
   --glass: #0abcff;
   --dark: #053f98;
-  --ball-x: 68%;
-  --ball-y: 50%;
 }
 .ny-ball--3 {
   --light: #fffdd1;
   --glass: #ffce16;
   --dark: #ae4c00;
-  --ball-x: 38%;
-  --ball-y: 68%;
 }
 .district-holiday-tree > .ny-ball {
   position: absolute;
-  width: 18%;
-  left: var(--ball-x);
-  top: var(--ball-y);
+  width: 8%;
   transform: translateX(-50%);
   pointer-events: none;
 }

@@ -8,14 +8,17 @@ const Cup = lazy(() => import('../newYear/Cup.jsx'));
 
 export function HolidayTree({ owner }: { owner: string | undefined }) {
   const [open, setOpen] = useState(false);
-  const [cleared, setCleared] = useState<number[]>([]);
+  const [ornaments, setOrnaments] = useState<number[]>([]);
   useEffect(() => {
     if (!owner) return;
     let active = true;
-    apiFetch<{ cleared: number[] }>('/new-year')
+    apiFetch<{ cleared: number[]; ornaments?: number[] }>('/new-year')
       .then((state) => {
         // A Cup opened while the map was loading may already have newer results.
-        if (active) setCleared((current) => (current.length ? current : state.cleared));
+        if (active)
+          setOrnaments((current) =>
+            current.length ? current : (state.ornaments ?? state.cleared),
+          );
       })
       .catch(() => {
         /* Opening the Cup refreshes progress. */
@@ -33,12 +36,12 @@ export function HolidayTree({ owner }: { owner: string | undefined }) {
         aria-label="Открыть Кубок Деда Мороза"
         onClick={() => setOpen(true)}
       >
-        <TreeOrnaments cleared={new Set(cleared)} />
+        <TreeOrnaments ornaments={ornaments} />
       </button>
       {open &&
         createPortal(
           <Suspense fallback={<div role="status">Готовим площадку…</div>}>
-            <Cup close={() => setOpen(false)} onProgress={setCleared} />
+            <Cup close={() => setOpen(false)} onProgress={setOrnaments} />
           </Suspense>,
           document.body,
         )}

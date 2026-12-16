@@ -37,14 +37,15 @@ const finish = z
   .strict();
 
 async function progress(client: PoolClient, user: string, limit: number) {
-  const { rows } = await client.query<{ cleared: number[]; used: number }>(
+  const { rows } = await client.query<{ cleared: number[]; ornaments: number[]; used: number }>(
     `select coalesce(array_agg(a.level order by a.level) filter (where first_clear),'{}') as cleared,
+       coalesce(array_agg(a.level order by a.won_at, a.id) filter (where a.won_at is not null),'{}') as ornaments,
        count(*) filter (where play_day=(now() at time zone u.timezone)::date)::int as used
      from new_year_cup_attempt a join users u on u.id=a.user_id where a.user_id=$1`,
     [user],
   );
-  const { cleared, used } = rows[0]!;
-  return { cleared, remaining: Math.max(0, limit - used), limit };
+  const { cleared, ornaments, used } = rows[0]!;
+  return { cleared, ornaments, remaining: Math.max(0, limit - used), limit };
 }
 
 async function grant(client: PoolClient, user: string, attempt: Attempt) {

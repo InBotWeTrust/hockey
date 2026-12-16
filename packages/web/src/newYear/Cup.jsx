@@ -119,8 +119,7 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
         alt="Великий Устюг и Дед Мороз"
       />
       <p className="modal-copy bonus-game-preview-modal__story">
-        {stories[level - 1]}{' '}
-        {!cleared.has(level) && 'За первую победу на каждом уровне получишь шар для ёлки на карте.'}
+        {stories[level - 1]} За каждую победу получишь шар для ёлки на карте.
       </p>
       <p className="bonus-game-preview-modal__condition">
         <Target size={20} className="bonus-game-preview-modal__condition-icon" />
@@ -292,9 +291,7 @@ function Finale({ g, final, levels }) {
       ]
     : ['Хоккеист опирается на клюшку после сирены', 'Снеговик протягивает хоккеисту шайбу'];
   const story = won
-    ? g.firstClear
-      ? ornamentStory(g.level, final)
-      : 'Шайба влетела в девятку, и на гирлянде вспыхнул последний огонёк. Дед Мороз первым поздравил тебя с победой!'
+    ? ornamentStory(g.level, final)
     : 'Прозвучала сирена. Снеговик уже подобрал шайбу и протягивает её тебе. Сыграешь ещё раз?';
   const metrics = [
     ['Голы', g.goals],
@@ -338,22 +335,29 @@ function Finale({ g, final, levels }) {
           </div>
         ))}
       </div>
-      {won && g.firstClear && (
+      {won && (
         <div className="bonus-game-result-reward">
           <span className="bonus-game-result-reward-label">Награда</span>
           <div className="bonus-game-result-reward-values">
             <Ornament level={g.level} />
-            <span className="bonus-game-result-reward-value" style={{ color: rewardColor('star') }}>
-              <Star size={15} fill="currentColor" />
-              {reward.stars}
-            </span>
-            <span
-              className="bonus-game-result-reward-value"
-              style={{ color: rewardColor('experience') }}
-            >
-              <TrendingUp size={15} />
-              {reward.experience}
-            </span>
+            {g.firstClear && (
+              <>
+                <span
+                  className="bonus-game-result-reward-value"
+                  style={{ color: rewardColor('star') }}
+                >
+                  <Star size={15} fill="currentColor" />
+                  {reward.stars}
+                </span>
+                <span
+                  className="bonus-game-result-reward-value"
+                  style={{ color: rewardColor('experience') }}
+                >
+                  <TrendingUp size={15} />
+                  {reward.experience}
+                </span>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -368,7 +372,7 @@ function Finale({ g, final, levels }) {
 export default function Cup({ close, onProgress }) {
   const [data, update] = useState(null);
   useEffect(() => {
-    if (data) onProgress?.(data.cleared);
+    if (data) onProgress?.(data.ornaments ?? data.cleared);
   }, [data, onProgress]);
   const [error, fail] = useState(false);
   const [retry, again] = useState(0);
