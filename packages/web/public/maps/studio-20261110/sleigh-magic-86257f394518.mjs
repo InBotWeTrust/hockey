@@ -209,7 +209,28 @@ export function createSleighMagic(world, c, random = Math.random) {
     const t = now - active.start;
     return 0.068 * Math.sin(t * 6 + car.x * 0.16) * clamp(t * 3) * clamp(6 - t);
   }
+  // The sleigh launches boxes above traffic. Each one joins the far sidewalk on landing.
+  function paintGifts(landed) {
+    const { x, y, dir, start } = active;
+    const t = now - start;
+    for (const g of gifts) {
+      if (g.taken) continue;
+      const a = clamp((t - g.index * 0.09) / 0.72);
+      if ((a === 1) !== landed) continue;
+      const px = x + (g.x - x) * a,
+        py = y + (g.y - y) * a - 130 * Math.sin(a * Math.PI);
+      position(g.button, px, py);
+      g.button.style.visibility = a === 1 ? 'visible' : 'hidden';
+      c.save();
+      c.globalAlpha = clamp(10 - t);
+      c.translate(px, py);
+      c.rotate((1 - a) * dir * 4);
+      box(c, 0, 0, ['#e92648', '#0c94e8', '#13af83', '#a74bea', '#ff6252'][g.index], t + g.index);
+      c.restore();
+    }
+  }
   function road() {
+    if (active?.kind === 'gifts') return paintGifts(true);
     if (active?.kind !== 'ice') return;
     const { edge, x, baseline, dir, start } = active,
       t = now - start;
@@ -254,22 +275,7 @@ export function createSleighMagic(world, c, random = Math.random) {
       }
       c.restore();
     }
-    if (kind === 'gifts') {
-      for (const g of gifts) {
-        if (g.taken) continue;
-        const a = clamp((t - g.index * 0.09) / 0.72);
-        const px = x + (g.x - x) * a,
-          py = y + (g.y - y) * a - 130 * Math.sin(a * Math.PI);
-        position(g.button, px, py);
-        g.button.style.visibility = a === 1 ? 'visible' : 'hidden';
-        c.save();
-        c.globalAlpha = clamp(10 - t);
-        c.translate(px, py);
-        c.rotate((1 - a) * dir * 4);
-        box(c, 0, 0, ['#e92648', '#0c94e8', '#13af83', '#a74bea', '#ff6252'][g.index], t + g.index);
-        c.restore();
-      }
-    }
+    if (kind === 'gifts') paintGifts(false);
     if (kind === 'salute') {
       for (let i = 0; i < 5; i++)
         burst(c, x + Math.sin(i * 4) * 122, 220 + (i % 3) * 74, t - i * 0.44, 125, colors[i]);

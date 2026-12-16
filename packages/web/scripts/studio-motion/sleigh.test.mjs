@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSleighMagic } from '../../public/maps/studio-20261110/sleigh-magic-075539806ab9.mjs';
+import { createSleighMagic } from '../../public/maps/studio-20261110/sleigh-magic-86257f394518.mjs';
 
-function fixture(random = () => 0) {
+function fixture(random = () => 0, layers = []) {
   const targets = new Set();
   const world = {
     append(el) {
@@ -20,11 +20,19 @@ function fixture(random = () => 0) {
       },
     },
   };
-  const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_, key) =>
+        key === 'roundRect' ? () => layers.push('gift') : () => ({ addColorStop() {} }),
+    },
+  );
   const magic = createSleighMagic(world, ctx, random);
   const sled = { id: 'traffic-sleigh', key: 4, x: 40, width: 4.7, baseline: 91.5, mirror: false };
   const draw = (t, actors = [sled]) => {
     magic.frame(t, actors, 1100, 1500);
+    magic.road();
+    layers.push('traffic');
     magic.paint();
   };
   draw(0);
@@ -78,4 +86,16 @@ test('flight and skids affect rendering only and stay tied to the correct vehicl
   assert.equal(follower.x, 34);
   ice.magic.clear();
   assert.equal(ice.magic.skid(follower), 0);
+});
+
+test('traffic occludes landed gifts while airborne gifts fly above it', () => {
+  const layers = [];
+  const { draw, tap } = fixture(() => 0, layers);
+  tap();
+  layers.length = 0;
+  draw(0.75);
+  assert.deepEqual(layers, ['gift', 'traffic', 'gift', 'gift']);
+  layers.length = 0;
+  draw(2);
+  assert.deepEqual(layers, ['gift', 'gift', 'gift', 'traffic']);
 });
