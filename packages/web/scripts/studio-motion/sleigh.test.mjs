@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSleighMagic } from '../../public/maps/studio-20261110/sleigh-magic-075539806ab9.mjs';
+
+function fixture(random = () => 0) {
+  const targets = new Set();
+  const world = {
+    append(el) {
+      targets.add(el);
+    },
+    ownerDocument: {
+      createElement() {
+        return {
+          style: {},
+          setAttribute() {},
+          remove() {
+            targets.delete(this);
+          },
+        };
+      },
+    },
+  };
+  const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  const magic = createSleighMagic(world, ctx, random);
+  const sled = { id: 'traffic-sleigh', key: 4, x: 40, width: 4.7, baseline: 91.5, mirror: false };
+  const draw = (t, actors = [sled]) => {
+    magic.frame(t, actors, 1100, 1500);
+    magic.paint();
+  };
+  draw(0);
+  const tap = () => [...targets][0].onclick();
+  return { magic, draw, tap, targets, sled };
+}
+test('five random reactions per round, no interrupting a reaction and no stale targets', () => {
+  const { magic, draw, tap, targets } = fixture();
+  for (let i = 0; i < 5; i++) {
+    tap();
+    tap();
+    assert.equal(magic.effect, ['gifts', 'snow', 'rocket', 'flight', 'ice'][i]);
+    draw(i * 15 + 14);
+    assert.equal(magic.effect, null);
+  }
+  draw(80, []);
+  assert.equal(targets.size, 0);
+  magic.clear();
+});
+test('gifts stay in view, one tap per gift, full collection triggers fireworks', () => {
+  const { draw, tap, targets, magic } = fixture();
+  tap();
+  draw(1.5);
+  const gifts = [...targets].slice(1);
+  assert.equal(gifts.length, 3);
+  for (const gift of gifts) {
+    assert.ok(parseFloat(gift.style.left) * 30 >= 1120 && parseFloat(gift.style.left) * 30 <= 1480);
+    gift.onclick();
+    gift.onclick();
+  }
+  assert.equal(magic.effect, 'salute');
+  draw(6);
+  assert.equal(targets.size, 1);
+  magic.clear();
+  assert.equal(targets.size, 0);
+});
+test('flight and skids affect rendering only and stay tied to the correct vehicle', () => {
+  const { magic, draw, tap, sled } = fixture(() => 0.7);
+  tap();
+  draw(2);
+  assert.ok(magic.lift(sled) > 200);
+  assert.equal(magic.lift({ ...sled, key: 3 }), 0);
+  draw(6);
+  assert.equal(magic.lift(sled), 0);
+  const ice = fixture(() => 0.99);
+  ice.tap();
+  ice.draw(1);
+  const follower = { id: 'traffic-taxi', baseline: 91.5, x: 34, width: 4.5 };
+  assert.notEqual(ice.magic.skid(follower), 0);
+  assert.equal(ice.magic.skid({ ...follower, baseline: 86 }), 0);
+  assert.equal(follower.x, 34);
+  ice.magic.clear();
+  assert.equal(ice.magic.skid(follower), 0);
+});

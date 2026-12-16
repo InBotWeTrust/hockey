@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mountCityMotion } from '../../public/maps/studio-20261110/motion-1c974b6ec068.mjs';
+import { mountCityMotion } from '../../public/maps/studio-20261110/motion-32778b6e1721.mjs';
 test('seasonal traffic has distinct sizes and keeps its distance at lights', () => {
   let tick;
   const canvas = {
@@ -28,8 +28,20 @@ test('seasonal traffic has distinct sizes and keeps its distance at lights', () 
     return 1;
   };
   globalThis.cancelAnimationFrame = () => {};
+  const targets = new Set();
   const world = {
-    append() {},
+    ownerDocument: {
+      createElement: () => ({
+        style: {},
+        setAttribute() {},
+        remove() {
+          targets.delete(this);
+        },
+      }),
+    },
+    append(el) {
+      if (el !== canvas) targets.add(el);
+    },
     getBoundingClientRect: () => ({ width: 3000, height: 1000 }),
     parentElement: {
       clientWidth: 400,
@@ -56,6 +68,7 @@ test('seasonal traffic has distinct sizes and keeps its distance at lights', () 
     }
   }
   motion.update({ newYear: false });
+  assert.equal(targets.size, 0);
   assert.ok(!actors().some((a) => ['traffic-truck', 'traffic-sleigh'].includes(a.id)));
   motion.dispose();
 });
