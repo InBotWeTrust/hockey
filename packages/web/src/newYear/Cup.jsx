@@ -18,6 +18,8 @@ import {
   entranceFrame,
   freezeDuration,
   snowmanRecovery,
+  scatteredDuration,
+  cupRulesVersion,
   createGame,
   advanceToTick,
   ticksPerSecond,
@@ -125,9 +127,15 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
       <ul className="bonus-game-preview-modal__hints">
         <li>
           {level === 3
-            ? 'Два снеговика помогают Деду Морозу защищать ворота. Если попадёшь шайбой в одного из них,'
-            : 'Снеговик помогает Деду Морозу защищать ворота. Если попадёшь в него шайбой,'}{' '}
-          он рассыплется и через {snowmanRecovery} секунд соберётся заново.
+            ? 'Два снеговика помогают Деду Морозу защищать ворота.'
+            : 'Снеговик помогает Деду Морозу защищать ворота.'}{' '}
+          Первый удар превратит снеговика в кучу снега. Попади в неё ещё раз за {snowmanRecovery}{' '}
+          секунд, и детали разлетятся по льду.
+        </li>
+        <li>
+          Большой ком остановит шайбу, голова и средний ком изменят её курс, а от ведра она резко
+          отскочит вбок. Бросками можно сдвигать детали. Через {scatteredDuration} секунд они
+          полетят обратно.
         </li>
         {level > 1 && (
           <>
@@ -209,6 +217,8 @@ function Board({ g, condition }) {
   const message =
     (playerFrozen(g) && `Ты замёрз! · ${Math.ceil(g.next - g.t)} с`) ||
     (g.result === 'counter' && g.t < g.next && 'Ледяной удар Деда Мороза!') ||
+    (g.result === 'scatter' && g.t - g.flash < 1.5 && 'Снеговик разлетелся!') ||
+    (g.result === 'block' && g.t - g.flash < 1.2 && 'Шайба застряла в снегу!') ||
     (g.result === 'snow' && g.t - g.flash < 1.5 && 'Снеговик подбит!') ||
     (flake && `До метели · ${flake.left} с`) ||
     (g.freeze > g.t
@@ -420,7 +430,11 @@ function Game({ data, update, close }) {
     try {
       const result = await apiFetch('/new-year/start', {
         method: 'POST',
-        body: JSON.stringify({ level, requestId: requestId.current }),
+        body: JSON.stringify({
+          level,
+          rulesVersion: cupRulesVersion,
+          requestId: requestId.current,
+        }),
       });
       game.current = Object.assign(createGame(level, result.id), { taps: [], elapsed: 0 });
       update(result);

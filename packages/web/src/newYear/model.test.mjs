@@ -206,6 +206,7 @@ test("crosswind pushes the puck past the blade in both directions", () => {
       const g = createGame(level);
       advance(g, sign === 1 ? 9 : 26);
       g.skating = 0;
+      g.tracks.fill(0.9); // Keep both piles clear of the wind test.
       g.broken.fill(g.t);
       shoot(g);
       advance(g, 0.45);
@@ -301,6 +302,7 @@ test("return puck freezes only the player for four seconds after impact", async 
     const g = createGame(level);
     advance(g, 2.6);
     const m = actors(g).maiden;
+    g.tracks.fill(0); // Leave the piles at centre, away from the maiden.
     g.broken.fill(g.t);
     while (g.skating < 5 && Math.abs(actors(g).x - m.x) > 2) g.skating += .001;
     shoot(g);

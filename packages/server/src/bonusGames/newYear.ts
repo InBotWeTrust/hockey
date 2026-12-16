@@ -1,19 +1,24 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { replayCup, duration, ticksPerSecond } from '@hockey/game-core/newYear';
+import { cupRulesVersion, replayCup, duration, ticksPerSecond } from '@hockey/game-core/newYear';
 import { AppError } from '../plugins/errors.js';
 import { observeCareerExperience } from '../achievements/service.js';
 
 type Attempt = {
   id: string;
   level: number;
+  rules_version: number;
   started_at: Date;
   won_at: Date | null;
   first_clear: boolean;
 };
 const start = z
-  .object({ level: z.number().int().min(1).max(3), requestId: z.string().uuid() })
+  .object({
+    rulesVersion: z.literal(cupRulesVersion),
+    level: z.number().int().min(1).max(3),
+    requestId: z.string().uuid(),
+  })
   .strict();
 const finish = z
   .object({
@@ -114,16 +119,17 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
         )
       ).rows[0];
       if (old) {
-        if (old.level !== level) throw new AppError('conflict', 'Попытка уже начата', 409);
+        if (old.level !== level || old.rules_version !== cupRulesVersion)
+          throw new AppError('conflict', 'Попытка уже начата', 409);
         return { ...current, id: old.id };
       }
       if (!current.remaining) throw new AppError('limit', 'На сегодня попытки закончились', 409);
       if (level > 1 && !current.cleared.includes(level - 1))
         throw new AppError('locked', 'Сначала пройди предыдущий уровень', 409);
       const { rows } = await client.query<Attempt>(
-        `insert into new_year_cup_attempt(user_id, request_id, level, play_day)
-         select id,$2,$3,(now() at time zone timezone)::date from users where id=$1 returning id`,
-        [user, requestId, level],
+        `insert into new_year_cup_attempt(user_id, request_id, level, play_day, rules_version)
+         select id,$2,$3,(now() at time zone timezone)::date,$4 from users where id=$1 returning id`,
+        [user, requestId, level, cupRulesVersion],
       );
       return { ...current, remaining: current.remaining - 1, id: rows[0]!.id };
     });
@@ -142,7 +148,7 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
       if (attempt.won_at)
         return { ...(await progress(client, user, limit)), firstClear: attempt.first_clear };
       const elapsed = Date.now() - attempt.started_at.getTime();
-      const game = replayCup(attempt.level, id, shots);
+      const game = replayCup(attempt.level, id, shots, attempt.rules_version);
       if (game?.status !== 'won' || elapsed + 500 < game.t * 1000 || elapsed > 600000)
         throw new AppError('invalid_result', 'Не удалось подтвердить победу', 409);
       const current = await progress(client, user, limit);

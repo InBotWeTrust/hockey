@@ -75,18 +75,31 @@ describe.skipIf(!hasIntegrationEnv)('/new-year', () => {
     const headers = { authorization: 'Bearer ' + (await jwt.issueAccessToken({ sub: user.id })) };
     const post = (url: string, payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: '/new-year/' + url, headers, payload });
-    expect((await post('start', { level: 3, requestId: randomUUID() })).statusCode).toBe(409);
+    expect(
+      (await post('start', { rulesVersion: 2, level: 3, requestId: randomUUID() })).statusCode,
+    ).toBe(409);
     for (const level of [1, 2, 3]) {
       const requestId = randomUUID();
-      const start = await post('start', { level, requestId });
+      const start = await post('start', { rulesVersion: 2, level, requestId });
       expect(start.statusCode, start.body).toBe(200);
       expect(start.json().remaining).toBe(100 - level);
-      expect((await post('start', { level, requestId })).json()).toEqual(start.json());
+      expect((await post('start', { rulesVersion: 2, level, requestId })).json()).toEqual(
+        start.json(),
+      );
       const id = start.json().id as string;
       expect((await post('finish', { id, shots: Array(27).fill(0) })).statusCode).toBe(409);
       const game = createGame(level, id);
       const shots: number[] = [];
-      for (let tick = 0; game.status === 'playing'; tick += 6) {
+      if (level === 1) {
+        for (const tick of [108, 147]) {
+          advanceToTick(game, tick);
+          expect(shoot(game)).toBe(true);
+          shots.push(tick);
+        }
+        advanceToTick(game, 198);
+        expect(game.result).toBe('scatter');
+      }
+      for (let tick = level === 1 ? 198 : 0; game.status === 'playing'; tick += 6) {
         advanceToTick(game, tick);
         if (game.shot || game.next > game.t || !fatigue(game).canShoot) continue;
         const future = structuredClone(game);
