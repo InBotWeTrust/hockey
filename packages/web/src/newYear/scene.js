@@ -30,6 +30,103 @@ export function renderer(canvas, images, lights) {
     c.arc(x, y, r, 0, Math.PI * 2);
     c.fill();
   }
+  function piece(p) {
+    c.save();
+    c.translate(p.x, p.y);
+    c.rotate(p.angle);
+    c.lineWidth = 1.2;
+    c.lineJoin = 'round';
+    const r = p.radius;
+    if (p.kind === 'bucket') {
+      const metal = c.createLinearGradient(-12, 0, 12, 0);
+      metal.addColorStop(0, '#881320');
+      metal.addColorStop(0.28, '#ff7461');
+      metal.addColorStop(0.53, '#e51f31');
+      metal.addColorStop(1, '#75071b');
+      c.strokeStyle = '#4b3546';
+      c.beginPath();
+      c.arc(0, 0, 11, 0, Math.PI);
+      c.stroke();
+      c.fillStyle = metal;
+      c.beginPath();
+      c.moveTo(-9, -12);
+      c.lineTo(9, -12);
+      c.lineTo(13, 8);
+      c.lineTo(-13, 8);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.ellipse(0, 8, 13, 3, 0, 0, Math.PI * 2);
+      c.fillStyle = '#45172b';
+      c.fill();
+      c.strokeStyle = '#ff9986';
+      c.stroke();
+      c.strokeStyle = '#fff5cf';
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        c.moveTo(-5, -2);
+        c.lineTo(5, -2);
+        c.stroke();
+        c.translate(0, -2);
+        c.rotate(Math.PI / 3);
+        c.translate(0, 2);
+      }
+    } else if (p.kind === 'carrot') {
+      c.fillStyle = '#ff8728';
+      c.strokeStyle = '#aa4611';
+      c.beginPath();
+      c.moveTo(-8, -4);
+      c.lineTo(10, 0);
+      c.lineTo(-8, 4);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else {
+      const snow = c.createRadialGradient(-r * 0.34, -r * 0.45, 1, 0, 0, r);
+      snow.addColorStop(0, '#fff');
+      snow.addColorStop(0.54, '#f4fcff');
+      snow.addColorStop(1, '#91adcf');
+      dot(0, 0, r, snow);
+      c.strokeStyle = '#566c95';
+      c.stroke();
+      for (let i = 0; i < 22; i++) {
+        const d = r * (0.25 + (0.67 * (i % 7)) / 7);
+        dot(Math.cos(i * 2.4) * d, Math.sin(i * 2.4) * d, 0.85, i % 2 ? '#ffffffb0' : '#658dc033');
+      }
+      if (p.kind === 'head') {
+        for (const x of [-5, 5]) {
+          dot(x, -4, 2.1, '#191a32');
+          dot(x - 0.5, -4.6, 0.65, 'white');
+        }
+        for (let i = -2; i <= 2; i++) dot(i * 3, 7 - i * i * 0.7, 1.15, '#252742');
+        dot(0, 0, 1.5, '#995632');
+      } else if (p.kind === 'middle') {
+        for (const y of [-6, 5]) dot(0, y, 2.6, '#303448');
+      }
+    }
+    c.restore();
+  }
+  function impact(g) {
+    if (!g.impact) return;
+    const { x, y, at, bucket } = g.impact;
+    const age = g.t - at;
+    if (age >= 0.36) return;
+    const u = age / 0.36;
+    c.save();
+    c.globalAlpha = 1 - u;
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4,
+        d = (12 + 42 * u) * (1 - 0.13 * (i % 4));
+      dot(
+        x + d * Math.cos(a),
+        y + d * Math.sin(a) + u * u * 14,
+        1 + (i % 3),
+        bucket ? '#ffe695' : i % 2 ? '#b2dcff' : 'white',
+      );
+    }
+    c.restore();
+  }
   function drawPuck(g, a) {
     let x = a.x + puck.bladeOffsetX * scale,
       y = iceY(PUCK_START.y + puck.bladeOffsetY);
@@ -71,7 +168,7 @@ export function renderer(canvas, images, lights) {
     }
     const shot = g.shot ?? g.contact;
     const age = g.shot ? 0 : g.t - g.flash;
-    const bent = shot && Math.abs(shot.drift) > 1;
+    const bent = shot && (shot.slope || Math.abs(shot.drift) > 1);
     if (bent && age < 0.5) {
       c.save();
       c.globalAlpha = 0.4 * (1 - age / 0.5);
@@ -147,7 +244,22 @@ export function renderer(canvas, images, lights) {
     c.fillStyle = '#111';
     c.fill();
   }
+  let lastShake;
   function round(t, g, ending, cleared, idle, entrance) {
+    if (g.impact?.bucket && g.t - g.impact.at < 0.135 && lastShake !== g.impact) {
+      lastShake = g.impact;
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        canvas.animate?.(
+          [
+            { transform: 'translateX(0)' },
+            { transform: 'translateX(-1.6px)' },
+            { transform: 'translateX(1.2px)' },
+            { transform: 'translateX(-0.7px)' },
+            { transform: 'translateX(0)' },
+          ],
+          135,
+        );
+    }
     const a = actors(g),
       frozen = g.t < g.freeze,
       wind = storm(g),
@@ -187,6 +299,10 @@ export function renderer(canvas, images, lights) {
       c.restore();
     }
     for (const d of a.defenders) {
+      if (d.pieces.length) {
+        d.pieces.forEach(piece);
+        continue;
+      }
       let pose = d.right ? 'right' : 'left';
       if (d.age < snowmanRecovery) {
         const step = Math.min(d.age, snowmanRecovery - d.age);
@@ -196,6 +312,7 @@ export function renderer(canvas, images, lights) {
       const y = d.y + (iceY(350) - d.y) * (entrance?.remaining ?? 0);
       sprite('snowman-' + pose, x, y, 94);
     }
+    impact(g);
     if (a.flake) {
       c.save();
       c.translate(a.flake.x, a.flake.y);
