@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { NEW_YEAR_MODE, saveGameSetting } from '../../src/duel/gameSettings.js';
 import { buildApp } from '../../src/app.js';
 import { createJwt } from '../../src/auth/jwt.js';
 import { findOrCreateTelegramUser } from '../../src/auth/users.js';
@@ -75,6 +76,13 @@ describe.skipIf(!hasIntegrationEnv)('/new-year', () => {
     const headers = { authorization: 'Bearer ' + (await jwt.issueAccessToken({ sub: user.id })) };
     const post = (url: string, payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: '/new-year/' + url, headers, payload });
+    const mode = () => app.inject({ method: 'GET', url: '/new-year/mode', headers });
+    expect((await mode()).json()).toEqual({ enabled: false });
+    expect(
+      (await post('start', { rulesVersion: 2, level: 1, requestId: randomUUID() })).statusCode,
+    ).toBe(403);
+    await saveGameSetting(pool, NEW_YEAR_MODE, 'enabled', user.id);
+    expect((await mode()).json()).toEqual({ enabled: true });
     expect(
       (await post('start', { rulesVersion: 2, level: 3, requestId: randomUUID() })).statusCode,
     ).toBe(409);
@@ -113,6 +121,7 @@ describe.skipIf(!hasIntegrationEnv)('/new-year', () => {
         "update new_year_cup_attempt set started_at=now()-interval '181 seconds' where id=$1",
         [id],
       );
+      if (level === 3) await saveGameSetting(pool, NEW_YEAR_MODE, 'disabled', user.id);
       const result = await post('finish', { id, shots });
       expect(result.statusCode, result.body).toBe(200);
       expect(result.json().cleared).toEqual([1, 2, 3].slice(0, level));

@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { cupRulesVersion, replayCup, duration, ticksPerSecond } from '@hockey/game-core/newYear';
+import { NEW_YEAR_MODE } from '../duel/gameSettings.js';
 import { AppError } from '../plugins/errors.js';
 import { observeCareerExperience } from '../achievements/service.js';
 
@@ -83,7 +84,18 @@ async function grant(client: PoolClient, user: string, attempt: Attempt) {
   }
 }
 
-// Registered on dev only. The test event opens ahead of the public season.
+async function isEnabled(db: Pick<PoolClient, 'query'>) {
+  const { rows } = await db.query<{ value: unknown }>(
+    'select value from game_settings where key=$1',
+    [NEW_YEAR_MODE],
+  );
+  return rows[0]?.value === 'enabled';
+}
+
+async function requireEnabled(db: Pick<PoolClient, 'query'>) {
+  if (!(await isEnabled(db))) throw new AppError('event_closed', 'Кубок Деда Мороза закрыт', 403);
+}
+
 export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, { limit }) => {
   async function locked<T>(user: string, fn: (client: PoolClient) => Promise<T>) {
     const client = await app.pg.connect();
@@ -100,9 +112,13 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
       client.release();
     }
   }
+  app.get('/new-year/mode', { preHandler: [app.authenticate] }, async () => ({
+    enabled: await isEnabled(app.pg),
+  }));
   app.get('/new-year', { preHandler: [app.authenticate] }, async (req) => {
     const client = await app.pg.connect();
     try {
+      await requireEnabled(client);
       return await progress(client, req.user.id, limit);
     } finally {
       client.release();
@@ -112,6 +128,7 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
     const { level, requestId } = start.parse(req.body);
     const user = req.user.id;
     return locked(user, async (client) => {
+      await requireEnabled(client);
       const current = await progress(client, user, limit);
       const old = (
         await client.query<Attempt>(
@@ -135,6 +152,7 @@ export const newYearRoutes: FastifyPluginAsync<{ limit: number }> = async (app, 
       return { ...current, remaining: current.remaining - 1, id: rows[0]!.id };
     });
   });
+  // Allow attempts started before shutdown to finish within their existing deadline.
   app.post('/new-year/finish', { preHandler: [app.authenticate] }, async (req) => {
     const { id, shots } = finish.parse(req.body);
     const user = req.user.id;

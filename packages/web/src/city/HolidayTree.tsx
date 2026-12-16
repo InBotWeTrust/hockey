@@ -6,11 +6,11 @@ import '../newYear/ornaments.css';
 
 const Cup = lazy(() => import('../newYear/Cup.jsx'));
 
-export function HolidayTree({ owner }: { owner: string | undefined }) {
+export function HolidayTree({ owner, enabled }: { owner: string | undefined; enabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [ornaments, setOrnaments] = useState<number[]>([]);
   useEffect(() => {
-    if (!owner) return;
+    if (!owner || !enabled) return;
     let active = true;
     apiFetch<{ cleared: number[]; ornaments?: number[] }>('/new-year')
       .then((state) => {
@@ -26,18 +26,20 @@ export function HolidayTree({ owner }: { owner: string | undefined }) {
     return () => {
       active = false;
     };
-  }, [owner]);
+  }, [owner, enabled]);
 
   return (
     <>
-      <button
-        type="button"
-        className="district-holiday-tree"
-        aria-label="Открыть Кубок Деда Мороза"
-        onClick={() => setOpen(true)}
-      >
-        <TreeOrnaments ornaments={ornaments} />
-      </button>
+      {enabled && (
+        <button
+          type="button"
+          className="district-holiday-tree"
+          aria-label="Открыть Кубок Деда Мороза"
+          onClick={() => setOpen(true)}
+        >
+          <TreeOrnaments ornaments={ornaments} />
+        </button>
+      )}
       {open &&
         createPortal(
           <Suspense fallback={<div role="status">Готовим площадку…</div>}>

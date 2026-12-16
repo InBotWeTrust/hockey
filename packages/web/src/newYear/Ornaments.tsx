@@ -60,15 +60,3 @@ export function ornamentStory(level: number, final: boolean) {
     ? 'Золотой шар на ёлке! Каток в Великом Устюге теперь твой. Выбирай его домашней площадкой.'
     : colors[level - 1] + ' шар уже на ёлке! Загляни на карту, чтобы увидеть его.';
 }
-
-export function OrnamentReward({ level, preview = false }: { level: number; preview?: boolean }) {
-  const name = colors[level - 1]!.toLowerCase() + ' шар';
-  return (
-    <span className="bonus-game-result-reward-value ny-ball-reward">
-      <span aria-hidden="true">
-        <Ornament level={level} />
-      </span>
-      {preview ? 'За каждую победу — ' + name : '+1 ' + name + ' на ёлку'}
-    </span>
-  );
-}

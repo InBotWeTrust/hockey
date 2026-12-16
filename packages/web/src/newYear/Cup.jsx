@@ -1,4 +1,4 @@
-import { OrnamentReward, ornamentStory } from './Ornaments';
+import { ornamentStory } from './Ornaments';
 import { victoryDuration } from './victory.js';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api/apiFetch';
@@ -162,21 +162,18 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
         )}
       </ul>
       <div className="modal-actions">
-        <div className="bonus-game-level-reward ny-level-rewards">
-          <OrnamentReward level={level} preview />
-          {!cleared.has(level) && (
-            <>
-              <span style={{ color: rewardColor('star') }}>
-                <Star fill="currentColor" />
-                {reward.stars}
-              </span>
-              <span style={{ color: rewardColor('experience') }}>
-                <TrendingUp />
-                {reward.experience}
-              </span>
-            </>
-          )}
-        </div>
+        {!cleared.has(level) && (
+          <div className="bonus-game-level-reward">
+            <span style={{ color: rewardColor('star') }}>
+              <Star fill="currentColor" />
+              {reward.stars}
+            </span>
+            <span style={{ color: rewardColor('experience') }}>
+              <TrendingUp />
+              {reward.experience}
+            </span>
+          </div>
+        )}
         <div className="bonus-game-levels__choices" role="group" aria-label="Уровень сложности">
           {[1, 2, 3].map((n) => (
             <button
@@ -332,29 +329,21 @@ function Finale({ g, final, levels }) {
           </div>
         ))}
       </div>
-      {won && (
+      {won && g.firstClear && (
         <div className="bonus-game-result-reward">
           <span className="bonus-game-result-reward-label">Награда</span>
           <div className="bonus-game-result-reward-values">
-            <OrnamentReward level={g.level} />
-            {g.firstClear && (
-              <>
-                <span
-                  className="bonus-game-result-reward-value"
-                  style={{ color: rewardColor('star') }}
-                >
-                  <Star size={15} fill="currentColor" />
-                  {reward.stars}
-                </span>
-                <span
-                  className="bonus-game-result-reward-value"
-                  style={{ color: rewardColor('experience') }}
-                >
-                  <TrendingUp size={15} />
-                  {reward.experience}
-                </span>
-              </>
-            )}
+            <span className="bonus-game-result-reward-value" style={{ color: rewardColor('star') }}>
+              <Star size={15} fill="currentColor" />
+              {reward.stars}
+            </span>
+            <span
+              className="bonus-game-result-reward-value"
+              style={{ color: rewardColor('experience') }}
+            >
+              <TrendingUp size={15} />
+              {reward.experience}
+            </span>
           </div>
         </div>
       )}

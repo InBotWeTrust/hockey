@@ -23,7 +23,8 @@ it('shows the exit dialog above the rink and charges only when starting', async 
       .mockResolvedValueOnce({ cleared: [], remaining: 100, limit: 100 })
       .mockResolvedValueOnce({ cleared: [], remaining: 99, limit: 100, id: crypto.randomUUID() });
     render(<Cup close={vi.fn()} />);
-    expect(await screen.findByText('За каждую победу — красный шар')).toBeTruthy();
+    await screen.findByText('К игре');
+    expect(screen.queryByText(/За каждую победу/)).toBeNull();
     fireEvent.click(await screen.findByText('К игре'));
     expect(apiFetch).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('НАЧАТЬ'));
