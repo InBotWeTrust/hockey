@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { impactShake } from '../newYear/impactShake';
 import './city-celebration.css';
 
 // Foot positions on the ice, paths and pavement in the city panorama.
@@ -73,7 +74,10 @@ function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeav
         className={'city-guest-body city-guest-' + (snow ? 'snowman' : 'maiden')}
         aria-label={snow ? 'Рассыпать снеговика' : 'Попросить Снегурочку запустить снежинку'}
         disabled={action !== 'idle'}
-        onClick={() => setAction(snow ? 'break' : 'cast')}
+        onClick={(event) => {
+          if (snow) impactShake(event.currentTarget.closest('.district-world'));
+          setAction(snow ? 'break' : 'cast');
+        }}
       />
       {(action === 'cast' || action === 'cheer') && (
         <div className="city-guest-flight">

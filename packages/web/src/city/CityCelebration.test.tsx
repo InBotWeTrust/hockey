@@ -9,7 +9,9 @@ const advance = (ms: number) =>
 const scene = () =>
   render(
     <div className="district-viewport">
-      <CityCelebration />
+      <div className="district-world">
+        <CityCelebration />
+      </div>
     </div>,
   );
 
@@ -122,4 +124,36 @@ it('skates from outside the viewport, survives two taps and leaves only at the m
   Object.defineProperty(end, 'animationName', { value: 'guest-skate' });
   fireEvent(guest, end);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it.each([0.1, 0.35])('shakes the map once per snowman collapse (roll %s)', (roll) => {
+  vi.spyOn(Math, 'random').mockReturnValue(roll);
+  const world = scene().container.querySelector<HTMLElement>('.district-world')!;
+  world.animate = vi.fn();
+  advance(7000);
+  const snow = screen.getByRole('button', { name: 'Рассыпать снеговика' });
+  for (let n = 1; n <= 2; n++) {
+    fireEvent.click(snow);
+    fireEvent.click(snow);
+    expect(world.animate).toHaveBeenCalledTimes(n);
+    expect(world.animate).toHaveBeenCalledWith(
+      expect.arrayContaining([{ transform: 'translateX(-1.6px)' }]),
+      135,
+    );
+    advance(3200);
+    expect(world.animate).toHaveBeenCalledTimes(n);
+  }
+});
+it('keeps the map steady with reduced motion', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.1);
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  try {
+    const world = scene().container.querySelector<HTMLElement>('.district-world')!;
+    world.animate = vi.fn();
+    advance(5000);
+    fireEvent.click(screen.getByRole('button', { name: 'Рассыпать снеговика' }));
+    expect(world.animate).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
