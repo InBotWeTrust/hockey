@@ -1,3 +1,4 @@
+import { drawPiece, trailingScarf } from './snowmanGear';
 import { impactShake } from './impactShake';
 import {
   playerFrozen,
@@ -33,85 +34,11 @@ export function renderer(canvas, images, lights) {
     c.fill();
   }
   function piece(p) {
-    c.save();
-    c.translate(p.x, p.y);
-    c.rotate(p.angle);
-    c.lineWidth = 1.2;
-    c.lineJoin = 'round';
-    const r = p.radius;
-    if (p.kind === 'bucket') {
-      const metal = c.createLinearGradient(-12, 0, 12, 0);
-      metal.addColorStop(0, '#881320');
-      metal.addColorStop(0.28, '#ff7461');
-      metal.addColorStop(0.53, '#e51f31');
-      metal.addColorStop(1, '#75071b');
-      c.strokeStyle = '#4b3546';
-      c.beginPath();
-      c.arc(0, 0, 11, 0, Math.PI);
-      c.stroke();
-      c.fillStyle = metal;
-      c.beginPath();
-      c.moveTo(-9, -12);
-      c.lineTo(9, -12);
-      c.lineTo(13, 8);
-      c.lineTo(-13, 8);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.ellipse(0, 8, 13, 3, 0, 0, Math.PI * 2);
-      c.fillStyle = '#45172b';
-      c.fill();
-      c.strokeStyle = '#ff9986';
-      c.stroke();
-      c.strokeStyle = '#fff5cf';
-      for (let i = 0; i < 3; i++) {
-        c.beginPath();
-        c.moveTo(-5, -2);
-        c.lineTo(5, -2);
-        c.stroke();
-        c.translate(0, -2);
-        c.rotate(Math.PI / 3);
-        c.translate(0, 2);
-      }
-    } else if (p.kind === 'carrot') {
-      c.fillStyle = '#ff8728';
-      c.strokeStyle = '#aa4611';
-      c.beginPath();
-      c.moveTo(-8, -4);
-      c.lineTo(10, 0);
-      c.lineTo(-8, 4);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    } else {
-      const snow = c.createRadialGradient(-r * 0.34, -r * 0.45, 1, 0, 0, r);
-      snow.addColorStop(0, '#fff');
-      snow.addColorStop(0.54, '#f4fcff');
-      snow.addColorStop(1, '#91adcf');
-      dot(0, 0, r, snow);
-      c.strokeStyle = '#566c95';
-      c.stroke();
-      for (let i = 0; i < 22; i++) {
-        const d = r * (0.25 + (0.67 * (i % 7)) / 7);
-        dot(Math.cos(i * 2.4) * d, Math.sin(i * 2.4) * d, 0.85, i % 2 ? '#ffffffb0' : '#658dc033');
-      }
-      if (p.kind === 'head') {
-        for (const x of [-5, 5]) {
-          dot(x, -4, 2.1, '#191a32');
-          dot(x - 0.5, -4.6, 0.65, 'white');
-        }
-        for (let i = -2; i <= 2; i++) dot(i * 3, 7 - i * i * 0.7, 1.15, '#252742');
-        dot(0, 0, 1.5, '#995632');
-      } else if (p.kind === 'middle') {
-        for (const y of [-6, 5]) dot(0, y, 2.6, '#303448');
-      }
-    }
-    c.restore();
+    if (!p.carried) drawPiece(c, p);
   }
   function impact(g) {
     if (!g.impact) return;
-    const { x, y, at, bucket } = g.impact;
+    const { x, y, at, helmet } = g.impact;
     const age = g.t - at;
     if (age >= 0.36) return;
     const u = age / 0.36;
@@ -124,7 +51,7 @@ export function renderer(canvas, images, lights) {
         x + d * Math.cos(a),
         y + d * Math.sin(a) + u * u * 14,
         1 + (i % 3),
-        bucket ? '#ffe695' : i % 2 ? '#b2dcff' : 'white',
+        helmet ? '#ffe695' : i % 2 ? '#b2dcff' : 'white',
       );
     }
     c.restore();
@@ -193,7 +120,7 @@ export function renderer(canvas, images, lights) {
       const fraction = Math.min(1, 154 / Math.max(1, startY - y));
       const xx = x + (g.shot.start - x) * fraction,
         yy = y + (startY - y) * fraction;
-      if (!bent && yy > y + 1) {
+      if (!bent && !g.shot.scarf && yy > y + 1) {
         const trail = c.createLinearGradient(x, y, xx, yy);
         trail.addColorStop(0, '#b6c2d2b0');
         trail.addColorStop(1, '#d6dde800');
@@ -236,6 +163,13 @@ export function renderer(canvas, images, lights) {
         y = iceY(from.y + (to.y - from.y) * u, 1);
       }
     }
+    if (g.shot?.wrappedAt !== undefined) {
+      const prev = g.shot.path.at(-2);
+      c.save();
+      c.translate(x, y);
+      trailingScarf(c, g.t - g.shot.wrappedAt, x - prev.x, y - prev.y);
+      c.restore();
+    }
     const r = 3.3 * scale;
     c.beginPath();
     c.ellipse(x + 0.8, y + 1.8, r * 1.75, r * 0.7, 0, 0, Math.PI * 2);
@@ -248,7 +182,7 @@ export function renderer(canvas, images, lights) {
   }
   let lastShake;
   function round(t, g, ending, cleared, idle, entrance) {
-    if (g.impact?.bucket && g.t - g.impact.at < 0.135 && lastShake !== g.impact) {
+    if (g.impact?.helmet && g.t - g.impact.at < 0.135 && lastShake !== g.impact) {
       lastShake = g.impact;
       impactShake(canvas);
     }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mountCityMotion } from '../../public/maps/studio-20261110/motion-8ab20a1e5e35.mjs';
+import { mountCityMotion } from '../../public/maps/studio-20261110/motion-e450269c753e.mjs';
 test('seasonal traffic has distinct sizes and keeps its distance at lights', () => {
   let tick;
   const canvas = {
@@ -71,4 +71,21 @@ test('seasonal traffic has distinct sizes and keeps its distance at lights', () 
   assert.equal(targets.size, 0);
   assert.ok(!actors().some((a) => ['traffic-truck', 'traffic-sleigh'].includes(a.id)));
   motion.dispose();
+});
+
+test('holiday vehicles retain enough source pixels for a zoomed retina map', async () => {
+  const { default: sharp } = await import('sharp');
+  const { readFile } = await import('node:fs/promises');
+  const manifest = await readFile(new URL('../../src/city/studioMapManifest.ts', import.meta.url), 'utf8');
+  const entry = manifest.match(/"motionUrl":\s*"([^"]+)"/)[1];
+  const publicDir = new URL('../../public/', import.meta.url);
+  const motion = await readFile(new URL(entry.slice(1), publicDir), 'utf8');
+  for (const [model, width] of [['truck', 19], ['sleigh', 4.7]]) {
+    const [, src, w, h] = motion.match(new RegExp(`extra-traffic-${model}',src:'/(.*?)',bbox:\\[0,0,(\\d+),(\\d+)\\]`));
+    const data = await readFile(new URL(src, publicDir));
+    const meta = await sharp(data).metadata();
+    assert.deepEqual([meta.width, meta.height], [Number(w), Number(h)]);
+    assert.ok(meta.width >= width * 30 * 2.5, model);
+    assert.ok(meta.hasAlpha && meta.format === 'webp' && data.length < 160000);
+  }
 });

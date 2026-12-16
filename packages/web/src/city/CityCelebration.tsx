@@ -1,7 +1,29 @@
+import { drawPiece } from '../newYear/snowmanGear';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { impactShake } from '../newYear/impactShake';
 import './city-celebration.css';
+
+// Paint once per scatter. CSS moves the eight small canvases and gathers them again.
+const snowParts = [
+  ['base', 21, -48, -2, -135],
+  ['middle', 16, 42, 0, 140],
+  ['head', 14, 0, -12, 26],
+  ['helmet', 14, -78, 2, -210],
+  ['carrot', 7, 24, 8, 48],
+  ['leftGlove', 7, -28, 8, -76],
+  ['rightGlove', 7, 72, -6, 80],
+  ['scarf', 6, 10, -32, 164],
+] as const;
+function paintPart(el: HTMLCanvasElement | null) {
+  if (!el || !window.CanvasRenderingContext2D) return;
+  const c = el.getContext('2d');
+  if (!c) return;
+  const [kind, radius] = snowParts[Number(el.dataset.index)]!;
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.clearRect(0, 0, 96, 96);
+  drawPiece(c, { kind, radius, x: 48, y: 48, angle: 0 });
+}
 
 // Foot positions on the ice, paths and pavement in the city panorama.
 const spots = [
@@ -124,8 +146,18 @@ function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeav
       />
       {action === 'scatter' && (
         <div className="city-snow-parts" aria-hidden="true">
-          {Array.from({ length: 5 }, (_, i) => (
-            <i key={i} className="city-snow-piece" />
+          {snowParts.map(([kind, , dx, dy, spin], i) => (
+            <canvas
+              key={kind}
+              ref={paintPart}
+              data-index={i}
+              width={192}
+              height={192}
+              className="city-snow-piece"
+              style={
+                { '--dx': dx + '%', '--dy': dy + '%', '--spin': spin + 'deg' } as CSSProperties
+              }
+            />
           ))}
         </div>
       )}

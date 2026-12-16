@@ -175,7 +175,7 @@ it.each([0.1, 0.35])(
     const pile = screen.getByRole('button', { name: 'Разбросать части снеговика' });
     fireEvent.click(pile);
     expect(snow.parentElement).toHaveClass('is-scatter');
-    expect(snow.parentElement?.querySelectorAll('.city-snow-piece')).toHaveLength(5);
+    expect(snow.parentElement?.querySelectorAll('.city-snow-piece')).toHaveLength(8);
     expect(snow).toBeDisabled();
     advance(2200);
     expect(snow.parentElement).toHaveClass('is-scatter');

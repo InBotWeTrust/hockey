@@ -1,3 +1,4 @@
+import { helmet, scarf, glove } from './snowmanGear';
 import { maidenSize } from '@hockey/game-core/newYear';
 import { SHOT_RESULT_PAUSE_MS } from '../game/shotTiming';
 
@@ -67,72 +68,6 @@ function puddle(c, x, y, width, growth, time) {
   c.restore();
 }
 
-function helmet(c) {
-  const red = c.createLinearGradient(0, -14, 0, 9);
-  red.addColorStop(0, '#ff7460');
-  red.addColorStop(0.4, '#ce1725');
-  red.addColorStop(1, '#6b1022');
-  c.strokeStyle = '#46142a';
-  c.lineWidth = 1.5;
-  c.beginPath();
-  c.moveTo(-15, 8);
-  c.bezierCurveTo(-20, -19, 18, -22, 16, 6);
-  c.lineTo(13, 11);
-  c.lineTo(9, 10);
-  c.lineTo(8, 3);
-  c.lineTo(-8, 3);
-  c.lineTo(-10, 10);
-  c.closePath();
-  c.fillStyle = red;
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.ellipse(0, 5, 13, 3, 0, 0, Math.PI * 2);
-  c.fillStyle = '#271930';
-  c.fill();
-  c.strokeStyle = '#ff9986';
-  c.lineWidth = 1;
-  for (const y of [0, 3]) {
-    c.beginPath();
-    c.moveTo(-15, y);
-    c.quadraticCurveTo(0, y - 3, 15, y);
-    c.stroke();
-  }
-  c.strokeStyle = '#ffe0a2';
-  c.translate(0, -7);
-  for (let i = 0; i < 3; i++) {
-    c.beginPath();
-    c.moveTo(-4, 0);
-    c.lineTo(4, 0);
-    c.stroke();
-    c.rotate(Math.PI / 3);
-  }
-}
-
-function scarf(c) {
-  c.lineCap = 'round';
-  for (const [color, w] of [
-    ['#76132e', 10],
-    ['#cf1731', 8],
-    ['#ff6262', 2],
-  ]) {
-    c.strokeStyle = color;
-    c.lineWidth = w;
-    c.beginPath();
-    c.moveTo(-19, 4);
-    c.bezierCurveTo(1, -10, 14, 9, 24, -3);
-    c.stroke();
-  }
-  c.strokeStyle = '#ffe2a5';
-  c.lineWidth = 2;
-  for (const x of [-15, -11, 15, 19]) {
-    c.beginPath();
-    c.moveTo(x - 1, -3);
-    c.lineTo(x + 2, 4);
-    c.stroke();
-  }
-}
-
 // The cap and buttons tumble separately while the snow sinks below the waterline.
 function dropped(c, draw, x, y, dx, height, t, spin) {
   const u = unit(t);
@@ -146,6 +81,10 @@ function dropped(c, draw, x, y, dx, height, t, spin) {
   c.restore();
 }
 
+function isSnow(kind) {
+  return kind === 'head' || kind === 'middle' || kind === 'base';
+}
+
 export function melt(c, d, pose, end, piece, sprite, dot) {
   const time = end - afterGoal;
   const pile = pose.startsWith('break-');
@@ -153,7 +92,7 @@ export function melt(c, d, pose, end, piece, sprite, dot) {
   const u = smooth(time / 1.26);
   if (d.pieces.length) {
     for (const p of d.pieces) {
-      if (p.kind === 'bucket' || p.kind === 'carrot') continue;
+      if (!isSnow(p.kind)) continue;
       puddle(c, p.x, p.y + p.radius * 0.7, p.radius * 1.6, u, time);
       if (u < 1) piece({ ...p, radius: p.radius * (1 - u), y: p.y + p.radius * 0.7 * u });
       if (p.kind === 'middle' || p.kind === 'head') {
@@ -161,7 +100,7 @@ export function melt(c, d, pose, end, piece, sprite, dot) {
           dot(p.x + side * (4 + 9 * u), p.y + p.radius * 0.7, 2.4 * u, '#203349');
       }
     }
-    for (const p of d.pieces) if (p.kind === 'bucket' || p.kind === 'carrot') piece(p);
+    for (const p of d.pieces) if (!isSnow(p.kind)) piece(p);
     return;
   }
   puddle(c, d.x, y, 61, u, time);
@@ -213,6 +152,10 @@ export function melt(c, d, pose, end, piece, sprite, dot) {
   }
   const side = d.right ? 1 : -1;
   const h = pile ? 15 : 68;
+  for (const dir of [-1, 1]) {
+    dropped(c, () => glove(c, dir === 1), d.x, y - 15, dir * 22, h * 0.55,
+      (time - 0.3) / 0.65, dir * 1.15);
+  }
   dropped(c, scarf, d.x, y + 6, -side * 30, h * 0.69, (time - 0.21) / 0.65, -side * 0.22);
   dropped(c, helmet, d.x, y - 3, side * 39, h, (time - 0.24) / 0.78, side * 0.62);
   dropped(
