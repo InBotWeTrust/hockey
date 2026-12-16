@@ -137,8 +137,8 @@ it.each([0.1, 0.35])('shakes the map once per snowman collapse (roll %s)', (roll
     fireEvent.click(snow);
     expect(world.animate).toHaveBeenCalledTimes(n);
     expect(world.animate).toHaveBeenCalledWith(
-      expect.arrayContaining([{ transform: 'translateX(-1.6px)' }]),
-      135,
+      expect.arrayContaining([{ transform: 'translateX(-5px)' }]),
+      200,
     );
     advance(3200);
     expect(world.animate).toHaveBeenCalledTimes(n);

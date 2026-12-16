@@ -75,7 +75,7 @@ function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeav
         aria-label={snow ? 'Рассыпать снеговика' : 'Попросить Снегурочку запустить снежинку'}
         disabled={action !== 'idle'}
         onClick={(event) => {
-          if (snow) impactShake(event.currentTarget.closest('.district-world'));
+          if (snow) impactShake(event.currentTarget.closest('.district-world'), 'snowman');
           setAction(snow ? 'break' : 'cast');
         }}
       />
