@@ -259,12 +259,14 @@ function Board({ g, condition }) {
           </FittedNotice>
         )}
         {g.status === 'playing' && message && (
-          <div
+          <FittedNotice
+            fit
             role="status"
+            aria-live="polite"
             className="initial-training-feedback-notice initial-training-feedback-notice--scoreboard bonus-challenge-environment-notice"
           >
             {message}
-          </div>
+          </FittedNotice>
         )}
       </div>
     </div>

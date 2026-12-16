@@ -47,3 +47,27 @@ it('shows the exit dialog above the rink and charges only when starting', async 
     vi.unstubAllGlobals();
   }
 });
+
+it('fits freeze messages like other bonus challenge scoreboard notices', async () => {
+  vi.stubGlobal(
+    'Image',
+    class {
+      decode() {
+        return Promise.resolve();
+      }
+    },
+  );
+  const core = await import('@hockey/game-core/newYear');
+  const frozen = vi.spyOn(core, 'playerFrozen').mockReturnValue(true);
+  try {
+    vi.mocked(apiFetch).mockResolvedValueOnce({ cleared: [1], remaining: 100, limit: 100 });
+    render(<Cup close={vi.fn()} />);
+    fireEvent.click(await screen.findByText('К игре'));
+    const message = await screen.findByText(/Ты замёрз!/);
+    expect(message.closest('[role="status"]')).toHaveClass('fitted-scoreboard-notice');
+    expect(message).toHaveStyle({ fontSize: '12px' });
+  } finally {
+    frozen.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
