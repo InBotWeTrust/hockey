@@ -24,6 +24,9 @@ type Shot = Point & {
   slope: number;
   offset: number;
   touched: number[];
+  wrappedAt?: number;
+  scarf?: Piece;
+  roll?: Point & { dx: number; dy: number };
   axis: number;
   start: number;
   drift: number;
@@ -52,32 +55,45 @@ const velocity = 1.25,
   shooterFrequency = 0.75;
 export const freezeDuration = 6;
 export const snowmanRecovery = 6;
-export const cupRulesVersion = 3;
+export const cupRulesVersion = 4;
 export const scatteredDuration = 10;
 const gatherDuration = 0.65;
-const layout = [
+const legacyLayout = [
   ['base', -53, 38, 21, 0],
   ['middle', 64, -36, 16, 0.52],
   ['head', -125, -42, 14, 0.24],
   ['bucket', 130, 48, 14, 0.94],
   ['carrot', 14, 64, 7, 0],
 ] as const;
+export const gloveRadius = 7;
+const layout = [
+  legacyLayout[0],
+  legacyLayout[1],
+  legacyLayout[2],
+  ['helmet', 130, 48, 14, 0.94],
+  legacyLayout[4],
+  ['leftGlove', -104, 12, gloveRadius, 0.42],
+  ['rightGlove', 99, -4, gloveRadius, 0.42],
+  ['scarf', -8, -16, 6, 0],
+] as const;
+const scarfRollDuration = 0.55;
 type Piece = Point & {
-  kind: (typeof layout)[number][0];
+  kind: (typeof layout)[number][0] | 'bucket';
   radius: number;
   bend: number;
   to: Point;
   at: number;
   angle: number;
   spin: number;
+  scarfState?: 'caught' | 'torn';
 };
 type Scatter = { at: number; parts: Piece[] };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-function scatter(x: number, y: number, at: number, i: number): Scatter {
+function scatter(x: number, y: number, at: number, i: number, version: number): Scatter {
   const centre = clamp(x, 205, 401);
   return {
     at,
-    parts: layout.map(([kind, dx, dy, radius, bend]) => ({
+    parts: (version >= 4 ? layout : legacyLayout).map(([kind, dx, dy, radius, bend]) => ({
       kind,
       radius,
       bend,
@@ -91,10 +107,15 @@ function scatter(x: number, y: number, at: number, i: number): Scatter {
   };
 }
 const partSlideSeconds = 0.76;
-function position(part: Piece, now: number, group: Scatter, x: number, y: number) {
+function position(part: Piece, now: number, group: Scatter, x: number, y: number, carried = false) {
   const u = 1 - (1 - clamp((now - part.at) / partSlideSeconds, 0, 1)) ** 3;
   const gather = clamp((now - group.at - scatteredDuration) / gatherDuration, 0, 1) ** 2;
   return {
+    carried,
+    split:
+      part.scarfState === 'torn'
+        ? (1 - (1 - clamp((now - part.at) / 0.32, 0, 1)) ** 3) * (1 - gather)
+        : undefined,
     kind: part.kind,
     radius: part.radius,
     x: (part.x + (part.to.x - part.x) * u) * (1 - gather) + x * gather,
@@ -124,7 +145,7 @@ export function createGame(level: number, seed = 'ustyug', rulesVersion: number 
     seed,
     rulesVersion,
     groups: [null, null] as (Scatter | null)[],
-    impact: null as (Point & { at: number; bucket: boolean }) | null,
+    impact: null as (Point & { at: number; helmet: boolean }) | null,
     maidenSides: Array.from(
       { length: Math.ceil(duration / stormCycle) },
       () => random.next() < 0.5,
@@ -215,7 +236,7 @@ export function actors(g: Game) {
     return {
       x,
       y,
-      pieces: group?.parts.map((p) => position(p, g.t, group, x, y)) ?? [],
+      pieces: group?.parts.map((p) => position(p, g.t, group, x, y, p === g.shot?.scarf)) ?? [],
       right: Math.cos(angle) > 0,
       age: g.t - at,
     };
@@ -261,11 +282,22 @@ function finish(g: Game, result: string) {
   g.flash = g.t;
   g.next =
     g.t +
-    (['snow', 'scatter', 'block'].includes(result)
+    (['snow', 'scatter', 'block', 'scarf'].includes(result)
       ? 0
       : result === 'counter'
         ? counterFlight + playerFreezeDuration
         : 1);
+  const shot = g.shot;
+  if (shot?.scarf) {
+    const part = shot.scarf;
+    part.scarfState = 'caught';
+    part.x = shot.x;
+    part.y = shot.y;
+    part.to = { x: shot.x, y: shot.y };
+    part.at = g.t;
+    part.angle = 0;
+    part.spin = 0;
+  }
   g.contact = g.shot;
   g.shot = null;
   if (result === 'goal' && ++g.goals === target) g.status = 'won';
@@ -306,6 +338,37 @@ function pieceSide(
   return hitX < 0 ? -1 : 1;
 }
 
+// Cover the curved strip with overlapping discs, including both moving ends.
+function scarfSide(
+  x: number,
+  y: number,
+  shot: Shot,
+  p: ReturnType<typeof position>,
+  before: ReturnType<typeof position>,
+) {
+  // Skip the more expensive oriented checks outside the scarf's reach.
+  if (
+    (y > before.y + 30 && shot.y > p.y + 30) ||
+    (y < before.y - 30 && shot.y < p.y - 30) ||
+    (x > before.x + 30 && shot.x > p.x + 30) ||
+    (x < before.x - 30 && shot.x < p.x - 30)
+  )
+    return 0;
+  const end = (point: typeof p, offset: number) => ({
+    x: point.x + offset * Math.cos(point.angle),
+    y: point.y + offset * Math.sin(point.angle),
+  });
+  for (let offset = -16; offset <= 20; offset += 9) {
+    const side = pieceSide(x, y, shot, end(p, offset), end(before, offset), p.radius + 4);
+    if (side) return side;
+  }
+  return 0;
+}
+
+function arrival(s: Shot) {
+  return s.wrappedAt === undefined ? s.at + flight : s.wrappedAt + scarfRollDuration;
+}
+
 function tick(g: Game, dt: number) {
   const speed = g.level === 3 ? fatigue(g).shooterSpeedMultiplier : 1;
   g.t += dt;
@@ -327,6 +390,16 @@ function tick(g: Game, dt: number) {
   }
   const s = g.shot;
   if (!s) return;
+  // The scarf traps the puck. Coast along the incoming line without further hits.
+  if (s.roll && s.wrappedAt !== undefined) {
+    const t = Math.min(1, (g.t - s.wrappedAt) / scarfRollDuration);
+    const progress = t * (2 - t);
+    s.x = clamp(s.roll.x + s.roll.dx * progress, 7, 599);
+    s.y = s.roll.y - s.roll.dy * progress;
+    s.path.push({ x: s.x, y: s.y });
+    if (t >= 1 - 1e-8) finish(g, 'scarf');
+    return;
+  }
   const prev = s.y;
   const u = Math.min(1, (g.t - s.at) / flight);
   s.drift += wind * dt * (g.level === 3 ? 270 : 220);
@@ -348,14 +421,18 @@ function tick(g: Game, dt: number) {
     if (group) {
       if (g.t - group.at >= scatteredDuration) continue;
       for (const [j, p] of d.pieces.entries()) {
-        const key = i * layout.length + j;
+        const key = i * (g.rulesVersion >= 4 ? layout.length : legacyLayout.length) + j;
         if (s.touched.includes(key)) continue;
         const part = group.parts[j]!;
+        if (part.scarfState === 'torn') continue;
         let side: number;
         if (g.rulesVersion >= 3) {
           const before =
             g.t - dt - part.at >= partSlideSeconds ? p : position(part, g.t - dt, group, d.x, d.y);
-          side = pieceSide(oldX, prev, s, p, before, p.radius + 4);
+          side =
+            p.kind === 'scarf'
+              ? scarfSide(oldX, prev, s, p, before)
+              : pieceSide(oldX, prev, s, p, before, p.radius + 4);
           if (!side) continue;
         } else {
           if (p.kind === 'carrot' || prev <= p.y || s.y > p.y) continue;
@@ -364,6 +441,21 @@ function tick(g: Game, dt: number) {
           side = x < p.x ? -1 : 1;
         }
         s.touched.push(key);
+        if (p.kind === 'scarf') {
+          if (part.scarfState === 'caught') {
+            part.scarfState = 'torn';
+            part.at = g.t;
+            g.impact = { x: s.x, y: s.y, at: g.t, helmet: false };
+            continue;
+          }
+          const dy = clamp(s.y - 400, 0, 52);
+          const slope = (s.x - oldX) / (prev - s.y);
+          s.roll = { x: s.x, y: s.y, dx: clamp(slope, -1, 1) * dy, dy };
+          s.wrappedAt = g.t;
+          s.scarf = part;
+          group.at = Math.max(group.at, arrival(s) - scatteredDuration);
+          return;
+        }
         const dx = (s.x - oldX) / (prev - s.y);
         const push = clamp(dx * 45 - side * 32, -85, 85);
         const tx = p.x + push,
@@ -374,9 +466,11 @@ function tick(g: Game, dt: number) {
         part.angle = p.angle;
         part.spin = -side * 2.7;
         part.to = { x: tx < 65 ? p.x + 45 : tx > 541 ? p.x - 45 : tx, y: ty < 415 ? p.y + 46 : ty };
-        g.impact = { x: p.x, y: p.y, at: g.t, bucket: p.kind === 'bucket' };
+        g.impact = { x: p.x, y: p.y, at: g.t, helmet: p.kind === 'helmet' || p.kind === 'bucket' };
         if (p.kind === 'base') return finish(g, 'block');
-        if (p.kind !== 'carrot') s.slope = side * part.bend;
+        if (p.kind === 'leftGlove') s.slope = -part.bend;
+        else if (p.kind === 'rightGlove') s.slope = part.bend;
+        else if (p.kind !== 'carrot') s.slope = side * part.bend;
       }
       continue;
     }
@@ -386,13 +480,13 @@ function tick(g: Game, dt: number) {
         ? crossesPile(oldX, prev, s, d)
         : g.rulesVersion === 2 && hit({ x: d.x, y: d.y + 27 }, 44))
     ) {
-      g.groups[i] = scatter(d.x, d.y, g.t, i);
-      g.impact = { x: d.x, y: d.y + 27, at: g.t, bucket: false };
+      g.groups[i] = scatter(d.x, d.y, g.t, i, g.rulesVersion);
+      g.impact = { x: d.x, y: d.y + 27, at: g.t, helmet: false };
       return finish(g, 'scatter');
     }
     if (d.age >= snowmanRecovery && hit(d, 32)) {
       g.broken[i] = g.t;
-      g.impact = { x: d.x, y: d.y, at: g.t, bucket: false };
+      g.impact = { x: d.x, y: d.y, at: g.t, helmet: false };
       return finish(g, 'snow');
     }
   }
@@ -421,7 +515,7 @@ export function advance(g: Game, dt: number) {
   const end = Math.min(duration, g.t + dt);
   while (g.t < end && g.status === 'playing') {
     let step = Math.min(end - g.t, 1 / 120);
-    if (g.shot && g.shot.at + flight > g.t + 1e-8) step = Math.min(step, g.shot.at + flight - g.t);
+    if (g.shot && arrival(g.shot) > g.t + 1e-8) step = Math.min(step, arrival(g.shot) - g.t);
     tick(g, step);
   }
   if (g.t >= duration && g.status === 'playing') g.status = 'lost';

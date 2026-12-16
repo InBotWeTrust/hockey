@@ -59,3 +59,31 @@ it('keeps the normal scene when time runs out', () => {
   expect(calls).toContain('snowman-right');
   expect(calls).not.toContain('snegurochka-win');
 });
+
+it('draws the wrapped scarf at the moving puck', () => {
+  const g = createGame(1);
+  for (const tick of [108, 147, 329]) {
+    advance(g, tick / 120 - g.t);
+    shoot(g);
+  }
+  advance(g, 382 / 120 - g.t);
+  expect(g.shot?.scarf).toBeDefined();
+  const translate = vi.fn();
+  const ctx = new Proxy(
+    {
+      translate,
+      createLinearGradient: () => ({ addColorStop() {} }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+    },
+    { get: (obj, key) => obj[key] ?? (() => {}) },
+  );
+  renderer({ getContext: () => ctx }, {}, { bulbCenters: [] }).round(
+    g.t,
+    g,
+    0,
+    new Set(),
+    false,
+    null,
+  );
+  expect(translate).toHaveBeenCalledWith(g.shot.x, g.shot.y);
+});
