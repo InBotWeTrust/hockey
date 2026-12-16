@@ -52,7 +52,7 @@ const velocity = 1.25,
   shooterFrequency = 0.75;
 export const freezeDuration = 6;
 export const snowmanRecovery = 6;
-export const cupRulesVersion = 2;
+export const cupRulesVersion = 3;
 export const scatteredDuration = 10;
 const gatherDuration = 0.65;
 const layout = [
@@ -269,6 +269,18 @@ function finish(g: Game, result: string) {
   g.shot = null;
   if (result === 'goal' && ++g.goals === target) g.status = 'won';
 }
+// Project the whole tick onto the pile ellipse, expanded by the puck radius.
+// The settled 94px sprite has an 86 x 43px footprint below the standing centre.
+function crossesPile(oldX: number, oldY: number, shot: Point, defender: Point) {
+  const x = (oldX - defender.x) / 48;
+  const y = (oldY - defender.y - 24) / 25;
+  const dx = (shot.x - oldX) / 48;
+  const dy = (shot.y - oldY) / 25;
+  const lengthSquared = dx * dx + dy * dy;
+  const u = lengthSquared ? clamp(-(x * dx + y * dy) / lengthSquared, 0, 1) : 0;
+  return (x + dx * u) ** 2 + (y + dy * u) ** 2 <= 1;
+}
+
 function tick(g: Game, dt: number) {
   const speed = g.level === 3 ? fatigue(g).shooterSpeedMultiplier : 1;
   g.t += dt;
@@ -334,7 +346,12 @@ function tick(g: Game, dt: number) {
       }
       continue;
     }
-    if (g.rulesVersion >= 2 && d.age < snowmanRecovery && hit({ x: d.x, y: d.y + 27 }, 44)) {
+    if (
+      d.age < snowmanRecovery &&
+      (g.rulesVersion >= 3
+        ? crossesPile(oldX, prev, s, d)
+        : g.rulesVersion === 2 && hit({ x: d.x, y: d.y + 27 }, 44))
+    ) {
       g.groups[i] = scatter(d.x, d.y, g.t, i);
       g.impact = { x: d.x, y: d.y + 27, at: g.t, bucket: false };
       return finish(g, 'scatter');

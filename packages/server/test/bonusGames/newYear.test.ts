@@ -1,4 +1,4 @@
-import { createGame, advanceToTick, fatigue, shoot } from '@hockey/game-core/newYear';
+import { cupRulesVersion, createGame, advanceToTick, fatigue, shoot } from '@hockey/game-core/newYear';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,19 +79,19 @@ describe.skipIf(!hasIntegrationEnv)('/new-year', () => {
     const mode = () => app.inject({ method: 'GET', url: '/new-year/mode', headers });
     expect((await mode()).json()).toEqual({ enabled: false });
     expect(
-      (await post('start', { rulesVersion: 2, level: 1, requestId: randomUUID() })).statusCode,
+      (await post('start', { rulesVersion: cupRulesVersion, level: 1, requestId: randomUUID() })).statusCode,
     ).toBe(403);
     await saveGameSetting(pool, NEW_YEAR_MODE, 'enabled', user.id);
     expect((await mode()).json()).toEqual({ enabled: true });
     expect(
-      (await post('start', { rulesVersion: 2, level: 3, requestId: randomUUID() })).statusCode,
+      (await post('start', { rulesVersion: cupRulesVersion, level: 3, requestId: randomUUID() })).statusCode,
     ).toBe(409);
     for (const level of [1, 2, 3]) {
       const requestId = randomUUID();
-      const start = await post('start', { rulesVersion: 2, level, requestId });
+      const start = await post('start', { rulesVersion: cupRulesVersion, level, requestId });
       expect(start.statusCode, start.body).toBe(200);
       expect(start.json().remaining).toBe(100 - level);
-      expect((await post('start', { rulesVersion: 2, level, requestId })).json()).toEqual(
+      expect((await post('start', { rulesVersion: cupRulesVersion, level, requestId })).json()).toEqual(
         start.json(),
       );
       const id = start.json().id as string;
