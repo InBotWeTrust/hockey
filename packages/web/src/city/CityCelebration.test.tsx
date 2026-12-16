@@ -162,3 +162,26 @@ it('keeps the map steady with reduced motion', () => {
     vi.unstubAllGlobals();
   }
 });
+
+it.each([0.1, 0.35])(
+  'scatters a fallen guest once, then resumes its original route (%s)',
+  (roll) => {
+    vi.spyOn(Math, 'random').mockReturnValue(roll);
+    scene();
+    advance(7000);
+    const snow = screen.getByRole('button', { name: 'Рассыпать снеговика' });
+    fireEvent.click(snow);
+    advance(1200);
+    const pile = screen.getByRole('button', { name: 'Разбросать части снеговика' });
+    fireEvent.click(pile);
+    expect(snow.parentElement).toHaveClass('is-scatter');
+    expect(snow.parentElement?.querySelectorAll('.city-snow-piece')).toHaveLength(5);
+    expect(snow).toBeDisabled();
+    advance(2200);
+    expect(snow.parentElement).toHaveClass('is-scatter');
+    advance(1400);
+    expect(snow.parentElement).toHaveClass('is-idle');
+    expect(snow).toBeEnabled();
+    expect(snow.parentElement?.querySelector('.city-snow-piece')).toBeNull();
+  },
+);

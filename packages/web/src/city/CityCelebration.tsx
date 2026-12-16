@@ -33,7 +33,7 @@ type Guest = 'snowman' | 'maiden' | 'skater';
 function sidewalkVisit(left: number): { guest: Guest; spot: Spot } {
   return { guest: 'skater', spot: [left - 2, 76] };
 }
-type Action = 'idle' | 'break' | 'cast' | 'cheer';
+type Action = 'idle' | 'break' | 'scatter' | 'cast' | 'cheer';
 
 function bounds(layer: HTMLElement) {
   const box = layer.getBoundingClientRect();
@@ -71,14 +71,23 @@ function SnowDust() {
 function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeave: () => void }) {
   const skating = guest === 'skater';
   const movement = skating ? ' city-guest-skating' : guest === 'snowman' ? ' city-guest-local' : '';
+  const [pileReady, setPileReady] = useState(false);
   const [action, setAction] = useState<Action>('idle');
   useEffect(() => {
     if (skating && action === 'idle') return;
+    // Only the settled pile accepts another tap, before the reverse frames begin.
+    const ready = action === 'break' ? window.setTimeout(() => setPileReady(true), 580) : undefined;
+    const gathering =
+      action === 'break' ? window.setTimeout(() => setPileReady(false), 2620) : undefined;
     const timer = window.setTimeout(
-      action === 'break' ? () => setAction('idle') : onLeave,
-      { idle: 18000, break: 3200, cast: 6400, cheer: 2150 }[action],
+      action === 'break' || action === 'scatter' ? () => setAction('idle') : onLeave,
+      { idle: 18000, break: 3200, scatter: 3200, cast: 6400, cheer: 2150 }[action],
     );
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(ready);
+      window.clearTimeout(gathering);
+      window.clearTimeout(timer);
+    };
   }, [action, onLeave, skating]);
   const snow = guest !== 'maiden';
   return (
@@ -97,16 +106,33 @@ function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeav
       <button
         type="button"
         className={'city-guest-body city-guest-' + (snow ? 'snowman' : 'maiden')}
-        aria-label={snow ? 'Рассыпать снеговика' : 'Попросить Снегурочку запустить снежинку'}
-        disabled={action !== 'idle'}
+        aria-label={
+          pileReady
+            ? 'Разбросать части снеговика'
+            : snow
+              ? 'Рассыпать снеговика'
+              : 'Попросить Снегурочку запустить снежинку'
+        }
+        disabled={action !== 'idle' && !pileReady}
         onClick={(event) => {
           if (snow) impactShake(event.currentTarget.closest('.district-world'), 'snowman');
-          setAction(snow ? 'break' : 'cast');
+          if (pileReady) {
+            setPileReady(false);
+            setAction('scatter');
+          } else setAction(snow ? 'break' : 'cast');
         }}
       />
-      {action === 'break' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && (
-        <SnowDust />
+      {action === 'scatter' && (
+        <div className="city-snow-parts" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <i key={i} className="city-snow-piece" />
+          ))}
+        </div>
       )}
+      {(action === 'break' || action === 'scatter') &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && (
+          <SnowDust key={action} />
+        )}
       {(action === 'cast' || action === 'cheer') && (
         <div className="city-guest-flight">
           {action === 'cast' && (

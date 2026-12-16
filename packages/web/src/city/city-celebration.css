@@ -191,6 +191,8 @@
     transform: translate(-120%, -92%) scaleX(1);
   }
 }
+.city-guest-local.is-scatter,
+.city-guest-skating.is-scatter,
 .city-guest-local.is-break,
 .city-guest-skating.is-break {
   animation-play-state: paused;
@@ -245,7 +247,111 @@
     transform: translate(var(--drift), var(--fall));
   }
 }
+/* Reuse the atlas for the helmet, head and gloves. The hidden snowball is shaded separately. */
+.city-guest.is-scatter .city-guest-body {
+  animation: guest-rebuild 3.2s steps(1, end) forwards;
+}
+@keyframes guest-rebuild {
+  0% {
+    visibility: hidden;
+    background-position: 100% 50%;
+  }
+  82% {
+    visibility: visible;
+    background-position: 100% 50%;
+  }
+  88% {
+    background-position: 75% 50%;
+  }
+  93% {
+    background-position: 50% 50%;
+  }
+  97% {
+    background-position: 25% 50%;
+  }
+  100% {
+    visibility: visible;
+    background-position: 0 50%;
+  }
+}
+.city-snow-parts,
+.city-snow-piece {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.city-guest-skating .city-snow-parts {
+  scale: -1 1;
+}
+.city-snow-piece {
+  background: url('/new-year/city-snowman.webp') 100% 50% / 500% 100% no-repeat;
+  animation: guest-scatter 3.2s ease-out forwards;
+}
+.city-snow-piece:nth-child(1) {
+  clip-path: polygon(24% 100%, 24% 76%, 32% 64%, 47% 63%, 60% 73%, 61% 84%, 45% 88%, 41% 100%);
+  transform-origin: 41% 81%;
+  --dx: -55%;
+  --dy: -5%;
+  --spin: -135deg;
+}
+.city-snow-piece:nth-child(2) {
+  clip-path: polygon(60% 73%, 70% 65%, 84% 66%, 89% 78%, 85% 96%, 63% 96%, 61% 84%);
+  transform-origin: 74% 81%;
+  --dx: 51%;
+  --dy: -6%;
+  --spin: 140deg;
+}
+.city-snow-piece:nth-child(3) {
+  background:
+    radial-gradient(circle at 54% 76%, #273449 2%, transparent 3%),
+    radial-gradient(circle at 54% 86%, #273449 2%, transparent 3%),
+    radial-gradient(circle at 53% 78%, #fff 3%, #c4d2ec 17%, #7487a7 20%, transparent 21%);
+  transform-origin: 53% 78%;
+  --dx: 4%;
+  --dy: -1%;
+  --spin: 26deg;
+  z-index: -1;
+}
+.city-snow-piece:nth-child(4) {
+  clip-path: polygon(0 61%, 16% 61%, 24% 76%, 24% 100%, 0 100%);
+  transform-origin: 14% 82%;
+  --dx: -85%;
+  --dy: 4%;
+  --spin: -210deg;
+}
+.city-snow-piece:nth-child(5) {
+  background-position: 0 50%;
+  clip-path: ellipse(12% 10% at 75% 42%);
+  transform-origin: 75% 42%;
+  --dx: 86%;
+  --dy: 43%;
+  --spin: 48deg;
+}
+@keyframes guest-scatter {
+  0% {
+    transform: none;
+  }
+  9% {
+    transform: translate(calc(var(--dx) * 0.6), -44%) rotate(calc(var(--spin) * 0.55));
+  }
+  20%,
+  68% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
+  }
+  82%,
+  100% {
+    transform: none;
+    visibility: hidden;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .city-snow-parts {
+    display: none;
+  }
+  .city-guest.is-scatter .city-guest-body {
+    visibility: visible;
+    background-position: 100% 50%;
+  }
   .city-snow-dust {
     display: none;
   }
