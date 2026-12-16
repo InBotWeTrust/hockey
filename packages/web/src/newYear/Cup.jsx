@@ -1,3 +1,4 @@
+import { victoryDuration } from './victory.js';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api/apiFetch';
 import lights from './garland.json';
@@ -259,7 +260,7 @@ function Board({ g, condition }) {
               : 'Передышка · бросок недоступен'}
           </FittedNotice>
         )}
-        {message && (
+        {g.status === 'playing' && message && (
           <div
             role="status"
             className="initial-training-feedback-notice initial-training-feedback-notice--scoreboard bonus-challenge-environment-notice"
@@ -495,7 +496,7 @@ function Game({ data, update, close }) {
           advanceToTick(g, Math.floor((g.elapsed * ticksPerSecond) / 1000));
           if (g.status !== 'playing') {
             ending ??= t;
-            if (t - ending > (g.status === 'won' ? 2.8 : 0.35)) {
+            if (t - ending > (g.status === 'won' ? victoryDuration : 0.35)) {
               set(g.status === 'won' ? 'saving' : 'result');
               return;
             }
