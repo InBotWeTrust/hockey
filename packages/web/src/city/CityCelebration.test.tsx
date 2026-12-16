@@ -99,3 +99,27 @@ it.each([0, 0.5, 0.9999])('waits 40–120 seconds after the last sparks (roll %s
   advance(1);
   expect(view.container.querySelector('canvas')).toBeInTheDocument();
 });
+
+it('skates from outside the viewport, survives two taps and leaves only at the map edge', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.35);
+  scene();
+  advance(7000);
+  const snow = screen.getByRole('button', { name: 'Рассыпать снеговика' });
+  const guest = snow.parentElement!;
+  expect(guest).toHaveClass('city-guest-skating');
+  expect(guest.style.left).toBe('35.5%');
+  expect(guest.style.top).toBe('76%');
+  for (let i = 0; i < 2; i++) {
+    fireEvent.click(snow);
+    expect(guest).toHaveClass('is-break');
+    expect(snow).toBeDisabled();
+    advance(3200);
+    expect(snow).toBeEnabled();
+  }
+  advance(19000);
+  expect(snow).toBeInTheDocument();
+  const end = new Event('animationend', { bubbles: true });
+  Object.defineProperty(end, 'animationName', { value: 'guest-skate' });
+  fireEvent(guest, end);
+  expect(screen.queryByRole('button')).toBeNull();
+});

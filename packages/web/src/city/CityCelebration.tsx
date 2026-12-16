@@ -25,8 +25,12 @@ const spots = [
   [93.7, 65],
   [97.4, 71],
 ] as const;
-type Spot = (typeof spots)[number];
-type Guest = 'snowman' | 'maiden';
+type Spot = readonly [number, number];
+type Guest = 'snowman' | 'maiden' | 'skater';
+
+function sidewalkVisit(left: number): { guest: Guest; spot: Spot } {
+  return { guest: 'skater', spot: [left - 2, 76] };
+}
 type Action = 'idle' | 'break' | 'cast' | 'cheer';
 
 function bounds(layer: HTMLElement) {
@@ -40,20 +44,33 @@ function bounds(layer: HTMLElement) {
 }
 
 function GuestVisit({ spot, guest, onLeave }: { spot: Spot; guest: Guest; onLeave: () => void }) {
+  const skating = guest === 'skater';
   const [action, setAction] = useState<Action>('idle');
   useEffect(() => {
+    if (skating && action === 'idle') return;
     const timer = window.setTimeout(
       action === 'break' ? () => setAction('idle') : onLeave,
       { idle: 18000, break: 3200, cast: 6400, cheer: 2150 }[action],
     );
     return () => window.clearTimeout(timer);
-  }, [action, onLeave]);
-  const snow = guest === 'snowman';
+  }, [action, onLeave, skating]);
+  const snow = guest !== 'maiden';
   return (
-    <div className={'city-guest is-' + action} style={{ left: spot[0] + '%', top: spot[1] + '%' }}>
+    <div
+      className={'city-guest is-' + action + (skating ? ' city-guest-skating' : '')}
+      style={{
+        left: spot[0] + '%',
+        top: spot[1] + '%',
+        // Constant speed regardless of where the viewport was when the guest arrived.
+        animationDuration: skating ? (102 - spot[0]) / 2.5 + 's' : undefined,
+      }}
+      onAnimationEnd={(event) => {
+        if (skating && event.animationName === 'guest-skate') onLeave();
+      }}
+    >
       <button
         type="button"
-        className={'city-guest-body city-guest-' + guest}
+        className={'city-guest-body city-guest-' + (snow ? 'snowman' : 'maiden')}
         aria-label={snow ? 'Рассыпать снеговика' : 'Попросить Снегурочку запустить снежинку'}
         disabled={action !== 'idle'}
         onClick={() => setAction(snow ? 'break' : 'cast')}
@@ -197,7 +214,14 @@ export function CityCelebration() {
         return;
       }
       hasVisited.current = true;
-      setVisit({ guest: Math.random() < 0.5 ? 'snowman' : 'maiden', spot });
+      const roll = Math.random();
+      if (
+        roll >= 0.25 &&
+        roll < 0.5 &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      )
+        setVisit(sidewalkVisit(view.left));
+      else setVisit({ guest: roll < 0.5 ? 'snowman' : 'maiden', spot });
     }
     const delay = hasVisited.current
       ? 30_000 + Math.random() * 60_000

@@ -168,6 +168,32 @@
     transform: rotate(var(--angle)) translateY(var(--distance)) scale(0.3);
   }
 }
+.city-guest-skating {
+  animation: guest-skate linear forwards;
+}
+.city-guest-skating.is-break {
+  animation-play-state: paused;
+}
+.city-guest-skating .city-guest-body {
+  scale: -1 1;
+}
+.city-guest-skating.is-idle .city-guest-body {
+  transform-origin: 50% 92%;
+  animation: guest-stride 0.7s ease-in-out infinite alternate;
+}
+@keyframes guest-skate {
+  to {
+    left: 102%;
+  }
+}
+@keyframes guest-stride {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg) translateY(-2%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .city-celebration *,
   .city-guest-flake::before,
