@@ -83,6 +83,7 @@ function parseJsonBody(init: RequestInit | undefined): Record<string, unknown> {
 function mockSettingsFetch(profile: Record<string, unknown> = telegramProfile) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = getFetchUrl(input);
+    if (url.endsWith('/api/auth/providers')) return jsonResponse({ max: true });
 
     if (url.endsWith('/api/me') && init?.method === 'PATCH') {
       const body = parseJsonBody(init);

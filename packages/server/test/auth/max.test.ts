@@ -81,30 +81,21 @@ describe.skipIf(!hasIntegrationEnv)('MAX PWA', () => {
     await post('webhook', confirm(next.id));
     expect((await post('exchange', next)).json().session.user.id).toBe(session.user.id);
   });
-  it('binds only with the correct owner and code, refuses reassignment', async () => {
+  it('rejects linking and ignores pending link requests from older clients', async () => {
     const tg = await findOrCreateTelegramUser(app.pg, { providerUid: '303', displayName: 'Test' });
-    const other = await findOrCreateTelegramUser(app.pg, {
-      providerUid: '304',
-      displayName: 'Other',
-    });
-    for (const id of [tg.id, other.id]) {
-      const attempt = (await post('start', { link: true }, id)).json();
-      await post('webhook', { ...start(attempt.id), user: { ...actor, user_id: 303 } });
-      const pin = JSON.stringify(send.mock.calls.at(-1)?.[2]).match(/\d{6}/)![0];
-      expect(
-        (await post('exchange', { ...attempt, pin }, id === tg.id ? other.id : tg.id)).statusCode,
-      ).toBe(403);
-      expect(
-        (
-          await post('exchange', { ...attempt, pin: pin === '000000' ? '111111' : '000000' }, id)
-        ).json().state,
-      ).toBe('wrong_pin');
-      expect((await post('exchange', { ...attempt, pin }, id)).statusCode).toBe(
-        id === tg.id ? 200 : 409,
-      );
-    }
+    expect((await post('start', { link: true }, tg.id)).statusCode).toBe(400);
+    const attempt = (await post('start', { link: false })).json();
+    await app.pg.query('update max_login_attempt set link_user=$1 where id=$2', [
+      tg.id,
+      attempt.id,
+    ]);
+    send.mockClear();
+    await post('webhook', start(attempt.id));
+    expect(send).not.toHaveBeenCalled();
+    expect((await post('exchange', attempt)).statusCode).toBe(410);
+    expect((await post('exchange', { ...attempt, pin: '123456' }, tg.id)).statusCode).toBe(400);
   });
-  it('expires attempts, blocks suspended users and limits PIN guessing', async () => {
+  it('expires attempts and blocks suspended users', async () => {
     const attempt = (await post('start', { link: false })).json();
     await app.pg.query('update max_login_attempt set expires_at=now() where id=$1', [attempt.id]);
     expect((await post('exchange', attempt)).statusCode).toBe(410);
@@ -112,13 +103,6 @@ describe.skipIf(!hasIntegrationEnv)('MAX PWA', () => {
       providerUid: '909',
       displayName: 'Test',
     });
-    const link = (await post('start', { link: true }, player.id)).json();
-    for (let i = 0; i < 5; i++) {
-      expect((await post('exchange', { ...link, pin: '123456' }, player.id)).json().state).toBe(
-        'wrong_pin',
-      );
-    }
-    expect((await post('exchange', { ...link, pin: '123456' }, player.id)).statusCode).toBe(410);
     await app.pg.query(
       "insert into auth_providers(id,user_id,provider,provider_uid) values(gen_random_uuid(),$1,'max','909')",
       [player.id],
