@@ -75,10 +75,10 @@ export interface ProfileData {
   currencyBalance?: number;
   starBalance?: number;
   experienceBalance?: number;
-  registrationProvider?: 'telegram' | 'vk';
+  registrationProvider?: 'telegram' | 'vk' | 'max';
   registrationProviderId?: string;
   displaySource?: 'telegram' | 'vk' | 'custom';
-  linkedProviders?: Array<'telegram' | 'vk'>;
+  linkedProviders?: Array<'telegram' | 'vk' | 'max'>;
   customDisplayName?: string | null;
   bio?: string;
   customFirstName?: string | null;

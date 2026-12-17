@@ -9,8 +9,10 @@ import { findOrCreateTelegramUser, findOrLinkOrCreateVkUser, type AppUser } from
 import { canUseExperimentalTrainingCourt } from '../auth/featureAccess.js';
 import { saveRefresh, consumeRefresh, revokeRefresh } from '../auth/session.js';
 import { AppError } from '../plugins/errors.js';
+import { registerMaxAuth, type MaxOptions } from './maxAuth.js';
 
 export interface AuthRoutesOptions {
+  max?: MaxOptions;
   telegramBotToken: string;
   vkAppId?: string;
   accountRecoveryTelegramProviderUids?: readonly string[];
@@ -154,6 +156,39 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     ...(opts.accessTtlSec === undefined ? {} : { accessTtlSec: opts.accessTtlSec }),
   });
 
+  async function issueSession(user: AppUser) {
+    const [accessToken, refresh] = await Promise.all([
+      jwt.issueAccessToken({ sub: user.id }),
+      jwt.issueRefreshToken({ sub: user.id }),
+    ]);
+    await saveRefresh(app.redis, {
+      jti: refresh.jti,
+      userId: user.id,
+      ttlSec: refresh.expSec,
+    });
+
+    return {
+      accessToken,
+      refreshToken: refresh.token,
+      user: await buildAuthUser(app, user),
+    };
+  }
+
+  app.get('/auth/providers', async () => ({
+    telegramId: /^(\d+):/.exec(opts.telegramBotToken)?.[1] ?? null,
+    max: Boolean(opts.max),
+  }));
+
+  if (opts.max) {
+    registerMaxAuth(app, opts.max, (req, input) => {
+      const timezone = safeIanaTimezone(input.timezone);
+      return {
+        ...(timezone ? { timezone } : {}),
+        ...referralRiskFields(opts.accessSecret, req.ip, input),
+      };
+    }, issueSession);
+  }
+
   app.post('/auth/telegram', async (req, reply) => {
     const parsed = tgBodySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -198,21 +233,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
         : {}),
     });
 
-    const [accessToken, refresh] = await Promise.all([
-      jwt.issueAccessToken({ sub: user.id }),
-      jwt.issueRefreshToken({ sub: user.id }),
-    ]);
-    await saveRefresh(app.redis, {
-      jti: refresh.jti,
-      userId: user.id,
-      ttlSec: refresh.expSec,
-    });
-
-    reply.send({
-      accessToken,
-      refreshToken: refresh.token,
-      user: await buildAuthUser(app, user),
-    });
+    reply.send(await issueSession(user));
   });
 
   app.post('/auth/telegram-mini-app', async (req, reply) => {

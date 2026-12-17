@@ -1,3 +1,4 @@
+import { MaxLogin, useProviders } from '../auth/MaxLogin.js';
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
@@ -53,6 +54,9 @@ export function LoginScreen(): JSX.Element {
   const [miniAppLoginStarted, setMiniAppLoginStarted] = useState(false);
   const [referralCode, setReferralCode] = useState(getPendingReferralCode);
   const miniAppAuth = useTelegramMiniAppAuth(miniAppLoginStarted);
+
+  const providers = useProviders(!isNativeAndroid() && !miniAppAuth.isTelegramMiniApp);
+  const [showWidget, setShowWidget] = useState(false);
 
   const mutation = useMutation<AuthSession, Error, TelegramAuthPayload>({
     mutationFn: (payload) =>
@@ -225,13 +229,29 @@ export function LoginScreen(): JSX.Element {
           </>
         ) : (
           <>
-            <TelegramLoginButton
-              botUsername={botUsername}
-              onAuth={(payload) => mutation.mutate(payload)}
-            />
-            <button
+            <div className="login-providers-title">Войти через</div>
+            <div className="login-providers" role="group" aria-label="Войти через">
+              <button type="button" className="icon-btn login-provider" aria-label="Войти через Telegram"
+                disabled={mutation.isPending}
+                onClick={() => {
+                  const login = (window as Window & { Telegram?: { Login?: {
+                    auth: (options: {bot_id: string; request_access: string}, callback: (user: TelegramAuthPayload | false) => void) => void
+                  } } }).Telegram?.Login;
+                  if (!providers?.telegramId || !login?.auth) {
+                    setShowWidget(true);
+                    return;
+                  }
+                  login.auth({bot_id: providers.telegramId, request_access: 'write'}, user => {
+                    if (user) mutation.mutate(user);
+                    else setShowWidget(true);
+                  });
+                }}>
+                <img src="/icons/telegram-community-v2.png" alt="" />
+              </button>
+              <button
               type="button"
-              className="btn login-screen__auth-button login-screen__auth-button--vk"
+              className="icon-btn login-provider"
+              aria-label="Войти через ВКонтакте"
               disabled={vkPending}
               onClick={async () => {
                 setVkError(null);
@@ -243,26 +263,14 @@ export function LoginScreen(): JSX.Element {
                   setVkError(err instanceof Error ? err.message : 'Ошибка входа через ВКонтакте');
                 }
               }}
-              style={{
-                alignSelf: 'center',
-                padding: '0 14px',
-                background: '#0077ff',
-                color: '#ffffff',
-                justifyContent: 'center',
-                fontWeight: 700,
-                letterSpacing: 0,
-                boxShadow: 'none',
-                whiteSpace: 'nowrap',
-              }}
             >
-              <img
-                src="/icons/vk-community.png"
-                alt=""
-                aria-hidden="true"
-                className="login-screen__auth-icon"
-              />
-              Войти через ВКонтакте
+              <img src="/icons/vk-community.png" alt="" />
             </button>
+            {providers?.max && <MaxLogin onComplete={() => navigate(destination, {replace:true})} />}
+            </div>
+            <div hidden={!showWidget} style={{alignSelf:'center'}}>
+              <TelegramLoginButton botUsername={botUsername} onAuth={mutation.mutate} />
+            </div>
           </>
         )}
 

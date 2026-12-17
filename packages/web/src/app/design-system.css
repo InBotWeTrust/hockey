@@ -517,6 +517,37 @@
   flex-direction: column;
   gap: 9px;
 }
+.login-providers {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  position: relative;
+  flex-wrap: wrap;
+}
+.login-screen .login-providers .login-provider.icon-btn {
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  border: 2px solid rgba(255,255,255,.66);
+  box-shadow: 0 4px 12px #001c4259;
+}
+.login-provider img { width: 100%; height: 100%; object-fit: cover; }
+.login-screen .login-providers .login-provider--max.icon-btn { background: linear-gradient(140deg,#12ccff,#126aff 44%,#8325f7 85%); }
+.login-providers-title, .max-error {
+  color: white;
+  font-size: 15px;
+  font-weight: 800;
+  text-shadow: 0 2px 6px #00172e;
+  text-align: center;
+}
+.max-error { flex-basis: 100%; }
+.max-login { display: grid; gap: 12px; text-align: center; }
+.max-login p { margin: 0; line-height: 1.4; }
+.max-login strong { font: bold 24px monospace; letter-spacing: .12em; }
+.max-login input { padding: 12px; text-align: center; border-radius: 14px; font-size: 18px; width: 100%; }
+.max-login .btn { justify-content: center; text-decoration: none; }
+
 .login-screen__referral {
   width: 242px;
   margin: 0 auto 2px;

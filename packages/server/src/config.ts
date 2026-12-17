@@ -52,6 +52,11 @@ const schema = z
     NEW_YEAR_DAILY_ATTEMPT_LIMIT: z.coerce.number().int().min(1).max(3).optional(),
     BONUS_DAILY_ATTEMPT_LIMIT: z.coerce.number().int().min(1).max(100).optional(),
     TELEGRAM_BOT_TOKEN: z.string().min(1),
+    MAX_BOT_TOKEN: optionalNonEmptyString,
+    MAX_WEBHOOK_SECRET: z.preprocess(
+      value => value === '' ? undefined : value,
+      z.string().regex(/^[A-Za-z0-9-]{32,256}$/).optional(),
+    ),
     VK_APP_ID: optionalNonEmptyString,
     ACCOUNT_RECOVERY_TELEGRAM_PROVIDER_UIDS: optionalNonEmptyString,
     DEV_ACCESS_CODE_LOGIN_ENABLED: optionalBoolean,
