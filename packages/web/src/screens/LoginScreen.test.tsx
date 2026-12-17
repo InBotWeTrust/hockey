@@ -135,6 +135,7 @@ describe('LoginScreen', () => {
     await screen.findByRole('link',{name:'Открыть MAX'});
     fireEvent(document,new Event('visibilitychange'));
     await screen.findByRole('button',{name:'Создать новую карьеру'});
+    expect(screen.queryByText(/привяжите MAX/i)).not.toBeInTheDocument();
     expect(useAuthStore.getState().accessToken).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Отмена'}));
     fireEvent(document,new Event('visibilitychange'));
