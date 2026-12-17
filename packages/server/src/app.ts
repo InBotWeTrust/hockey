@@ -182,6 +182,9 @@ export async function buildApp(options: BuildAppOptions = {}) {
       : undefined);
   await app.register(coinPackageRoutes, yookassaClient ? { yookassaClient } : {});
   await app.register(authRoutes, {
+    ...(config.MAX_BOT_TOKEN && config.MAX_WEBHOOK_SECRET
+      ? { max: { token: config.MAX_BOT_TOKEN, secret: config.MAX_WEBHOOK_SECRET } }
+      : {}),
     telegramBotToken: config.TELEGRAM_BOT_TOKEN,
     ...(config.VK_APP_ID !== undefined ? { vkAppId: config.VK_APP_ID } : {}),
     ...(config.ACCOUNT_RECOVERY_TELEGRAM_PROVIDER_UIDS !== undefined

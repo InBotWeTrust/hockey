@@ -15,7 +15,7 @@ export interface AuthUser {
   starBalance?: number;
   unclaimedReferralRewardsCount?: number;
   displaySource?: 'telegram' | 'vk' | 'custom';
-  linkedProviders?: Array<'telegram' | 'vk'>;
+  linkedProviders?: Array<'telegram' | 'vk' | 'max'>;
   customDisplayName?: string | null;
   customFirstName?: string | null;
   customLastName?: string | null;
