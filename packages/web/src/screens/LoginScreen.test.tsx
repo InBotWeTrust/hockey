@@ -67,10 +67,10 @@ describe('LoginScreen', () => {
     expect(screen.getByTestId('telegram-login-container')).toBeInTheDocument();
     const vkButton = screen.getByRole('button', { name: /войти через вконтакте/i });
     expect(vkButton).toBeInTheDocument();
-    expect(vkButton).toHaveClass('login-screen__auth-button');
+    expect(vkButton).toHaveClass('icon-btn');
     expect(vkButton.compareDocumentPosition(screen.getByPlaceholderText('Введите код')))
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(vkButton).toHaveStyle({ background: '#0077ff', color: '#ffffff' });
+    expect(vkButton.parentElement).toHaveClass('login-providers');
     expect(vkButton.querySelector('img')).toHaveAttribute('src', '/icons/vk-community.png');
     expect(screen.getByRole('button', { name: /демо-режим/i })).toHaveClass(
       'login-screen__auth-button',
@@ -94,6 +94,66 @@ describe('LoginScreen', () => {
       height: 'var(--app-viewport-height, 100dvh)',
       overflowY: 'auto',
     });
+  });
+
+  it('keeps three provider icons together and resumes MAX after returning to the PWA', async () => {
+    const fetch = vi.spyOn(globalThis,'fetch')
+      .mockResolvedValueOnce(Response.json({max:true,telegramId:'123'}))
+      .mockResolvedValueOnce(Response.json({id:'a'.repeat(32),proof:'b'.repeat(43)}))
+      .mockResolvedValueOnce(Response.json({state:'authenticated',session:{accessToken:'max-token',refreshToken:'r',user:{id:'u',displayName:'Игрок'}}}));
+    renderWith();
+    const button = await screen.findByRole('button',{name:'Войти через MAX'});
+    expect(button.parentElement?.querySelectorAll('button')).toHaveLength(3);
+    fireEvent.click(button);
+    expect(await screen.findByRole('link',{name:'Открыть MAX'})).toHaveAttribute('href','https://max.ru/id101602099457_2_bot?start=uh_'+'a'.repeat(32));
+    fireEvent(document,new Event('visibilitychange'));
+    fireEvent(document,new Event('visibilitychange'));
+    await screen.findByText('home');
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(sessionStorage.getItem('hockey.max.login')).toBeNull();
+  });
+
+  it('uses the Telegram popup with the public bot ID and falls back to the widget', async () => {
+    const auth = vi.fn((_options:unknown, callback:(result:false)=>void)=>callback(false));
+    vi.stubGlobal('Telegram',{Login:{auth}});
+    vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(Response.json({max:true,telegramId:'123'}));
+    renderWith();
+    await screen.findByRole('button',{name:'Войти через MAX'});
+    const widget=screen.getByTestId('telegram-login-container').closest('[hidden]')!;
+    fireEvent.click(screen.getByRole('button',{name:'Войти через Telegram'}));
+    expect(auth).toHaveBeenCalledWith({bot_id:'123',request_access:'write'},expect.any(Function));
+    expect(widget).not.toHaveAttribute('hidden');
+  });
+
+  it('requires explicit registration, and discards cancelled MAX requests', async () => {
+    const fetch = vi.spyOn(globalThis,'fetch')
+      .mockResolvedValueOnce(Response.json({max:true,telegramId:null}))
+      .mockResolvedValueOnce(Response.json({id:'a'.repeat(32),proof:'b'.repeat(43)}))
+      .mockResolvedValueOnce(Response.json({state:'new'}));
+    renderWith();
+    fireEvent.click(await screen.findByRole('button',{name:'Войти через MAX'}));
+    await screen.findByRole('link',{name:'Открыть MAX'});
+    fireEvent(document,new Event('visibilitychange'));
+    await screen.findByRole('button',{name:'Создать новую карьеру'});
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Отмена'}));
+    fireEvent(document,new Event('visibilitychange'));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(sessionStorage.getItem('hockey.max.login')).toBeNull();
+  });
+
+  it('allows a fresh attempt after an expired response', async () => {
+    vi.spyOn(globalThis,'fetch')
+      .mockResolvedValueOnce(Response.json({max:true,telegramId:null}))
+      .mockResolvedValueOnce(Response.json({id:'a'.repeat(32),proof:'b'.repeat(43)}))
+      .mockResolvedValueOnce(Response.json({error:{code:'expired'}},{status:410}));
+    renderWith();
+    fireEvent.click(await screen.findByRole('button',{name:'Войти через MAX'}));
+    await screen.findByRole('link',{name:'Открыть MAX'});
+    fireEvent(document,new Event('visibilitychange'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Запрос устарел');
+    expect(sessionStorage.getItem('hockey.max.login')).toBeNull();
+    expect(screen.getByRole('button',{name:'Войти через MAX'})).toBeEnabled();
   });
 
   it('prefills and edits the optional referral code', () => {
@@ -196,7 +256,7 @@ describe('LoginScreen', () => {
   });
 
   it('exchanges payload for session and navigates home', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({max:true,telegramId:'123'})).mockResolvedValue(
       new Response(
         JSON.stringify({
           accessToken: 'a',
@@ -302,7 +362,7 @@ describe('LoginScreen', () => {
   });
 
   it('shows an error message on failed login', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({max:true,telegramId:'123'})).mockResolvedValue(
       new Response(JSON.stringify({ error: 'unauthenticated', message: 'bad hash' }), {
         status: 401,
         headers: { 'content-type': 'application/json' },
@@ -325,7 +385,7 @@ describe('LoginScreen', () => {
   });
 
   it('shows a Russian message when the account is already linked', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({max:true,telegramId:'123'})).mockResolvedValue(
       new Response(
         JSON.stringify({ error: { code: 'conflict', message: 'telegram_already_linked' } }),
         {
