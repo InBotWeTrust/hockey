@@ -1,5 +1,3 @@
-import { MaxLogin, useProviders } from '../auth/MaxLogin.js';
-import { isNativeAndroid } from '../platform/runtime.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import { ChatPositionSettings } from '../components/ChatPositionSettings.js';
 import {CitySettings} from '../city/CitySettings.js';
@@ -26,7 +24,6 @@ export function ProfileSettingsScreen(): JSX.Element {
   const isAdmin = useAuthStore(state => state.user?.role === 'admin');
   const owner = useAuthStore(state => state.user?.id);
   const queryClient = useQueryClient();
-  const providers = useProviders(!isNativeAndroid() && !!owner);
   const logout = useLogout();
   const updateUser = useAuthStore((state) => state.updateUser);
   const { data, isLoading } = useQuery<ProfileData>({
@@ -246,10 +243,6 @@ export function ProfileSettingsScreen(): JSX.Element {
 
           </ApartmentSettingsGroup>
           <ApartmentSettingsGroup section="profile">
-          {providers?.max && owner && data?.id === owner && (
-            data.linkedProviders?.includes('max') ? <div className="section-label">MAX привязан</div> :
-              <MaxLogin key={owner} owner={owner} onComplete={() => void queryClient.invalidateQueries({queryKey: ['profile']})} />
-          )}
           <div className="section-label">Профиль игрока</div>
           <section className="profile-customization-card glass">
             <div className="profile-customization-card__avatar-row">

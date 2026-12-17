@@ -1,5 +1,5 @@
 import { send } from '../auth/maxBot.js';
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../plugins/errors.js';
@@ -12,11 +12,9 @@ export interface MaxOptions {
 }
 interface Attempt {
   id: string;
-  link_user: string | null;
   max_uid: string | null;
   first_name: string | null;
   confirmed: boolean;
-  failures: number;
 }
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const actor = z.object({
@@ -34,24 +32,13 @@ const update = z.discriminatedUnion('update_type', [
 const exchange = z.object({
   proof: z.string().regex(/^[\w-]{43}$/),
   id: z.string().regex(/^[\w-]{32}$/),
-  pin: z
-    .string()
-    .regex(/^\d{6}$/)
-    .optional(),
+  pin: z.never().optional(),
   register: z.boolean().optional(),
   timezone: z.string().optional(),
   referralCode: z.string().trim().min(1).max(32).optional(),
   referralSource: z.enum(['manual', 'link']).optional(),
   installationId: z.string().min(8).max(128).optional(),
 });
-function pin(secret: string, id: string, uid: string) {
-  return String(
-    createHmac('sha256', secret)
-      .update('max-link:' + id + ':' + uid)
-      .digest()
-      .readUInt32BE() % 1000000,
-  ).padStart(6, '0');
-}
 export function registerMaxAuth(
   app: FastifyInstance,
   opts: MaxOptions,
@@ -59,8 +46,9 @@ export function registerMaxAuth(
   issue: (user: AppUser) => Promise<unknown>,
 ) {
   app.post('/auth/max/start', async (req, reply) => {
-    const { link } = z.object({ link: z.boolean() }).parse(req.body);
-    if (link) await app.authenticate(req, reply);
+    z.object({ link: z.literal(false).optional() })
+      .strict()
+      .parse(req.body);
     // Caddy sets X-Forwarded-For on the private server network.
     const forwarded = req.headers['x-forwarded-for'];
     const clientIp =
@@ -72,10 +60,9 @@ export function registerMaxAuth(
     const id = randomBytes(24).toString('base64url'),
       proof = randomBytes(32).toString('base64url');
     await app.pg.query('delete from max_login_attempt where expires_at<=now()');
-    await app.pg.query('insert into max_login_attempt(id,proof_hash,link_user) values($1,$2,$3)', [
+    await app.pg.query('insert into max_login_attempt(id,proof_hash) values($1,$2)', [
       id,
       digest(proof),
-      link ? req.user.id : null,
     ]);
     reply.header('Cache-Control', 'no-store');
     return { id, proof };
@@ -100,38 +87,25 @@ export function registerMaxAuth(
         rows: [row],
       } = await app.pg.query<Attempt>(
         `update max_login_attempt set max_uid=$2,first_name=$3
- where id=$1 and expires_at>now() and not confirmed and max_uid is null returning *`,
+ where id=$1 and expires_at>now() and link_user is null and not confirmed and max_uid is null returning *`,
         [id, uid, user.first_name?.trim().slice(0, 32) || 'Игрок'],
       );
       if (!row) return { ok: true };
       try {
-        await send(
-          opts.token,
-          'messages?user_id=' + uid,
-          row.link_user
-            ? {
-                text:
-                  'Код привязки MAX к карьере в Ультимейт Хоккей: ' +
-                  pin(opts.secret, id, uid) +
-                  '. Введите только в настройках своей игры. Никому не сообщайте код.',
-              }
-            : {
-                text:
-                  'Вход в Ультимейт Хоккей. Сверьте номер ' +
-                  id.slice(0, 6) +
-                  ' с игрой. Если вы не начинали вход на своём устройстве, не подтверждайте.',
-                attachments: [
-                  {
-                    type: 'inline_keyboard',
-                    payload: {
-                      buttons: [
-                        [{ type: 'callback', text: 'Подтвердить вход', payload: 'uh_ok_' + id }],
-                      ],
-                    },
-                  },
-                ],
+        await send(opts.token, 'messages?user_id=' + uid, {
+          text:
+            'Вход в Ультимейт Хоккей. Сверьте номер ' +
+            id.slice(0, 6) +
+            ' с игрой. Если вы не начинали вход на своём устройстве, не подтверждайте.',
+          attachments: [
+            {
+              type: 'inline_keyboard',
+              payload: {
+                buttons: [[{ type: 'callback', text: 'Подтвердить вход', payload: 'uh_ok_' + id }]],
               },
-        );
+            },
+          ],
+        });
       } catch (error) {
         await app.pg.query(
           'update max_login_attempt set max_uid=null,first_name=null where id=$1 and not confirmed',
@@ -159,7 +133,6 @@ export function registerMaxAuth(
 
   app.post('/auth/max/exchange', async (req, reply) => {
     const input = exchange.parse(req.body);
-    if (input.pin) await app.authenticate(req, reply);
     reply.header('Cache-Control', 'no-store');
     const client = await app.pg.connect();
     let user: AppUser;
@@ -168,21 +141,11 @@ export function registerMaxAuth(
       const {
         rows: [a],
       } = await client.query<Attempt>(
-        `select * from max_login_attempt where id=$1 and proof_hash=$2 and expires_at>now() for update`,
+        `select * from max_login_attempt where id=$1 and proof_hash=$2 and link_user is null and expires_at>now() for update`,
         [input.id, digest(input.proof)],
       );
-      if (!a || a.failures >= 5) throw new AppError('expired', 'Запрос устарел', 410);
-      if (a.link_user) {
-        if (!input.pin || req.user.id !== a.link_user)
-          throw new AppError('forbidden', 'Invalid owner', 403);
-        if (!a.max_uid || pin(opts.secret, a.id, a.max_uid) !== input.pin) {
-          await client.query('update max_login_attempt set failures=failures+1 where id=$1', [
-            a.id,
-          ]);
-          await client.query('commit');
-          return { state: 'wrong_pin' };
-        }
-      } else if (!a.confirmed || !a.max_uid) {
+      if (!a) throw new AppError('expired', 'Запрос устарел', 410);
+      if (!a.confirmed || !a.max_uid) {
         await client.query('commit');
         return { state: 'pending' };
       }
@@ -193,14 +156,12 @@ export function registerMaxAuth(
         "select user_id from auth_providers where provider='max' and provider_uid=$1",
         [a.max_uid],
       );
-      if (!owner && !a.link_user && !input.register) {
+      if (!owner && !input.register) {
         await client.query('commit');
         return { state: 'new' };
       }
-      if (a.link_user && owner && owner.user_id !== a.link_user)
-        throw new AppError('conflict', 'max_already_linked', 409);
-      const id = owner?.user_id ?? a.link_user ?? randomUUID();
-      if (!owner && !a.link_user) {
+      const id = owner?.user_id ?? randomUUID();
+      if (!owner) {
         const info = metadata(req, input);
         await client.query(
           `insert into users(id,display_name,timezone,display_source,custom_first_name,custom_display_name)
@@ -233,7 +194,6 @@ export function registerMaxAuth(
       if (!profile) throw new AppError('forbidden', 'user is blocked', 403);
       await client.query('delete from max_login_attempt where id=$1', [a.id]);
       await client.query('commit');
-      if (a.link_user) return { state: 'linked' };
       user = profile;
     } catch (error) {
       await client.query('rollback');
