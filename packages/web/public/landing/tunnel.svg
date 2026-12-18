@@ -1,0 +1,20 @@
+<svg class="layer" id="frame" viewBox="0 0 1000 1000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="steel"><stop stop-color="#020810"/><stop offset=".68" stop-color="#112944"/><stop offset="1" stop-color="#567899"/></linearGradient>
+<pattern id="ink" width="7" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)"><path d="M0 0H7" stroke="#010915" stroke-width="3"/></pattern>
+<g id="wall">
+<path fill="url(#steel)" d="M0 0L260 285V710L0 1000Z"/>
+<path fill="url(#ink)" d="M0 0L260 285V710L0 1000Z"/>
+<path fill="#030b15" d="M0 255L260 390V414L0 315ZM0 850L260 675V710L0 1000Z"/>
+<path fill="#2779ca" d="M0 610L260 566V596L0 686Z"/>
+<path fill="#d3efff" d="M0 696L260 601V607L0 710Z"/>
+<path fill="#050c16" stroke="#426280" stroke-width="3" d="M55 60L98 108V891L55 940ZM170 186L190 208V788L170 810ZM228 250L238 261V736L228 747Z"/>
+<path stroke="#bce6ff" stroke-width="5" fill="none" d="M99 142V875M191 225V781M239 270V732M260 290V710"/>
+<path fill="#fff" stroke="#93dfff" stroke-width="3" d="M0 131L54 174V207L0 170ZM101 217L167 270V287L101 243ZM195 291L224 314V326L195 307Z"/>
+<path fill="#162844" d="M0 1000L260 710H272L70 1000Z"/>
+</g></defs>
+<path fill="#040b16" d="M0 0H1000L740 285H260ZM0 1000L260 710H740L1000 1000Z"/>
+<path stroke="#17283c" stroke-width="12" d="M0 16H1000M0 100H1000M0 209H1000M0 260H1000M150 0L350 285M850 0L650 285"/>
+<path stroke="#7b9ba8" stroke-width="4" d="M260 284H740M260 711H740"/>
+<use href="#wall"/><use href="#wall" transform="translate(1000 0) scale(-1 1)"/>
+</svg>
