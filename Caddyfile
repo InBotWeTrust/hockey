@@ -57,3 +57,8 @@
 		format console
 	}
 }
+
+cup.ultimatehockey.ru {
+	encode zstd gzip
+	reverse_proxy cup-app:4187
+}
