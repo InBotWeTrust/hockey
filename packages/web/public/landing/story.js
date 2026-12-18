@@ -6,17 +6,43 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=n=>Math.min(1,Math.max(0,n));
 function ease(n){n=clamp(n);return n*n*(3-2*n)}
 const opacity=(id,n)=>$(id).style.opacity=n;
-// Give each four-stop panorama more room without stretching chapter transitions.
-const holds=[7,8],extra=1.5,span=.78;
-const total=scenes.length-1+.65+holds.length*extra;
-function track(p){
- return holds.reduce((n,i)=>n+extra*clamp((p-i)/span),p);
+const holds=[7,8],span=.78;
+// Each pair gives a local animation endpoint and its scroll budget in viewports.
+// Keep wipes short and leave the native scroll gesture in control.
+const pacing=[
+ [[0.22,0.91],[0.78,1.27]], // Yard: read before moving in
+ [[0.25,0.44],[0.78,1.34]], // Coach: reveal then read
+ [[0.37,1.34],[0.62,0.35],[0.78,0.65]], // Aim, shoot, celebrate
+ [[0.43,0.88],[0.78,1.21]], // Lights, then the arena
+ [[0.13,0.62],[0.38,0.54],[0.45,0.64],[0.7,0.54],[0.78,0.62]], // Three city stops separated by pans
+ [[0.24,0.8],[0.59,0.67],[0.78,0.84]], // Tunnel, rush, title
+ [[0.78,3.54]], // Four modes
+ [[0.78,5.91]], // Goalies
+ [[0.78,5.91]], // Bar
+ [[0.78,1.46]], // Tour
+ [[0.46,0.82],[0.78,0.99]], // Cup
+ [[0.51,1.36],[0.65,0.59]], // Return to the yard
+];
+const points=[[0,0]];
+function append(end,length){
+ points.push([end,points.at(-1)[1]+length]);
 }
-function position(y){
- let p=y;
- for(const i of holds)p-=extra*clamp((p-i)/(span+extra));
- return p;
+pacing.forEach((parts,i)=>{
+ for(const [end,length] of parts)append(i+end,length);
+ if(i<pacing.length-1)append(i+1,.32);
+});
+const total=points.at(-1)[1];
+// Menu navigation and scrolling share the same reversible timeline.
+function interpolate(value,axis){
+ const other=1-axis;
+ for(let k=1;k<points.length;k++){
+  const a=points[k-1],b=points[k];
+  if(value<=b[axis])return a[other]+(b[other]-a[other])*clamp((value-a[axis])/(b[axis]-a[axis]));
+ }
+ return points.at(-1)[other];
 }
+const track=p=>interpolate(p,0);
+const position=y=>interpolate(y,1);
 const distance=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight);
 function go(i){
  const offset=[0,.35,.17,.48,.12,.02,.1,.07,.07,.28,.46,.65][i];
@@ -285,7 +311,7 @@ function paint(){
   $('next').classList.toggle('back',active===scenes.length-1);
  }
  followChapter(active,p);
- $('menu').style.setProperty('--fill',100*p/total+'%');
+ $('menu').style.setProperty('--fill',100*clamp(scrollY/distance())+'%');
  opacity('snow',Math.max(clamp(5.5-p),clamp((p-11)*2)));
  load(i);if(t>.04||i>0)load(i+1);
  const iris=i===2&&fade>0;
