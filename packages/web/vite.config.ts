@@ -86,11 +86,14 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Only the standalone landing release should activate without an in-game prompt.
+        skipWaiting: notesWorker === 'release-notes-955f65591f354e0b.js',
+        navigateFallbackDenylist: [/^\/landing(?:[/?]|$)/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         importScripts: ['/push-sw.js', `/${notesWorker}`],
         globPatterns: ['**/*.{js,css,html,ico,woff2,webmanifest}'],
-        globIgnores: ['**/icons/app-logo.png', 'previews/**'],
+        globIgnores: ['**/icons/app-logo.png', 'previews/**', 'landing/**'],
         manifestTransforms: [async entries => ({
           manifest: entries.filter(entry => !/\.(js|css)$/.test(entry.url) || criticalAssets.has(entry.url)),
           warnings: [],

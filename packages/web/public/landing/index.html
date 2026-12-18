@@ -1,0 +1,48 @@
+<!doctype html><html lang="ru"><head>
+<base href="/landing/">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ультимейт Хоккей — со двора на большую арену</title>
+<link rel="icon" href="art/ultimate-shield.webp"><link rel="stylesheet" href="story.css"></head>
+<body><main><div id="stage">
+<section id="start" class="active">
+<img class="bg" src="art/yard.webp" alt="Ночная коробка во дворе">
+<div class="light"></div><img class="gate" src="tunnel.svg" alt="">
+<div class="copy"><h1><span>Со двора —</span><strong>на большую арену</strong></h1></div>
+<img class="player" src="art/skater0.webp" alt="Игрок в синей толстовке перед выходом на лёд">
+<p id="lead">Построй карьеру<br>профессионального хоккеиста</p>
+</section>
+<section id="meet"><img class="bg" data-art="yard" alt=""><div class="panel"><img data-art="coach" alt="Арсенич у борта"></div><div class="insert"><img data-art="stick" alt="Бросок"></div>
+<div class="copy"><small>Арсенич</small><h2>Раз уж остался,<br><em>бросай!</em></h2></div></section>
+<section id="attempt"><img class="bg" data-art="net" alt="Ворота"><button id="aim" aria-label="Бросить в ворота"></button><i id="puck"></i>
+<div class="copy"><h2 id="result">Первый бросок</h2><p id="prompt">Нажми на ворота</p></div></section>
+<section id="dream"><img class="bg" data-art="dream" alt="Стадион за домами"><div id="beams"></div>
+<div class="copy"><h2>На большую<br><em>арену</em></h2></div><img class="player" data-art="skater0" alt=""></section>
+<section id="town"><div id="pan"><img data-art="street" alt="Зимняя улица"><button data-stop="0">Магазин</button><button data-stop="1">Спортзал</button><button data-stop="2">Арена</button></div><div class="copy"><h2>Твой город</h2></div></section>
+<section id="big"><img class="bg" data-art="arena" alt="Трибуны"><div class="light"></div><img class="gate" src="tunnel.svg" alt="">
+<div class="copy"><h2 id="exit"><small>Твой</small>выход</h2><h2 id="brand">Ультимейт<br><em>Хоккей</em></h2></div><img class="player" data-art="skater1" alt="Хоккеист в красно-синей форме"></section>
+<section id="modes"><div id="pair" role="group" aria-label="Листай сюжеты влево и вправо"><img data-art="duel-faces" alt="Соперники смотрят друг другу в глаза"><img data-art="cup" alt="Кубок"><img data-art="training" alt="Тренировка в зале"><img data-art="friends" alt="Разговор в раздевалке"></div>
+<div class="copy"><h2 id="mode">Дуэли</h2><p id="description"></p><div class="tabs"><button data-mode="0">Дуэли</button><button data-mode="1">Турниры</button><button data-mode="2">Тренировки</button><button data-mode="3">Общение</button></div></div></section>
+<section id="legends"><img class="bg" data-art="arena" alt=""><div class="copy"><h2>Легенды ворот</h2><div id="lineup" role="group" aria-label="Выбор вратаря"></div><div class="picker"><button id="prevKeeper" aria-label="Предыдущий вратарь">‹</button><div id="name" aria-live="polite"></div><button id="nextKeeper" aria-label="Следующий вратарь">›</button></div><button id="play">Сыграть пробный матч</button><a id="allLegends" hidden href="/">Начать играть</a></div></section>
+<section id="bar">
+<div id="room"><div id="hall"><img data-art="period" alt="Дарья, Вероника, Олег и Григорий в баре «4-й период»" draggable="false">
+<button style="--at:14.5%" data-game="Дартс" aria-label="Дарья — Дартс">Дарья</button><button style="--at:38%" data-game="Бильярд" aria-label="Вероника — Бильярд">Вероника</button><button style="--at:62%" data-game="Армрестлинг" aria-label="Олег — Армрестлинг">Олег</button><button style="--at:86%" data-game="Очко" aria-label="Григорий — Очко">Григорий</button>
+</div></div>
+<div class="copy"><h2>Бар <em>«4-й период»</em></h2><p>Соперники на льду. Друзья за его пределами.</p></div>
+<div id="games"><div class="picker"><button aria-label="Предыдущая игра">‹</button><h3 aria-live="polite"></h3><button aria-label="Следующая игра">›</button></div><p></p></div>
+</section>
+<section id="tour"><img class="bg" data-art="world" alt="Ночная панорама города с хоккейной ареной">
+<svg viewBox="0 0 400 500" aria-hidden="true"><path pathLength="1" d="M200 425 Q-45 285 68 220 T340 166 Q400 84 232 45"/><circle cx="68" cy="220" r="5"/><circle cx="340" cy="166" r="5"/><circle cx="232" cy="45" r="5"/></svg>
+<div class="copy"><h2>Мировое <em>турне</em></h2><p>Новые города. Новые соперники.</p></div></section>
+<section id="victory"><img class="bg" data-art="win" alt="Хоккеист поднимает кубок над головой"><div id="flashes"></div>
+<div class="copy"><h2>Стань <em>легендой</em></h2></div></section>
+<section id="return"><img class="bg" data-art="arena" alt=""><img class="bg" id="backyard" data-art="yard" alt="Первая дворовая коробка">
+<img id="shadow" data-art="skater1" alt=""><img id="pro" data-art="skater1" alt=""><img id="kid" data-art="skater0" alt="Юный хоккеист во дворе">
+<div class="copy"><h2>Каждая легенда<br><em>начинала во дворе</em></h2><p>А твоя история начинается сейчас.</p></div></section>
+<div id="snow"></div><div id="flight"></div><div id="slash"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="shieldEdge" clipPathUnits="objectBoundingBox"><path d="M.5 .108 Q.647 .186 .808 .211 Q.819 .213 .82 .224 C.85 .49 .865 .754 .5 .917 C.135 .754 .15 .49 .18 .224 Q.181 .213 .192 .211 Q.353 .186 .5 .108Z"/></clipPath></defs></svg>
+<header><button id="home" aria-label="Ультимейт Хоккей — в начало"><img src="art/ultimate-shield.webp" alt="Ультимейт Хоккей"></button><button id="menu" aria-label="Открыть главы"><span id="count">Ультимейт<br>Хоккей</span><i></i></button></header>
+<footer><a href="/">Начать играть</a><button id="next">Листай вниз</button><nav hidden><a href="https://t.me/ultimate_hockey">Телеграм</a><a href="/terms">Условия</a><a href="/privacy">Конфиденциальность</a></nav></footer>
+</div></main>
+<dialog id="panel"><button class="close" aria-label="Закрыть">×</button><div id="inside"></div></dialog>
+<dialog id="match"><button class="close" aria-label="Выйти из матча">×</button><h3></h3><div id="score"></div><div id="field"><div id="goal"></div><img id="guard" alt=""><div id="shield"></div><img id="shooter"  alt=""><i id="disc"></i></div><div id="notice"></div><button id="fire">Бросок</button></dialog>
+<script src="story.js"></script></body></html>
