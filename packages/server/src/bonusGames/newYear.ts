@@ -74,14 +74,6 @@ async function grant(client: PoolClient, user: string, attempt: Attempt) {
       }),
     ],
   );
-  if (attempt.level === 3) {
-    await client.query(
-      `insert into user_arena_unlock(user_id,arena_theme_id,source_type)
-       select $1,id,'new_year_2027' from arena_theme where slug='ustyug-2027'
-       on conflict(user_id,arena_theme_id) do nothing`,
-      [user],
-    );
-  }
 }
 
 async function isEnabled(db: Pick<PoolClient, 'query'>) {

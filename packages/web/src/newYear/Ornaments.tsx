@@ -24,7 +24,15 @@ const branches = [
   [34, 59],
 ] as const;
 
-export function Ornament({ level, index }: { level: number; index?: number }) {
+export function Ornament({
+  level,
+  index,
+  arriving,
+}: {
+  level: number;
+  index?: number;
+  arriving?: boolean;
+}) {
   let style;
   if (index !== undefined) {
     const [x, y] = branches[index % branches.length]!;
@@ -38,18 +46,24 @@ export function Ornament({ level, index }: { level: number; index?: number }) {
       role="img"
       aria-label={colors[level - 1] + ' шар'}
       className={'ny-ball ny-ball--' + level}
+      data-arriving={arriving || undefined}
       style={style}
     />
   );
 }
 
-export function TreeOrnaments({ ornaments }: { ornaments: number[] }) {
+export function TreeOrnaments({ ornaments, arriving }: { ornaments: number[]; arriving?: number }) {
   // Older ornaments at exactly the same coordinates are fully covered.
   const start = Math.max(0, ornaments.length - branches.length * 4);
   return (
     <>
       {ornaments.slice(start).map((level, i) => (
-        <Ornament key={start + i} index={start + i} level={level} />
+        <Ornament
+          key={start + i}
+          index={start + i}
+          level={level}
+          arriving={arriving === start + i}
+        />
       ))}
     </>
   );
@@ -57,6 +71,6 @@ export function TreeOrnaments({ ornaments }: { ornaments: number[] }) {
 
 export function ornamentStory(level: number, final: boolean) {
   return final
-    ? 'Золотой шар на ёлке! Каток в Великом Устюге теперь твой. Выбирай его домашней площадкой.'
+    ? 'Ты выиграл спор с Дедом Морозом! Золотой шар уже на городской ёлке.'
     : colors[level - 1] + ' шар уже на ёлке! Загляни на карту, чтобы увидеть его.';
 }

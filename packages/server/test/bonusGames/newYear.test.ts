@@ -125,6 +125,7 @@ describe.skipIf(!hasIntegrationEnv)('/new-year', () => {
       const result = await post('finish', { id, shots });
       expect(result.statusCode, result.body).toBe(200);
       expect(result.json().cleared).toEqual([1, 2, 3].slice(0, level));
+      expect(result.json().ornaments).toEqual([1, 2, 3].slice(0, level));
       expect((await post('finish', { id, shots })).json()).toEqual(result.json());
       expect(
         (
@@ -133,7 +134,7 @@ describe.skipIf(!hasIntegrationEnv)('/new-year', () => {
             [user.id],
           )
         ).rowCount,
-      ).toBe(level === 3 ? 1 : 0);
+      ).toBe(0);
     }
     expect(
       (await pool.query('select xp,experience from users where id=$1', [user.id])).rows[0],

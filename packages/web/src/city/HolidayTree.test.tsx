@@ -8,18 +8,24 @@ vi.mock('../newYear/Cup.jsx', () => ({
   default: ({
     onProgress,
     close,
+    onFinish,
   }: {
     onProgress: (levels: number[]) => void;
     close: () => void;
+    onFinish: (levels: number[], ball: number | null) => void;
   }) => (
-    <button
-      onClick={() => {
-        onProgress([1, 2, 3]);
-        close();
-      }}
-    >
-      Finish
-    </button>
+    <>
+      <button
+        onClick={() => {
+          onProgress([1, 2, 3]);
+          close();
+        }}
+      >
+        Finish
+      </button>
+      <button onClick={() => onFinish([1, 2, 1], 1)}>Win</button>
+      <button onClick={() => onFinish([1, 2, 1], null)}>Lose</button>
+    </>
   ),
 }));
 
@@ -73,4 +79,22 @@ it('keeps every layer left of the foreground lamp below its cap', async () => {
     if (parseFloat(ball.style.top) + 5.2 >= 67)
       expect(parseFloat(ball.style.left) + 4).toBeLessThan(72);
   }
+});
+
+it('centres the tree and animates only the new ornament on a repeat win', async () => {
+  vi.mocked(apiFetch).mockResolvedValueOnce({ cleared: [1, 2], ornaments: [1, 2] });
+  render(<HolidayTree enabled owner="a" />);
+  const tree = screen.getByLabelText('Открыть Кубок Деда Мороза');
+  tree.scrollIntoView = vi.fn();
+  await screen.findByLabelText('Голубой шар');
+  expect(tree.querySelector('[data-arriving]')).toBeNull();
+  fireEvent.click(tree);
+  fireEvent.click(await screen.findByText('Win'));
+  expect(tree.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ inline: 'center' }));
+  expect(tree.querySelectorAll('[data-arriving]')).toHaveLength(1);
+  expect(screen.getAllByLabelText('Красный шар')[1]).toHaveAttribute('data-arriving');
+  fireEvent.click(tree);
+  fireEvent.click(await screen.findByText('Lose'));
+  expect(tree.querySelector('[data-arriving]')).toBeNull();
+  expect(tree.scrollIntoView).toHaveBeenCalledTimes(2);
 });

@@ -8,6 +8,7 @@ import {
   RINK,
   PUCK_START,
   GOAL_OPENING,
+  GOAL,
   getPerspectiveCourtGoalieHitbox,
   getPerspectiveCourtGoalOpening,
   PERSPECTIVE_COURT_GOAL_VISUAL_OFFSET_X_SCALE as gateScale,
@@ -24,6 +25,7 @@ type Shot = Point & {
   slope: number;
   offset: number;
   touched: number[];
+  rebound?: { dx: number; dy: number; speed: number; behind: boolean };
   wrappedAt?: number;
   scarf?: Piece;
   roll?: Point & { dx: number; dy: number };
@@ -55,7 +57,7 @@ const velocity = 1.25,
   shooterFrequency = 0.75;
 export const freezeDuration = 6;
 export const snowmanRecovery = 6;
-export const cupRulesVersion = 4;
+export const cupRulesVersion = 5;
 export const scatteredDuration = 10;
 const gatherDuration = 0.65;
 const legacyLayout = [
@@ -263,6 +265,7 @@ export function shoot(g: Game) {
   const { x } = actors(g);
   g.shots++;
   g.release = g.t;
+  if (g.rulesVersion >= 5) g.result = '';
   g.shot = {
     start: x + bladeX * scale,
     x: x + bladeX * scale,
@@ -369,6 +372,51 @@ function arrival(s: Shot) {
   return s.wrappedAt === undefined ? s.at + flight : s.wrappedAt + scarfRollDuration;
 }
 
+const goalLine = iceY(GOAL_OPENING.y, 1);
+const endBoard = iceY(18, 1);
+const postWidth = GOAL.leftPost.width * scale;
+
+// Work in the same projected ice coordinates as the piece hitboxes.
+// Only one return per shot. Friction limits travel and replay cost even after a deflection.
+function startRebound(s: Shot, oldX: number, prev: number, net: { xMin: number; xMax: number }) {
+  const edge = (s.x < net.xMin * scale ? net.xMin : net.xMax) * scale;
+  const distance = Math.abs(s.x - edge);
+  const post = distance <= postWidth;
+  const incoming = clamp((s.x - oldX) / Math.max(0.001, prev - s.y), -1.2, 1.2);
+  const slope = post
+    ? Math.sign(edge - s.x) * (1.1 - distance / postWidth) + incoming * 0.25
+    : incoming;
+  const dy = 1 / Math.hypot(1, slope);
+  s.rebound = { dx: slope * dy, dy: post ? dy : -dy, speed: 880, behind: !post };
+  s.touched = [];
+}
+
+function moveRebound(s: Shot, r: NonNullable<Shot['rebound']>, dt: number) {
+  const speed = Math.max(0, r.speed - 1000 * dt);
+  const step = ((speed + r.speed) * dt) / 2;
+  r.speed = speed;
+  s.x += r.dx * step;
+  s.y += r.dy * step;
+  if (s.x < 7 || s.x > 599) {
+    s.x = clamp(s.x, 7, 599);
+    r.dx *= -1;
+    r.speed *= 0.85;
+  }
+  if (r.behind && s.y <= endBoard) {
+    s.y = 2 * endBoard - s.y;
+    // The rounded corners send wide shots back towards the middle.
+    const inset = Math.min(s.x, 606 - s.x);
+    const slope = r.dx / -r.dy + Math.sign(303 - s.x) * clamp((100 - inset) / 75, 0, 1);
+    r.dy = 1 / Math.hypot(1, slope);
+    r.dx = slope * r.dy;
+  }
+  if (r.behind && s.y >= goalLine && r.dy > 0) r.behind = false;
+  if (!r.behind && r.dy < 0 && s.y < goalLine) {
+    s.x = clamp(s.x + ((goalLine - s.y) * r.dx) / r.dy, 7, 599);
+    s.y = goalLine;
+  }
+}
+
 function tick(g: Game, dt: number) {
   const speed = g.level === 3 ? fatigue(g).shooterSpeedMultiplier : 1;
   g.t += dt;
@@ -402,16 +450,28 @@ function tick(g: Game, dt: number) {
   }
   const prev = s.y;
   const u = Math.min(1, (g.t - s.at) / flight);
-  s.drift += wind * dt * (g.level === 3 ? 270 : 220);
-  // Build up deflection during flight, keeping the full drift at the net.
   const oldX = s.x;
-  s.y = iceY((PUCK_START.y + bladeY) * (1 - u) + GOAL_OPENING.y * u, u);
-  s.offset += s.slope * (prev - s.y);
-  s.x = clamp(s.start + (s.axis - s.start) * u + s.drift * u * u + s.offset, 7, 599);
+  const rebound = s.rebound;
+  if (rebound) {
+    moveRebound(s, rebound, dt);
+  } else {
+    s.drift += wind * dt * (g.level === 3 ? 270 : 220);
+    // Build up deflection during flight, keeping the full drift at the net.
+    s.y = iceY((PUCK_START.y + bladeY) * (1 - u) + GOAL_OPENING.y * u, u);
+    s.offset += s.slope * (prev - s.y);
+    s.x = clamp(s.start + (s.axis - s.start) * u + s.drift * u * u + s.offset, 7, 599);
+  }
   s.path.push({ x: s.x, y: s.y });
+  if (rebound?.behind) {
+    const gate = simulateGoal(g.cfg, g.scene * 1000, g.phase.goal);
+    const center = 303 + gate.offsetX * gateScale * scale;
+    if (Math.abs(s.x - center) <= (GOAL.width * scale) / 2 || rebound.speed === 0)
+      finish(g, 'miss');
+    return;
+  }
   const { defenders, flake, maiden } = actors(g);
   const hit = (p: Point, r: number) => prev > p.y && s.y <= p.y && Math.abs(p.x - s.x) <= r;
-  if (flake && hit(flake, 28)) {
+  if (!rebound && flake && hit(flake, 28)) {
     g.freeze = g.t + freezeDuration;
     g.used = flake.turn;
     return finish(g, 'frost');
@@ -448,7 +508,7 @@ function tick(g: Game, dt: number) {
             g.impact = { x: s.x, y: s.y, at: g.t, helmet: false };
             continue;
           }
-          const dy = clamp(s.y - 400, 0, 52);
+          const dy = rebound && rebound.dy > 0 ? -52 : clamp(s.y - 400, 0, 52);
           const slope = (s.x - oldX) / (prev - s.y);
           s.roll = { x: s.x, y: s.y, dx: clamp(slope, -1, 1) * dy, dy };
           s.wrappedAt = g.t;
@@ -456,21 +516,29 @@ function tick(g: Game, dt: number) {
           group.at = Math.max(group.at, arrival(s) - scatteredDuration);
           return;
         }
-        const dx = (s.x - oldX) / (prev - s.y);
+        const dx = (s.x - oldX) / Math.abs(prev - s.y);
         const push = clamp(dx * 45 - side * 32, -85, 85);
         const tx = p.x + push,
-          ty = p.y - 68;
+          ty = p.y + (rebound && rebound.dy > 0 ? 68 : -68);
         part.x = p.x;
         part.y = p.y;
         part.at = g.t;
         part.angle = p.angle;
         part.spin = -side * 2.7;
-        part.to = { x: tx < 65 ? p.x + 45 : tx > 541 ? p.x - 45 : tx, y: ty < 415 ? p.y + 46 : ty };
+        part.to = {
+          x: tx < 65 ? p.x + 45 : tx > 541 ? p.x - 45 : tx,
+          y: ty < 415 ? p.y + 46 : ty > 700 ? p.y - 46 : ty,
+        };
         g.impact = { x: p.x, y: p.y, at: g.t, helmet: p.kind === 'helmet' || p.kind === 'bucket' };
         if (p.kind === 'base') return finish(g, 'block');
         if (p.kind === 'leftGlove') s.slope = -part.bend;
         else if (p.kind === 'rightGlove') s.slope = part.bend;
         else if (p.kind !== 'carrot') s.slope = side * part.bend;
+        if (rebound && p.kind !== 'carrot') {
+          rebound.dy = -1 / Math.hypot(1, s.slope);
+          rebound.dx = -s.slope * rebound.dy;
+          rebound.speed *= 0.9;
+        }
       }
       continue;
     }
@@ -484,14 +552,15 @@ function tick(g: Game, dt: number) {
       g.impact = { x: d.x, y: d.y + 27, at: g.t, helmet: false };
       return finish(g, 'scatter');
     }
-    if (d.age >= snowmanRecovery && hit(d, 32)) {
+    if (d.age >= snowmanRecovery && (rebound ? pieceSide(oldX, prev, s, d, d, 32) : hit(d, 32))) {
       g.broken[i] = g.t;
       g.impact = { x: d.x, y: d.y, at: g.t, helmet: false };
       return finish(g, 'snow');
     }
   }
   if (maiden?.active && hit(maiden, maidenSize * 0.2)) return finish(g, 'counter');
-  if (u >= 1 - 1e-8) {
+  if (rebound && rebound.speed === 0 && s.y > goalLine) return finish(g, 'miss');
+  if (rebound ? prev > goalLine && s.y <= goalLine : u >= 1 - 1e-8) {
     const input = { tapTime: g.scene * 1000, puckSpeedPerMs: velocity };
     const keeper = getPerspectiveCourtGoalieHitbox(
       input,
@@ -506,6 +575,10 @@ function tick(g: Game, dt: number) {
     const inside = (box: { xMin: number; xMax: number }) =>
       s.x / scale >= box.xMin && s.x / scale <= box.xMax;
     const saved = inside(keeper);
+    if (!saved && !inside(net) && !rebound && g.rulesVersion >= 5) {
+      startRebound(s, oldX, prev, net);
+      return;
+    }
     if (saved) s.y = iceY(92, 1);
     finish(g, saved ? 'save' : inside(net) ? 'goal' : 'miss');
   }

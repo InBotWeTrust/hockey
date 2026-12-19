@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch } from '../api/apiFetch';
 import { TreeOrnaments } from '../newYear/Ornaments';
@@ -7,6 +7,8 @@ import '../newYear/ornaments.css';
 const Cup = lazy(() => import('../newYear/Cup.jsx'));
 
 export function HolidayTree({ owner, enabled }: { owner: string | undefined; enabled: boolean }) {
+  const tree = useRef<HTMLButtonElement>(null);
+  const [arriving, setArriving] = useState(-1);
   const [open, setOpen] = useState(false);
   const [ornaments, setOrnaments] = useState<number[]>([]);
   useEffect(() => {
@@ -32,18 +34,35 @@ export function HolidayTree({ owner, enabled }: { owner: string | undefined; ena
     <>
       {enabled && (
         <button
+          ref={tree}
           type="button"
           className="district-holiday-tree"
           aria-label="Открыть Кубок Деда Мороза"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setArriving(-1);
+            setOpen(true);
+          }}
         >
-          <TreeOrnaments ornaments={ornaments} />
+          <TreeOrnaments ornaments={ornaments} arriving={arriving} />
         </button>
       )}
       {open &&
         createPortal(
           <Suspense fallback={<div role="status">Готовим площадку…</div>}>
-            <Cup close={() => setOpen(false)} onProgress={setOrnaments} />
+            <Cup
+              close={() => setOpen(false)}
+              onProgress={setOrnaments}
+              onFinish={(levels, ball) => {
+                setOrnaments(levels);
+                setArriving(ball === null ? -1 : levels.lastIndexOf(ball));
+                setOpen(false);
+                tree.current?.scrollIntoView?.({
+                  inline: 'center',
+                  block: 'nearest',
+                  behavior: 'instant',
+                });
+              }}
+            />
           </Suspense>,
           document.body,
         )}

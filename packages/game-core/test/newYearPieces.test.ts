@@ -73,14 +73,15 @@ it.each([
     g.shot!.axis = x;
     g.shot!.start = x;
     g.shot!.x = x;
-    advance(g, 0.45);
-    expect(Math.abs(g.contact!.slope)).toBe(bend);
+    const shot = g.shot!;
+    advance(g, 0.4);
+    expect(Math.abs(shot.slope)).toBe(bend);
     expect(g.result === 'block').toBe(kind === 'base');
     expect(part.to.x).not.toBe(x);
     expect(g.impact?.helmet).toBe(kind === 'helmet');
-    if (kind === 'leftGlove') expect(g.contact!.slope).toBeLessThan(0);
-    if (kind === 'rightGlove') expect(g.contact!.slope).toBeGreaterThan(0);
-    advance(g, 1.1);
+    if (kind === 'leftGlove') expect(shot.slope).toBeLessThan(0);
+    if (kind === 'rightGlove') expect(shot.slope).toBeGreaterThan(0);
+    advance(g, 2);
   }
 });
 
@@ -215,7 +216,7 @@ it.each(['leftGlove', 'rightGlove'] as const)(
       shoot(g);
       const shot = g.shot!;
       shot.x = shot.axis = shot.start = glove.to.x + distance;
-      advance(g, 0.6);
+      advance(g, 0.4);
       expect(shot.touched.length).toBe(distance === 10 ? 1 : 0);
     }
   },
@@ -255,7 +256,7 @@ it.each([
     if (group) group.parts = group.parts.filter((p) => p.kind !== 'scarf');
   for (const game of [g, clear]) {
     expect(shoot(game)).toBe(true);
-    advanceToTick(game, d! + 65);
+    advanceToTick(game, d! + 180);
   }
   expect(g.shot).toBeNull();
   expect(scarf.scarfState).toBe('torn');
