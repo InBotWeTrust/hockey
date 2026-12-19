@@ -100,8 +100,9 @@ test("puck moves from blade back to shooter axis, scene holds at impact", () => 
   const start = g.shot.x;
   advance(g, 0.13);
   assert.ok(g.shot.x < start - 10);
-  advance(g, 1.2);
+  advance(g, 0.6);
   assert.equal(g.result, "miss");
+  assert.ok(g.next - g.t > 0.4);
   const goal = actors(g).goal;
   advance(g, 0.4);
   assert.equal(actors(g).goal, goal);
