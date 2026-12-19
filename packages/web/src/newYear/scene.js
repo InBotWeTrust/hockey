@@ -97,7 +97,7 @@ export function renderer(canvas, images, lights) {
     }
     const shot = g.shot ?? g.contact;
     const age = g.shot ? 0 : g.t - g.flash;
-    const bent = shot && (shot.slope || Math.abs(shot.drift) > 1);
+    const bent = shot && (shot.rebound || shot.slope || Math.abs(shot.drift) > 1);
     if (bent && age < 0.5) {
       c.save();
       c.globalAlpha = 0.4 * (1 - age / 0.5);
@@ -134,7 +134,7 @@ export function renderer(canvas, images, lights) {
     } else if (g.t < g.next) {
       x = g.contact.x;
       y = g.contact.y;
-      if (g.result === 'miss' || g.result === 'save') {
+      if ((g.result === 'miss' && !g.contact.rebound) || g.result === 'save') {
         let from = {
           x: x / scale,
           y: g.result === 'save' ? 92 : GOAL_OPENING.y,

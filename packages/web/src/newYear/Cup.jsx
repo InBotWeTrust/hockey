@@ -1,3 +1,4 @@
+/* eslint-env browser */
 import { usePlayLayout } from '../game/usePlayLayout';
 import { ornamentStory } from './Ornaments';
 import { victoryDuration } from './victory.js';
@@ -6,7 +7,7 @@ import { apiFetch } from '../api/apiFetch';
 import lights from './garland.json';
 import './style.css';
 import '../game/challengeFinale.css';
-import { Check, Home, VolumeX, Star, TrendingUp, Target, X } from 'lucide-react';
+import { Check, ChevronDown, Home, VolumeX, Star, TrendingUp, Target, X } from 'lucide-react';
 import { FittedNotice } from '../game/FittedNotice';
 import { ResultModal } from '../components/ResultModal';
 import { SHOT_RESULT_PAUSE_MS } from '../game/shotTiming';
@@ -94,19 +95,20 @@ const rules = {
   activeTimeMs: duration * 1000,
 };
 const stories = [
-  'Дед Мороз встал в ворота и поспорил, что ты не зажжёшь всю гирлянду. За каждый гол загорается одна лампочка.',
-  'Снегурочка взмахнула посохом. Успей попасть в снежинку, пока каток не замело!',
-  'Дед Мороз позвал второго снеговика. Теперь придётся искать просвет между ними. На кону домашний каток в Великом Устюге.',
+  'Дед Мороз поспорил с тобой, что ты не зажжёшь всю гирлянду, и сам встал в ворота. С каждым голом загорается ещё одна лампочка.',
+  'Снегурочка готовит метель. Попади шайбой в снежинку, и Дед Мороз со снеговиком замрут на месте.',
+  'На лёд выехал второй снеговик. Дождись, когда снеговики разъедутся, и бросай между ними!',
 ];
 function Preview({ level, select, close, play, cleared, remaining, limit }) {
   const reward = rewardFor(level);
+  const story = <p className="modal-copy bonus-game-preview-modal__story">{stories[level - 1]}</p>;
   return (
     <AccessibleModal
       title="Кубок Деда Мороза"
       ariaLabel="Описание игры «Кубок Деда Мороза»"
       copy={null}
       onRequestClose={close}
-      cardClassName="bonus-game-preview-modal bonus-game-launch-modal"
+      cardClassName="bonus-game-preview-modal bonus-game-launch-modal cup-level-preview"
       headerAction={
         <button className="icon-btn" aria-label="Закрыть" onClick={close}>
           <X size={15} />
@@ -119,7 +121,7 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
         style={{ objectPosition: 'center top' }}
         alt="Великий Устюг и Дед Мороз"
       />
-      <p className="modal-copy bonus-game-preview-modal__story">{stories[level - 1]}</p>
+      {story}
       <p className="bonus-game-preview-modal__condition">
         <Target size={20} className="bonus-game-preview-modal__condition-icon" />
         {'Забей 27 голов за 3 минуты'}
@@ -127,45 +129,51 @@ function Preview({ level, select, close, play, cleared, remaining, limit }) {
       <p className="modal-copy">
         Попыток сегодня осталось: {remaining} из {limit}
       </p>
-      <ul className="bonus-game-preview-modal__hints">
-        <li>
-          {level === 3
-            ? 'Два снеговика помогают Деду Морозу защищать ворота.'
-            : 'Снеговик помогает Деду Морозу защищать ворота.'}{' '}
-          Первый удар превратит снеговика в кучу снега. Попади в неё ещё раз за {snowmanRecovery}{' '}
-          секунд, и детали разлетятся по льду.
-        </li>
-        <li>
-          Большой ком остановит шайбу, голова и средний ком изменят её курс. От шлема шайба резко
-          отскочит вбок. Левая крага отобьёт её влево, правая — вправо. Морковка просто отлетит.
-        </li>
-        <li>
-          Шайба запутается в шарфе и остановится. Попади в тот же шарф ещё раз, и он порвётся,
-          а шайба полетит дальше. Снеговик соберётся через {scatteredDuration} секунд после того,
-          как разлетелся на части.
-        </li>
-        {level > 1 && (
-          <>
-            <li>
-              Если заденешь Снегурочку, Дед Мороз отобьёт шайбу в тебя. От удара ты замёрзнешь на{' '}
-              {playerFreezeDuration} секунды.
-            </li>
-            <li>
-              Если за {level === 2 ? '4 секунды' : '3 секунды'} не попадёшь в снежинку, Снегурочка
-              поднимет метель. Ветер снесёт шайбу в сторону.
-            </li>
-            <li>
-              Попадёшь в снежинку — заморозишь Деда Мороза и{' '}
-              {level === 2 ? 'снеговика' : 'снеговиков'} на {freezeDuration} секунд.
-            </li>
-          </>
-        )}
-        {level === 3 && (
+      <details className="cup-rules" key={level}>
+        <summary>
+          Правила игры <ChevronDown size={16} aria-hidden="true" />
+        </summary>
+        {story}
+        <ul className="bonus-game-preview-modal__hints">
           <li>
-            Сначала ты замедлишься на 15%, потом на 35%. На передышке 4 секунды нельзя бросать.
+            {level === 3
+              ? 'Два снеговика помогают Деду Морозу защищать ворота.'
+              : 'Снеговик помогает Деду Морозу защищать ворота.'}{' '}
+            Первый удар превратит снеговика в кучу снега. Попади в неё ещё раз за {snowmanRecovery}{' '}
+            секунд, и детали разлетятся по льду.
           </li>
-        )}
-      </ul>
+          <li>
+            Большой ком остановит шайбу, голова и средний ком изменят её курс. От шлема шайба резко
+            отскочит вбок. Левая крага отобьёт её влево, правая — вправо. Морковка просто отлетит.
+          </li>
+          <li>
+            Шайба запутается в шарфе и остановится. Попади в тот же шарф ещё раз, и он порвётся,
+            а шайба полетит дальше. Снеговик соберётся через {scatteredDuration} секунд после того,
+            как разлетелся на части.
+          </li>
+          {level > 1 && (
+            <>
+              <li>
+                Если заденешь Снегурочку, Дед Мороз отобьёт шайбу в тебя. От удара ты замёрзнешь на{' '}
+                {playerFreezeDuration} секунды.
+              </li>
+              <li>
+                Если за {level === 2 ? '4 секунды' : '3 секунды'} не попадёшь в снежинку, Снегурочка
+                поднимет метель. Ветер снесёт шайбу в сторону.
+              </li>
+              <li>
+                Попадёшь в снежинку — заморозишь Деда Мороза и{' '}
+                {level === 2 ? 'снеговика' : 'снеговиков'} на {freezeDuration} секунд.
+              </li>
+            </>
+          )}
+          {level === 3 && (
+            <li>
+              Сначала ты замедлишься на 15%, потом на 35%. На передышке 4 секунды нельзя бросать.
+            </li>
+          )}
+        </ul>
+      </details>
       <div className="modal-actions">
         {!cleared.has(level) && (
           <div className="bonus-game-level-reward">
@@ -218,21 +226,30 @@ function Board({ g, condition }) {
   const s = Math.ceil(duration - g.t);
   const timer = [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
   const { flake } = actors(g);
-  const message =
+  const freezeMessage =
     (playerFrozen(g) && `Ты замёрз! · ${Math.ceil(g.next - g.t)} с`) ||
-    (g.result === 'counter' && g.t < g.next && 'Ледяной удар Деда Мороза!') ||
+    (g.result === 'counter' && g.t < g.next && 'Ледяной удар Деда Мороза!');
+  const eventMessage =
     (g.result === 'scatter' && g.t - g.flash < 1.5 && 'Снеговик разлетелся!') ||
     (g.result === 'scarf' && !g.shot && g.t - g.flash < 1.2 && 'Шайба запуталась в шарфе!') ||
     (g.result === 'block' && g.t - g.flash < 1.2 && 'Шайба застряла в снегу!') ||
     (g.result === 'snow' && g.t - g.flash < 1.5 && 'Снеговик подбит!') ||
     (flake && `До метели · ${flake.left} с`) ||
-    (g.freeze > g.t
-      ? 'Заморозка · ' + Math.ceil(g.freeze - g.t) + ' с'
-      : storm(g)
-        ? storm(g) > 0
-          ? 'Ветер вправо →'
-          : '← Ветер влево'
-        : null);
+    (g.freeze > g.t && 'Заморозка · ' + Math.ceil(g.freeze - g.t) + ' с');
+  const wind = storm(g);
+  const rest = !condition.canShoot;
+  const fatigueMessage = rest
+    ? 'Передышка · бросок недоступен'
+    : slowdown > 0
+      ? `${heavy ? 'Сильная усталость' : 'Усталость'} · замедление ${slowdown}%`
+      : null;
+  // Only persistent hints rotate. Keep time-sensitive events visible throughout.
+  const windTurn = wind && (!fatigueMessage || Math.floor(g.t / 2) % 2 === 0);
+  const message = freezeMessage || (!rest && eventMessage) ||
+    (!rest && windTurn ? (wind > 0 ? 'Ветер вправо →' : '← Ветер влево') : fatigueMessage);
+  const tone = message === fatigueMessage
+    ? 'duel-fatigue-notice' + (rest ? ' duel-rest-notice' : heavy ? ' duel-heavy-fatigue-notice' : '')
+    : 'initial-training-feedback-notice';
   return (
     <div className="game-scoreboard-overlay">
       <div className="game-scoreboard-stack">
@@ -247,29 +264,12 @@ function Board({ g, condition }) {
             notice: qualificationProgress(rules, g),
           })}
         />
-        {slowdown > 0 && g.status === 'playing' && (
-          <FittedNotice
-            fit
-            className={
-              'duel-fatigue-notice initial-training-feedback-notice--scoreboard bonus-challenge-environment-notice' +
-              (!condition.canShoot
-                ? ' duel-rest-notice'
-                : heavy
-                  ? ' duel-heavy-fatigue-notice'
-                  : '')
-            }
-          >
-            {condition.canShoot
-              ? `${heavy ? 'Сильная усталость' : 'Усталость'} · замедление ${slowdown}%`
-              : 'Передышка · бросок недоступен'}
-          </FittedNotice>
-        )}
         {g.status === 'playing' && message && (
           <FittedNotice
             fit
             role="status"
             aria-live="polite"
-            className="initial-training-feedback-notice initial-training-feedback-notice--scoreboard bonus-challenge-environment-notice"
+            className={tone + ' initial-training-feedback-notice--scoreboard bonus-challenge-environment-notice'}
           >
             {message}
           </FittedNotice>
@@ -278,7 +278,7 @@ function Board({ g, condition }) {
     </div>
   );
 }
-function Finale({ g, final, levels }) {
+function Finale({ g, final, onTree }) {
   const won = g.status === 'won',
     reward = rewardFor(g.level);
   const [frame, setFrame] = useState(0);
@@ -305,7 +305,7 @@ function Finale({ g, final, levels }) {
       title={won ? 'Игра пройдена' : 'Попытка завершена'}
       closeBlocked={true}
       onClose={() => {}}
-      cardClassName="bonus-game-result-modal"
+      cardClassName="bonus-game-result-modal cup-result"
       backdropStyle={{
         background: 'var(--liquid-inset-bg)',
         backdropFilter: 'blur(8px)',
@@ -356,14 +356,14 @@ function Finale({ g, final, levels }) {
         </div>
       )}
       <div className="modal-actions bonus-game-result-actions">
-        <button className="modal-primary btn btn--cta" onClick={levels}>
-          К уровням
+        <button className="modal-primary btn btn--cta" onClick={onTree}>
+          На ёлку
         </button>
       </div>
     </AccessibleModal>
   );
 }
-export default function Cup({ close, onProgress }) {
+export default function Cup({ close, onProgress, onFinish = close }) {
   const [data, update] = useState(null);
   useEffect(() => {
     if (data) onProgress?.(data.ornaments ?? data.cleared);
@@ -408,10 +408,10 @@ export default function Cup({ close, onProgress }) {
         </div>
       </AccessibleModal>
     );
-  return <Game {...{ data, update, close }} />;
+  return <Game {...{ data, update, close, onFinish }} />;
 }
 
-function Game({ data, update, close }) {
+function Game({ data, update, close, onFinish }) {
   const cleared = new Set(data.cleared);
   const [mode, set] = useState('preview'),
     [level, select] = useState(() => [1, 2, 3].find((n) => !cleared.has(n)) || 1),
@@ -635,10 +635,7 @@ function Game({ data, update, close }) {
         <Finale
           g={g}
           final={g.firstClear && cleared.size === 3}
-          levels={() => {
-            if (g.status === 'won') select([1, 2, 3].find((n) => !cleared.has(n)) || 1);
-            set('preview');
-          }}
+          onTree={() => onFinish(data.ornaments ?? data.cleared, g.status === 'won' ? g.level : null)}
         />
       )}
     </div>

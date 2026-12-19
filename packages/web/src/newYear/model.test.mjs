@@ -14,7 +14,7 @@ test("unlimited shots with lock during flight and result", () => {
   assert.ok(!shoot(g));
   advance(g, 0.6);
   assert.ok(!shoot(g));
-  advance(g, 1);
+  advance(g, 1.8);
   assert.ok(shoot(g));
 });
 test("timed events and timeout", () => {
@@ -100,7 +100,8 @@ test("puck moves from blade back to shooter axis, scene holds at impact", () => 
   const start = g.shot.x;
   advance(g, 0.13);
   assert.ok(g.shot.x < start - 10);
-  advance(g, 0.35);
+  advance(g, 1.2);
+  assert.equal(g.result, "miss");
   const goal = actors(g).goal;
   advance(g, 0.4);
   assert.equal(actors(g).goal, goal);
@@ -209,9 +210,10 @@ test("crosswind pushes the puck past the blade in both directions", () => {
       g.tracks.fill(0.9); // Keep both piles clear of the wind test.
       g.broken.fill(g.t);
       shoot(g);
-      advance(g, 0.45);
-      assert.ok(sign * g.contact.drift >= (level === 2 ? 85 : 105));
-      assert.ok(sign * (g.contact.x - g.contact.start) > 40);
+      advance(g, 0.416);
+      const shot = g.shot ?? g.contact;
+      assert.ok(sign * shot.drift >= (level === 2 ? 85 : 105));
+      assert.ok(sign * (shot.x - shot.start) > 40);
     }
   }
 });
@@ -226,9 +228,11 @@ test("a gust curves the shot and changes a goal into a miss", async () => {
     advance(g, flight / 2);
   }
   const halfway = windy.shot.x - calm.shot.x;
-  for (const g of [windy, calm]) advance(g, flight / 2 + 0.01);
-  const total = windy.contact.x - calm.contact.x;
+  for (const g of [windy, calm]) advance(g, flight / 2);
+  const total = windy.shot.x - calm.contact.x;
   assert.equal(calm.result, "goal");
+  assert.equal(windy.result, "");
+  advance(windy, 1);
   assert.equal(windy.result, "miss");
   assert.ok(Math.abs(total - 91.52) < 0.01);
   assert.ok(Math.abs(halfway - total / 8) < 0.01);
@@ -268,9 +272,9 @@ test("rest does not cancel a shot in flight", () => {
   const g = createGame(3);
   advance(g, 35.9);
   assert.ok(shoot(g));
-  advance(g, 0.6);
+  advance(g, 1.5);
   assert.ok(g.result);
-  advance(g, 2);
+  advance(g, 1.1);
   assert.ok(!shoot(g));
   advance(g, 1.5);
   assert.ok(shoot(g));
