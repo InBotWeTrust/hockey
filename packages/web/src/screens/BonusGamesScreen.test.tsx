@@ -328,6 +328,41 @@ describe('BonusGamesScreen', () => {
     useAmateurAccessToastStore.setState({ toast: null, sequence: 0 });
   });
 
+  it('conceals the resort while the beach is in progress without loading its artwork', async () => {
+    localStorage.setItem('bonus-games:last-skill', 'challenge');
+    mockCatalog([
+      card({ id: 'beach', slug: 'challenge-beach', skill_code: 'challenge', state: 'in_progress',
+        active_attempt: { id: 'run' } }),
+      card({ id: 'ski', slug: 'challenge-ski-resort', skill_code: 'challenge', title: 'Курорт',
+        sort_order: 2, state: 'sequence_locked', description: 'Снежный склон',
+        arena: { ...card({}).arena, title: 'Курорт', thumbnail_url: '/bonus-games/arenas/secret-ski.webp' } }),
+    ]);
+    renderCatalog();
+    await screen.findByRole('heading', { name: 'Пляж' });
+    const locked = screen.getByText('Игра 2').closest('article')!;
+    expect(locked).not.toHaveTextContent(/Курорт|Снежный склон/);
+    expect(locked.querySelector('img')).toBeNull();
+    expect(within(locked).getByLabelText('Локация закрыта')).toBeInTheDocument();
+    expect(within(locked).queryByRole('button')).toBeNull();
+    expect(JSON.stringify(preloadArtwork.mock.calls)).not.toContain('secret-ski');
+  });
+
+  it('hides an unreleased featured challenge even when returned as available', async () => {
+    localStorage.setItem('bonus-games:last-skill', 'challenge');
+    mockCatalog([card({ id: 'cyber', slug: 'challenge-cyberpunk-yard', skill_code: 'challenge',
+      title: 'Киберпанк-двор', sort_order: 3, preview_artwork_url: '/secret-yard.webp' })]);
+    renderCatalog();
+    const featured = (await screen.findByText('Игра 3')).closest('article')!;
+    expect(featured).toHaveClass('bonus-game-card--featured');
+    expect(featured).not.toHaveTextContent('Киберпанк-двор');
+    expect(featured.querySelector('img')).toBeNull();
+    expect(within(featured).getByLabelText('Локация закрыта')).toBeInTheDocument();
+    expect(JSON.stringify(preloadArtwork.mock.calls)).not.toContain('secret-yard');
+    fireEvent.click(within(featured).getByRole('button', { name: 'Закрыта' }));
+    expect(await screen.findByText('Локация в разработке')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('keeps the available resort visible beside the unfinished beach and opens its preview', async () => {
     localStorage.setItem('bonus-games:last-skill', 'challenge');
     mockCatalog([
@@ -339,7 +374,7 @@ describe('BonusGamesScreen', () => {
     await screen.findByRole('heading', { name: 'Пляж' });
     const resort = screen.getByRole('heading', { name: 'Курорт' }).closest('article')!;
     expect(screen.getAllByRole('heading', { name: 'Пляж' })).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: 'Киберпанк-двор' })).toBeInTheDocument();
+    expect(screen.queryByText('Киберпанк-двор')).toBeNull();
     fireEvent.click(within(resort).getByRole('button', { name: 'Играть' }));
     await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());
   });

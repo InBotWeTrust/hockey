@@ -13,6 +13,7 @@ import {
   ChevronRight,
   CircleDollarSign,
   Info,
+  LockKeyhole,
   Star,
   Target,
   TrendingUp,
@@ -51,8 +52,15 @@ const SAFE_UI_ERROR_MESSAGE = 'Не удалось выполнить запро
 const LAST_SKILL_STORAGE_KEY = 'bonus-games:last-skill';
 
 function isUnreleasedChallenge(game: BonusGameCard): boolean {
-  return game.skill_code === 'challenge' && !isReleasedBonusChallenge(game.slug) &&
-    !(import.meta.env.DEV || import.meta.env.VITE_CHALLENGES_ENABLED === true);
+  return game.skill_code === 'challenge' && !isReleasedBonusChallenge(game.slug);
+}
+
+function isHiddenChallenge(game: BonusGameCard): boolean {
+  return game.skill_code === 'challenge' && bonusGameVisualStatus(game) === 'locked';
+}
+
+function catalogTitle(game: BonusGameCard): string {
+  return isHiddenChallenge(game) ? 'Локация скрыта' : game.title;
 }
 
 function formatAttemptResetCountdown(resetsAt: string, nowMs: number): string | null {
@@ -101,6 +109,7 @@ function isPlayable(game: BonusGameCard): boolean {
 }
 
 export function bonusGameVisualStatus(game: BonusGameCard): 'completed' | 'available' | 'locked' {
+  if (isUnreleasedChallenge(game)) return 'locked';
   if (game.state === 'completed') return 'completed';
   if (game.active_attempt !== null || game.state === 'in_progress' || game.state === 'available') {
     return 'available';
@@ -298,7 +307,8 @@ export function BonusGamesScreen(): JSX.Element {
   );
   useEffect(() => {
     if (allGames.length === 0) return;
-    return preloadArtwork(bonusGameArtworkUrls(allGames, selectedSkill, focusGame?.id ?? null));
+    const visibleGames = allGames.filter((game) => !isHiddenChallenge(game));
+    return preloadArtwork(bonusGameArtworkUrls(visibleGames, selectedSkill, focusGame?.id ?? null));
   }, [allGames, focusGame?.id, selectedSkill]);
 
   return (
@@ -465,7 +475,7 @@ export function BonusGamesScreen(): JSX.Element {
       {switchGame !== null && activeAttempt !== null && activeGame !== undefined ? (
         <AccessibleModal
           title="Уже идёт другая игра"
-          copy={`${skillLabels[activeGame.skill_code]} · ${activeGame.title}. Можно продолжить её или завершить попытку и начать выбранную игру.`}
+          copy={`${skillLabels[activeGame.skill_code]} · ${catalogTitle(activeGame)}. Можно продолжить её или завершить попытку и начать выбранную игру.`}
           closeBlocked={switchAttemptMutation.isPending}
           onClose={() => {
             if (switchAttemptMutation.isPending) return;
@@ -685,7 +695,8 @@ function BonusGameCard({
   const isPurchasable = game.state === 'purchase_required';
   const canAct =
     isUnreleasedChallenge(game) || isContinuable || explainsLevelLock || isPurchasable || isPlayable(game);
-  const showsChevron = isContinuable || (isPlayable(game) && canStartNewAttempt);
+  const hidden = isHiddenChallenge(game);
+  const showsChevron = !hidden && (isContinuable || (isPlayable(game) && canStartNewAttempt));
   const visibleActionLabel =
     !isContinuable && isPlayable(game) && !canStartNewAttempt ? 'Попытки закончились' : label;
   const firstClearRewards = [
@@ -742,19 +753,25 @@ function BonusGameCard({
           className={`bonus-game-card__hit-area${isStarting ? ' bonus-game-card__hit-area--starting' : ''}${!canAct ? ' bonus-game-card__hit-area--unavailable' : ''}`}
           disabled={isStarting || !canAct}
           onClick={onAction}
-          aria-label={isStarting ? 'Подготавливаем…' : visibleActionLabel}
+          aria-label={hidden ? 'Закрыта' : isStarting ? 'Подготавливаем…' : visibleActionLabel}
         />
       )}
       <div className="bonus-game-card__artwork-frame">
-        <img
-          className={`bonus-game-card__artwork${game.state === 'completed' ? ' bonus-game-card__artwork--completed' : ''}${artworkIsLocked ? ' bonus-game-card__artwork--locked' : ''}`}
-          src={catalogBonusGameArtwork(game.arena.thumbnail_url, featured ? 'featured' : 'compact')}
-          alt={`Площадка «${game.arena.title}»`}
-          loading={compact ? 'lazy' : 'eager'}
-          style={{
-            objectPosition: featuredArtworkPosition,
-          }}
-        />
+        {hidden ? (
+          <span className="bonus-game-card__secret" role="img" aria-label="Локация закрыта">
+            <LockKeyhole aria-hidden="true" strokeWidth={1.6} />
+          </span>
+        ) : (
+          <img
+            className={`bonus-game-card__artwork${game.state === 'completed' ? ' bonus-game-card__artwork--completed' : ''}${artworkIsLocked ? ' bonus-game-card__artwork--locked' : ''}`}
+            src={catalogBonusGameArtwork(game.arena.thumbnail_url, featured ? 'featured' : 'compact')}
+            alt={`Площадка «${game.arena.title}»`}
+            loading={compact ? 'lazy' : 'eager'}
+            style={{
+              objectPosition: featuredArtworkPosition,
+            }}
+          />
+        )}
         {visualStatus === 'completed' ? (
           <span className="bonus-game-card__completion-badge" aria-label="Игра пройдена">
             <Check size={12} strokeWidth={3} aria-hidden="true" />
@@ -768,8 +785,8 @@ function BonusGameCard({
           {statusText}
         </span>
         <div className="bonus-game-card__eyebrow">Игра {numberText(game.sort_order)}</div>
-        <h2 className="bonus-game-card__title">{game.title}</h2>
-        {!featured && game.description ? (
+        <h2 className="bonus-game-card__title">{catalogTitle(game)}</h2>
+        {!hidden && !featured && game.description ? (
           <p className="bonus-game-card__description">{game.description}</p>
         ) : null}
         <p className="bonus-game-card__details">
