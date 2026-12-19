@@ -25,7 +25,7 @@ type Shot = Point & {
   slope: number;
   offset: number;
   touched: number[];
-  rebound?: { dx: number; dy: number; speed: number; behind: boolean };
+  rebound?: { dx: number; dy: number; speed: number; behind: boolean; drag?: number };
   wrappedAt?: number;
   scarf?: Piece;
   roll?: Point & { dx: number; dy: number };
@@ -57,7 +57,7 @@ const velocity = 1.25,
   shooterFrequency = 0.75;
 export const freezeDuration = 6;
 export const snowmanRecovery = 6;
-export const cupRulesVersion = 5;
+export const cupRulesVersion = 6;
 export const scatteredDuration = 10;
 const gatherDuration = 0.65;
 const legacyLayout = [
@@ -378,22 +378,57 @@ const postWidth = GOAL.leftPost.width * scale;
 
 // Work in the same projected ice coordinates as the piece hitboxes.
 // Only one return per shot. Friction limits travel and replay cost even after a deflection.
-function startRebound(s: Shot, oldX: number, prev: number, net: { xMin: number; xMax: number }) {
+function startRebound(
+  s: Shot,
+  oldX: number,
+  prev: number,
+  net: { xMin: number; xMax: number },
+  version: number,
+) {
   const edge = (s.x < net.xMin * scale ? net.xMin : net.xMax) * scale;
   const distance = Math.abs(s.x - edge);
   const post = distance <= postWidth;
   const incoming = clamp((s.x - oldX) / Math.max(0.001, prev - s.y), -1.2, 1.2);
-  const slope = post
+  const rawSlope = post
     ? Math.sign(edge - s.x) * (1.1 - distance / postWidth) + incoming * 0.25
     : incoming;
+  // Match the projected bonus-game post travel (78 across, 125 down).
+  const maxSlope = 78 / (125 * scaleY);
+  const slope = version >= 6 && post ? clamp(rawSlope, -maxSlope, maxSlope) : rawSlope;
   const dy = 1 / Math.hypot(1, slope);
   s.rebound = { dx: slope * dy, dy: post ? dy : -dy, speed: 880, behind: !post };
+  if (version >= 6) {
+    // Match the bonus animation's ease-out. Only the trip to the end board is linear.
+    const distance = post ? (125 * scaleY * scale) / dy : 95 * scaleY * scale;
+    const seconds = post ? 0.28 : 0.22;
+    s.rebound.speed = (2 * distance) / seconds;
+    s.rebound.drag = s.rebound.speed / seconds;
+  }
   s.touched = [];
 }
 
+function reflectBoard(s: Shot, r: NonNullable<Shot['rebound']>) {
+  // The rounded corners send wide shots back towards the middle.
+  const inset = Math.min(s.x, 606 - s.x);
+  const slope = r.dx / -r.dy + Math.sign(303 - s.x) * clamp((100 - inset) / 75, 0, 1);
+  r.dy = 1 / Math.hypot(1, slope);
+  r.dx = slope * r.dy;
+}
+
 function moveRebound(s: Shot, r: NonNullable<Shot['rebound']>, dt: number) {
-  const speed = Math.max(0, r.speed - 1000 * dt);
-  const step = ((speed + r.speed) * dt) / 2;
+  if (r.drag && r.behind && r.dy < 0) {
+    const approach = (goalLine - endBoard) / 0.045;
+    const elapsed = Math.min(dt, (s.y - endBoard) / approach);
+    s.y -= approach * elapsed;
+    s.x = clamp(s.x - (r.dx / r.dy) * approach * elapsed, 7, 599);
+    dt -= elapsed;
+    if (s.y > endBoard) return;
+    s.y = endBoard;
+    reflectBoard(s, r);
+  }
+  const speed = Math.max(0, r.speed - (r.drag ?? 1000) * dt);
+  const travelTime = r.drag ? Math.min(dt, r.speed / r.drag) : dt;
+  const step = ((speed + r.speed) * travelTime) / 2;
   r.speed = speed;
   s.x += r.dx * step;
   s.y += r.dy * step;
@@ -402,13 +437,9 @@ function moveRebound(s: Shot, r: NonNullable<Shot['rebound']>, dt: number) {
     r.dx *= -1;
     r.speed *= 0.85;
   }
-  if (r.behind && s.y <= endBoard) {
+  if (!r.drag && r.behind && s.y <= endBoard) {
     s.y = 2 * endBoard - s.y;
-    // The rounded corners send wide shots back towards the middle.
-    const inset = Math.min(s.x, 606 - s.x);
-    const slope = r.dx / -r.dy + Math.sign(303 - s.x) * clamp((100 - inset) / 75, 0, 1);
-    r.dy = 1 / Math.hypot(1, slope);
-    r.dx = slope * r.dy;
+    reflectBoard(s, r);
   }
   if (r.behind && s.y >= goalLine && r.dy > 0) r.behind = false;
   if (!r.behind && r.dy < 0 && s.y < goalLine) {
@@ -552,13 +583,25 @@ function tick(g: Game, dt: number) {
       g.impact = { x: d.x, y: d.y + 27, at: g.t, helmet: false };
       return finish(g, 'scatter');
     }
-    if (d.age >= snowmanRecovery && (rebound ? pieceSide(oldX, prev, s, d, d, 32) : hit(d, 32))) {
+    if (
+      d.age >= snowmanRecovery &&
+      (rebound ? pieceSide(oldX, prev, s, d, d, g.rulesVersion >= 6 ? 36 : 32) : hit(d, 32))
+    ) {
       g.broken[i] = g.t;
       g.impact = { x: d.x, y: d.y, at: g.t, helmet: false };
       return finish(g, 'snow');
     }
   }
-  if (maiden?.active && hit(maiden, maidenSize * 0.2)) return finish(g, 'counter');
+  if (maiden?.active) {
+    const radius = maidenSize * 0.2;
+    const deflected = rebound || s.touched.length > 0;
+    if (
+      g.rulesVersion >= 6 && deflected
+        ? pieceSide(oldX, prev, s, maiden, maiden, radius + 4)
+        : hit(maiden, radius)
+    )
+      return finish(g, 'counter');
+  }
   if (rebound && rebound.speed === 0 && s.y > goalLine) return finish(g, 'miss');
   if (rebound ? prev > goalLine && s.y <= goalLine : u >= 1 - 1e-8) {
     const input = { tapTime: g.scene * 1000, puckSpeedPerMs: velocity };
@@ -576,7 +619,7 @@ function tick(g: Game, dt: number) {
       s.x / scale >= box.xMin && s.x / scale <= box.xMax;
     const saved = inside(keeper);
     if (!saved && !inside(net) && !rebound && g.rulesVersion >= 5) {
-      startRebound(s, oldX, prev, net);
+      startRebound(s, oldX, prev, net, g.rulesVersion);
       return;
     }
     if (saved) s.y = iceY(92, 1);
