@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { createSleighMagic } from '../../public/maps/studio-20261110/sleigh-magic-150cc5644537.mjs';
 
