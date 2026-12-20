@@ -39,13 +39,16 @@ describe.skipIf(!hasIntegrationEnv)('consistent available opponents across bar g
   async function players(path: string) {
     const res = await app.inject(path);
     expect(res.statusCode).toBe(200);
-    return res.json() as Array<{ userId: string; displayName: string; lastSeenAt: string | null }>;
+    return res.json() as Array<{ userId: string; busy: boolean; displayName: string; lastSeenAt: string | null }>;
   }
-  async function assertBoth(expected: string[], q = '') {
+  async function assertBoth(expected: string[], q = '', occupied: string[] = []) {
     const paths = ['/bar/cards/players', '/bar/games/players'];
     const lists = await Promise.all(paths.map((p) => players(`${p}?q=${encodeURIComponent(q)}`)));
     expect(lists[0]).toEqual(lists[1]);
-    for (const list of lists) expect(list.map((p) => p.userId)).toEqual(expected);
+    for (const list of lists) {
+      expect(list.map((p) => p.userId)).toEqual(expected);
+      expect(list.map((p) => p.busy)).toEqual(expected.map(id => occupied.includes(id)));
+    }
   }
   it('returns the same free online players and supports both quick pick and name search', async () => {
     await assertBoth([busy, free]);
@@ -60,7 +63,7 @@ describe.skipIf(!hasIntegrationEnv)('consistent available opponents across bar g
     'card room',
     'local card lease',
     'server Maria game',
-  ])('hides a player busy in %s from both pickers', async (source) => {
+  ])('marks a player busy in %s in both pickers', async (source) => {
     if (source.startsWith('bar game'))
       await pool.query(
         "insert into bar_game_matches(id,kind,player_a,player_b,character,data) values($1,'billiards',$2,$3,$4,$5)",
@@ -97,8 +100,8 @@ describe.skipIf(!hasIntegrationEnv)('consistent available opponents across bar g
         randomUUID(),
         busy,
       ]);
-    await assertBoth([free]);
-    await assertBoth([], 'busy');
+    await assertBoth([busy, free], '', [busy]);
+    await assertBoth([busy], 'busy', [busy]);
   });
   it('includes completed games and expired local sessions, keeping both pickers identical', async () => {
     await pool.query(
