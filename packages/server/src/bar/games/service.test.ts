@@ -303,9 +303,9 @@ it('gives new battleship games four minutes to place ships', async () => {
 
 it('returns last seen timestamps for the shared online player picker',async()=>{
  const seen=new Date('2026-10-21T12:00:00.000Z');
- const query=vi.fn(async(sql:string)=>({rows:sql.startsWith('select id,display_name')?[{id:'p',display_name:'Player',avatar_url:null,last_seen_at:seen}]:[]}));
+ const query=vi.fn(async(sql:string)=>({rows:sql.startsWith('select id,display_name')?[{id:'p',display_name:'Player',avatar_url:null,busy:false,last_seen_at:seen}]:[]}));
  const pool={connect:async()=>({query,release:vi.fn()})} as unknown as Pool;
- expect(await searchGamePlayers(pool,'me','')).toEqual([{userId:'p',displayName:'Player',avatarUrl:null,lastSeenAt:seen.toISOString()}]);
+ expect(await searchGamePlayers(pool,'me','')).toEqual([{userId:'p',displayName:'Player',avatarUrl:null,busy:false,lastSeenAt:seen.toISOString()}]);
 });
 
 it.each([0, 1] as const)('keeps both selected cues through countdown when player %i breaks', async starter => {

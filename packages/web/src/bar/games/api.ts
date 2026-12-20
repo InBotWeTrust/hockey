@@ -10,7 +10,7 @@ import type {
   GameParticipant,
 } from '@hockey/game-core';
 import { apiFetch } from '../../api/apiFetch.js';
-export type GamePickerPlayer = GameParticipant & {lastSeenAt?:string|null};
+export type GamePickerPlayer = GameParticipant & {busy?: boolean; lastSeenAt?:string|null};
 const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
 export const gameApi = {
   reaction: (id:string,requestId:string,emoji:PoolReaction) => apiFetch<BarGameSnapshot>(`/bar/games/matches/${id}/reactions`, post({requestId,emoji})),

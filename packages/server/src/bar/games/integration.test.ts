@@ -283,13 +283,24 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     expect(match.runtime.engineVersion).toBeGreaterThanOrEqual(20);
     expect(match.runtime.game).toHaveProperty('series.totalRounds',5);
   });
+  it('shows busy opponents without allowing an invitation until the game ends', async () => {
+    const match = await startComputer(pool, b, 'daria', randomUUID());
+    for (const q of ['', 'B']) {
+      const rows = await searchGamePlayers(pool, a, q);
+      expect(rows).toContainEqual(expect.objectContaining({ userId: b, busy: true }));
+    }
+    await expect(inviteGame(pool, a, b, 'darts')).rejects.toMatchObject({ statusCode: 409 });
+    await pool.query('update bar_game_matches set ended_at=now() where id=$1', [match.id]);
+    expect(await searchGamePlayers(pool, a, 'B')).toContainEqual(expect.objectContaining({ userId: b, busy: false }));
+  });
+
   it('returns presence timestamps from PostgreSQL for game invitations',async()=>{
     const seen=new Date('2026-10-21T12:00:00.000Z');
     await pool.query('update users set last_seen_at=case when id=$1 then $2::timestamptz else null end',[b,seen]);
     const players=await searchGamePlayers(pool,a,'');
     expect(players).toEqual([
-      {userId:b,displayName:'B',avatarUrl:null,lastSeenAt:seen.toISOString()},
-      {userId:c,displayName:'C',avatarUrl:null,lastSeenAt:null},
+      {userId:b,displayName:'B',avatarUrl:null,busy:false,lastSeenAt:seen.toISOString()},
+      {userId:c,displayName:'C',avatarUrl:null,busy:false,lastSeenAt:null},
     ]);
   });
   it('schedules character arm matches and replays three seconds ahead', async () => {
