@@ -47,6 +47,7 @@ export function DartsField({
   disabled: boolean;
   send: Send;
 }) {
+  const boardRef = useRef<SVGSVGElement>(null);
   const spinning = !!rotation && now >= rotation.start && now < rotation.until;
   const angle = rotation && now < rotation.until
     ? rotation.from + (rotation.to - rotation.from) * Math.max(0, Math.min(1, (now-rotation.start)/(rotation.until-rotation.start)))
@@ -98,6 +99,7 @@ export function DartsField({
       }}
     >
       <svg
+        ref={boardRef}
         className={`bar-dartboard${impacting ? ' bar-dartboard--impact' : ''}`}
         preserveAspectRatio="xMidYMin meet"
         viewBox="0 0 300 300"
@@ -221,6 +223,7 @@ export function DartsField({
       </svg>
       {engineVersion >= 4 && (
         <DartsAimControl
+          boardRef={boardRef}
           disabled={disabled || flying || spinning}
           throwAt={(p) => {
             const dy = (-(1.6 - p.y) / barDarts.SWIPE_GAIN) * 400;
