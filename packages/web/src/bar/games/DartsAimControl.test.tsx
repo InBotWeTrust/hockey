@@ -90,3 +90,32 @@ it('cancels aiming on window blur instead of leaving the dart stuck',()=>{
  pointer('pointerUp',handle);expect(send).not.toHaveBeenCalled();
  pointer('pointerDown',handle);pointer('pointerUp',handle);expect(send).toHaveBeenCalledTimes(1);
 });
+
+it('aims directly on the board with the left mouse button, keeping touch on the dart', () => {
+  const send = vi.fn();
+  render(<DartsField game={barDarts.create(0)} lastDart={null} disabled={false} send={send} />);
+  const board = screen.getByLabelText('Мишень для дартса');
+  const handle = screen.getByLabelText('Зажми дротик, наведи и отпусти');
+  Object.assign(board, {
+    getScreenCTM: () => ({ a: 2, b: 0, e: 10, f: 20 }),
+    createSVGPoint: () => ({ matrixTransform: () => ({ x: 0, y: 0 }) }),
+  });
+  Object.assign(handle, { setPointerCapture: vi.fn() });
+  const start = (pointerType: string, button: number) => {
+    const event = new MouseEvent('pointerdown', { bubbles: true, clientX: 310, clientY: 320, button });
+    Object.assign(event, { pointerType, pointerId: 1 });
+    fireEvent(board, event);
+  };
+  start('touch', 0);
+  start('mouse', 2);
+  expect(handle).toHaveAttribute('data-holding', 'false');
+  start('mouse', 0);
+  expect(handle).toHaveAttribute('data-holding', 'true');
+  pointer('pointerMove', handle, 421, 209);
+  expect(send).not.toHaveBeenCalled();
+  pointer('pointerUp', handle, 421, 209);
+  expect(send).toHaveBeenCalledOnce();
+  const point = barDarts.aim(send.mock.calls[0]![0].gesture);
+  expect(Math.abs(point.x - 0.5)).toBeLessThan(0.17);
+  expect(Math.abs(point.y + 0.5)).toBeLessThan(0.15);
+});

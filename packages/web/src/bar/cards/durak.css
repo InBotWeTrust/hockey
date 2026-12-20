@@ -183,6 +183,10 @@
   border-radius: 7px;
   box-shadow: 0 2px 8px #183b2e;
 }
+.durak-hand .durak-card:disabled {
+  /* Let the hand receive mouse drags while another player is thinking. */
+  pointer-events: none;
+}
 .durak-card:disabled {
   filter: none;
   opacity: 1;

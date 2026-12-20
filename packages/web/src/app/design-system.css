@@ -184,6 +184,9 @@
   filter: none;
   transform: none;
 }
+.app-shell--venue::before {
+  content: none;
+}
 .app-shell--arena.arena-bg--beginner::before {
   background-image: url('/backgrounds/arena-beginner-reference-v8.webp');
 }

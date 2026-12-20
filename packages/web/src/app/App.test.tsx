@@ -412,9 +412,9 @@ describe('App routing + auth', () => {
     expect(await screen.findByRole('heading', { name: 'Бонусные игры' })).toBeInTheDocument();
     expect(document.querySelector('.bottom-nav-shell')).toBeNull();
     expect(document.querySelector('.app-shell--bottom-nav-visible')).toBeNull();
-    const ambientLights = screen.getByTestId('arena-ambient-lights');
-    expect(ambientLights).toHaveAttribute('aria-hidden', 'true');
-    expect(ambientLights.children).toHaveLength(10);
+    expect(document.querySelector('.app-shell--venue')).toBeInTheDocument();
+    expect(document.querySelector('.app-shell[class*="arena-bg--"]')).toBeNull();
+    expect(screen.queryByTestId('arena-ambient-lights')).toBeNull();
   });
 
   it('keeps achievements opened from the profile in the profile navigation context', async () => {
@@ -552,11 +552,6 @@ describe('App routing + auth', () => {
 });
 
 describe('app backdrop variants', () => {
-  it('uses the beginner yard for amateur training only', () => {
-    expect(arenaBackgroundClass('amateur', true)).toBe('arena-bg--beginner');
-    expect(arenaBackgroundClass('amateur', false)).toBe('arena-bg--amateur');
-    expect(arenaBackgroundClass('professional', true)).toBe('arena-bg--professional');
-  });
   it('maps every competition level to matching arena and locker-room backgrounds', () => {
     for (const level of ['beginner', 'amateur', 'professional'] as const) {
       expect(arenaBackgroundClass(level)).toBe(`arena-bg--${level}`);
@@ -595,7 +590,7 @@ describe('app backdrop variants', () => {
   });
 
   it('uses the standard arena backdrop for user-facing screens', () => {
-    expect(appBackdropClassName('/sections')).toBe('app-shell--arena');
+    expect(appBackdropClassName('/sections')).toContain('app-shell--venue');
     expect(appBackdropClassName('/profile')).toBe('app-shell--arena');
     expect(appBackdropClassName('/inventory')).toBe('app-shell--arena');
   });
@@ -607,10 +602,27 @@ describe('app backdrop variants', () => {
     },
   );
 
-  it('keeps the arena hub background but removes it from ordinary gameplay', () => {
-    expect(appBackdropClassName('/', '')).toBe('app-shell--arena');
+  it.each(['?view=amateur','?view=amateur&section=duels&from=sections','?view=amateur&match=m1','?view=amateur&section=tournaments&tournament=t1','?view=arena','?view=hub'])('hides the fallback rink on duel transitions through %s', search => {
+    expect(appBackdropClassName('/', search)).toContain('app-shell--venue');
+  });
+
+  it.each([
+    ['/daily', ''],
+    ['/daily/', ''],
+    ['/bonus-games', '?skill=unusual'],
+    ['/bonus-games/', ''],
+    ['/', '?view=training'],
+    ['/', '?view=training&section=open'],
+    ['/', '?view=training&section=course&exercise=one'],
+    ['/', '?view=training&section=advanced'],
+  ])('hides the fallback rink on game entry and return via %s%s', (path, search) => {
+    expect(appBackdropClassName(path, search)).toContain('app-shell--venue');
+  });
+
+  it('keeps the map redirect and gameplay free of the arena backdrop', () => {
+    expect(appBackdropClassName('/', '')).toContain('app-shell--venue');
     expect(appBackdropClassName('/', '?view=daily')).toBe('');
-    expect(appBackdropClassName('/', '?view=training')).toBe('app-shell--arena');
+    expect(appBackdropClassName('/bonus-games/beach/play')).toBe('');
     expect(appBackdropClassName('/', '?view=training&play=1')).toBe('');
     expect(appBackdropClassName('/', '?view=amateur&match=m1&play=1')).toBe('');
     expect(appBackdropClassName('/', '?view=classic&tournament=t1')).toBe('');

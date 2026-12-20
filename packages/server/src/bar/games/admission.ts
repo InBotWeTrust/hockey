@@ -142,6 +142,8 @@ export async function reconcile(client: PoolClient, row: MatchRow, now: number):
         prior.seed,
         prior.engineVersion,
       );
+      if (row.kind === 'billiards' && prior.poolCues)
+        row.data.runtime.poolCues = [...prior.poolCues];
       if (row.data.achievementStartedAt === null || row.data.achievementStartedAt === undefined)
         row.data.achievementStartedAt = ready.startsAt;
       if (row.kind === 'ochko')

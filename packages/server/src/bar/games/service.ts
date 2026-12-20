@@ -12,6 +12,7 @@ import {
   barBattleship,
   createMatch,
   publicRuntime,
+  withPoolCue,
   command,
   type BarGameId,
   type GameCharacter,
@@ -258,9 +259,7 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
       if(row.data.ready){if(row.data.ready.startsAt!==null||row.data.ready.cancelled)throw conflict();}
       else if(row.data.runtime.game.turn!==player||matchTime(row,now)<row.data.runtime.animationUntil||matchTime(row,now)>=row.data.runtime.deadline)throw conflict();
       await equipPoolCue(c,user,input.action.cue);
-      const cues:[PoolCueKind,PoolCueKind]=[...(row.data.runtime.poolCues??['standard','standard'])];
-      cues[player]=input.action.cue;
-      row.data.runtime={...row.data.runtime,poolCues:cues,poolAim:row.data.runtime.poolAim?{...row.data.runtime.poolAim,power:Math.min(row.data.runtime.poolAim.power,input.action.cue==='carbon'?1:.8)}:null,revision:row.data.runtime.revision+1};
+      row.data.runtime = withPoolCue(row.data.runtime, player, input.action.cue);
     } else if (input.action.type === 'rules-pause') {
       if (!row.character || row.player_b !== null || player !== 0) throw conflict();
       const clock = row.data.rulesClock ?? { elapsed: 0, pausedAt: null };

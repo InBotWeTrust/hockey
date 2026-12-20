@@ -395,7 +395,7 @@ export function DailyScreen(): JSX.Element {
     void refresh();
   }, [data, refresh, tournamentGameRoute]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const params = new URLSearchParams(location.search);
     const view = params.get('view');
     if (view === null || view === 'arena' || view === 'hub') {
@@ -630,19 +630,14 @@ export function DailyScreen(): JSX.Element {
             onBack={() => {
               setPendingPlayEntrance(null);
               setPendingPlayRouteTransition(null);
-              setActiveAmateurMatchId(null);
               if (directDuelPlay) {
                 if (tournamentOrigin) {
-                  setAmateurView('tournaments');
                   leavePlaySurface(tournamentDuelBackPath(fromSections, tournamentId));
                   return;
                 }
-                setSelectedLevel('beginner');
-                setBeginnerMode('daily');
                 leavePlaySurface('/sections?home=1');
                 return;
               }
-              setAmateurView('duels');
               leavePlaySurface('/?view=amateur&section=duels');
             }}
           />

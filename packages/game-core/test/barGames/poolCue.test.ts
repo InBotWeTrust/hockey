@@ -37,11 +37,8 @@ it('rejects excessive shared aim and resets an overpowered aim on downgrade', ()
     { type: 'aim', angle: 0.2, power: 1, spin: { x: 0.5, y: 0 } },
     1000,
   );
-  expect(command(aim, 0, { type: 'pool-cue', cue: 'standard' }, 1000).poolAim).toMatchObject({
-    angle: 0.2,
-    power: 0.8,
-    spin: { x: 0.5, y: 0 },
-  });
+  expect(command(aim, 0, { type: 'pool-cue', cue: 'standard' }, 1000).poolAim).toBeNull();
+  expect(command(aim, 0, { type: 'pool-cue', cue: 'carbon' }, 1000).poolAim).toEqual(aim.poolAim);
 });
 it('keeps the basic aiming reach and shows four dashes after the target ball', () => {
   expect(POOL_CUE_RULES.standard.aimLength).toBeCloseTo(0.714);
