@@ -4,11 +4,7 @@ export function lockerRoomBackgroundClass(level: CompetitionLevel | undefined): 
   return `locker-room-bg--${level ?? 'professional'}`;
 }
 
-export function arenaBackgroundClass(
-  level: CompetitionLevel | undefined,
-  isTraining = false,
-): string {
-  if (level === 'amateur' && isTraining) return 'arena-bg--beginner';
+export function arenaBackgroundClass(level: CompetitionLevel | undefined): string {
   return `arena-bg--${level ?? 'professional'}`;
 }
 

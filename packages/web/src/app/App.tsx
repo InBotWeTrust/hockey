@@ -314,8 +314,11 @@ export function appBackdropClassName(pathname: string, search = ''): string {
   }
 
   const view = pathname === '/' ? new URLSearchParams(search).get('view') : null;
-  if (pathname === '/sections' || pathname === '/sections/' ||
-      (pathname === '/' && (view === null || view === 'arena' || view === 'hub' || view === 'amateur'))) {
+  if (
+    /^\/(sections|daily|bonus-games)\/?$/.test(pathname) ||
+    (pathname === '/' &&
+      (view === null || view === 'arena' || view === 'hub' || view === 'amateur' || view === 'training'))
+  ) {
     return 'app-shell--arena app-shell--venue';
   }
 
@@ -383,10 +386,7 @@ function AppScene(): JSX.Element {
   const profileQuery = useOwnProfileSummary(user !== null && hasArenaBackdrop);
   const showArena = hasArenaBackdrop && !backdropClassName.includes('app-shell--venue');
   const levelBackdropClassName = showArena
-    ? arenaBackgroundClass(
-        profileQuery.data?.competitionLevel,
-        location.pathname === '/' && new URLSearchParams(location.search).get('view') === 'training',
-      )
+    ? arenaBackgroundClass(profileQuery.data?.competitionLevel)
     : '';
 
   return (
