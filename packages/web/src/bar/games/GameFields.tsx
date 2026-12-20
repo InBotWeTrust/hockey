@@ -47,6 +47,7 @@ export function DartsField({
   disabled: boolean;
   send: Send;
 }) {
+  const boardRef = useRef<SVGSVGElement>(null);
   const spinning = !!rotation && now >= rotation.start && now < rotation.until;
   const angle = rotation && now < rotation.until
     ? rotation.from + (rotation.to - rotation.from) * Math.max(0, Math.min(1, (now-rotation.start)/(rotation.until-rotation.start)))
@@ -98,6 +99,7 @@ export function DartsField({
       }}
     >
       <svg
+        ref={boardRef}
         className={`bar-dartboard${impacting ? ' bar-dartboard--impact' : ''}`}
         preserveAspectRatio="xMidYMin meet"
         viewBox="0 0 300 300"
@@ -221,6 +223,7 @@ export function DartsField({
       </svg>
       {engineVersion >= 4 && (
         <DartsAimControl
+          boardRef={boardRef}
           disabled={disabled || flying || spinning}
           throwAt={(p) => {
             const dy = (-(1.6 - p.y) / barDarts.SWIPE_GAIN) * 400;
@@ -567,10 +570,19 @@ export function PoolField({
   send: Send;
 }) {
   const maxPower=engineVersion>=26?POOL_CUE_RULES[cueKind].maxPower:1;
-  const [angle, setAngle] = useState(-Math.PI / 2),
+  const startingAngle = -Math.PI / 2 + Math.sin(game.balls[0]!.x * 71 + game.turn * 13) * 0.15;
+  const [aimCue, setAimCue] = useState(cueKind);
+  const [angle, setAngle] = useState(startingAngle),
     [power, setPower] = useState(0);
   const [spin, setSpin] = useState<barDarts.Point>({ x: 0, y: 0 });
   const [spinOpen, setSpinOpen] = useState(false);
+  // Reset before painting or publishing a guide for the new cue.
+  if (aimCue !== cueKind) {
+    setAimCue(cueKind);
+    setAngle(startingAngle);
+    setSpin({ x: 0, y: 0 });
+    setSpinOpen(false);
+  }
   const powerValue = useRef(0);
   const powerDrag = useRef<{ x: number; width: number; id: number } | null>(null);
   const updatePower = (value: number) => {
@@ -589,15 +601,15 @@ export function PoolField({
   const svg = useRef<SVGSVGElement>(null);
   const fired = useRef(false);
   useEffect(() => {
-    setAngle(-Math.PI / 2 + Math.sin(game.balls[0]!.x * 71 + game.turn * 13) * 0.15);
+    setAngle(startingAngle);
     fired.current = false;
     powerValue.current = 0;
     setPower(0);
   }, [game.balls.map((b) => `${b.x}:${b.y}:${b.pocketed}`).join(','), game.turn, game.ballInHand]);
   useEffect(() => {
     if (!disabled && !game.ballInHand && aim?.actor !== game.turn)
-      send({ type: 'aim', angle, power: Math.max(0.03, power), spin });
-  }, [disabled, game.ballInHand, game.turn, aim?.actor]);
+      send({ type: 'aim', angle, power: Math.max(0.03, Math.min(power, maxPower)), spin });
+  }, [disabled, game.ballInHand, game.turn, aim?.actor, cueKind]);
   const strokeClock = useRef({ start: animationStart, delay: Math.max(0, now - animationStart) });
   if (strokeClock.current.start !== animationStart)
     strokeClock.current = { start: animationStart, delay: Math.max(0, now - animationStart) };
@@ -641,7 +653,8 @@ export function PoolField({
   const dragging = useRef<{ id: number; pointerAngle: number; angle: number } | null>(null);
   useEffect(() => {
     dragging.current = null;
-  }, [disabled, game.turn, game.ballInHand]);
+    powerDrag.current = null;
+  }, [disabled, game.turn, game.ballInHand, cueKind]);
   const published = useRef(0);
   const select = (e: PointerEvent<SVGSVGElement>) => {
     if (disabled) return;

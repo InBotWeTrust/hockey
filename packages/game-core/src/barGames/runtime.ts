@@ -282,6 +282,14 @@ function perform(m: Runtime, action: BarGameAction, now: number, manual: boolean
   if (n.game.winner !== null) n.reason = 'played';
   return n;
 }
+// Called after turn or pre-match readiness checks. A different cue invalidates the shared guide.
+export function withPoolCue(m: Runtime, player: darts.Player, cue: PoolCueKind): Runtime {
+  const cues: [PoolCueKind, PoolCueKind] = [...(m.poolCues ?? ['standard', 'standard'])];
+  const changed = cues[player] !== cue;
+  cues[player] = cue;
+  return { ...m, poolCues: cues, ...(changed ? { poolAim: null } : {}), revision: m.revision + 1 };
+}
+
 export function command(
   m: Runtime,
   player: darts.Player,
@@ -385,9 +393,7 @@ export function command(
     throw new Error('Not your turn');
   if (action.type === 'pool-cue') {
     if(m.game.kind!=='billiards'||m.engineVersion<26||!['standard','carbon'].includes(action.cue))throw new Error('Invalid cue');
-    const cues:[PoolCueKind,PoolCueKind]=[...(m.poolCues??['standard','standard'])];
-    cues[player]=action.cue;
-    return {...m,poolCues:cues,poolAim:m.poolAim?{...m.poolAim,power:Math.min(m.poolAim.power,POOL_CUE_RULES[action.cue].maxPower)}:null,revision:m.revision+1};
+    return withPoolCue(m, player, action.cue);
   }
   if (action.type === 'aim') {
     if (

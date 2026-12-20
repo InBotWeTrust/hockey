@@ -52,7 +52,7 @@ export type PickerPlayer = {
   userId: string;
   displayName: string;
   avatarUrl: string | null;
-  lastSeenAt?: string | null;
+  busy?: boolean; lastSeenAt?: string | null;
 };
 export const lobby = () => coalesceLobbyRequest('cards', () => apiFetch<Lobby>('/bar/cards/lobby'));
 export const searchPlayers = (q: string) =>

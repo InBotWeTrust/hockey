@@ -156,7 +156,7 @@ it('shows online presence beside quick-pick avatars in other games', async () =>
       userId: 'online',
       displayName: 'Online player',
       avatarUrl: null,
-      lastSeenAt: new Date().toISOString(),
+      lastSeenAt: new Date(Date.now() - 105_000).toISOString(),
     },
   ]);
   render(
@@ -244,4 +244,17 @@ it('redacts and disables restricted online games for novices', async () => {
       .slice(0, 7)
       .map((tab) => tab.textContent),
   ).toEqual(['Дартс', 'Бильярд', 'Очко', 'Армрестлинг', 'Недоступно', 'Недоступно', 'Недоступно']);
+});
+
+it('keeps busy opponents visible but disabled in quick picks and search', async () => {
+  vi.mocked(gameApi.lobby).mockResolvedValue(empty);
+  vi.mocked(gameApi.players).mockResolvedValue([
+    { userId: 'busy', displayName: 'Иван', avatarUrl: null, busy: true },
+  ]);
+  render(<MemoryRouter><NewGameLobby kind="darts" /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
+  expect((await screen.findByText('В игре')).closest('button')).toBeDisabled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Имя игрока' }), {target: {value:'Иван'}});
+  expect((await screen.findByText('В игре')).closest('button')).toBeDisabled();
+  expect(screen.getByText('Выберите соперника')).toBeDisabled();
 });

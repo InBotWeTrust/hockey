@@ -1,3 +1,4 @@
+import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
 import { useCardReactions } from './useCardReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
@@ -353,7 +354,7 @@ export function MultiDurakTable({
           )}
         </div>
       )}
-      <div className="durak-hand" role="group" aria-label="Твои карты">
+      <DurakHand>
         {[...g.hand].sort(cardOrder(g.trump)).map((card) => (
           <button
             key={card.id}
@@ -399,7 +400,7 @@ export function MultiDurakTable({
             <img src={cardImage(card)} alt="" draggable={false} />
           </button>
         ))}
-      </div>
+      </DurakHand>
       {g.result !== null && (
         <AccessibleModal
           title={g.result === 'won' ? 'Победа' : 'Поражение'}

@@ -417,7 +417,17 @@ const noInventoryNutritionDefinitions: GameSettingDefinition[] = noInventoryNutr
   }),
 );
 
+export const NEW_YEAR_MODE = 'new_year.enabled';
+
 export const GAME_SETTING_DEFINITIONS: readonly GameSettingDefinition[] = [
+  {
+    key: NEW_YEAR_MODE,
+    label: 'Новогодний режим',
+    description: 'На карте появится ёлка с Кубком Деда Мороза. По дорогам поедут праздничный грузовик и сани с оленем.',
+    type: 'select',
+    defaultValue: 'disabled',
+    options: [{ value: 'enabled', label: 'Включён' }, { value: 'disabled', label: 'Выключен' }],
+  },
   {
     key: 'daily.shots_per_period',
     label: 'Бросков в периоде',

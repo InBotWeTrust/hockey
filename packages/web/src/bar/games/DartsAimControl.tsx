@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 export function DartsAimControl({
+  boardRef,
   disabled,
   throwAt,
 }: {
+  boardRef: RefObject<SVGSVGElement>;
   disabled: boolean;
   throwAt: (point: { x: number; y: number }) => void;
 }) {
-  const drag = useRef<{ id: number; x: number; y: number; started: number } | null>(null);
+  const handle = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ direct: boolean; id: number; x: number; y: number; started: number } | null>(null);
   const base = useRef({ x: 0, y: 0 });
   const current = useRef({ x: 0, y: 0 });
   const [holding, setHolding] = useState(false);
@@ -48,7 +51,7 @@ export function DartsAimControl({
       ),
     };
     current.current = p;
-    const board = document.querySelector('.bar-dartboard') as SVGSVGElement | null;
+    const board = boardRef.current;
     const matrix = board?.getScreenCTM();
     if (board && matrix) {
       const point = board.createSVGPoint();
@@ -58,6 +61,52 @@ export function DartsAimControl({
       setMarker({ x: screen.x, y: screen.y });
     }
   };
+  const aim = (event: PointerEvent) => {
+    const d = drag.current;
+    const matrix = boardRef.current?.getScreenCTM();
+    if (!d || d.id !== event.pointerId || !matrix) return;
+    const scale = Math.hypot(matrix.a, matrix.b);
+    if (!scale) return;
+    // The board uses a 300-unit viewBox with the scoring radius at 111 units.
+    const x = d.direct ? event.clientX - matrix.e - 150 * scale : (event.clientX - d.x) * 2;
+    const y = d.direct ? event.clientY - matrix.f - 150 * scale : (event.clientY - d.y) * 2;
+    base.current = {
+      x: Math.max(-1.05, Math.min(1.05, x / (111 * scale))),
+      y: Math.max(-1.05, Math.min(1.05, y / (111 * scale))),
+    };
+    update();
+  };
+  const begin = (event: PointerEvent, direct: boolean) => {
+    if (disabled || drag.current || !handle.current || event.button > 0) return;
+    event.preventDefault();
+    handle.current.setPointerCapture(event.pointerId);
+    base.current = { x: 0, y: 0 };
+    drag.current = {
+      direct,
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      started: performance.now(),
+    };
+    setHolding(true);
+    if (direct) aim(event);
+    else update();
+  };
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board || disabled) return;
+    const start = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      const matrix = board.getScreenCTM();
+      if (!matrix) return;
+      const scale = Math.hypot(matrix.a, matrix.b);
+      const x = event.clientX - matrix.e - 150 * scale;
+      const y = event.clientY - matrix.f - 150 * scale;
+      if (scale && Math.hypot(x, y) <= 140 * scale) begin(event, true);
+    };
+    board.addEventListener('pointerdown', start);
+    return () => board.removeEventListener('pointerdown', start);
+  }, [boardRef, disabled]);
   useEffect(() => {
     if (!holding) return;
     let frame = 0;
@@ -108,6 +157,7 @@ export function DartsAimControl({
         </div>
       )}
       <div
+        ref={handle}
         role="button"
         aria-label="Зажми дротик, наведи и отпусти"
         aria-disabled={disabled}
@@ -125,33 +175,8 @@ export function DartsAimControl({
           borderRadius: 28,
           background: holding ? 'radial-gradient(ellipse,#f4cc6833,transparent 70%)' : 'none',
         }}
-        onPointerDown={(e) => {
-          if (disabled || drag.current) return;
-          e.preventDefault();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          base.current = { x: 0, y: 0 };
-          drag.current = {
-            id: e.pointerId,
-            x: e.clientX,
-            y: e.clientY,
-            started: performance.now(),
-          };
-          setHolding(true);
-          update();
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d || d.id !== e.pointerId) return;
-          const board = document.querySelector('.bar-dartboard') as SVGSVGElement;
-          const matrix = board.getScreenCTM();
-          if (!matrix) return;
-          const radius = 111 * Math.hypot(matrix.a, matrix.b);
-          base.current = {
-            x: Math.max(-1.05, Math.min(1.05, ((e.clientX - d.x) * 2) / radius)),
-            y: Math.max(-1.05, Math.min(1.05, ((e.clientY - d.y) * 2) / radius)),
-          };
-          update();
-        }}
+        onPointerDown={(e) => begin(e.nativeEvent, false)}
+        onPointerMove={(e) => aim(e.nativeEvent)}
         onPointerUp={(e) => {
           if (drag.current?.id !== e.pointerId) return;
           const point = current.current;

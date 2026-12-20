@@ -49,6 +49,7 @@ const schema = z
     JWT_SECRET: z.string().min(16),
     REFRESH_SECRET: z.string().min(16),
     ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(30 * 24 * 60 * 60).optional(),
+    NEW_YEAR_DAILY_ATTEMPT_LIMIT: z.coerce.number().int().min(1).max(3).optional(),
     BONUS_DAILY_ATTEMPT_LIMIT: z.coerce.number().int().min(1).max(100).optional(),
     TELEGRAM_BOT_TOKEN: z.string().min(1),
     VK_APP_ID: optionalNonEmptyString,

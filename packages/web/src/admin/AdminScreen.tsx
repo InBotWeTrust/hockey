@@ -22,6 +22,7 @@ import {
   Dumbbell,
   FileText,
   Gamepad2,
+  TreePine,
   Heart,
   Megaphone,
   Medal,
@@ -194,7 +195,7 @@ type SortField = 'name' | 'goals' | 'accuracy';
 type SortDirection = 'asc' | 'desc';
 type AdminIdentity = AdminUser['identities'][number];
 type AdminUserAchievement = AdminUserDetail['achievements'][number];
-type SettingsSectionId = 'daily' | 'training' | 'amateur' | 'pro';
+type SettingsSectionId = 'new_year' | 'daily' | 'training' | 'amateur' | 'pro';
 type AdminFeedbackStatus = AdminFeedbackQuery['status'];
 
 const tabs: Array<{ id: AdminTab; label: string; icon: JSX.Element }> = [
@@ -304,6 +305,7 @@ const settingSections: Array<{
   { id: 'training', number: 2, title: 'Тренировка', icon: <Dumbbell size={18} /> },
   { id: 'amateur', number: 3, title: 'Любительская лига', icon: <Trophy size={18} /> },
   { id: 'pro', number: 4, title: 'Профессиональная лига', icon: <Medal size={18} /> },
+  { id: 'new_year', number: 5, title: 'Новый год', icon: <TreePine size={18} /> },
 ];
 
 const levelLabels: Record<Exclude<AdminLevelFilter, 'all'>, string> = {
@@ -8810,7 +8812,7 @@ function SettingEditor({
           </div>
         </div>
         <span className="pill" style={{ alignSelf: 'flex-start' }}>
-          {settingValueText(setting, setting.defaultValue)}
+          {settingValueText(setting, setting.key === 'new_year.enabled' ? setting.value : setting.defaultValue)}
         </span>
       </div>
       <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: '1fr 44px', gap: 8 }}>

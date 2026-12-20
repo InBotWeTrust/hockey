@@ -1,7 +1,7 @@
 import {useEffect,useRef} from 'react';
 import {studioMapManifest} from './studioMapManifest.js';
 import {useCityAccident} from './useCityAccident.js';
-type Options={traffic:boolean;accident:boolean;plane:boolean;grigory:boolean;preview:boolean};
+type Options={newYear:boolean;traffic:boolean;accident:boolean;plane:boolean;grigory:boolean;preview:boolean};
 type Motion={update:(options:Options)=>void;dispose:()=>void};
 type Scene={environment:{time:string};assets:Array<{src:string}>};
 type Runtime={mountCityMotion:(input:{world:HTMLElement;getState:()=>Scene;image:(src:string)=>Promise<HTMLImageElement>})=>Motion};
@@ -20,11 +20,11 @@ function loadResources(){
  ]).then(([runtime,scene])=>({runtime,scene})).catch(error=>{resources=undefined;throw error;});
  return resources;
 }
-export function StudioCityMotion({phase,owner,preview=false,accidentPreview=false,flood=false}:{phase:string;owner?:string|undefined;preview?:boolean;accidentPreview?:boolean;flood?:boolean}){
+export function StudioCityMotion({phase,owner,newYear=false,preview=false,accidentPreview=false,flood=false}:{phase:string;newYear?:boolean;owner?:string|undefined;preview?:boolean;accidentPreview?:boolean;flood?:boolean}){
  const host=useRef<HTMLSpanElement>(null),motion=useRef<Motion>();
  const incident=useCityAccident(owner,false,accidentPreview);
- const live=useRef({phase,options:{traffic:true,accident:Boolean(incident),plane:true,grigory:flood,preview}});
- live.current={phase,options:{traffic:true,accident:Boolean(incident),plane:true,grigory:flood,preview}};
+ const live=useRef({phase,options:{newYear,traffic:true,accident:Boolean(incident),plane:true,grigory:flood,preview}});
+ live.current={phase,options:{newYear,traffic:true,accident:Boolean(incident),plane:true,grigory:flood,preview}};
  useEffect(()=>{
   let disposed=false;
   void loadResources().then(({runtime,scene})=>{
@@ -34,6 +34,6 @@ export function StudioCityMotion({phase,owner,preview=false,accidentPreview=fals
   }).catch(()=>{/* Static map and navigation remain usable; retry on the next visit. */});
   return()=>{disposed=true;motion.current?.dispose();motion.current=undefined;};
  },[]);
- useEffect(()=>{motion.current?.update(live.current.options);},[phase,incident,flood,preview]);
+ useEffect(()=>{motion.current?.update(live.current.options);},[phase,incident,flood,preview,newYear]);
  return <span ref={host} data-testid="studio-city-motion" data-phase={phase} hidden/>;
 }

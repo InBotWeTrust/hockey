@@ -253,3 +253,27 @@ it.each([true,false])('names the taking opponent and offers only available actio
  render(<MemoryRouter><DurakScreen initialGame={{...g,attacker:0,phase:'taking',limit:6,hands:[[{id:canThrow?'hearts-6':'hearts-7',suit:'hearts',rank:canThrow?6:7}],g.hands[1]],table:[{attack:{id:'clubs-6',suit:'clubs',rank:6}}]}}/></MemoryRouter>);
  expect(screen.getByRole('status')).toHaveTextContent(canThrow?'Мария берёт. Подкинь или заверши ход.':'Мария берёт. Заверши ход.');
 });
+
+it('scrolls a long hand by wheel and mouse drag without selecting or playing a card', () => {
+  vi.useFakeTimers();
+  render(<MemoryRouter><DurakScreen initialGame={{ ...createGame(() => 0.4), attacker: 0 }} /></MemoryRouter>);
+  const hand = screen.getByRole('group', { name: 'Твои карты' });
+  Object.defineProperties(hand, { scrollWidth: { value: 900 }, clientWidth: { value: 400 } });
+  const card = hand.querySelector('button')!;
+  fireEvent.wheel(card, { deltaY: 80 });
+  expect(hand.scrollLeft).toBe(80);
+  const mouse = (type: string, clientX: number, clientY = 100) =>
+    fireEvent(card, Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY }),
+      { pointerId: 1, pointerType: 'mouse' }));
+  mouse('pointerdown', 200);
+  mouse('pointermove', 100);
+  mouse('pointerup', 100, -60);
+  fireEvent.click(card, { detail: 1 });
+  expect(hand.scrollLeft).toBe(180);
+  expect(card).toHaveAttribute('aria-pressed', 'false');
+  expect(hand.querySelectorAll('button')).toHaveLength(6);
+  mouse('pointerdown', 100);
+  mouse('pointerup', 100);
+  fireEvent.click(card, { detail: 1 });
+  expect(card).toHaveAttribute('aria-pressed', 'true');
+});

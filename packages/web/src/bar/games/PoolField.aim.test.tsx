@@ -3,11 +3,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { barPool } from '@hockey/game-core';
 import { PoolField } from './GameFields.js';
 afterEach(cleanup);
-function setup(ballInHand = false) {
+function setup(ballInHand = false, cueKind?: 'standard' | 'carbon') {
   const game = { ...barPool.create(0), ballInHand },
     send = vi.fn();
-  const { container } = render(
-    <PoolField game={game} balls={game.balls} disabled={false} send={send} />,
+  const { container, rerender } = render(
+    <PoolField {...(cueKind ? {engineVersion:26, cueKind} : {})} game={game} balls={game.balls} disabled={false} send={send} />,
   );
   const table = screen.getByRole('img', { name: 'Бильярдный стол' });
   const geometry = {
@@ -23,7 +23,7 @@ function setup(ballInHand = false) {
   };
   for (const layer of container.querySelectorAll('svg')) Object.assign(layer, geometry);
   send.mockClear();
-  return { container, table, send };
+  return { container, table, send, game, rerender };
 }
 function pointer(
   type: 'pointerDown' | 'pointerMove' | 'pointerUp',
@@ -168,4 +168,18 @@ it('shows four standard-cue dashes after the target ball', () => {
   const dash=path.parentElement!.getAttribute('stroke-dasharray')!.split(/\s+/).map(Number);
   const length=Math.hypot(points[2]!-points[0]!,points[3]!-points[1]!);
   expect(length/(dash[0]!+dash[1]!)).toBeCloseTo(4);
+});
+
+it.each(['carbon','standard'] as const)('resets the %s aim on a real cue change and publishes the reset', kind => {
+  const {container, table, send, game, rerender} = setup(false,kind);
+  const angle = () => container.querySelector<SVGGElement>('.bar-pool-cue-angle')!.style.transform;
+  const initial = angle();
+  pointer('pointerDown',container.querySelector('.bar-pool-cue-handle')!,50,200);
+  pointer('pointerMove',table,20,180);
+  pointer('pointerUp',table,20,180);
+  expect(angle()).not.toBe(initial);
+  send.mockClear();
+  rerender(<PoolField engineVersion={26} cueKind={kind==='carbon'?'standard':'carbon'} game={game} balls={game.balls} disabled={false} send={send}/>);
+  expect(angle()).toBe(initial);
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({type:'aim',angle:-Math.PI/2+Math.sin(game.balls[0]!.x*71)*0.15,spin:{x:0,y:0}}));
 });

@@ -257,3 +257,25 @@ it('embeds only card controls because game selection belongs to the shared lobby
   fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
   expect(screen.queryByRole('button', { name: 'Начать поиск' })).not.toBeInTheDocument();
 });
+
+it('clears a selected opponent who starts playing and reuses the existing refresh interval', async () => {
+  vi.useFakeTimers();
+  vi.mocked(api.lobby).mockResolvedValue({ matchId: null, searching: false, invites: [] });
+  const player = { userId: 'other', displayName: 'Иван', avatarUrl: null };
+  vi.mocked(api.searchPlayers).mockResolvedValueOnce([player]).mockResolvedValue([{ ...player, busy: true }]);
+  render(<MemoryRouter><OnlineDurakLobby /></MemoryRouter>);
+  await act(async () => {});
+  showOnline();
+  fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Выбрать соперника Иван' }));
+  expect(screen.getByText('Вызвать: Иван')).toBeEnabled();
+  await act(async () => { vi.advanceTimersByTime(30_000); });
+  expect(api.searchPlayers).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('В игре').closest('button')).toBeDisabled();
+  expect(screen.getByText('Выберите соперника')).toBeDisabled();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Иван' } });
+  await act(async () => { vi.advanceTimersByTime(300); });
+  expect(api.searchPlayers).toHaveBeenCalledTimes(3);
+  expect(screen.getAllByText('В игре')).toHaveLength(2);
+});

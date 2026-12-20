@@ -1,4 +1,4 @@
-import {BarPlayerAvatar} from '../BarPlayerAvatar.js';
+import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
 import { AppToast } from '../../components/AppToast.js';
 import { DuelKindPreferenceButton } from '../../components/DuelKindPreferenceButton.js';
 import { joinRoom, roomInvite } from './roomApi.js';
@@ -55,7 +55,6 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
   const [searchingPlayers, setSearchingPlayers] = useState(false);
   const [q, setQ] = useState('');
   const [players, setPlayers] = useState<PickerPlayer[]>([]);
-  const serial = useRef(0);
   const actionVersion = useRef(0);
   const open = (id: string) => navigate(`/bar/cards/match/${id}`);
   useEffect(() => {
@@ -97,46 +96,40 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
   }, []);
   useEffect(() => {
     if (tab !== 'challenge') return;
+    const query = q.trim();
     let alive = true;
-    const refresh=()=>void searchPlayers('')
-      .then((rows) => {
-        if (alive) setQuick(rows.slice(0, 12));
-      })
-      .catch(() => {
-        if (alive) setSearchError('Не удалось загрузить быстрый выбор.');
-      });
-    refresh();
-    const presenceTimer=setInterval(refresh,30_000);
-    return () => {
-      alive = false;
-      clearInterval(presenceTimer);
-    };
-  }, [tab]);
-  useEffect(() => {
-    const ticket = ++serial.current;
+    let reading = false;
     setPlayers([]);
     setSearchError(null);
-    setSearchingPlayers(!!q.trim());
-    if (!q.trim()) return;
-    let alive = true;
-    const timer = setTimeout(() => {
-      void searchPlayers(q.trim())
-        .then((rows) => {
-          if (alive && ticket === serial.current) setPlayers(rows);
-        })
-        .catch(() => {
-          if (alive && ticket === serial.current)
-            setSearchError('Не удалось найти игроков. Попробуй ещё раз.');
-        })
-        .finally(() => {
-          if (alive && ticket === serial.current) setSearchingPlayers(false);
-        });
-    }, 300);
+    setSearchingPlayers(!!query);
+    const refresh = async () => {
+      if (reading) return;
+      reading = true;
+      try {
+        const rows = await searchPlayers(query);
+        if (!alive) return;
+        setSearchError(null);
+        if (query) setPlayers(rows);
+        else setQuick(rows);
+        setSelectedPlayer(old => rows.find(row => row.userId === old?.userId && !row.busy) ?? null);
+      } catch {
+        if (alive) setSearchError(query ? 'Не удалось найти игроков. Попробуй ещё раз.' : 'Не удалось загрузить быстрый выбор.');
+      } finally {
+        reading = false;
+        if (alive) setSearchingPlayers(false);
+      }
+    };
+    const timer = query ? setTimeout(refresh, 300) : undefined;
+    if (!query) void refresh();
+    const presenceTimer = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 30_000);
     return () => {
       alive = false;
       clearTimeout(timer);
+      clearInterval(presenceTimer);
     };
-  }, [q]);
+  }, [q, tab]);
   const run = async (task: () => Promise<unknown>) => {
     if (lock.current) return;
     lock.current = true;
@@ -428,7 +421,8 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                       <button
                         type="button"
                         key={player.userId}
-                        aria-label={`Выбрать соперника ${player.displayName}`}
+                        disabled={player.busy}
+                        aria-label={opponentLabel(player)}
                         className={`duel-quick-pick__opponent${selectedPlayer?.userId === player.userId ? ' duel-quick-pick__opponent--active' : ''}`}
                         onClick={() => {
                           setSelectedPlayer(player);
@@ -522,9 +516,10 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     className="glass online-durak-player"
                     key={player.userId}
                     onClick={() => setSelectedPlayer(player)}
-                    aria-label={`Выбрать соперника ${player.displayName}`}
+                    disabled={player.busy}
+                    aria-label={opponentLabel(player)}
                   >
-                    <UserAvatar avatarUrl={player.avatarUrl} name={player.displayName} size={40} />
+                    <BarPlayerAvatar player={player} size={40} />
                     <strong>{player.displayName}</strong>
                   </button>
                 ))}

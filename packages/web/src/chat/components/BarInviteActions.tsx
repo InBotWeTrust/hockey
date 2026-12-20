@@ -1,3 +1,4 @@
+import { useBarMenuStore } from '../../bar/barMenuStore.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,11 +24,26 @@ export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [now, setNow] = useState(Date.now);
-  const [local, setLocal] = useState<BarInviteMetadata | null>(null);
+  const lobbyKey = invite.kind === 'cards' ? 'cards' : 'games';
+  const [local, setLocal] = useState<(BarInviteMetadata & {
+    lobbyAtResponse: ReturnType<typeof useBarMenuStore.getState>[typeof lobbyKey];
+  }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
   const current = local?.inviteId === invite.inviteId && invite.status === 'pending' ? local : invite;
+  const owner = isOwn ? invite.senderId : invite.receiverId;
+  const active = useBarMenuStore((state) => {
+    if (current.status !== 'accepted') return false;
+    const lobby = state[lobbyKey];
+    // Acceptance is authoritative until the next shared lobby refresh.
+    if (local?.inviteId === current.inviteId && local.status === 'accepted' &&
+        local.lobbyAtResponse === lobby && local.matchId === current.matchId &&
+        local.roomId === current.roomId) return true;
+    if (lobby?.owner !== owner) return false;
+    if (current.roomId) return state.cards?.data.roomId === current.roomId;
+    return !!current.matchId && lobby.data.matchId === current.matchId;
+  });
   const status = current.status === 'pending' && now >= Date.parse(current.expiresAt) ? 'expired' : current.status;
   useEffect(() => {
     if (status !== 'pending') return;
@@ -42,7 +58,7 @@ export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata;
     lock.current = true; setBusy(true); setError(null);
     try {
       const result = invite.kind === 'cards' ? await respondCards(invite.inviteId, action) : await gameApi.respond(invite.inviteId, action);
-      setLocal({ ...invite, status: action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'cancelled', matchId: result.matchId, roomId: 'roomId' in result && typeof result.roomId === 'string' ? result.roomId : null });
+      setLocal({ ...invite, lobbyAtResponse: useBarMenuStore.getState()[lobbyKey], status: action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'cancelled', matchId: result.matchId, roomId: 'roomId' in result && typeof result.roomId === 'string' ? result.roomId : null });
       void qc.invalidateQueries({ queryKey: chatKeys.all });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось ответить на приглашение.');
@@ -63,7 +79,7 @@ export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata;
         </>}
       </div>
     </> : <div role="status">{statusCopy[status]}</div>}
-    {status === 'accepted' && destination && <button className="btn btn--cta" style={buttonStyle} onClick={() => navigate(destination)}>{current.roomId ? 'Перейти к столу' : 'Перейти в игру'}</button>}
+    {active && destination && <button className="btn btn--cta" style={buttonStyle} onClick={() => navigate(destination)}>{current.roomId ? 'Перейти к столу' : 'Перейти в игру'}</button>}
     {error && <div role="alert">{error}</div>}
   </div>;
 }

@@ -184,6 +184,9 @@
   filter: none;
   transform: none;
 }
+.app-shell--venue::before {
+  content: none;
+}
 .app-shell--arena.arena-bg--beginner::before {
   background-image: url('/backgrounds/arena-beginner-reference-v8.webp');
 }
@@ -2198,6 +2201,39 @@
 .bonus-game-card__artwork--completed {
   filter: saturate(0.82) brightness(0.94);
 }
+
+.bonus-game-card__secret {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  color: #e6f4ff;
+  background:
+    radial-gradient(circle at center, #527697 0%, transparent 64%),
+    linear-gradient(145deg, #263f5a, #101e32);
+}
+
+.bonus-game-card__secret::before {
+  content: '';
+  position: absolute;
+  width: 52px;
+  aspect-ratio: 1;
+  border: 1px solid #d5edff66;
+  border-radius: 50%;
+  background: #11253c66;
+  box-shadow: 0 0 0 5px #c8e8ff0a;
+}
+
+.bonus-game-card__secret svg {
+  position: relative;
+  width: 26px;
+  height: 26px;
+}
+
+.bonus-game-card--featured .bonus-game-card__secret::before { width: 76px; }
+.bonus-game-card--featured .bonus-game-card__secret svg { width: 36px; height: 36px; }
 
 .bonus-game-card__artwork--locked {
   filter: grayscale(1) saturate(0) contrast(0.88) brightness(0.9);
