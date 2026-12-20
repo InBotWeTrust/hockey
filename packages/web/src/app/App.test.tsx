@@ -595,7 +595,7 @@ describe('app backdrop variants', () => {
   });
 
   it('uses the standard arena backdrop for user-facing screens', () => {
-    expect(appBackdropClassName('/sections')).toBe('app-shell--arena');
+    expect(appBackdropClassName('/sections')).toContain('app-shell--venue');
     expect(appBackdropClassName('/profile')).toBe('app-shell--arena');
     expect(appBackdropClassName('/inventory')).toBe('app-shell--arena');
   });
@@ -607,8 +607,12 @@ describe('app backdrop variants', () => {
     },
   );
 
-  it('keeps the arena hub background but removes it from ordinary gameplay', () => {
-    expect(appBackdropClassName('/', '')).toBe('app-shell--arena');
+  it.each(['?view=amateur','?view=amateur&section=duels&from=sections','?view=amateur&match=m1','?view=amateur&section=tournaments&tournament=t1','?view=arena','?view=hub'])('hides the fallback rink on duel transitions through %s', search => {
+    expect(appBackdropClassName('/', search)).toContain('app-shell--venue');
+  });
+
+  it('keeps the map redirect and gameplay free of the arena backdrop', () => {
+    expect(appBackdropClassName('/', '')).toContain('app-shell--venue');
     expect(appBackdropClassName('/', '?view=daily')).toBe('');
     expect(appBackdropClassName('/', '?view=training')).toBe('app-shell--arena');
     expect(appBackdropClassName('/', '?view=training&play=1')).toBe('');

@@ -313,6 +313,12 @@ export function appBackdropClassName(pathname: string, search = ''): string {
     return '';
   }
 
+  const view = pathname === '/' ? new URLSearchParams(search).get('view') : null;
+  if (pathname === '/sections' || pathname === '/sections/' ||
+      (pathname === '/' && (view === null || view === 'arena' || view === 'hub' || view === 'amateur'))) {
+    return 'app-shell--arena app-shell--venue';
+  }
+
   if (pathname.startsWith('/chat/')) {
     return 'app-shell--arena app-shell--arena-chat';
   }
@@ -375,7 +381,8 @@ function AppScene(): JSX.Element {
     ].includes(location.pathname);
   const hasArenaBackdrop = backdropClassName.split(' ').includes('app-shell--arena');
   const profileQuery = useOwnProfileSummary(user !== null && hasArenaBackdrop);
-  const levelBackdropClassName = hasArenaBackdrop
+  const showArena = hasArenaBackdrop && !backdropClassName.includes('app-shell--venue');
+  const levelBackdropClassName = showArena
     ? arenaBackgroundClass(
         profileQuery.data?.competitionLevel,
         location.pathname === '/' && new URLSearchParams(location.search).get('view') === 'training',
@@ -409,7 +416,7 @@ function AppScene(): JSX.Element {
           boxShadow: '0 0 0 1px rgba(15,23,42,0.08), 0 8px 48px rgba(15,23,42,0.14)',
         }}
       >
-        {hasArenaBackdrop && (
+        {showArena && (
           <div
             className="arena-ambient-lights"
             data-testid="arena-ambient-lights"
