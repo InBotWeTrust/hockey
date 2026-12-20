@@ -849,6 +849,30 @@ describe('AdminScreen', () => {
     expect(screen.queryByText('0 получателей')).not.toBeInTheDocument();
   });
 
+  it('saves New Year mode through the admin settings API', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'a', refreshToken: 'r',
+      user: { id: 'admin', displayName: 'Egor', role: 'admin' } });
+    const setting = { key: 'new_year.enabled', label: 'Новогодний режим', description: '',
+      type: 'select', defaultValue: 'disabled', value: 'disabled', options: [
+        { value: 'enabled', label: 'Включён' }, { value: 'disabled', label: 'Выключен' }
+      ] };
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (!String(input).includes('/admin/game-settings')) return new Response('{}', { status: 404 });
+      if (init?.method === 'PATCH') setting.value = JSON.parse(String(init.body)).value;
+      return new Response(JSON.stringify(init?.method === 'PATCH' ? setting : { settings: [setting] }));
+    });
+    renderAdmin();
+    selectAdminSection('Параметры');
+    fireEvent.click(await screen.findByRole('button', { name: /Новый год/ }));
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Новогодний режим' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Включён' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить Новогодний режим' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith(
+      expect.stringContaining('/admin/game-settings/new_year.enabled'),
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ value: 'enabled' }) }),
+    ));
+  });
+
   it('invalidates the cached story profile after saving the amateur unlock threshold', async () => {
     useAuthStore.getState().setSession({ accessToken: 'a', refreshToken: 'r',
       user: { id: 'admin', displayName: 'Egor', role: 'admin' } });

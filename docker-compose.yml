@@ -33,6 +33,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV}
       BONUS_DAILY_ATTEMPT_LIMIT: 2
+      NEW_YEAR_DAILY_ATTEMPT_LIMIT: 3
       BONUS_CHALLENGES_ENABLED: 'false'
       HOST: 0.0.0.0
       PORT: 3000

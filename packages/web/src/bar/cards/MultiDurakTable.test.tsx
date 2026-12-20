@@ -184,3 +184,21 @@ it.each([true,false])('names the defender taking cards and offers valid choices 
  render(<MemoryRouter><MultiDurakTable view={{...base,game}} userId="a" busy={false} error={null} now={1000} onCommand={()=>{}}/></MemoryRouter>);
  expect(screen.getByRole('status')).toHaveTextContent(canThrow?'Борис берёт. Подкинь или заверши ход.':'Борис берёт. Заверши ход.');
 });
+
+it('allows scrolling the hand while card actions are disabled', () => {
+  const send = vi.fn();
+  render(
+    <MemoryRouter>
+      <MultiDurakTable view={base} busy={true} error={null} now={1000} onCommand={send} />
+    </MemoryRouter>,
+  );
+  const hand = screen.getByRole('group', { name: 'Твои карты' });
+  expect(within(hand).getByRole('button')).toBeDisabled();
+  Object.defineProperties(hand, { scrollWidth: { value: 900 }, clientWidth: { value: 400 } });
+  fireEvent.wheel(hand, { deltaY: 3, deltaMode: 1 });
+  expect(hand.scrollLeft).toBe(48);
+  fireEvent.wheel(hand, { deltaY: 40, ctrlKey: true });
+  fireEvent.wheel(hand, { deltaY: 10, deltaX: 100 });
+  expect(hand.scrollLeft).toBe(48);
+  expect(send).not.toHaveBeenCalled();
+});

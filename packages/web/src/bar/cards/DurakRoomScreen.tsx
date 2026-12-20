@@ -1,3 +1,4 @@
+import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -397,7 +398,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
                 <button
                   className="glass online-durak-player"
                   key={p.userId}
-                  disabled={busy}
+                  disabled={busy || p.busy}
                   onClick={() => {
                     if (sending.current) return;
                     sending.current = true;
@@ -424,7 +425,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
                       });
                   }}
                 >
-                  <UserAvatar name={p.displayName} avatarUrl={p.avatarUrl} size={36} />
+                  <BarPlayerAvatar player={p} size={36} />
                   <strong>{p.displayName}</strong>
                 </button>
               ))}

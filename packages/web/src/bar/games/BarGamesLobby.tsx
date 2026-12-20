@@ -1,6 +1,6 @@
 import {PoolCueControl} from './PoolCueControl.js';
 import { useBarNovice, isRestrictedBarGame } from '../useBarNovice.js';
-import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
+import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { BarGameId, BarGameLobby, BarGameSnapshot } from '@hockey/game-core';
@@ -160,31 +160,26 @@ export function NewGameLobby({
     if (tab !== 'challenge') return;
     let alive = true;
     setLoadingPlayers(true);
-    const timer = setTimeout(
-      () =>
-        void gameApi
-          .players(q)
-          .then((rows) => {
-            if (alive) setPlayers(rows);
-          })
-          .catch(() => {
-            if (alive) setError('Не удалось загрузить игроков.');
-          })
-          .finally(() => {
-            if (alive) setLoadingPlayers(false);
-          }),
-      200,
-    );
+    setPlayers([]);
+    let reading = false;
+    const refresh = async () => {
+      if (reading) return;
+      reading = true;
+      try {
+        const rows = await gameApi.players(q);
+        if (!alive) return;
+        setPlayers(rows);
+        setSelected(old => rows.find(row => row.userId === old?.userId && !row.busy) ?? null);
+      } catch {
+        if (alive) setError('Не удалось загрузить игроков.');
+      } finally {
+        reading = false;
+        if (alive) setLoadingPlayers(false);
+      }
+    };
+    const timer = setTimeout(refresh, 200);
     const presenceTimer = setInterval(() => {
-      if (!q.trim())
-        void gameApi
-          .players('')
-          .then((rows) => {
-            if (alive) setPlayers(rows);
-          })
-          .catch(() => {
-            /* Keep the last known picker state. */
-          });
+      if (!document.hidden) void refresh();
     }, 30_000);
     return () => {
       alive = false;
@@ -340,14 +335,15 @@ export function NewGameLobby({
                     className="no-scrollbar"
                     style={{ display: 'flex', gap: 12, overflowX: 'auto' }}
                   >
-                    {players.slice(0, 8).map((player) => (
+                    {players.map((player) => (
                       <button
                         type="button"
                         key={player.userId}
                         style={{ width: 58, flex: '0 0 58px' }}
                         className={`duel-quick-pick__opponent${selected?.userId === player.userId ? ' duel-quick-pick__opponent--active' : ''}`}
                         onClick={() => setSelected(player)}
-                        aria-label={`Выбрать соперника ${player.displayName}`}
+                        disabled={player.busy}
+                        aria-label={opponentLabel(player)}
                         aria-pressed={selected?.userId === player.userId}
                       >
                         <BarPlayerAvatar player={player} />
@@ -392,10 +388,11 @@ export function NewGameLobby({
                   className="glass online-durak-player"
                   key={player.userId}
                   onClick={() => setSelected(player)}
-                  aria-label={`Выбрать соперника ${player.displayName}`}
+                  disabled={player.busy}
+                  aria-label={opponentLabel(player)}
                   aria-pressed={selected?.userId === player.userId}
                 >
-                  <UserAvatar avatarUrl={player.avatarUrl} name={player.displayName} size={40} />
+                  <BarPlayerAvatar player={player} size={40} />
                   <strong>{player.displayName}</strong>
                 </button>
               ))}

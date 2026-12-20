@@ -7,7 +7,7 @@ import { defaultVisitorSettings } from '../visitorRules.js';
 afterEach(() => {
   vi.useRealTimers();
 });
-function fixture(kind: BarGameId = 'darts') {
+function fixture(kind: BarGameId = 'darts', carbonShots = 0) {
   vi.useFakeTimers();
   vi.setSystemTime(1000);
   const row = {
@@ -21,6 +21,10 @@ function fixture(kind: BarGameId = 'darts') {
   };
   const receipts = new Map<string, { user_id: string; payload: string }>();
   const query = vi.fn(async (sql: string, args: unknown[] = []) => {
+    if (sql.startsWith('select selected,remaining_shots') && args[0] === 'a')
+      return { rows: [{ selected: 'carbon', remaining_shots: carbonShots }] };
+    if (sql.startsWith('update bar_pool_cue_accounts set remaining_shots=') && args[0] === 'a')
+      return { rows: [{ remaining_shots: --carbonShots }] };
     if (sql.startsWith('select * from bar_game_matches where id'))
       return { rows: [structuredClone(row)] };
     if (sql.startsWith('select * from bar_game_commands'))
@@ -299,7 +303,56 @@ it('gives new battleship games four minutes to place ships', async () => {
 
 it('returns last seen timestamps for the shared online player picker',async()=>{
  const seen=new Date('2026-10-21T12:00:00.000Z');
- const query=vi.fn(async(sql:string)=>({rows:sql.startsWith('select id,display_name')?[{id:'p',display_name:'Player',avatar_url:null,last_seen_at:seen}]:[]}));
+ const query=vi.fn(async(sql:string)=>({rows:sql.startsWith('select id,display_name')?[{id:'p',display_name:'Player',avatar_url:null,busy:false,last_seen_at:seen}]:[]}));
  const pool={connect:async()=>({query,release:vi.fn()})} as unknown as Pool;
- expect(await searchGamePlayers(pool,'me','')).toEqual([{userId:'p',displayName:'Player',avatarUrl:null,lastSeenAt:seen.toISOString()}]);
+ expect(await searchGamePlayers(pool,'me','')).toEqual([{userId:'p',displayName:'Player',avatarUrl:null,busy:false,lastSeenAt:seen.toISOString()}]);
+});
+
+it.each([0, 1] as const)('keeps both selected cues through countdown when player %i breaks', async starter => {
+  const { row, pool } = fixture('billiards');
+  Object.assign(row.data, {starter, ready: {players: [0,1], startsAt: 6000, expiresAt: 61000, cancelled: false}});
+  row.data.runtime.poolCues = starter === 0 ? ['carbon','standard'] : ['standard','carbon'];
+  const selected = row.data.runtime.poolCues;
+  vi.setSystemTime(6000);
+  const started = await readGame(pool, 'a', 'match');
+  expect(started.ready).toBeNull();
+  expect(started.runtime.poolCues).toEqual(selected);
+  expect((await readGame(pool, 'b', 'match')).runtime.poolCues).toEqual(selected);
+  expect(started.runtime.game).toMatchObject({turn: starter, break: true});
+});
+
+it('clears the other screen’s aim when switching cue before the break', async () => {
+  const {row, pool} = fixture('billiards');
+  row.data.runtime.poolCues = ['carbon','standard'];
+  row.data.runtime.poolAim = { actor: 0, angle: 0.3, power: 1, spin: {x: 0.5,y: 0} };
+  const input = {requestId:'switch',revision:row.data.runtime.revision,action:{type:'pool-cue' as const,cue:'standard' as const}};
+  const next = await actGame(pool,'a','match',input);
+  expect(next.runtime.poolAim).toBeNull();
+  expect((await readGame(pool,'b','match')).runtime.poolAim).toBeNull();
+  expect((await actGame(pool,'a','match',input)).runtime.revision).toBe(next.runtime.revision);
+});
+
+it('charges one carbon shot for the break after a pregame switch and a retried command', async () => {
+  const { row, pool } = fixture('billiards', 3);
+  Object.assign(row.data, {
+    starter: 0,
+    ready: { players: [1], startsAt: null, expiresAt: 61000, cancelled: false },
+  });
+  const selected = await actGame(pool, 'a', 'match', {
+    requestId: 'equip', revision: 0, action: { type: 'pool-cue', cue: 'carbon' },
+  });
+  await actGame(pool, 'a', 'match', {
+    requestId: 'ready', revision: selected.runtime.revision, action: { type: 'ready' },
+  });
+  vi.setSystemTime(6000);
+  const started = await readGame(pool, 'a', 'match');
+  expect(started.poolCue?.remainingShots).toBe(3);
+  const input = {
+    requestId: 'break', revision: started.runtime.revision,
+    action: { type: 'shot' as const, angle: -Math.PI / 2, power: 1 },
+  };
+  const result = await actGame(pool, 'a', 'match', input);
+  expect(result.runtime.poolShot?.cueKind).toBe('carbon');
+  expect(result.poolCue?.remainingShots).toBe(2);
+  expect((await actGame(pool, 'a', 'match', input)).poolCue?.remainingShots).toBe(2);
 });
