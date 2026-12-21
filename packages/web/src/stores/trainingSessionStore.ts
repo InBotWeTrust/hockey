@@ -1,3 +1,4 @@
+import type { EquipmentPatch } from '../api/inventory.js';
 import { create } from 'zustand';
 import {
   fetchTrainingState,
@@ -17,7 +18,7 @@ interface TrainingSessionStoreState {
   error: string | null;
   inFlight: boolean;
   refresh: () => Promise<void>;
-  start: (periodNumber: number,goalie?:'own'|'guest') => Promise<TrainingStateResponse | null>;
+  start: (periodNumber: number,goalie?:'own'|'guest',gear?:EquipmentPatch) => Promise<TrainingStateResponse | null>;
   applyState: (next: TrainingStateResponse) => void;
   optimisticAddShot: (claimed: ShotResultType) => void;
   submitShot: (args: {
@@ -76,11 +77,11 @@ export const useTrainingSessionStore = create<TrainingSessionStoreState>()((set,
     }
   },
 
-  start: async (periodNumber,goalie) => {
+  start: async (periodNumber,goalie,gear) => {
     if (get().inFlight) return null;
     set({ inFlight: true, error: null });
     try {
-      const data = await startTraining({ period_number: periodNumber,...(goalie?{goalie}:{}) });
+      const data = await startTraining({ period_number: periodNumber,...(goalie?{goalie}:{}),...(gear?{gear}:{}) });
       set({ data, inFlight: false, error: null });
       return data;
     } catch (err) {
@@ -89,7 +90,7 @@ export const useTrainingSessionStore = create<TrainingSessionStoreState>()((set,
         const data = await fetchTrainingState();
         const resolved =
           data.gameplay_lock?.blocked === true ||
-          (data.state === 'active' && data.selected_period === periodNumber);
+          (!goalie && data.state === 'active' && data.selected_period === periodNumber);
         set({ data, inFlight: false, error: resolved ? null : startError });
       } catch {
         set({

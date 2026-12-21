@@ -1,7 +1,7 @@
 import { goalieDrill } from '../../progression/goalieDrill.js';
 import {randomUUID} from 'node:crypto';
-import {beginOpen,openView,openSpeeds,settleOpenShot,type OpenPlan} from '../../progression/open.js';
-import { recordCareerActivity } from '../../progression/career.js';
+import {openGear,beginOpen,openView,openSpeeds,settleOpenShot,type OpenPlan} from '../../progression/open.js';
+import { readCareer, recordCareerActivity } from '../../progression/career.js';
 import { movementFor } from '../../progression/wear.js';
 import { rememberResultContext, readResultComparison, type ResultComparison } from '../resultComparison.js';
 import { grantCompletionReward, readCompletionReward } from '../completionRewards.js';
@@ -46,6 +46,7 @@ import {
 
 const startBodySchema = z.object({
   goalie:z.enum(["own","guest"]).optional(),
+  gear:openGear.optional(),
   period_number: z.number().int().min(1).max(3),
 });
 
@@ -88,6 +89,7 @@ interface TrainingSessionRow {
 }
 
 interface TrainingStateResponse {
+  preparation?: { player: number; goalie: number | null };
   career?:Awaited<ReturnType<typeof openView>>["career"];
   completion_comparison?: ResultComparison | null;
   completion_reward?: { stars: number; experience: number } | null;
@@ -427,7 +429,15 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         req.user.id,
         now,
       );
-      return buildTrainingState(client, req.user.id, session, localToday, timezone, settings, now);
+      const state = await buildTrainingState(client, req.user.id, session, localToday, timezone, settings, now);
+      // Refresh fatigue on entry without changing the running simulation snapshot.
+      if (state.career && state.state !== 'closed') {
+        const current = await readCareer(client, req.user.id);
+        if (current) state.preparation = {
+          player: current.player.fatigue.total, goalie: current.goalie?.fatigue.total ?? null,
+        };
+      }
+      return state;
     }),
   );
 
@@ -446,6 +456,8 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
     if (!parsed.success) {
       throw new AppError('bad_request', 'invalid training start payload', 400);
     }
+    if (parsed.data.gear && !parsed.data.goalie)
+      throw new AppError('bad_request','Сначала выбери вратаря.',400);
     const selectedPeriod = parsed.data.goalie ? 1 : parsed.data.period_number;
 
     const state = await withTransaction(app, async (client): Promise<TrainingStateResponse> => {
@@ -466,7 +478,7 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
       if (parsed.data.goalie && session?.state!=='closed') {
         if(session && session.game_core_version!==GAME_CORE_VERSION)
           throw new AppError('conflict','Обнови тренировку после смены дня.',409);
-        const plan = await beginOpen(client,req.user.id,parsed.data.goalie==='own',session?.career_plan);
+        const plan = await beginOpen(client,req.user.id,parsed.data.goalie==='own',session?.career_plan,parsed.data.gear);
         const seed=deriveTrainingSeed(req.user.id,localToday+':'+randomUUID(),1,opts.trainingSeedSecret);
         const created=(await client.query<TrainingSessionRow>(
           `insert into training_session(user_id,day_date,selected_period,state,game_core_version,

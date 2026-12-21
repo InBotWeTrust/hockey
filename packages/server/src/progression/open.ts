@@ -7,10 +7,19 @@ import {
   type ClassicTeam,
 } from '@hockey/game-core';
 import { AppError } from '../plugins/errors.js';
-import { soloPlan, soloSpeeds, type SoloPlan } from './solo.js';
+import type { z } from 'zod';
+import { preferenceSchema } from './preferences.js';
+import { soloStart, soloPlan, soloSpeeds, type SoloPlan } from './solo.js';
 import { projectTeam, projectKit } from './classic.js';
 import { recordCareerActivity } from './career.js';
 import { movementFor } from './wear.js';
+
+const skaterGear = soloStart.shape.gear.unwrap();
+export const openGear = skaterGear.extend({
+  ...preferenceSchema.shape,
+  goalieSkatesItemId: skaterGear.shape.skatesItemId,
+  goalieProtectionItemId: skaterGear.shape.stickItemId,
+});
 
 export type OpenPlan = SoloPlan & {
   team: ClassicTeam | null;
@@ -26,8 +35,29 @@ export async function beginOpen(
   userId: string,
   own: boolean,
   prior?: OpenPlan | null,
+  gear?: z.infer<typeof openGear>,
 ) {
-  const plan = await soloPlan(client, userId);
+  if (!own && gear && !skaterGear.safeParse(gear).success)
+    throw new AppError('bad_request', 'Гостевой вратарь играет в своей экипировке.', 400);
+  const plan = await soloPlan(
+    client,
+    userId,
+    gear
+      ? {
+          stickItemId: gear.stickItemId,
+          skatesItemId: gear.skatesItemId,
+          nutritionItemId: gear.nutritionItemId,
+          nutritionFor: own
+            ? undefined
+            : gear.nutritionFor === 'player'
+              ? 'player'
+              : gear.nutritionFor === 'none'
+                ? 'none'
+                : undefined,
+          replacementRules: gear.replacementRules,
+        }
+      : undefined,
+  );
   if (!plan || (own && !plan.amateur))
     throw new AppError('forbidden', 'Свой вратарь появится в Любителях.', 403);
   let team: ClassicTeam | null = null;
@@ -41,11 +71,16 @@ export async function beginOpen(
         )
       ).rows[0],
     );
+    if (gear?.goalieSkatesItemId !== undefined)
+      plan.selected.goalie_skates = gear.goalieSkatesItemId;
+    if (gear?.goalieProtectionItemId !== undefined)
+      plan.selected.goalie_protection = gear.goalieProtectionItemId;
     team = await projectTeam(client, userId, plan);
     if (!team) throw new AppError('conflict', 'Вратарь недоступен.', 409);
-    plan.nutritionFor = (
-      await client.query('select nutrition_for from amateur_career where user_id=$1', [userId])
-    ).rows[0].nutrition_for;
+    plan.nutritionFor =
+      gear?.nutritionFor ??
+      (await client.query('select nutrition_for from amateur_career where user_id=$1', [userId]))
+        .rows[0].nutrition_for;
   }
   return {
     ...plan,

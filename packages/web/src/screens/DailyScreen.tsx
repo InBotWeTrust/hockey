@@ -1679,7 +1679,7 @@ function TrainingPlaceholder({
                 {canConfigureTraining && (
                   <div className="training-info-copy">
                     {data?.career ? (data.career.amateur ?
-                      'На льду можно выбрать своего или приглашённого вратаря. Снаряжение берём из раздевалки.' :
+                      'Перед выходом на лёд выбери вратаря и снаряжение. Выбор в раздевалке сохранится.' :
                       'Тренируйся с приглашённым вратарём. Прогресс сохраняется после каждого броска.') :
                       'Выбери модель периода. Скорости игрока, ворот, шайбы и вратаря будут такими же, как в дневной игре выбранного периода.'}
                   </div>
@@ -8063,6 +8063,12 @@ function TrainingPlayView({
   useGameplayLockRefresh(data?.gameplay_lock);
   const canStartTraining = !isTrainingLocked && (data?.state === 'idle' ||
     (!!career && data?.state==='active' && !activeEntry));
+  const inventory=useQuery({queryKey:['inventory','me'],queryFn:fetchMyInventory,
+    enabled:canStartTraining && !!career?.amateur});
+  const [choices,setChoices]=useState<Partial<Record<'own'|'guest',CareerPatch>>>({});
+  const pending=useTrainingSessionStore(s=>s.inFlight);
+  const startError=useTrainingSessionStore(s=>s.error);
+  const choice=choices[keeper];
   const handleHitboxesChange = useCallback((next: boolean): void => {
     setHitboxesVisible(next);
     saveTrainingHitboxesVisible(next);
@@ -8078,14 +8084,14 @@ function TrainingPlayView({
   const handleStartTraining = useCallback(async (): Promise<TrainingStateResponse | null> => {
     if (!canStartTraining) return null;
     if(!career)return start(selectedPeriod);
-    const started=await start(1,career.amateur ? keeper : 'guest');
+    const started=await start(1,career.amateur ? keeper : 'guest',career.amateur ? choice : undefined);
     if(started){
       setEntryMs(Date.now()-(started.career?.activeMs??0));
       setEntered(started.training_seed);
       setNow(Date.now());
     }
     return started;
-  }, [canStartTraining, selectedPeriod, start,career,keeper]);
+  }, [canStartTraining, selectedPeriod, start,career,keeper,choice]);
   const submitTrainingShotAndRefreshDaily = useCallback(
     async (args: Parameters<typeof submitShot>[0]) => {
       const result = await submitShot(args);
@@ -8154,10 +8160,17 @@ function TrainingPlayView({
           {id:'time',label:'НА ЛЬДУ',value:formatMs(timeOnIce)},
         ]}]}) : undefined}
         rinkCover={career && canStartTraining ? <>
-          {career.amateur && <div className="career-keeper-choice"><SegmentedTabs ariaLabel="Вратарь"
+          {career.amateur && <div className="career-keeper-choice career-open-choice"><SegmentedTabs ariaLabel="Вратарь"
             items={[{id:'guest',label:'Приглашённый'},{id:'own',label:'Свой'}]}
             activeTab={keeper} onChange={id=>setKeeper(id==='own'?'own':'guest')}/></div>}
-          <CareerSoloPanel skater={career.skater}/>
+          <CareerSoloPanel skater={{player:{fatigue:data.preparation?.player??career.skater.player.fatigue}}}
+            goalieFatigue={keeper==='own' ? data.preparation?.goalie : null}>
+            {career.amateur && inventory.data?.preferences && <CareerMatchGear
+              key={keeper} training solo={keeper==='guest'} inventory={inventory.data} selection={{}}
+              disabled={pending} overrides={choice??{}}
+              change={patch=>setChoices(prev=>({...prev,[keeper]:{...prev[keeper],...patch,
+                replacementRules:{...prev[keeper]?.replacementRules,...patch.replacementRules}}}))}/>}
+          </CareerSoloPanel>
         </> : undefined}
         hudAddon={career && isTrainingPlayable && <IceIndicator value={career.skater.player.fatigue}
           label={'Усталость · '+Math.round(career.skater.player.fatigue)+'%'}/>}
@@ -8181,7 +8194,7 @@ function TrainingPlayView({
         shotsTotal={data.shots_limit}
         timer={trainingTimer}
         timerLabel={trainingTimerLabel}
-        scoreboardNotice={isTrainingLocked ? gameplayLockCopy(data.gameplay_lock!, now) : undefined}
+        scoreboardNotice={isTrainingLocked ? gameplayLockCopy(data.gameplay_lock!, now) : canStartTraining && career ? startError??undefined : undefined}
         shotButtonLabel={
           isTrainingPlayable
             ? undefined

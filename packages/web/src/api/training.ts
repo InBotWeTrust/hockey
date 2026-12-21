@@ -1,3 +1,4 @@
+import type { EquipmentPatch } from './inventory.js';
 import type { CompletionComparisonData } from '../components/CompletionComparison.js';
 import { apiFetch } from './apiFetch.js';
 import type { GameplayLockDTO } from './gameplayLock.js';
@@ -8,6 +9,7 @@ import type { ClassicTeam,ClassicSkater,DailyPeriodSpeedPreset } from '@hockey/g
 export type TrainingState = 'idle' | 'active' | 'closed';
 
 export interface TrainingStateResponse {
+  preparation?: { player: number; goalie: number | null };
   career?:{amateur:boolean;skater:ClassicSkater;team:ClassicTeam|null;ownGoalie:boolean;activeMs:number;gainedUnits?:number[]};
   completion_comparison?: CompletionComparisonData | null;
   completion_reward?: { stars: number; experience: number } | null;
@@ -30,6 +32,7 @@ export interface TrainingStateResponse {
 }
 
 export interface StartTrainingRequest {
+  gear?: EquipmentPatch;
   goalie?:'own'|'guest';
   period_number: number;
 }

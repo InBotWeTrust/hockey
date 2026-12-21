@@ -45,9 +45,11 @@ export function CareerLockerModal({
   slot,
   close,
   onMatchChange,
+  training = false,
   solo = false,
   period = false,
 }: {
+  training?: boolean;
   solo?: boolean;
   period?: boolean;
   onMatchChange?: (patch: EquipmentPatch) => void;
@@ -105,11 +107,13 @@ export function CareerLockerModal({
         )}
         {onMatchChange && (
           <p className="modal-copy">
-            {period
-              ? 'На этот период'
-              : solo
-                ? 'На все периоды ежедневной игры'
-                : 'Только на эту дуэль'}
+            {training
+              ? 'Только на этот выход на лёд'
+              : period
+                ? 'На этот период'
+                : solo
+                  ? 'На все периоды ежедневной игры'
+                  : 'Только на эту дуэль'}
           </p>
         )}
         {slot === 'goalie_protection' && (

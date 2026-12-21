@@ -1,6 +1,20 @@
 .goalie-drill-tabs .segmented-tabs {
   grid-template-columns: 1fr 0.9fr 1.45fr !important;
 }
+.career-keeper-choice.career-open-choice {
+  bottom: 52%;
+}
+.career-open-choice + section.career-solo {
+  flex-direction: column;
+  bottom: 21%;
+  gap: 9px;
+}
+.career-open-choice + .career-solo > div:first-child {
+  width: 100%;
+}
+.career-open-choice + .career-solo .career-match-gear {
+  gap: clamp(6px, 2.5vw, 14px);
+}
 .career-keeper-choice.goalie-drill-tabs {
   bottom: 52%;
 }
@@ -51,7 +65,15 @@ section.career-solo {
   min-width: 0;
   font-size: clamp(11px, 3vw, 13px);
 }
-.career-solo > div:first-child > span:first-of-type {
+.career-fatigue-pair {
+  display: flex;
+  gap: 16px;
+}
+.career-fatigue-bar {
+  flex: 1;
+  min-width: 0;
+}
+.career-fatigue-bar > span:first-of-type {
   display: flex;
   justify-content: space-between;
   margin: 4px 0;

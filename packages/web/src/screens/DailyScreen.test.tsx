@@ -342,11 +342,13 @@ describe('daily and training appearance routing', () => {
       const url=String(input);
       if(url.includes('training/start')) sent=JSON.parse(String(init?.body));
       return new Response(JSON.stringify(url.includes('training/start')?{...trainingActiveState,career:{...career,ownGoalie:true,team}}:
-        url.includes('training/state')?{...trainingIdleState,career}:baseState),
+        url.includes('training/state')?{...trainingIdleState,career,preparation:{player:13,goalie:37}}:baseState),
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=training&section=open&play=1']);
     fireEvent.click(await screen.findByRole('tab',{name:'Свой'}));
+    expect(screen.getByRole('progressbar',{name:'Усталость вратаря'})).toHaveAttribute('aria-valuenow','37');
+    expect(screen.getByRole('progressbar',{name:'Усталость'})).toHaveAttribute('aria-valuenow','13');
     expect(screen.queryByText('1 период')).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));
     await waitFor(()=>expect(sent).toMatchObject({goalie:'own'}));

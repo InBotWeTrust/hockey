@@ -5,35 +5,47 @@ import './career-locker-room.css';
 
 export function CareerSoloPanel({
   skater,
+  goalieFatigue,
   children,
 }: {
   skater: { player: { fatigue: number } };
+  goalieFatigue?: number | null | undefined;
   children?: ReactNode;
 }) {
-  const fatigue = Math.round(skater.player.fatigue);
   return (
     <section className="glass career-solo" aria-label="Подготовка хоккеиста">
-      <div>
-        <strong>
-          <Shirt size={16} strokeWidth={1.6} /> Хоккеист
-        </strong>
-        <span>
-          Усталость <b>{fatigue}%</b>
-        </span>
-        <span
-          className="career-track"
-          data-tone="fatigue"
-          role="progressbar"
-          aria-label="Усталость"
-          aria-valuenow={fatigue}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <i style={{ width: fatigue + '%' }} />
-        </span>
+      <div className="career-fatigue-pair">
+        <FatigueBar value={skater.player.fatigue} />
+        {goalieFatigue != null && <FatigueBar value={goalieFatigue} goalie />}
       </div>
       {children}
     </section>
+  );
+}
+
+function FatigueBar({ value, goalie = false }: { value: number; goalie?: boolean }) {
+  const fatigue = Math.round(value);
+  const Icon = goalie ? Shield : Shirt;
+  return (
+    <div className="career-fatigue-bar">
+      <strong>
+        <Icon size={16} strokeWidth={1.6} /> {goalie ? 'Вратарь' : 'Хоккеист'}
+      </strong>
+      <span>
+        Усталость <b>{fatigue}%</b>
+      </span>
+      <span
+        className="career-track"
+        data-tone="fatigue"
+        role="progressbar"
+        aria-label={goalie ? 'Усталость вратаря' : 'Усталость'}
+        aria-valuenow={fatigue}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <i style={{ width: fatigue + '%' }} />
+      </span>
+    </div>
   );
 }
 

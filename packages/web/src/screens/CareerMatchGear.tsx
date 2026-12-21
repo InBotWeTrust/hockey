@@ -11,9 +11,11 @@ export function CareerMatchGear({
   overrides,
   change,
   disabled,
+  training = false,
   solo = false,
   period = false,
 }: {
+  training?: boolean;
   solo?: boolean;
   period?: boolean;
   inventory: InventoryState;
@@ -46,7 +48,9 @@ export function CareerMatchGear({
   return (
     <div
       className="career-match-gear"
-      aria-label={solo ? 'Инвентарь хоккеиста' : 'Инвентарь на дуэль'}
+      aria-label={
+        training ? 'Инвентарь на тренировку' : solo ? 'Инвентарь хоккеиста' : 'Инвентарь на дуэль'
+      }
     >
       {(solo ? playerSlots : (Object.keys(slots) as Slot[])).map((key) => {
         const item = equipped(state, key);
@@ -73,6 +77,7 @@ export function CareerMatchGear({
           slot={slot}
           state={state}
           close={() => setSlot(null)}
+          training={training}
           solo={solo}
           period={period}
           onMatchChange={change}

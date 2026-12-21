@@ -1042,6 +1042,25 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await send(start)).json()).toMatchObject({state:'closed',id:replay.json().id});
     });
 
+    it('validates temporary gear on open training and keeps the locker selection',async()=>{
+      const {u,id,read}=await wearSetup();
+      const start=(gear:object,goalie='own')=>app.inject({method:'POST',url:'/duel/training/start',
+        headers:{authorization:u.authorization},payload:{goalie,period_number:1,gear}});
+      expect((await start({stickItemId:id('goalie_protection')})).statusCode).toBe(409);
+      expect((await start({goalieProtectionItemId:id('stick')})).statusCode).toBe(409);
+      expect((await start({goalieProtectionItemId:id('goalie_protection')},'guest')).statusCode).toBe(400);
+      const entry=await start({goalieSkatesItemId:null,stickItemId:null,goalieProtectionItemId:null,nutritionFor:'none'});
+      expect(entry.json().career.team).toMatchObject({keeperHz:0.52,puck:0.7});
+      const shot=await app.inject({method:'POST',url:'/duel/training/shot',headers:{authorization:u.authorization},
+        payload:{training_seed:entry.json().training_seed,shot_index:1,input:{tapTime:1},claimed_result:'miss'}});
+      expect(shot.statusCode).toBe(200);
+      const inv=await read();
+      expect(inv.equipped.stickItemId).toBe(id('stick'));
+      expect(inv.goalieItems).toContainEqual(expect.objectContaining({kind:'goalie_protection',chargesAvailable:2400}));
+      // The accepted shot also increased the keeper's speed for the next entry.
+      expect((await start({})).json().career.team.keeperHz).toBeCloseTo(0.54102,5);
+    });
+
     it('allows only a guest until promotion and charges a personal keeper only while facing shots',async()=>{
       const post=(authorization:string,path:string,payload:object)=>app.inject({method:'POST',
         url:'/duel/training/'+path,headers:{authorization},payload});
