@@ -7414,7 +7414,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         );
         const user = updatedUser.rows[0]!;
         await enqueueDuelShotProgress(client, {
-          eventKey: `amateur-duel:${match.id}:${participant.current_period}:${body.shot_index}`,
+          eventKey: `amateur-duel:${match.id}:${req.user.id}:${participant.current_period}:${body.shot_index}`,
           matchId: match.id, userId: req.user.id, occurredAt: now,
           progress: { lifetimeShots: Number(user.lifetime_shots_total), lifetimeGoals: Number(user.lifetime_goals_total), level: Number(user.level), goal: serverResult === 'goal' },
         });

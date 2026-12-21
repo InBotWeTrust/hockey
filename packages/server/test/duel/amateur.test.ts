@@ -8380,6 +8380,33 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     }
   });
 
+  it('queues the same shot index once per opponent, including a retry before settlement', async () => {
+    const id = await createActiveMatch(true, 2);
+    const url = '/duel/amateur/matches/' + id;
+    const start = await app.inject({ method: 'POST', url: url + '/period/start', headers: auth(tokenB) });
+    expect(start.statusCode).toBe(200);
+    const shoot = (token: string) => app.inject({
+      method: 'POST', url: url + '/shot', headers: auth(token),
+      payload: { shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss' },
+    });
+    const shots = await Promise.all([shoot(tokenA), shoot(tokenB)]);
+    expect(shots.map(r => r.statusCode)).toEqual([200, 200]);
+    expect((await shoot(tokenA)).statusCode).toBe(409);
+    const pending = await pool.query(
+      'select user_id, payload from duel_shot_progress where match_id=$1', [id],
+    );
+    expect(pending.rows.map(row => row.user_id).sort()).toEqual([userA, userB].sort());
+    for (const [index, user] of [userA, userB].entries()) {
+      expect(pending.rows.find(row => row.user_id === user).payload).toMatchObject({
+        lifetimeShots: 1, goal: shots[index]!.json().server_result === 'goal',
+      });
+    }
+    // Both players have finished the one-shot period, so each batch can run.
+    expect(await drainDuelShotProgress(pool)).toBe(true);
+    expect(await drainDuelShotProgress(pool)).toBe(true);
+    expect(await drainDuelShotProgress(pool)).toBe(false);
+  });
+
   it('persists progress until both players stop and retries it atomically', async () => {
     const id=await createActiveMatch(true,2);
     expect((await app.inject({method:'POST',url:`/duel/amateur/matches/${id}/period/start`,headers:auth(tokenB)})).statusCode).toBe(200);
