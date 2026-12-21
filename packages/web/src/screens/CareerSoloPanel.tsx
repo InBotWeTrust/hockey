@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Shirt } from 'lucide-react';
+import { Shield, Shirt } from 'lucide-react';
 import './career-solo.css';
 import './career-locker-room.css';
 
@@ -41,10 +41,12 @@ export function IceIndicator({
   value,
   label,
   gear = false,
+  goalie = false,
 }: {
   value: number;
   label: string;
   gear?: boolean;
+  goalie?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -61,7 +63,7 @@ export function IceIndicator({
       aria-label={label}
       aria-expanded={open}
       onClick={() => setOpen(!open)}
-      data-gear={gear}
+      data-gear={gear || goalie}
     >
       <svg viewBox="0 0 40 40" width="40" height="40" fill="none" aria-hidden="true">
         <circle cx="20" cy="20" r="17" stroke="#1b345537" strokeWidth="2" />
@@ -85,26 +87,41 @@ export function IceIndicator({
           />
         )}
       </svg>
-      {!gear && <Shirt size={18} strokeWidth={1.5} aria-hidden="true" />}
+      {goalie ? (
+        <Shield size={18} strokeWidth={1.5} aria-hidden="true" />
+      ) : (
+        !gear && <Shirt size={18} strokeWidth={1.5} aria-hidden="true" />
+      )}
       {open && <span>{label}</span>}
     </button>
   );
 }
 
-export function CareerGains({ units }: { units?: number[] | undefined }) {
+export function CareerGains({
+  units,
+  goalie = false,
+}: {
+  units?: number[] | undefined;
+  goalie?: boolean;
+}) {
   if (!units) return null;
   return (
-    <section className="career-gains" aria-label="Прогресс хоккеиста">
-      {['Сила', 'Скорость', 'Выносливость'].map((name, i) => (
-        <span key={name}>
-          {name}
-          <b>
-            {units[i]
-              ? '+' + (units[i]! / 300).toLocaleString('ru-RU', { maximumFractionDigits: 3 })
-              : '0'}
-          </b>
-        </span>
-      ))}
+    <section
+      className="career-gains"
+      aria-label={goalie ? 'Прогресс вратаря' : 'Прогресс хоккеиста'}
+    >
+      {(goalie ? ['Скорость', 'Защита', 'Выносливость'] : ['Сила', 'Скорость', 'Выносливость']).map(
+        (name, i) => (
+          <span key={name}>
+            {name}
+            <b>
+              {units[i]
+                ? '+' + (units[i]! / 300).toLocaleString('ru-RU', { maximumFractionDigits: 3 })
+                : '0'}
+            </b>
+          </span>
+        ),
+      )}
     </section>
   );
 }

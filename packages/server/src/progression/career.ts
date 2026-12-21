@@ -130,7 +130,12 @@ export async function recordCareerActivity(
   ).rows[0];
   if (!row) return null;
   const key = [userId, activity.kind, attemptId];
-  const previous = await client.query<{ result: ReturnType<typeof amateurActivity> }>(
+  const previous = await client.query<{
+    result: ReturnType<typeof amateurActivity> & {
+      gainedUnits?: number[];
+      wear?: Awaited<ReturnType<typeof spendCareerWear>>;
+    };
+  }>(
     'select result from amateur_career_event where user_id=$1 and source=$2 and attempt_id=$3',
     key,
   );
@@ -170,7 +175,11 @@ export async function recordCareerActivity(
   );
   const duration = 'activeMs' in activity ? activity.activeMs : 0;
   const player = row.player ?? newAthlete(now);
-  const before = player.skills.map((s) => s.units);
+  const tracked = [
+    ...player.skills,
+    ...(activity.kind === 'open' && row.goalie ? row.goalie.skills : []),
+  ];
+  const before = tracked.map((s) => s.units);
   apply(
     player,
     now,
@@ -197,7 +206,7 @@ export async function recordCareerActivity(
     ...result,
     ...(wear ? { wear } : {}),
     ...(['daily', 'bonus', 'open', 'goalie'].includes(activity.kind)
-      ? { gainedUnits: player.skills.map((s, i) => s.units - before[i]!) }
+      ? { gainedUnits: tracked.map((s, i) => s.units - before[i]!) }
       : {}),
   };
   await client.query(

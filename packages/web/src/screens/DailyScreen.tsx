@@ -1362,7 +1362,7 @@ function TrainingPlaceholder({
 
   const handleTrainingAction = async (): Promise<void> => {
     setLocalPlayEntrance(false);
-    if (data?.state === 'active' && data.selected_period !== selectedPeriod) {
+    if (!data?.career && data?.state === 'active' && data.selected_period !== selectedPeriod) {
       const switched = await start(selectedPeriod);
       if (switched === null) return;
     }
@@ -1672,8 +1672,10 @@ function TrainingPlaceholder({
                 {error && <div className="training-info-error">{error}</div>}
                 {canConfigureTraining && (
                   <div className="training-info-copy">
-                    Выбери модель периода. Скорости игрока, ворот, шайбы и вратаря будут такими же,
-                    как в дневной игре выбранного периода.
+                    {data?.career ? (data.career.amateur ?
+                      'На льду можно выбрать своего или приглашённого вратаря. Снаряжение берём из раздевалки.' :
+                      'Тренируйся с приглашённым вратарём. Прогресс сохраняется после каждого броска.') :
+                      'Выбери модель периода. Скорости игрока, ворот, шайбы и вратаря будут такими же, как в дневной игре выбранного периода.'}
                   </div>
                 )}
                 {data?.state === 'closed' && (
@@ -1711,7 +1713,7 @@ function TrainingPlaceholder({
             className="mode-setup-card training-config-card"
             aria-label="Настройка тренировки"
           >
-            <SegmentedTabs
+            {!data?.career && <><SegmentedTabs
               ariaLabel="Период тренировки"
               items={[
                 { id: '1', label: '1 период' },
@@ -1725,7 +1727,7 @@ function TrainingPlaceholder({
             <PeriodSpeedSummary
               periodNumber={selectedPeriod}
               presets={data?.period_speed_presets}
-            />
+            /></>}
             <button
               type="button"
               className="btn btn--cta"
@@ -7969,7 +7971,8 @@ function CompletionRewardSection({ reward }: {
   </section>;
 }
 
-export function TrainingCompletionModal({ goals, shots, reward, comparison, onClose }: {
+export function TrainingCompletionModal({ goals, shots, reward, comparison, gainedUnits, onClose }: {
+  gainedUnits?:number[]|undefined;
   goals: number;
   shots: number;
   comparison?: CompletionComparisonData | null;
@@ -7979,6 +7982,9 @@ export function TrainingCompletionModal({ goals, shots, reward, comparison, onCl
   return <AccessibleModal title="Тренировка завершена" onClose={onClose}>
     <CompletionRewardSection reward={reward} />
     <p className="modal-copy" style={{ marginTop: 20 }}>Шайбы: {goals} из {shots}</p>
+    <CareerGains units={gainedUnits}/>
+    {gainedUnits?.slice(3).some(Boolean) && <><p className="modal-copy">Вратарь</p><CareerGains goalie units={gainedUnits.slice(3)}/></>}
+
     {comparison && <CompletionComparison data={comparison} />}
     <div className="modal-actions"><button type="button" className="modal-primary btn--cta" style={{ fontSize: 12, letterSpacing: '0.06em', paddingInline: 24 }} onClick={onClose}>{comparison ? completionButtonLabel(comparison) : 'Ок, вернусь завтра'}</button></div>
   </AccessibleModal>;
@@ -8026,7 +8032,12 @@ function TrainingPlayView({
   );
   const [now, setNow] = useState(Date.now());
   const [dismissedResult, setDismissedResult] = useState<string | null>(null);
-  const canShowTrainingDebugControls = initialTrainingDebugSettings.enabled;
+  const career=data?.career;
+  const [keeper,setKeeper]=useState<'own'|'guest'>(career?.ownGoalie?'own':'guest');
+  const [entered,setEntered]=useState<string|null>(null);
+  const [entryMs,setEntryMs]=useState(0);
+  const activeEntry=!!career && !!entered && entered===data?.training_seed;
+  const canShowTrainingDebugControls = initialTrainingDebugSettings.enabled && !career;
   const trainingPeriodNumber = data?.selected_period ?? selectedPeriod;
   const trainingDefaultSpeeds = useMemo(
     () => speedOverridesForPeriod(trainingPeriodNumber, data?.period_speed_presets),
@@ -8035,7 +8046,8 @@ function TrainingPlayView({
   const effectiveTrainingSpeeds = trainingSpeedOverrides ?? trainingDefaultSpeeds;
   const isTrainingLocked = data?.gameplay_lock?.blocked === true;
   useGameplayLockRefresh(data?.gameplay_lock);
-  const canStartTraining = data?.state === 'idle' && !isTrainingLocked;
+  const canStartTraining = !isTrainingLocked && (data?.state === 'idle' ||
+    (!!career && data?.state==='active' && !activeEntry));
   const handleHitboxesChange = useCallback((next: boolean): void => {
     setHitboxesVisible(next);
     saveTrainingHitboxesVisible(next);
@@ -8050,8 +8062,15 @@ function TrainingPlayView({
   }, []);
   const handleStartTraining = useCallback(async (): Promise<TrainingStateResponse | null> => {
     if (!canStartTraining) return null;
-    return start(selectedPeriod);
-  }, [canStartTraining, selectedPeriod, start]);
+    if(!career)return start(selectedPeriod);
+    const started=await start(1,career.amateur ? keeper : 'guest');
+    if(started){
+      setEntryMs(Date.now()-(started.career?.activeMs??0));
+      setEntered(started.training_seed);
+      setNow(Date.now());
+    }
+    return started;
+  }, [canStartTraining, selectedPeriod, start,career,keeper]);
   const submitTrainingShotAndRefreshDaily = useCallback(
     async (args: Parameters<typeof submitShot>[0]) => {
       const result = await submitShot(args);
@@ -8062,16 +8081,20 @@ function TrainingPlayView({
   );
 
   useEffect(() => {
-    if (data?.state !== 'closed' && !isTrainingLocked) return undefined;
+    if (data?.state !== 'closed' && !isTrainingLocked && !activeEntry) return undefined;
     const id = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(id);
-  }, [data?.state, isTrainingLocked]);
+  }, [data?.state, isTrainingLocked,activeEntry]);
 
   if (!data) return null;
 
   const isTrainingActive = data.state === 'active';
   const isTrainingClosed = data.state === 'closed';
-  const isTrainingPlayable = isTrainingActive && !isTrainingLocked;
+  const isTrainingPlayable = isTrainingActive && !isTrainingLocked && (!career||activeEntry);
+  const trainingTeam=career?.team;
+  const timeOnIce=activeEntry && data.started_at && !isTrainingClosed
+    ? Math.max(0,now-entryMs)
+    : career?.activeMs??0;
   const nextDayAt = new Date(data.next_day_starts_at).getTime();
   const nextDayRemaining = Math.max(0, nextDayAt - now);
   const lockEnd = data.gameplay_lock?.ends_at ? Date.parse(data.gameplay_lock.ends_at) : 0;
@@ -8092,7 +8115,7 @@ function TrainingPlayView({
   return (
     <>
       {isTrainingClosed && data.completion_reward && dismissedResult !== data.day_date && (
-        <TrainingCompletionModal goals={data.goals} shots={data.shots_taken} reward={data.completion_reward} comparison={data.completion_comparison ?? null} onClose={() => setDismissedResult(data.day_date)} />
+        <TrainingCompletionModal gainedUnits={career?.gainedUnits} goals={data.goals} shots={data.shots_taken} reward={data.completion_reward} comparison={data.completion_comparison ?? null} onClose={() => setDismissedResult(data.day_date)} />
       )}
       <PlayView<TrainingStateResponse>
         suppressedByModal={!isTrainingPlayable}
@@ -8109,8 +8132,32 @@ function TrainingPlayView({
         periodNumber={data.selected_period ?? selectedPeriod}
         scoreboardPeriodNumber={1}
         scoreboardPeriodsTotal={1}
+        scoreboardModel={career && !isTrainingLocked && !isTrainingClosed ? ({goals,shots})=>({rows:[{id:'open',metrics:[
+          {id:'goals',label:'ГОЛЫ',value:String(goals)},
+          {id:'shots',label:'БРОСКИ',value:shots+'/'+data.shots_limit},
+          {id:'accuracy',label:'ТОЧНОСТЬ',value:(shots?Number((100*goals/shots).toFixed(1)):0).toLocaleString('ru-RU')+'%'},
+          {id:'time',label:'НА ЛЬДУ',value:formatMs(timeOnIce)},
+        ]}]}) : undefined}
+        rinkCover={career && canStartTraining ? <>
+          {career.amateur && <div className="career-keeper-choice"><SegmentedTabs ariaLabel="Вратарь"
+            items={[{id:'guest',label:'Приглашённый'},{id:'own',label:'Свой'}]}
+            activeTab={keeper} onChange={id=>setKeeper(id==='own'?'own':'guest')}/></div>}
+          <CareerSoloPanel skater={career.skater}/>
+        </> : undefined}
+        hudAddon={career && isTrainingPlayable && <IceIndicator value={career.skater.player.fatigue}
+          label={'Усталость · '+Math.round(career.skater.player.fatigue)+'%'}/>}
+        rightHudAddon={trainingTeam && isTrainingPlayable && <IceIndicator goalie value={trainingTeam.goalie.fatigue}
+          label={'Вратарь · '+Math.round(trainingTeam.goalie.fatigue)+'%'}/>}
+        shooterMotionTime={career ? (_scene,_pauses,ms)=>classicMotion(career.skater,ms).motion:undefined}
+        duelCondition={career ? (elapsed,_speeds,_reusable,ms)=>classicCondition(career.skater,ms??elapsed):undefined}
+        courtMotionTime={trainingTeam ? (target,ms)=>target==='goalie'?classicKeeperTime(trainingTeam,ms):ms : undefined}
+        shotResolver={trainingTeam ? context=>{
+          const shot=classicShot({attack:trainingTeam,defense:trainingTeam,sceneMs:context.input.tapTime,
+            shooterMs:context.input.shooterTapTime??context.input.tapTime,seed:context.seed,index:context.shotIndex,offsets:context.phaseOffsets});
+          return {...shot.result,post:shot.post,contactMs:shot.flightMs};
+        }:undefined}
         periodSpeedPresets={data.period_speed_presets}
-        speedOverrides={trainingSpeedOverrides ?? undefined}
+        speedOverrides={career ? undefined : trainingSpeedOverrides ?? undefined}
         sessionStartedAt={data.started_at}
         serverNow={data.server_now}
         receivedAtPerformanceMs={data.received_at_performance_ms}

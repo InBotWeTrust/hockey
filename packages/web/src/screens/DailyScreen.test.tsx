@@ -310,6 +310,26 @@ describe('daily character visuals', () => {
 });
 
 describe('daily and training appearance routing', () => {
+  it('prepares an open career session on the rink without a period picker', async()=>{
+    const team=classicTeam({levels:[0,0,0],forms:[80,80,80],fatigue:0},{levels:[0,0,0],forms:[80,80,80],fatigue:0},{});
+    const career={amateur:true,ownGoalie:false,skater:team,team:null,activeMs:0};
+    let sent:unknown;
+    vi.mocked(fetch).mockImplementation(async(input,init)=>{
+      const url=String(input);
+      if(url.includes('training/start')) sent=JSON.parse(String(init?.body));
+      return new Response(JSON.stringify(url.includes('training/start')?{...trainingActiveState,career:{...career,ownGoalie:true,team}}:
+        url.includes('training/state')?{...trainingIdleState,career}:baseState),
+        {status:200,headers:{'content-type':'application/json'}});
+    });
+    renderWith(['/?view=training&section=open&play=1']);
+    fireEvent.click(await screen.findByRole('tab',{name:'Свой'}));
+    expect(screen.queryByText('1 период')).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));
+    await waitFor(()=>expect(sent).toMatchObject({goalie:'own'}));
+    expect(await screen.findByRole('button',{name:'БРОСОК'})).toBeInTheDocument();
+    expect(screen.getByText('ТОЧНОСТЬ')).toBeInTheDocument();
+  });
+
   it('lets an amateur pick only skater gear for this daily game', async () => {
     const daily = {...baseState,career:{amateur:true,player:{fatigue:24,forms:[80,80,80],levels:[0,0,0]}}};
     const inventory = {equipped:{stickItemId:'a'},items:{stick:[{id:'a',kind:'stick',rarity:'common',

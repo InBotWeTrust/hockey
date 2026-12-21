@@ -17,7 +17,7 @@ interface TrainingSessionStoreState {
   error: string | null;
   inFlight: boolean;
   refresh: () => Promise<void>;
-  start: (periodNumber: number) => Promise<TrainingStateResponse | null>;
+  start: (periodNumber: number,goalie?:'own'|'guest') => Promise<TrainingStateResponse | null>;
   applyState: (next: TrainingStateResponse) => void;
   optimisticAddShot: (claimed: ShotResultType) => void;
   submitShot: (args: {
@@ -76,11 +76,11 @@ export const useTrainingSessionStore = create<TrainingSessionStoreState>()((set,
     }
   },
 
-  start: async (periodNumber) => {
+  start: async (periodNumber,goalie) => {
     if (get().inFlight) return null;
     set({ inFlight: true, error: null });
     try {
-      const data = await startTraining({ period_number: periodNumber });
+      const data = await startTraining({ period_number: periodNumber,...(goalie?{goalie}:{}) });
       set({ data, inFlight: false, error: null });
       return data;
     } catch (err) {
@@ -124,6 +124,8 @@ export const useTrainingSessionStore = create<TrainingSessionStoreState>()((set,
         request: (signal) =>
           submitTrainingShot(
             {
+              ...(submittedState?.career && submittedState.training_seed
+                ? { training_seed: submittedState.training_seed } : {}),
               shot_index: shotIndex,
               input,
               claimed_result: claimedResult,

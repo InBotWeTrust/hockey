@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {beginOpen,openView,openSpeeds,settleOpenShot,type OpenPlan} from '../../progression/open.js';
 import { recordCareerActivity } from '../../progression/career.js';
 import { movementFor } from '../../progression/wear.js';
 import { rememberResultContext, readResultComparison, type ResultComparison } from '../resultComparison.js';
@@ -7,6 +9,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import {
   GAME_CORE_VERSION,
+  classicMotion,classicShot,PUCK_START,GOAL_OPENING,
   STICK_NEUTRAL,
   getGoalie,
   getSessionPhaseOffsets,
@@ -41,10 +44,12 @@ import {
 } from '../gameplayLocks.js';
 
 const startBodySchema = z.object({
+  goalie:z.enum(["own","guest"]).optional(),
   period_number: z.number().int().min(1).max(3),
 });
 
 const shotBodySchema = z.object({
+  training_seed: z.string().optional(),
   shot_index: z.number().int().min(1),
   input: z.object({
     tapTime: z.number(),
@@ -67,6 +72,8 @@ const TAP_TIME_STALE_TOLERANCE_MS = 12_000;
 const TAP_TIME_PAUSE_ALLOWANCE_PER_SHOT_MS = 2_000;
 
 interface TrainingSessionRow {
+  career_plan?:OpenPlan|null;
+  career_resumed_at?:Date|null;
   id: string;
   user_id: string;
   day_date: string;
@@ -80,6 +87,7 @@ interface TrainingSessionRow {
 }
 
 interface TrainingStateResponse {
+  career?:Awaited<ReturnType<typeof openView>>["career"];
   completion_comparison?: ResultComparison | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: 'idle' | 'active' | 'closed';
@@ -190,7 +198,7 @@ async function fetchTodayTrainingSession(
 ): Promise<TrainingSessionRow | null> {
   const { rows } = await client.query<TrainingSessionRow>(
     `select id, user_id, day_date::text as day_date, selected_period, state,
-            game_core_version, training_seed, shots_limit, started_at, closed_at
+            game_core_version, training_seed, shots_limit, started_at, closed_at,career_plan,career_resumed_at
        from training_session
       where user_id = $1 and day_date = $2::date
       for update`,
@@ -236,12 +244,13 @@ async function buildTrainingState(
     (tournamentLock.reason === 'scheduled_tournament' ||
       tournamentLock.reason === 'active_classic');
   if (session === null) {
+    const preview=await openView(client,userId);
     return {
       state: 'idle',
       selected_period: null,
       shots_taken: 0,
       goals: 0,
-      shots_limit: settings.training.shotsLimit,
+      shots_limit: preview.career ? Math.min(100,settings.training.shotsLimit) : settings.training.shotsLimit,
       day_date: localToday,
       next_day_starts_at: nextDay,
       training_seed: null,
@@ -249,6 +258,7 @@ async function buildTrainingState(
       server_now: now.toISOString(),
       goalie_id: settings.training.goalieId,
       period_speed_presets: settings.daily.periodSpeedPresets,
+      ...preview,
       tournament_day_locked: tournamentDayLocked,
       gameplay_lock: gameplayLock,
       tournament_day_starts_at: tournamentLock.tournamentStartsAt?.toISOString() ?? null,
@@ -268,10 +278,11 @@ async function buildTrainingState(
     day_date: session.day_date,
     next_day_starts_at: nextDay,
     training_seed: session.training_seed,
-    started_at: session.started_at.toISOString(),
+    started_at: (session.career_plan && session.career_resumed_at || session.started_at).toISOString(),
     server_now: now.toISOString(),
     goalie_id: settings.training.goalieId,
     period_speed_presets: settings.daily.periodSpeedPresets,
+    ...(session.career_plan && session.game_core_version===GAME_CORE_VERSION ? await openView(client,userId,session.career_plan) : {}),
     tournament_day_locked: tournamentDayLocked,
     gameplay_lock: gameplayLock,
     tournament_day_starts_at: tournamentLock.tournamentStartsAt?.toISOString() ?? null,
@@ -371,7 +382,8 @@ function assertTrainingTapTimeFresh(
     throw new AppError('bad_request', 'invalid training shot tapTime', 400);
   }
 
-  const elapsedMs = Math.max(0, now.getTime() - session.started_at.getTime());
+  const start = session.career_plan && session.career_resumed_at || session.started_at;
+  const elapsedMs = Math.max(0, now.getTime() - start.getTime());
   const futureLimit = elapsedMs + TAP_TIME_FUTURE_TOLERANCE_MS;
   const staleLimit = Math.max(
     0,
@@ -424,7 +436,7 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
     if (!parsed.success) {
       throw new AppError('bad_request', 'invalid training start payload', 400);
     }
-    const { period_number: selectedPeriod } = parsed.data;
+    const selectedPeriod = parsed.data.goalie ? 1 : parsed.data.period_number;
 
     const state = await withTransaction(app, async (client): Promise<TrainingStateResponse> => {
       await lockUserGameplay(client, req.user.id);
@@ -441,7 +453,25 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         req.user.id,
         now,
       );
+      if (parsed.data.goalie && session?.state!=='closed') {
+        if(session && session.game_core_version!==GAME_CORE_VERSION)
+          throw new AppError('conflict','Обнови тренировку после смены дня.',409);
+        const plan = await beginOpen(client,req.user.id,parsed.data.goalie==='own',session?.career_plan);
+        const seed=deriveTrainingSeed(req.user.id,localToday+':'+randomUUID(),1,opts.trainingSeedSecret);
+        const created=(await client.query<TrainingSessionRow>(
+          `insert into training_session(user_id,day_date,selected_period,state,game_core_version,
+           training_seed,shots_limit,started_at,career_resumed_at,career_plan)
+           values ($1,$2,1,'active',$3,$4,$5,$6,$6,$7)
+           on conflict(user_id,day_date) do update set selected_period=1,training_seed=excluded.training_seed,
+           career_resumed_at=excluded.career_resumed_at,career_plan=excluded.career_plan
+           where training_session.state='active' returning *`,
+          [req.user.id,localToday,GAME_CORE_VERSION,seed,Math.min(100,settings.training.shotsLimit),now,plan]
+        )).rows[0]!;
+        if(!session)await appendEvent(client,req.user.id,'training_session_created',{training_session_id:created.id,day_date:localToday,selected_period:1});
+        return buildTrainingState(client,req.user.id,created,localToday,timezone,settings,now,tournamentLock);
+      }
       if (session !== null) {
+        if(session.career_plan)return buildTrainingState(client,req.user.id,session,localToday,timezone,settings,now,tournamentLock);
         if (session.state === 'active') {
           await client.query(
             `update training_session set career_resumed_at=$2
@@ -491,7 +521,8 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         `insert into training_session
              (user_id, day_date, selected_period, state, game_core_version,
               training_seed, shots_limit, started_at)
-           values ($1, $2::date, $3, 'active', $4, $5, $6, $7)
+           values ($1, $2::date, $3, 'active', $4, $5,
+               case when exists(select 1 from amateur_career where user_id=$1) then least(100,$6::int) else $6 end, $7)
            on conflict (user_id, day_date) do update
              set selected_period = case
                    when training_session.state = 'active' then excluded.selected_period
@@ -563,6 +594,9 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
           throw new AppError('conflict', 'training session is closed', 409);
         }
 
+        if (session.career_plan && body.training_seed !== session.training_seed) {
+          throw new AppError('conflict', 'Тренировка уже перезапущена.', 409);
+        }
         const stats = await aggregateTraining(client, session.id);
         if (stats.shots >= session.shots_limit) {
           throw new AppError('conflict', 'training shot quota exhausted', 409);
@@ -582,11 +616,17 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
           session.selected_period,
           body.shot_index,
         );
-        const periodSpeeds = getConfiguredDailyPeriodSpeedPreset(
+        const plan=session.career_plan;
+        const shooterMs=body.input.shooterTapTime??body.input.tapTime;
+        if(plan && (shooterMs<0 || shooterMs>body.input.tapTime+1))throw new AppError('bad_request','Некорректное время броска.',400);
+        const motion=plan && classicMotion(plan.skater,shooterMs);
+        if(motion && !motion.canShoot)throw new AppError('conflict','Хоккеист восстанавливается.',409);
+        const periodSpeeds = plan?openSpeeds(plan):getConfiguredDailyPeriodSpeedPreset(
           settings.daily.periodSpeedPresets,
           session.selected_period,
         );
         const shotInput = {
+          ...(motion ? {shooterMotionTime:motion.motion}:{}),
           tapTime: body.input.tapTime,
           ...(body.input.shooterTapTime !== undefined
             ? { shooterTapTime: body.input.shooterTapTime }
@@ -596,7 +636,9 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
           goalieFrequency: periodSpeeds.goalieFrequency,
           goalFrequency: periodSpeeds.goalFrequency,
         };
-        const result = resolvePerspectiveCourtShot(
+        const personal=plan?.team ? classicShot({attack:plan.team,defense:plan.team,sceneMs:body.input.tapTime,
+          shooterMs,seed:shotSeed,index:body.shot_index,offsets:getSessionPhaseOffsets(session.training_seed)}) : null;
+        const result = personal?.result??resolvePerspectiveCourtShot(
           shotInput,
           getGoalie(settings.training.goalieId),
           shotSeed,
@@ -646,7 +688,9 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         );
         if (previous.rows[0]) {
           const activeMs = Math.max(1, now.getTime() - previous.rows[0].previous.getTime());
-          await recordCareerActivity(
+          if(plan) await settleOpenShot(client,req.user.id,session.id,plan,stats.shots,now,activeMs,
+            personal?.flightMs??(PUCK_START.y-GOAL_OPENING.y)/periodSpeeds.puckSpeedPerMs);
+          else await recordCareerActivity(
             client,
             req.user.id,
             session.id + ':' + expectedShotIndex,

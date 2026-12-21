@@ -3,11 +3,12 @@ import { apiFetch } from './apiFetch.js';
 import type { GameplayLockDTO } from './gameplayLock.js';
 import type { GameRequestOptions } from './requestTimeout.js';
 import type { ShotInputPayload, ShotResultType } from './duel.js';
-import type { DailyPeriodSpeedPreset } from '@hockey/game-core';
+import type { ClassicTeam,ClassicSkater,DailyPeriodSpeedPreset } from '@hockey/game-core';
 
 export type TrainingState = 'idle' | 'active' | 'closed';
 
 export interface TrainingStateResponse {
+  career?:{amateur:boolean;skater:ClassicSkater;team:ClassicTeam|null;ownGoalie:boolean;activeMs:number;gainedUnits?:number[]};
   completion_comparison?: CompletionComparisonData | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: TrainingState;
@@ -29,10 +30,12 @@ export interface TrainingStateResponse {
 }
 
 export interface StartTrainingRequest {
+  goalie?:'own'|'guest';
   period_number: number;
 }
 
 export interface SubmitTrainingShotRequest {
+  training_seed?: string;
   shot_index: number;
   input: ShotInputPayload;
   claimed_result: ShotResultType;

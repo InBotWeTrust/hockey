@@ -900,6 +900,42 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(await read()).toEqual(before);
     });
 
+    it('allows only a guest until promotion and charges a personal keeper only while facing shots',async()=>{
+      const post=(authorization:string,path:string,payload:object)=>app.inject({method:'POST',
+        url:'/duel/training/'+path,headers:{authorization},payload});
+      const own={period_number:1,goalie:'own'};
+      const guest={period_number:1,goalie:'guest'};
+      const {u,read}=await wearSetup();
+      const start=await post(u.authorization,'start',own);
+      expect(start.statusCode).toBe(200);
+      expect(start.json().shots_limit).toBe(100);
+      expect(start.json().career).toMatchObject({ownGoalie:true,amateur:true,team:{keeperHz:0.541}});
+      const shoot=(n:number,training_seed=start.json().training_seed)=>post(u.authorization,'shot',{training_seed,shot_index:n,input:{tapTime:200},claimed_result:'miss'});
+      const shot=await shoot(1);
+      expect(shot.statusCode).toBe(200);
+      expect(shot.json().state.career.gainedUnits).toEqual([6,15,6,12,12,12]);
+      expect((await shoot(1)).statusCode).toBe(409);
+      const resume=await post(u.authorization,'start',guest);
+      expect(resume.json().career.ownGoalie).toBe(false);
+      expect(resume.json().shots_taken).toBe(1);
+      expect(resume.json().training_seed).not.toBe(start.json().training_seed);
+      expect((await shoot(2)).statusCode).toBe(409);
+      const second=await shoot(2,resume.json().training_seed);
+      expect(second.statusCode).toBe(200);
+      expect(second.json().state.career.gainedUnits).toEqual([12,30,12,12,12,12]);
+      expect((await read()).goalieItems).toContainEqual(expect.objectContaining({kind:'goalie_protection',chargesAvailable:2399.9}));
+    });
+
+    it('blocks personal goalie practice for a novice and offers street speeds',async()=>{
+      const u=await prepare();
+      const start=(goalie:string)=>app.inject({method:'POST',url:'/duel/training/start',headers:{authorization:u.authorization},payload:{period_number:1,goalie}});
+      expect((await start('own')).statusCode).toBe(403);
+      const entry=await start('guest');
+      expect(entry.statusCode).toBe(200);
+      expect(entry.json().career.amateur).toBe(false);
+      expect(entry.json().period_speed_presets).toMatchObject([{periodNumber:1,goalFrequency:0.35,goalieFrequency:0.52}]);
+    });
+
     it('excludes time outside a resumed training from career wear', async () => {
       const { u, read } = await wearSetup();
       const post = (path: string, payload: object) =>
@@ -909,7 +945,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
           headers: { authorization: u.authorization },
           payload,
         });
-      expect((await post('start', { period_number: 1 })).statusCode).toBe(200);
+      expect((await post('start', { period_number: 1 })).json().shots_limit).toBe(100);
       await pool.query(
         "update training_session set started_at=now()-interval '1 hour' where user_id=$1",
         [u.userId],
