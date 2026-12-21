@@ -1,3 +1,4 @@
+import { spendCareerPeriod } from '../progression/wear.js';
 import type { Pool, PoolClient } from 'pg';
 import {
   GAME_CORE_VERSION,
@@ -756,6 +757,7 @@ async function consumeClassicInventoryForShot(
   now: Date,
 ): Promise<void> {
   const next = [...consumption];
+  const career = loadout.items.length && (await client.query('select 1 from amateur_career where user_id=$1',[userId])).rowCount;
   for (const item of loadout.items) {
     const previous = consumption.find((entry) => entry.id === item.id)?.charges ?? 0;
     const target = Math.min(item.resourceAvailable, Math.max(previous, targets[item.kind]));
@@ -766,7 +768,7 @@ async function consumeClassicInventoryForShot(
         ? Math.max(0, Math.floor(target) - Math.floor(previous))
         : Math.max(0, Math.ceil(target) - Math.ceil(previous));
     const update =
-      availableDelta <= 0
+      career || availableDelta <= 0
         ? null
         : item.instanceId
           ? await client.query(
@@ -955,7 +957,7 @@ async function closePeriod(
   }
   await consumeClassicInventoryAtPeriodEnd(client, context, session, endedAt);
   const aggregate = await aggregateCurrentPeriod(client, session.id, session.current_period);
-  await client.query(
+  const closed = await client.query(
     `insert into tournament_classic_period
        (session_id, period_number, started_at, ended_at, shots_taken, goals, closed_reason)
      values ($1, $2, $3, $4, $5, $6, $7)
@@ -970,6 +972,27 @@ async function closePeriod(
       reason,
     ],
   );
+  if (closed.rowCount) {
+    const loadout = await fetchClassicPeriodLoadout(client, session.id, session.current_period);
+    if (loadout?.snapshot.items.length) {
+      const preset = session.rules_snapshot.periodSpeedPresets.find(
+        (p) => p.periodNumber === session.current_period,
+      )!;
+      const hz =
+        preset.shooterFrequency +
+        loadout.snapshot.items.reduce((sum, item) => sum + item.effectShooterFrequencyDelta, 0);
+      await spendCareerPeriod(client, context.userId, {
+        kind: 'tournament',
+        id: session.id,
+        period: session.current_period,
+        shots: aggregate.shots,
+        ms: Math.max(0, endedAt.getTime() - session.period_started_at.getTime()),
+        hz,
+        items: loadout.snapshot.items,
+        endedAt,
+      });
+    }
+  }
   const finalPeriod = session.current_period >= 3;
   const nextState: ClassicSessionState = finalPeriod ? 'closed' : 'break_active';
   const { rows } = await client.query<ClassicSessionRow>(

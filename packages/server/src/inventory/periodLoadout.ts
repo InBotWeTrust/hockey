@@ -86,6 +86,7 @@ export async function consumePeriodLoadout(
     return snapshot;
   }
 
+  const career = (await client.query('select 1 from amateur_career where user_id=$1', [input.userId])).rowCount;
   const ids = requested.map((entry) => entry.id);
   const { rows } = await client.query<{
     id: string;
@@ -140,27 +141,33 @@ export async function consumePeriodLoadout(
     if (!row || row.item_kind !== requestedItem.kind) {
       throw new AppError('bonus_inventory_invalid', 'invalid bonus inventory selection', 409);
     }
-    const cost = Math.max(1, Number(row.duel_period_cost));
-    if (Number(row.charges_available) < cost) {
+    const cost = career ? 0 : Math.max(1, Number(row.duel_period_cost));
+    if (Number(row.charges_available) < Math.max(1, cost) || (career && !row.instance_id)) {
       throw new AppError('bonus_inventory_insufficient', 'not enough bonus inventory charges', 409);
     }
-    const update = row.instance_id
-      ? await client.query(
-          `update user_inventory_instance
+    if (!career) {
+      const update = row.instance_id
+        ? await client.query(
+            `update user_inventory_instance
               set charges_available = charges_available - $3, updated_at = $4
             where user_id = $1 and id = $2 and charges_available >= $3`,
-          [input.userId, row.instance_id, cost, input.now],
-        )
-      : await client.query(
-          `update user_inventory_item
+            [input.userId, row.instance_id, cost, input.now],
+          )
+        : await client.query(
+            `update user_inventory_item
               set charges_available = charges_available - $3, updated_at = $4
             where user_id = $1 and inventory_item_id = $2 and charges_available >= $3`,
-          [input.userId, row.item_id, cost, input.now],
+            [input.userId, row.item_id, cost, input.now],
+          );
+      if (update.rowCount !== 1) {
+        throw new AppError(
+          'bonus_inventory_insufficient',
+          'not enough bonus inventory charges',
+          409,
         );
-    if (update.rowCount !== 1) {
-      throw new AppError('bonus_inventory_insufficient', 'not enough bonus inventory charges', 409);
+      }
+      if (row.instance_id) await syncLegacyAggregate(client, input.userId, row.item_id);
     }
-    if (row.instance_id) await syncLegacyAggregate(client, input.userId, row.item_id);
     items.push({
       id: row.id,
       itemId: row.item_id,

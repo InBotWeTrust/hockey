@@ -1,3 +1,5 @@
+import { recordCareerActivity } from '../../progression/career.js';
+import { movementFor } from '../../progression/wear.js';
 import { rememberResultContext, readResultComparison, type ResultComparison } from '../resultComparison.js';
 import { grantCompletionReward, readCompletionReward } from '../completionRewards.js';
 import type { FastifyPluginAsync } from 'fastify';
@@ -440,6 +442,13 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         now,
       );
       if (session !== null) {
+        if (session.state === 'active') {
+          await client.query(
+            `update training_session set career_resumed_at=$2
+              where id=$1 and exists(select 1 from amateur_career where user_id=$3)`,
+            [session.id, now, req.user.id],
+          );
+        }
         if (session.state === 'active' && session.selected_period !== selectedPeriod) {
           const { rows } = await client.query<TrainingSessionRow>(
             `update training_session
@@ -625,6 +634,25 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
             claimed_result: body.claimed_result,
             server_result: serverResult,
           });
+        }
+
+        const previous = await client.query<{ previous: Date }>(
+          `select greatest(coalesce((
+          select created_at + interval '1 second' from shot_session where training_session_id=$2 and shot_index=$3
+          and mode='training' limit 1),$4::timestamptz),
+          (select career_resumed_at from training_session where id=$2)) as previous
+          from amateur_career where user_id=$1`,
+          [req.user.id, session.id, expectedShotIndex - 1, session.started_at],
+        );
+        if (previous.rows[0]) {
+          const activeMs = Math.max(1, now.getTime() - previous.rows[0].previous.getTime());
+          await recordCareerActivity(
+            client,
+            req.user.id,
+            session.id + ':' + expectedShotIndex,
+            { kind: 'open', ownGoalie: false, shots: 1, priorShots: stats.shots, activeMs },
+            { occurredAt: now, movement: movementFor(activeMs, periodSpeeds.shooterFrequency) },
+          );
         }
 
         timing.mark('persist_shot');

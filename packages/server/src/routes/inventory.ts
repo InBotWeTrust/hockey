@@ -63,6 +63,7 @@ interface GoalieInventoryItem {
 }
 
 interface InventoryState {
+  lastWear?: unknown;
   preferences?: Preferences;
   careerCatalog?: Awaited<ReturnType<typeof careerCatalog>>;
   goalieItems?: GoalieInventoryItem[];
@@ -475,6 +476,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
     balance: number;
     stars: number;
     has_goalie: boolean;
+    last_wear: unknown;
     replacement_rules: Preferences['replacementRules'] | null;
     nutrition_for: Preferences['nutritionFor'];
     equipped_goalie_skates_instance_id: string | null;
@@ -483,7 +485,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
     equipped_skates_id: string | null;
     equipped_nutrition_id: string | null;
   }>(
-    `select ac.goalie_id is not null as has_goalie, ac.replacement_rules, ac.nutrition_for,
+    `select ac.goalie_id is not null as has_goalie, ac.last_wear, ac.replacement_rules, ac.nutrition_for,
             e.equipped_goalie_skates_instance_id, e.equipped_goalie_protection_instance_id,
             coalesce(c.balance, 0)::int as balance,
             coalesce(u.xp, 0)::int as stars,
@@ -514,9 +516,9 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
             i.effect_fatigue_delay_ms, i.effect_fatigue_speed_multiplier,
             i.effect_recovery_minutes,
             case
-              when instance.id is not null then instance.charges_available
+              when instance.id is not null then instance.charges_available - instance.career_debt
               else coalesce(legacy.charges_available, 0)
-            end::int as charges_available,
+            end::float8 as charges_available,
             case
               when instance.id is not null then instance.charges_reserved
               else coalesce(legacy.charges_reserved, 0)
@@ -586,7 +588,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
   const goalieItems = account.has_goalie ? (await client.query<GoalieInventoryItem>(
     `select a.id,i.id as "itemId",i.item_kind as kind,i.title,i.resource_unit as "resourceUnit",i.rarity,
             coalesce(a.resource_capacity,i.charges_per_purchase) as "resourceCapacity",
-            a.charges_available as "chargesAvailable",a.charges_reserved as "chargesReserved"
+            (a.charges_available-a.career_debt)::float8 as "chargesAvailable",a.charges_reserved as "chargesReserved"
        from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
       where a.user_id=$1 and i.deleted_at is null and i.item_kind in ('goalie_skates','goalie_protection')
       order by i.item_kind,a.created_at,a.id`, [userId])).rows : undefined;
@@ -595,6 +597,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
   const card = (await client.query<{ purchased: boolean; active: boolean; expires_at: Date | null }>("select purchased_at is not null as purchased,coalesce(expires_at>clock_timestamp(),false) as active,expires_at from bar_visitor_accounts where user_id=$1", [userId])).rows[0];
   return {
     ...(account.replacement_rules ? {
+      ...(account.last_wear ? { lastWear: account.last_wear } : {}),
       careerCatalog: await careerCatalog(client),
       preferences: {replacementRules:account.replacement_rules, nutritionFor:account.nutrition_for},
     } : {}),

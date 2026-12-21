@@ -1,3 +1,4 @@
+import { createCareerGoalie } from '../../src/progression/career.js';
 import { readFile } from 'node:fs/promises';
 import { drainDuelShotProgress, enqueueDuelShotProgress } from '../../src/duel/amateur/shotProgress.js';
 import { renewRuntimeLease } from '../../src/duel/amateur/fight/runtime/persistence.js';
@@ -438,6 +439,212 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     );
     return { skates, nutrition };
   }
+
+  it('cancels without career wear when neither player enters the ice', async () => {
+    await pool.query(
+      'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',
+      [userA],
+    );
+    await pool.query(
+      "insert into amateur_career(user_id,version,goalie_id,goalie) values ($1,1,gen_random_uuid(),'{}')",
+      [userA],
+    );
+    await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+      select $1,id,1 from admin_inventory_items where item_kind='stick' and rarity='common' and deleted_at is null`,
+      [userA],
+    );
+    await pool.query(
+      `insert into user_equipment(user_id,equipped_stick_instance_id,equipped_stick_item_id)
+      select $1,id,inventory_item_id from user_inventory_instance where user_id=$1 on conflict(user_id) do update set equipped_stick_instance_id=excluded.equipped_stick_instance_id,equipped_stick_item_id=excluded.equipped_stick_item_id`,
+      [userA],
+    );
+    const matchId = await createActiveMatch();
+    await pool.query(
+      "update amateur_duel_match set starts_at=now()-interval '1 hour', ends_at=now()-interval '1 second' where id=$1",
+      [matchId],
+    );
+    const response = await app.inject({
+      method: 'POST',
+      url: '/duel/amateur/matches/' + matchId + '/settle',
+      headers: auth(tokenA),
+    });
+    expect(response.json().match.status).toBe('cancelled');
+    expect(
+      (
+        await pool.query('select charges_available from user_inventory_instance where user_id=$1', [
+          userA,
+        ])
+      ).rows,
+    ).toEqual([{ charges_available: 1 }]);
+    expect(
+      (await pool.query('select * from amateur_career_event where user_id=$1', [userA])).rowCount,
+    ).toBe(0);
+  });
+
+  it('keeps an elite career wear override limited to the requested duel', async () => {
+    await pool.query(
+      'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',
+      [userA],
+    );
+    await pool.query(
+      "insert into amateur_career(user_id,version,goalie_id,goalie) values ($1,1,gen_random_uuid(),'{}')",
+      [userA],
+    );
+    const stock = (
+      await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+      select $1,id,case when rarity='common' then 1 else 9 end from admin_inventory_items where item_kind='stick' and rarity in ('common','legendary') and deleted_at is null returning id,inventory_item_id,charges_available`,
+        [userA],
+      )
+    ).rows;
+    const base = stock.find((s) => s.charges_available === 1);
+    const elite = stock.find((s) => s.charges_available === 9);
+    await pool.query(
+      `insert into user_equipment(user_id,equipped_stick_instance_id,equipped_stick_item_id) values ($1,$2,$3)
+      on conflict (user_id) do update set equipped_stick_instance_id=$2,equipped_stick_item_id=$3`,
+      [userA, base.id, base.inventory_item_id],
+    );
+    const id = (await challenge(await createTemplate({ ranked: false }))).json().match.id;
+    const call = (action: string, token: string, payload = {}) =>
+      app.inject({
+        method: 'POST',
+        url: '/duel/amateur/matches/' + id + '/' + action,
+        headers: auth(token),
+        payload,
+      });
+    expect((await call('accept', tokenB)).statusCode).toBe(200);
+    expect(
+      (
+        await call('ready', tokenA, {
+          loadout: { stick: base.id, preferences: { replacementRules: { stick: 'best' } } },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await call('ready', tokenB, { loadout: {} })).statusCode).toBe(200);
+    expect((await call('period/start', tokenA)).statusCode).toBe(200);
+    const result = await call('shot', tokenA, {
+      shot_index: 1,
+      input: { tapTime: 1 },
+      claimed_result: 'miss',
+    });
+    expect(result.json().updated_loadout.items[0].id).toBe(elite.id);
+    expect(
+      (
+        await pool.query('select equipped_stick_instance_id from user_equipment where user_id=$1', [
+          userA,
+        ])
+      ).rows[0].equipped_stick_instance_id,
+    ).toBeNull();
+  });
+
+  it('switches to the spare for the next shot under career wear', async () => {
+    await pool.query(
+      'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',
+      [userA],
+    );
+    await pool.query(
+      "insert into amateur_career(user_id,version,goalie_id,goalie,replacement_rules) values ($1,1,gen_random_uuid(),'{}',$2)",
+      [userA, { stick: 'same' }],
+    );
+    const rows = (
+      await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+      select $1,id,n from admin_inventory_items cross join generate_series(1,2) n where item_kind='stick' and rarity='common' and deleted_at is null returning id,charges_available`,
+        [userA],
+      )
+    ).rows;
+    const first = rows.find((i) => i.charges_available === 1).id;
+    const spare = rows.find((i) => i.charges_available === 2).id;
+    const matchId = (
+      await challenge(
+        await createTemplate({
+          periodRules: [{ periodNumber: 1, mode: 'quota', shotsLimit: 3, durationMs: 1200000 }],
+        }),
+      )
+    ).json().match.id;
+    expect((await acceptReadyAndStart(matchId, { loadout: { stick: first } })).statusCode).toBe(
+      200,
+    );
+    for (const n of [1, 2]) {
+      const shot = await app.inject({
+        method: 'POST',
+        url: '/duel/amateur/matches/' + matchId + '/shot',
+        headers: auth(tokenA),
+        payload: { shot_index: n, input: { tapTime: n * 1000 }, claimed_result: 'miss' },
+      });
+      expect(shot.statusCode).toBe(200);
+      if (n === 1) expect(shot.json().updated_loadout.items[0].id).toBe(spare);
+    }
+    expect(
+      (
+        await pool.query('select charges_available from user_inventory_instance where id=$1', [
+          spare,
+        ])
+      ).rows[0].charges_available,
+    ).toBe(1);
+  });
+
+  it('settles actual career wear on both sides of a duel without legacy double billing', async () => {
+    await pool.query(
+      'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',
+      [userA],
+    );
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userA]);
+    const client = await pool.connect();
+    try {
+      await createCareerGoalie(client, userA);
+    } finally {
+      client.release();
+    }
+    const stock = (
+      await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+      select $1,id,10,10 from admin_inventory_items where item_kind in ('stick','goalie_protection') and rarity='common' and deleted_at is null returning id,inventory_item_id`,
+        [userA],
+      )
+    ).rows;
+    await pool.query(
+      `insert into user_equipment(user_id,equipped_goalie_protection_instance_id,equipped_stick_instance_id,equipped_stick_item_id)
+      select $1,g.id,s.id,s.inventory_item_id from user_inventory_instance g join admin_inventory_items gi on gi.id=g.inventory_item_id
+      cross join user_inventory_instance s join admin_inventory_items si on si.id=s.inventory_item_id
+      where g.user_id=$1 and s.user_id=$1 and gi.item_kind='goalie_protection' and si.item_kind='stick'
+      on conflict (user_id) do update set equipped_goalie_protection_instance_id=excluded.equipped_goalie_protection_instance_id,equipped_stick_instance_id=excluded.equipped_stick_instance_id,equipped_stick_item_id=excluded.equipped_stick_item_id`,
+      [userA],
+    );
+    const matchId = await createActiveMatch();
+    const counts = async () =>
+      (
+        await pool.query(
+          'select charges_available from user_inventory_instance where id=any($1::uuid[])',
+          [stock.map((s) => s.id)],
+        )
+      ).rows.map((r) => r.charges_available);
+    expect(await counts()).toEqual([10, 10]);
+    for (const token of [tokenA, tokenB]) {
+      const url = '/duel/amateur/matches/' + matchId;
+      expect(
+        (await app.inject({ method: 'POST', url: url + '/period/start', headers: auth(token) }))
+          .statusCode,
+      ).toBe(200);
+      const shot = await app.inject({
+        method: 'POST',
+        url: url + '/shot',
+        headers: auth(token),
+        payload: { shot_index: 1, input: { tapTime: 1 }, claimed_result: 'miss' },
+      });
+      expect(shot.statusCode).toBe(200);
+    }
+    expect(await counts()).toEqual([9, 9]);
+    expect(
+      (
+        await pool.query(
+          "select * from amateur_career_event where source='duel' and user_id=$1 and attempt_id=$2",
+          [userA, matchId],
+        )
+      ).rowCount,
+    ).toBe(1);
+  });
 
   it('keeps private match preferences separate from the locker and opponent', async () => {
     const id = (await challenge(await createTemplate())).json().match.id;

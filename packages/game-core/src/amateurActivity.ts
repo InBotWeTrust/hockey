@@ -50,6 +50,8 @@ export type AmateurActivity =
 /** Tournament progression has its own rules. A reused daily result is never billed twice. */
 export type AmateurWearEvent =
   | AmateurActivity
+  // Period wear can settle before the overall challenge outcome is known.
+  | (IceAttempt & { kind: 'bonus' })
   | (IceAttempt & {
       kind: 'tournament';
       faced: number;

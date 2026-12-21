@@ -114,7 +114,7 @@ export function CareerLockerRoom({
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [index, setIndex] = useState(0);
-  const inventory = useQuery({ queryKey: ['inventory', 'me'], queryFn: fetchMyInventory });
+  const inventory = useQuery({ queryKey: ['inventory', 'me'], queryFn: fetchMyInventory, refetchOnMount:'always' });
   const career = useQuery({
     queryKey: ['career', owner],
     queryFn: ({ signal }) => apiFetch<Career>('/me/career', { signal }),

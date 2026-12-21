@@ -1,3 +1,5 @@
+import { recordCareerActivity } from '../../progression/career.js';
+import { movementFor, spendMatchStick, type WearPlan } from '../../progression/wear.js';
 import { matchOptions, matchPlan } from '../../progression/preferences.js';
 import { createGameplayRequestTiming, type GameplayRequestTiming } from '../requestTiming.js';
 import { randomInt } from 'node:crypto';
@@ -6,7 +8,7 @@ import { sniperBreakdown, type SniperCategory } from './sniperBreakdown.js';
 import { createRhythmMovementSampler, projectRhythm, compareRhythmSeries } from '@hockey/game-core';
 import { projectMarathon, restoreScoredSceneClocks, compareScoredDuel, type MarathonWindowMs } from './scoredFormats.js';
 import type { PersistedFight } from './fight/service.js';
-import { getParticipantClock, getEffectivePeriodStart } from './clock.js';
+import { getParticipantClock, getEffectivePeriodStart, elapsedResultPauseMs } from './clock.js';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -592,6 +594,7 @@ interface DuelPeriodRule {
 }
 
 interface DuelParticipantRow {
+  career_plan?: WearPlan | null;
   result_pause_stops_period: boolean;
   result_paused_ms: number;
   result_pause_starts_at: Date | null;
@@ -942,6 +945,7 @@ interface SubmitAmateurDuelShotResponse {
     goals: number;
   };
   current_period_inventory: InventoryPeriodReport;
+  updated_loadout?: LoadoutSnapshot;
   settled: boolean;
 }
 
@@ -2129,6 +2133,7 @@ async function nextOrdinaryPeriodLoadout(
   changes: LoadoutSelection,
 ): Promise<{ loadout: LoadoutSnapshot; previous: LoadoutItemSnapshot[]; changed: boolean }> {
   const current = loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap);
+  if (participant.career_plan) return { loadout: current, previous: [], changed: false };
   const profile = await profileEquipmentSelection(client, participant.user_id);
   const selected = mergeEquipmentSelection(
     loadoutSelectionFromSnapshot(current) as EquipmentSelection,
@@ -2430,7 +2435,8 @@ async function consumeInventoryForShot(
       item.resourceUnit === 'shot' || item.resourceUnit === 'energy_ms'
         ? Math.ceil(delta)
         : Math.max(0, integerAfter - integerBefore);
-    if (availableDelta > 0) {
+    // Keep the old condition report for replay. Career debits have a separate receipt.
+    if (availableDelta > 0 && !participant.career_plan) {
       let { rowCount } = item.instanceId
         ? await client.query(
             `update user_inventory_instance
@@ -2736,7 +2742,7 @@ async function fetchParticipants(
   matchId: string,
 ): Promise<DuelParticipantRow[]> {
   const { rows } = await client.query<DuelParticipantRow>(
-    `select match_id, user_id, side, state, ready_at, loadout_snapshot, current_period,
+    `select match_id, user_id, side, state, ready_at, loadout_snapshot, current_period, career_plan,
             period_started_at, break_started_at, completed_at, shots_taken, goals, active_duration_ms,
             stake_reserved, entry_fee_paid, reserved_inventory_item_id,
             reserved_inventory_charges, consumed_inventory_charges,
@@ -2857,8 +2863,8 @@ async function closeParticipantPeriod(
   await client.query(
     `insert into amateur_duel_period_log
        (match_id, user_id, period_number, started_at, ended_at, shots_taken, goals,
-        duration_ms, closed_reason)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        duration_ms, closed_reason, career_movement_ms)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      on conflict (match_id, user_id, period_number) do nothing`,
     [
       participant.match_id,
@@ -2870,6 +2876,11 @@ async function closeParticipantPeriod(
       stats.goals,
       durationMs,
       reason,
+      participant.result_pause_stops_period
+        ? durationMs
+        : Math.max(0, durationMs - elapsedResultPauseMs(
+            { ...participant, result_pause_stops_period: true }, now.getTime(),
+          )),
     ],
   );
 
@@ -2974,6 +2985,77 @@ async function cancelReadyNoShow(
   return fetchMatchForUpdate(client, match.id);
 }
 
+async function settleCareerDuel(
+  client: PoolClient,
+  match: DuelMatchRow,
+  rules: DuelRulesSnapshot,
+  participants: DuelParticipantRow[],
+  now: Date,
+) {
+  if (!participants.some((p) => p.career_plan)) return;
+  const periods = (
+    await client.query<{
+      user_id: string;
+      ms: number;
+      shots: number;
+      hz: number;
+      goalie_hz: number;
+    }>(
+      `
+ select p.user_id,p.career_movement_ms as ms,p.shots_taken as shots,
+ coalesce(avg((s.input_payload->>'shooterFrequency')::float8),0)::float8 as hz,
+ coalesce(avg((s.input_payload->>'goalieFrequency')::float8),0)::float8 as goalie_hz
+ from amateur_duel_period_log p left join shot_session s on s.amateur_duel_match_id=p.match_id
+ and s.user_id=p.user_id and s.period_number=p.period_number and s.mode='amateur_duel'
+ where p.match_id=$1 group by p.user_id,p.period_number,p.career_movement_ms,p.shots_taken`,
+      [match.id],
+    )
+  ).rows;
+  for (const p of [...participants].sort((a, b) => a.user_id.localeCompare(b.user_id))) {
+    if (!p.career_plan) continue;
+    let playerMs = 0,
+      goalieMs = 0,
+      playerDistance = 0,
+      goalieDistance = 0,
+      nutritionMs = 0,
+      shots = 0,
+      faced = 0;
+    for (const period of periods) {
+      if (period.user_id === p.user_id) {
+        shots += period.shots;
+        playerMs += period.ms;
+        playerDistance += movementFor(period.ms, period.hz).playerDistance;
+        nutritionMs += period.ms * Math.max(1, period.hz / 0.75);
+      } else {
+        faced += period.shots;
+        goalieMs += period.ms;
+        goalieDistance += movementFor(period.ms, 0, period.goalie_hz).goalieDistance;
+      }
+    }
+    if (!shots && !faced) continue;
+    await recordCareerActivity(
+      client,
+      p.user_id,
+      match.id,
+      {
+        kind: 'duel',
+        format: rules.duelKind,
+        shots,
+        faced,
+        activeMs: Math.max(1, playerMs, goalieMs),
+      },
+      {
+        occurredAt: now,
+        plan: p.career_plan,
+        stickPaid: true,
+        goalieMs,
+        nutritionMs,
+        movement: { playerDistance, goalieDistance, playerHz: 0 },
+      },
+    );
+  }
+}
+
 async function settleMatchIfReady(
   client: PoolClient,
   match: DuelMatchRow,
@@ -3042,7 +3124,7 @@ async function settleMatchIfReady(
         }
         if (match.source === 'tournament' && usesTournamentPeriodLoadoutLifecycle(rules)) {
           await releasePendingTournamentPeriodReservation(client, participant);
-        } else {
+        } else if (!participant.career_plan) {
           await releaseRemainingDuelInventoryReserve(client, {
             matchId: participant.match_id,
             userId: participant.user_id,
@@ -3276,7 +3358,7 @@ async function settleMatchIfReady(
   for (const participant of refreshed) {
     if (match.source === 'tournament' && usesTournamentPeriodLoadoutLifecycle(rules)) {
       await releasePendingTournamentPeriodReservation(client, participant);
-    } else {
+    } else if (!participant.career_plan) {
       await releaseRemainingDuelInventoryReserve(client, {
         matchId: participant.match_id,
         userId: participant.user_id,
@@ -3286,6 +3368,8 @@ async function settleMatchIfReady(
       });
     }
   }
+
+  await settleCareerDuel(client, match, rules, refreshed, now);
 
   if (settlementPolicy.grantTemplateRewards) {
     for (const [participant, other] of [
@@ -4806,7 +4890,7 @@ async function activateReadyMatch(
 
   for (const participant of participants) {
     const loadout = loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap);
-    const totalReserved = usesPeriodLoadout
+    const totalReserved = usesPeriodLoadout || participant.career_plan
       ? 0
       : loadout.items.reduce((sum, item) => sum + item.chargesReserved, 0);
     if (rules.entryFeeAmount > 0) {
@@ -4827,7 +4911,7 @@ async function activateReadyMatch(
         matchId: match.id,
       });
     }
-    if (!usesPeriodLoadout) {
+    if (!usesPeriodLoadout && !participant.career_plan) {
       await reserveLoadoutInventory(client, participant.user_id, match.id, loadout);
     }
     await client.query(
@@ -6857,7 +6941,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             ],
           );
         }
-        await consumeInventoryForPeriod(client, participant, rules);
+        if (!participant.career_plan) await consumeInventoryForPeriod(client, participant, rules);
         await client.query(
           `update amateur_duel_participant
               set state = 'period_active',
@@ -6925,6 +7009,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
               state_revision: dto.state_revision ?? 0,
               match_id: lockedMatch.id,
               server_result: prior.rows[0].server_result,
+              updated_loadout: dto.me.loadout,
               awarded_points: Number(prior.rows[0].awarded_points),
               confirmed_shot_index: confirmedStats.shots,
               server_now: dto.server_now,
@@ -7229,6 +7314,29 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           nutritionConsumed: condition.nutritionConsumed,
         });
 
+        const stick = loadout.items.find((item) => item.kind === 'stick');
+        const replacement =
+          participant.career_plan && stick
+            ? await spendMatchStick(client, req.user.id, participant.career_plan, stick.id)
+            : undefined;
+        if (replacement && participant.career_plan) {
+          const next = await buildLoadoutSnapshot(
+            client,
+            req.user.id,
+            { stick: replacement.to },
+            rules,
+          );
+          const updated = loadoutWithActiveShotStick(loadout, next, rules);
+          const plan = participant.career_plan;
+          plan.changes = [...(plan.changes ?? []), replacement];
+          plan.selected.stick = replacement.to;
+          await client.query(
+            `update amateur_duel_participant set loadout_snapshot=$3, career_plan=$4,
+            inventory_effects_snapshot=$5 where match_id=$1 and user_id=$2`,
+            [match.id, req.user.id, updated, plan, combineEffects(updated.items)],
+          );
+        }
+
         timing.phase('settlement');
         if (
           periodRule.mode === 'quota' &&
@@ -7296,6 +7404,9 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
               (participantTotalsIncludeCurrentPeriod ? 0 : confirmedStats.goals),
           },
           current_period_inventory: currentPeriodInventory,
+          ...(replacement
+            ? { updated_loadout: loadoutFromUnknown(refreshedParticipant.loadout_snapshot) }
+            : {}),
           settled: match.status === 'settled',
         };
         return {

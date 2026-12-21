@@ -678,8 +678,13 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
       const { rows } = await client.query<DayPoolRow>(
         `insert into day_pool
              (user_id, day_date, state, current_period,
-              period_started_at, game_core_version, daily_seed)
-           values ($1, $2, 'period_active', 1, $3, $4, $5)
+              period_started_at, game_core_version, daily_seed, career_plan)
+           values ($1, $2, 'period_active', 1, $3, $4, $5, (
+             select jsonb_build_object('replacementRules', c.replacement_rules, 'nutritionFor', c.nutrition_for,
+               'selected',jsonb_build_object('stick',e.equipped_stick_instance_id,
+                 'skates',e.equipped_skates_instance_id,'nutrition',e.equipped_nutrition_instance_id))
+             from amateur_career c left join user_equipment e using(user_id) where c.user_id=$1
+           ))
         returning *`,
         [req.user.id, localToday, now, GAME_CORE_VERSION, dailySeed],
       );

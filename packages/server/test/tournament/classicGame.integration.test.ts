@@ -490,6 +490,41 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
     expect(stored.rows[0]!.puck_speed).toBeCloseTo(1.3, 8);
   });
 
+  it('settles career wear once for an independent classic tournament period', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [PLAYER_ID]);
+    const stock = await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+      select $1,id,1 from admin_inventory_items where item_kind='stick' and rarity='common' and deleted_at is null returning id`,
+      [PLAYER_ID],
+    );
+    const stick = stock.rows[0].id;
+    const opts = {
+      userId: PLAYER_ID,
+      tournamentId: TOURNAMENT_ID,
+      now: NOW,
+      seedSecret: SEED_SECRET,
+    };
+    await startClassicGamePeriod(pool, { ...opts, loadout: { stick } });
+    await submitClassicGameShot(pool, {
+      ...opts,
+      shotIndex: 1,
+      input: { tapTime: 0 },
+      claimedResult: 'miss',
+    });
+    await getClassicGameState(pool, { ...opts, now: new Date(NOW.getTime() + 1500000) });
+    expect(
+      (
+        await pool.query('select charges_available from user_inventory_instance where id=$1', [
+          stick,
+        ])
+      ).rows[0].charges_available,
+    ).toBe(0);
+    expect(
+      (await pool.query('select last_wear from amateur_career where user_id=$1', [PLAYER_ID]))
+        .rows[0].last_wear,
+    ).toMatchObject({ source: 'tournament', changes: [{ slot: 'stick', to: null }] });
+  });
+
   it('offers every available instance of the same inventory item', async () => {
     const { rows: items } = await pool.query<{ id: string }>(
       `update admin_inventory_items

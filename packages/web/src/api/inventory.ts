@@ -87,6 +87,10 @@ export interface CareerOffer extends Pick<InventoryItem,'id'|'title'|'rarity'|'c
 }
 export interface InventoryState {
   careerCatalog?: CareerOffer[];
+  lastWear?: {
+    source: string;
+    changes: Array<{slot:string;from:string;to:string|null;title:string|null}>;
+  };
   preferences?: CareerPreferences;
   goalieItems?: Array<{
     id: string;

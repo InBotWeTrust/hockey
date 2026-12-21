@@ -418,6 +418,45 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
     expect(revised.attempt.previewRequired).toBe(true);
   });
 
+  it('applies career wear only to confirmed bonus shots on abandonment', async () => {
+    const userId = await createUser();
+    const game = await createGame({ sortOrder: 1, useInventory: true });
+    const stick = await createInventoryInstance(userId, await createInventoryItem('stick'), 2);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const created = await startOrResumeBonusAttempt(pool, {
+      userId,
+      gameId: game.id,
+      now: NOW,
+      seedSecret: SEED_SECRET,
+    });
+    const attemptId = created.attempt.id;
+    await acknowledgeBonusPreview(pool, { userId, attemptId, dismissFuture: false, now: NOW });
+    const started = await startBonusPeriod(pool, {
+      userId,
+      attemptId,
+      loadout: { stick },
+      now: NOW,
+    });
+    expect(started.currentLoadout?.items[0]?.chargesConsumed).toBe(0);
+    await insertShot(pool, {
+      userId,
+      attemptId,
+      periodNumber: 1,
+      shotIndex: 1,
+      result: 'save',
+      createdAt: NOW,
+    });
+    await abandonBonusAttempt(pool, { userId, attemptId, now: new Date(NOW.getTime() + 2000) });
+    expect(
+      (
+        await pool.query(
+          'select (charges_available-career_debt)::float8 as remaining from user_inventory_instance where id=$1',
+          [stick],
+        )
+      ).rows[0].remaining,
+    ).toBe(1.9);
+  });
+
   it('consumes an owned period loadout once and returns its immutable snapshot', async () => {
     const userId = await createUser();
     const game = await createGame({ sortOrder: 1, useInventory: true });

@@ -461,6 +461,7 @@ export interface SubmitAmateurDuelShotResponse {
     goals: number;
   };
   current_period_inventory: AmateurDuelInventoryPeriodReport;
+  updated_loadout?: AmateurDuelLoadout;
   settled: boolean;
 }
 

@@ -1,3 +1,5 @@
+import { movementFor, spendCareerWear, type WearOptions, type WearPlan } from './wear.js';
+import type { Preferences } from './preferences.js';
 import type { Pool, PoolClient } from 'pg';
 import {
   amateurActivity,
@@ -36,8 +38,8 @@ interface Career {
   player: Athlete | null;
   goalie: Athlete | null;
   goalie_id: string | null;
-  replacement_rules: Record<string, string>;
-  nutrition_for: string;
+  replacement_rules: Preferences['replacementRules'];
+  nutrition_for: Preferences['nutritionFor'];
 }
 
 function endurance(athlete: Athlete) {
@@ -120,7 +122,7 @@ export async function recordCareerActivity(
   userId: string,
   attemptId: string,
   activity: AmateurActivity,
-  options: { occurredAt?: Date; playerReduction?: number; goalieReduction?: number } = {},
+  options: WearOptions & { occurredAt?: Date } = {},
 ) {
   const row = (
     await client.query<Career>('select * from amateur_career where user_id=$1 for update', [userId])
@@ -139,8 +141,22 @@ export async function recordCareerActivity(
       activity.kind === 'goalie' ||
       (activity.kind === 'open' && activity.ownGoalie))
   ) {
-    throw new AppError('amateur_goalie_required', 'Сначала перейди в Любители, чтобы получить своего вратаря.', 409);
+    throw new AppError(
+      'amateur_goalie_required',
+      'Сначала перейди в Любители, чтобы получить своего вратаря.',
+      409,
+    );
   }
+  const wear = await spendCareerWear(
+    client,
+    userId,
+    activity,
+    {
+      replacementRules: row.replacement_rules,
+      nutritionFor: row.nutrition_for,
+    },
+    options,
+  );
   const occurredAt = options.occurredAt ?? new Date();
   const now = Math.max(
     occurredAt.getTime(),
@@ -155,7 +171,7 @@ export async function recordCareerActivity(
     duration,
     result.player,
     result.skills.slice(0, 3),
-    options.playerReduction ?? 0,
+    wear?.playerReduction ?? 0,
   );
   if (row.goalie)
     apply(
@@ -164,7 +180,7 @@ export async function recordCareerActivity(
       duration,
       result.goalie,
       result.skills.slice(3),
-      options.goalieReduction ?? 0,
+      wear?.goalieReduction ?? 0,
     );
   await client.query('update amateur_career set player=$2,goalie=$3 where user_id=$1', [
     userId,
@@ -174,9 +190,9 @@ export async function recordCareerActivity(
   await client.query(
     `insert into amateur_career_event(user_id,source,attempt_id,version,occurred_at,activity,result)
     values ($1,$2,$3,$4,$5,$6,$7)`,
-    [...key, row.version, occurredAt, activity, result],
+    [...key, row.version, occurredAt, activity, { ...result, wear }],
   );
-  return result;
+  return wear ? { ...result, wear } : result;
 }
 
 /** All closing paths, including quota, timeout and early day end, use server period logs. */
@@ -193,11 +209,33 @@ export async function recordCareerDaily(client: PoolClient, userId: string, pool
   );
   const summary = rows[0];
   if (!summary) return;
+  const periods = await client.query<{ ms: number; hz: number; plan: WearPlan | null }>(
+    `select
+    (select career_plan from day_pool where id=$1) as plan,
+    greatest(0,extract(epoch from (p.ended_at-p.started_at))*1000 -
+      1000*greatest(0,p.shots_taken - case when p.closed_reason='quota' then 1 else 0 end))::float8 as ms,
+    coalesce(avg((s.input_payload->>'shooterFrequency')::float8),0)::float8 as hz
+    from period_log p left join shot_session s on s.day_pool_id=p.day_pool_id and s.period_number=p.period_number
+    where p.day_pool_id=$1 group by p.id`,
+    [poolId],
+  );
+  const plan = periods.rows[0]?.plan;
+  let distance = 0;
+  let nutritionMs = 0;
+  for (const { ms, hz } of periods.rows) {
+    distance += movementFor(ms, hz).playerDistance;
+    nutritionMs += ms * Math.max(1, hz / 0.75);
+  }
   await recordCareerActivity(
     client,
     userId,
     poolId,
     { kind: 'daily', shots: summary.shots, activeMs: summary.duration },
-    { occurredAt: new Date(summary.ended_at.getTime() - 1) },
+    {
+      ...(plan ? { plan } : {}),
+      occurredAt: new Date(summary.ended_at.getTime() - 1),
+      movement: { playerDistance: distance, playerHz: 0, goalieDistance: 0 },
+      nutritionMs,
+    },
   );
 }

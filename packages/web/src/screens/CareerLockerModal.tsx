@@ -54,6 +54,7 @@ export function CareerLockerModal({
   const client = useQueryClient();
   const meta = slots[slot];
   const current = equipped(state, slot);
+  const changes = state.lastWear?.changes.filter((change) => change.slot === slot) ?? [];
   const save = useMutation({
     mutationFn: (patch: EquipmentPatch) => patchEquipment(patch),
     onSuccess: async (data, patch) => {
@@ -92,6 +93,12 @@ export function CareerLockerModal({
       }
     >
       <div className="career-equipment-body">
+        {!onMatchChange && changes.length > 0 && (
+          <p className="modal-copy">
+            {state.lastWear?.source === 'duel' ? 'После дуэли' : 'Последняя замена'} —{' '}
+            {changes.map((change) => change.title ?? meta.base).join(' → ')}
+          </p>
+        )}
         {onMatchChange && <p className="modal-copy">Только на эту дуэль</p>}
         {slot === 'goalie_protection' && (
           <p className="modal-copy">Щитки, ловушка и клюшка меняются вместе. У них общий ресурс.</p>
@@ -119,15 +126,20 @@ export function CareerLockerModal({
                   <strong>{item?.title ?? meta.base}</strong>
                   <small>
                     {item
-                      ? formatInventoryResourceAmount(
-                          slot === 'goalie_protection'
-                            ? 'stick'
-                            : slot === 'goalie_skates'
-                              ? 'skates'
-                              : slot,
-                          item.chargesAvailable,
-                          item.resourceUnit,
-                        ) +
+                      ? ((item.resourceUnit === 'shot' || item.resourceUnit === 'distance') &&
+                        !Number.isInteger(item.chargesAvailable)
+                          ? item.chargesAvailable.toLocaleString('ru-RU', {
+                              maximumFractionDigits: 4,
+                            }) + (item.resourceUnit === 'shot' ? ' броска' : ' проката')
+                          : formatInventoryResourceAmount(
+                              slot === 'goalie_protection'
+                                ? 'stick'
+                                : slot === 'goalie_skates'
+                                  ? 'skates'
+                                  : slot,
+                              item.chargesAvailable,
+                              item.resourceUnit,
+                            )) +
                         ' · ' +
                         remaining(item, slot)
                       : slot === 'nutrition'

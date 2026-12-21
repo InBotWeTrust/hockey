@@ -178,6 +178,26 @@ function setupCareer(goalie = true) {
   return inventory;
 }
 
+it('shows a partial shot balance without rounding the last shot to zero', async () => {
+  const data = setupCareer();
+  data.goalieItems[0]!.chargesAvailable = 0.4;
+  mount();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  fireEvent.click(screen.getByRole('button', { name: /Щитки/ }));
+  expect(await screen.findByText(/0,4 броска/)).toBeInTheDocument();
+});
+
+it('reports actual career wear after reloading the locker', async () => {
+  const data = setupCareer();
+  vi.mocked(fetchMyInventory).mockResolvedValue({
+    ...data,
+    lastWear: { source: 'duel', changes: [{ slot: 'stick', from: 'a', to: null, title: null }] },
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Выбрать клюшку' }));
+  expect(await screen.findByText(/После дуэли.*Клубная клюшка/)).toBeInTheDocument();
+});
+
 it('saves career preferences without closing the slot or equipping an item', async () => {
   const data = setupCareer();
   vi.mocked(patchEquipment).mockResolvedValue({

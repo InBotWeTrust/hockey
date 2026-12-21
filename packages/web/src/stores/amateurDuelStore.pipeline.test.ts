@@ -123,6 +123,7 @@ it('rolls back dependent predictions after a rejected shot and permits a correct
     state_revision: 1,
     server_result: 'miss',
     confirmed_shot_index: 1,
+    updated_loadout: { items: [], powerScore: 0, powerCap: 99 },
     participant: { ...original.me, current_period_shots: 1, shots_taken: 1 },
     current_period_inventory: { periodNumber: 1, consumed: [] },
     settled: false,
@@ -134,7 +135,7 @@ it('rolls back dependent predictions after a rejected shot and permits a correct
   useAmateurDuelStore.getState().applyState(confirmed!.state);
   expect(useAmateurDuelStore.getState()).toMatchObject({
     pendingShots: [],
-    match: { current_period_shots: 1, me: { shots_taken: 1, goals: 0 } },
+    match: { current_period_shots: 1, me: { shots_taken: 1, goals: 0, loadout: { items: [], powerScore: 0, powerCap: 99 } } },
   });
 });
 

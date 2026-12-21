@@ -161,6 +161,7 @@ function applyShotAcknowledgement(
       shots_taken: acknowledgement.participant.shots_taken,
       goals: acknowledgement.participant.goals,
       inventory_report: inventoryReport,
+      ...(acknowledgement.updated_loadout ? { loadout: acknowledgement.updated_loadout } : {}),
     },
   });
 }

@@ -780,6 +780,174 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       return u;
     }
 
+    async function wearSetup() {
+      const u = await promoteCareer();
+      const read = async () => (await u.request('/inventory/me')).json();
+      const inv = await read();
+      const id = (kind: string) =>
+        [...inv.goalieItems, ...Object.values(inv.items).flat()].find(
+          (i) => i.kind === kind && i.chargesAvailable > 0,
+        ).id;
+      const patch = (payload: object) =>
+        app.inject({
+          method: 'PATCH',
+          url: '/inventory/equipment',
+          headers: { authorization: u.authorization },
+          payload,
+        });
+      expect(
+        (
+          await patch({
+            stickItemId: id('stick'),
+            skatesItemId: id('skates'),
+            nutritionItemId: id('nutrition'),
+            goalieSkatesItemId: id('goalie_skates'),
+            goalieProtectionItemId: id('goalie_protection'),
+            replacementRules: { stick: 'sameOrLower' },
+          })
+        ).statusCode,
+      ).toBe(200);
+      const settle = async (key: string, event: AmateurActivity) => {
+        const c = await pool.connect();
+        try {
+          await c.query('begin');
+          const result = await recordCareerActivity(c, u.userId, key, event, {
+            movement: { playerDistance: 11.5, goalieDistance: 5, playerHz: 0.75 },
+          });
+          await c.query('commit');
+          return result;
+        } catch (e) {
+          await c.query('rollback');
+          throw e;
+        } finally {
+          c.release();
+        }
+      };
+      return { u, settle, read, id, patch };
+    }
+
+    it('settles career wear once with a spare, shared shortage and a partial skate distance', async () => {
+      const { u, settle, read, id } = await wearSetup();
+      const reserve = await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+       select $1,id,case rarity when 'common' then 1800 else 3600 end,case rarity when 'common' then 1800 else 3600 end
+       from admin_inventory_items where item_kind='stick' and rarity in ('common','legendary') and deleted_at is null returning id,charges_available`,
+        [u.userId],
+      );
+      const spare = reserve.rows.find((i) => i.charges_available === 1800).id;
+      await pool.query(
+        'update user_inventory_instance set charges_available=case when id=$1 then 3 else 1000 end where id in ($1,$2)',
+        [id('stick'), id('nutrition')],
+      );
+      const event = {
+        kind: 'duel',
+        format: 'classic',
+        shots: 80,
+        faced: 80,
+        activeMs: 1000,
+      } as const;
+      const results = await Promise.all([settle('match', event), settle('match', event)]);
+      expect(results[0]).toEqual(results[1]);
+      const after = await read();
+      expect(after.equipped.stickItemId).toBe(spare);
+      expect(after.items.stick).toContainEqual(
+        expect.objectContaining({ id: spare, chargesAvailable: 1723 }),
+      );
+      expect(after.items.stick).toContainEqual(expect.objectContaining({ chargesAvailable: 3600 }));
+      expect(after.goalieItems).toContainEqual(
+        expect.objectContaining({ kind: 'goalie_protection', chargesAvailable: 2320 }),
+      );
+      expect(after.items.skates).toContainEqual(
+        expect.objectContaining({ chargesAvailable: 7188.5 }),
+      );
+      expect(after.equipped.nutritionItemId).toBeNull();
+      expect(after.lastWear).toMatchObject({
+        source: 'duel',
+        playerReduction: 0.015,
+        goalieReduction: 0.015,
+      });
+      expect(after.lastWear.changes).toContainEqual(
+        expect.objectContaining({ slot: 'stick', from: id('stick'), to: spare }),
+      );
+      expect(
+        (
+          await pool.query(
+            'select charges_available from user_inventory_item where user_id=$1 and inventory_item_id=(select inventory_item_id from user_inventory_instance where id=$2)',
+            [u.userId, spare],
+          )
+        ).rows[0].charges_available,
+      ).toBe(1723);
+    });
+
+    it('preserves career wear tenths, separates guest saves and only feeds the selected athlete', async () => {
+      const { settle, read, patch } = await wearSetup();
+      expect((await patch({ nutritionFor: 'goalie' })).statusCode).toBe(200);
+      const event = { kind: 'open', ownGoalie: true, shots: 1, activeMs: 1000 } as const;
+      for (let n = 0; n < 10; n++) await settle('practice-' + n, event);
+      const ten = await read();
+      expect(ten.goalieItems).toContainEqual(
+        expect.objectContaining({ kind: 'goalie_protection', chargesAvailable: 2399 }),
+      );
+      expect(ten.lastWear).toMatchObject({ playerReduction: 0, goalieReduction: 0.03 });
+      await settle('guest', { ...event, shots: 80, ownGoalie: false });
+      expect((await read()).goalieItems).toEqual(ten.goalieItems);
+      await settle('goalie', { ...event, shots: 80 });
+      expect((await read()).goalieItems).toContainEqual(
+        expect.objectContaining({ kind: 'goalie_protection', chargesAvailable: 2391 }),
+      );
+      const before = await read();
+      await settle('cancel', { ...event, shots: 0, activeMs: 0 });
+      expect(await read()).toEqual(before);
+    });
+
+    it('excludes time outside a resumed training from career wear', async () => {
+      const { u, read } = await wearSetup();
+      const post = (path: string, payload: object) =>
+        app.inject({
+          method: 'POST',
+          url: '/duel/training/' + path,
+          headers: { authorization: u.authorization },
+          payload,
+        });
+      expect((await post('start', { period_number: 1 })).statusCode).toBe(200);
+      await pool.query(
+        "update training_session set started_at=now()-interval '1 hour' where user_id=$1",
+        [u.userId],
+      );
+      expect((await post('start', { period_number: 1 })).statusCode).toBe(200);
+      expect(
+        (await post('shot', { shot_index: 1, input: { tapTime: 3600000 }, claimed_result: 'miss' }))
+          .statusCode,
+      ).toBe(200);
+      expect(
+        (await read()).items.nutrition.find(
+          (i: { chargesAvailable: number }) => i.chargesAvailable > 0,
+        ).chargesAvailable,
+      ).toBeGreaterThan(7199000);
+    });
+
+    it('charges career wear for an accepted training shot even on early exit', async () => {
+      const { u, read, id } = await wearSetup();
+      const post = (path: string, payload: object) =>
+        app.inject({
+          method: 'POST',
+          url: '/duel/training/' + path,
+          headers: { authorization: u.authorization },
+          payload,
+        });
+      expect((await post('start', { period_number: 1 })).statusCode).toBe(200);
+      const shot = { shot_index: 1, input: { tapTime: 1 }, claimed_result: 'miss' };
+      expect((await post('shot', shot)).statusCode).toBe(200);
+      expect((await post('shot', shot)).statusCode).toBe(409);
+      const after = await read();
+      expect(after.items.stick).toContainEqual(
+        expect.objectContaining({ id: id('stick'), chargesAvailable: 1799.9 }),
+      );
+      expect(after.goalieItems).toContainEqual(
+        expect.objectContaining({ kind: 'goalie_protection', chargesAvailable: 2400 }),
+      );
+    });
+
     it('checks both currencies and versions and awards one career shop item under concurrent retries', async () => {
       const u = await promoteCareer();
       const read = async () => (await u.request('/inventory/me')).json();
@@ -1109,6 +1277,33 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
         (await pool.query('select id from user_inventory_instance where user_id=$1', [u.userId]))
           .rows,
       ).toHaveLength(5);
+    });
+
+    it('locks career wear to the daily starter selection across changes and repeated closes', async () => {
+      const { u, patch, read, id } = await wearSetup();
+      expect((await u.request('/duel/daily/period/start', 'POST')).statusCode).toBe(200);
+      expect((await patch({ stickItemId: null })).statusCode).toBe(200);
+      const poolId = (
+        await pool.query(
+          "update day_pool set current_period=3,period_started_at=now()-interval '21 minutes' where user_id=$1 returning id",
+          [u.userId],
+        )
+      ).rows[0].id;
+      await pool.query(
+        `insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version)
+        select $1,'daily',$2,3,n,'shot-'||n,'{"shooterFrequency":0.5}','miss',141 from generate_series(1,9) n`,
+        [u.userId, poolId],
+      );
+      for (let i = 0; i < 2; i++)
+        expect((await u.request('/duel/daily/state')).statusCode).toBe(200);
+      const after = await read();
+      expect(after.equipped.stickItemId).toBeNull();
+      expect(after.items.stick).toContainEqual(
+        expect.objectContaining({ id: id('stick'), chargesAvailable: 1791 }),
+      );
+      expect(after.goalieItems).toContainEqual(
+        expect.objectContaining({ kind: 'goalie_protection', chargesAvailable: 2400 }),
+      );
     });
 
     it('saves daily work from confirmed shots even when the period times out', async () => {

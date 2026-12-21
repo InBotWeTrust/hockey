@@ -2,7 +2,9 @@ import {BONUS_RHYTHM_SETTLEMENT_GRACE_MS} from './rhythm.js';
 import { settleBonusRecord } from './records.js';
 import type { PoolClient } from 'pg';
 import { AppError } from '../plugins/errors.js';
-import { evaluateEnduranceDeadlines } from './endurance.js';
+import { spendCareerPeriod } from '../progression/wear.js';
+import type { PeriodLoadoutSnapshot } from '../inventory/periodLoadout.js';
+import { BONUS_SHOT_RESULT_PAUSE_MS, evaluateEnduranceDeadlines } from './endurance.js';
 import { grantFirstClearReward, lockBonusEconomyBalances } from './economy.js';
 import {
   parseBonusPeriodRules,
@@ -99,6 +101,30 @@ export async function closeBonusPeriod(
       closedReason,
     ],
   );
+  if (rows[0] && attempt.rules_snapshot.useInventory) {
+    const loadout = (
+      await client.query<{ snapshot: PeriodLoadoutSnapshot }>(
+        'select snapshot from bonus_game_period_loadout where attempt_id=$1 and period_number=$2',
+        [attempt.id, attempt.current_period],
+      )
+    ).rows[0]?.snapshot;
+    if (loadout?.items.length && loadout.items.every((item) => item.chargesConsumed === 0)) {
+      const ms = Math.max(
+        0,
+        durationMs - Math.max(0, aggregate.shotsTaken - 1) * BONUS_SHOT_RESULT_PAUSE_MS,
+      );
+      await spendCareerPeriod(client, attempt.user_id, {
+        kind: 'bonus',
+        id: attempt.id,
+        period: attempt.current_period,
+        shots: aggregate.shotsTaken,
+        ms,
+        hz: rulesForAttempt(attempt)[attempt.current_period - 1]!.shooterFrequency,
+        items: loadout.items,
+        endedAt,
+      });
+    }
+  }
   return rows[0] ?? null;
 }
 

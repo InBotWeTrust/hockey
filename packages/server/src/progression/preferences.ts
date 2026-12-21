@@ -18,7 +18,8 @@ export const preferenceSchema = z
     nutritionFor: z.enum(['none', 'player', 'goalie', 'both']).optional(),
   })
   .strict();
-export type Preferences = Required<z.infer<typeof preferenceSchema>>;
+type Patch = z.infer<typeof preferenceSchema>;
+export type Preferences = { [K in keyof Patch]-?: NonNullable<Patch[K]> };
 export const matchOptions = preferenceSchema.extend({
   goalie_skates: z.string().uuid().nullable().optional(),
   goalie_protection: z.string().uuid().nullable().optional(),
@@ -48,7 +49,7 @@ export async function matchPlan(
   client: PoolClient,
   userId: string,
   options: z.infer<typeof matchOptions> | undefined,
-  items: { kind: string; id: string }[],
+  items: { kind: string; instanceId: string | null; resourceAvailable: number }[],
 ) {
   const row = (
     await client.query<
@@ -65,7 +66,11 @@ export async function matchPlan(
     return null;
   }
   const selected: Record<string, string | null> = { stick: null, skates: null, nutrition: null };
-  for (const item of items) selected[item.kind] = item.id;
+  for (const item of items) {
+    if (!item.instanceId || item.resourceAvailable <= 0)
+      throw new AppError('conflict', 'Проверь инвентарь хоккеиста.', 409);
+    selected[item.kind] = item.instanceId;
+  }
   for (const slot of ['goalie_skates', 'goalie_protection'] as const) {
     const id = options?.[slot] === undefined ? row[slot] : options[slot];
     if (
@@ -73,7 +78,7 @@ export async function matchPlan(
       !(
         await client.query(
           `select 1 from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
- where a.user_id=$1 and a.id=$2 and i.item_kind=$3 and a.charges_available>0`,
+ where a.user_id=$1 and a.id=$2 and i.item_kind=$3 and i.deleted_at is null and a.charges_available>0`,
           [userId, id, slot],
         )
       ).rowCount
@@ -83,6 +88,7 @@ export async function matchPlan(
   }
   return {
     selected,
+    defaultRules: row.replacementRules,
     replacementRules: { ...row.replacementRules, ...options?.replacementRules },
     nutritionFor: options?.nutritionFor ?? row.nutritionFor,
   };
