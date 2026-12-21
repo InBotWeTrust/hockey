@@ -21,7 +21,7 @@ import { buildBonusGoalieConfig } from '../../src/bonusGames/types.js';
 import { drainDuelShotProgress } from '../../src/duel/amateur/shotProgress.js';
 import { settleVerifiedGym } from '../../src/progression/gym.js';
 
-type DaySetup = {
+export type DaySetup = {
   app: FastifyInstance;
   pool: Pool;
   user: string;
@@ -30,10 +30,7 @@ type DaySetup = {
   opponent: () => Promise<string>;
 };
 
-export async function playCareerDay({ app, pool, user, id, token, opponent }: DaySetup) {
-  const split = process.env.CAREER_DAY_DUELS === '4+4';
-  const games = split ? 8 : Number(process.env.CAREER_DAY_DUELS ?? 3);
-  expect([1, 3, 8]).toContain(games);
+export function careerSession({ app, pool, user, id, token, opponent }: DaySetup) {
   const advance = (ms: number) => vi.setSystemTime(Date.now() + Math.round(ms));
   const send = async (url: string, payload?: object, sub = user) => {
     const response = await app.inject({
@@ -60,9 +57,10 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
       rows: [row],
     } = await pool.query(
       `select xp,experience,daily_goals_total,
-     (select jsonb_object_agg(i.item_kind,round((a.charges_available-a.career_debt)::numeric,3))
+     (select jsonb_object_agg(item_kind,remaining) from (
+      select i.item_kind,round(sum(a.charges_available-a.career_debt)::numeric,3) remaining
       from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
-      where a.user_id=u.id) stock from users u where id=$1`,
+      where a.user_id=u.id group by i.item_kind) totals) stock from users u where id=$1`,
       [user],
     );
     const fatigue = [player.fatigue.total, goalie.fatigue.total];
@@ -77,214 +75,208 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
       floor,
       skills,
       forms,
-      discipline: discipline?.today,
+      discipline,
     };
     console.log('DAYTEST', JSON.stringify(report));
     return report;
   };
-  const before = await snapshot('begin');
-  expect(before.fatigue).toEqual([0, 0]);
-  let dailyGoals = 0;
-  for (let period = 1; period <= 3; period++) {
-    const m = await send('/duel/daily/period/start', {});
-    expect(m.current_period).toBe(period);
-    const speed = m.period_speed_presets[period - 1];
-    const flight = (PUCK_START.y - GOAL_OPENING.y) / speed.puckSpeedPerMs;
-    const start = Date.now();
-    for (let i = 1; i <= 30; i++) {
-      advance(3000);
-      waitForShot(m.career, () => Date.now() - start - (i - 1) * (1000 + flight));
-      const tapTime = Date.now() - start - (i - 1) * 1000;
-      const shooterTapTime = tapTime - (i - 1) * flight;
-      const predicted = resolvePerspectiveCourtShot(
-        {
-          ...speed,
-          tapTime,
-          shooterTapTime,
-          shooterMotionTime: classicMotion(m.career, shooterTapTime).motion,
-        },
-        getGoalie(m.goalie_id),
-        deriveShotSeed(m.daily_seed, period, i),
-        i,
-        STICK_NEUTRAL,
-        getSessionPhaseOffsets(m.daily_seed),
-      ).type;
-      const result = await send('/duel/daily/shot', {
-        shot_index: i,
-        input: { tapTime, shooterTapTime },
-        claimed_result: predicted,
-      });
-      expect(result.server_result).toBe(predicted);
-      if (predicted === 'goal') dailyGoals++;
-    }
-    const state = await send('/duel/daily/state');
-    if (period < 3) vi.setSystemTime(Date.parse(state.break_ends_at) + 10);
-    else expect(state.state).toBe('closed');
-  }
-  const daily = await snapshot('daily');
-  expect(daily.stock.stick).toBe(before.stock.stick - 90);
-  expect(daily.xp - before.xp).toBe(2);
-  expect(daily.daily_goals_total - before.daily_goals_total).toBe(dailyGoals);
-  expect(daily.fatigue[0]).toBeCloseTo(9.7, 2);
-  expect(daily.fatigue[1]).toBe(0);
 
-  // No bonus levels are seeded by migrations. Use two accuracy challenges with different targets.
-  const rule = {
-    periodNumber: 1,
-    durationMs: 180000,
-    shotsLimit: 10,
-    goalFrequency: 0.45,
-    goalieFrequency: 0.5,
-    shooterFrequency: 0.65,
-    puckSpeedPerMs: 1.2,
-    goaliePattern: 'linear' as const,
-    goalieAmplitude: 1,
-    goalAmplitude: 220,
-  };
-  for (const target of [3, 9]) {
-    advance(10000);
-    const slug = 'career-day-' + target + '-' + randomUUID();
-    const game = await pool.query(
-      `insert into bonus_game
+  async function playDaily() {
+    let dailyGoals = 0;
+    for (let period = 1; period <= 3; period++) {
+      const m = await send('/duel/daily/period/start', {});
+      expect(m.current_period).toBe(period);
+      const speed = m.period_speed_presets[period - 1];
+      const flight = (PUCK_START.y - GOAL_OPENING.y) / speed.puckSpeedPerMs;
+      const start = Date.now();
+      for (let i = 1; i <= 30; i++) {
+        advance(3000);
+        waitForShot(m.career, () => Date.now() - start - (i - 1) * (1000 + flight));
+        const tapTime = Date.now() - start - (i - 1) * 1000;
+        const shooterTapTime = tapTime - (i - 1) * flight;
+        const predicted = resolvePerspectiveCourtShot(
+          {
+            ...speed,
+            tapTime,
+            shooterTapTime,
+            shooterMotionTime: classicMotion(m.career, shooterTapTime).motion,
+          },
+          getGoalie(m.goalie_id),
+          deriveShotSeed(m.daily_seed, period, i),
+          i,
+          STICK_NEUTRAL,
+          getSessionPhaseOffsets(m.daily_seed),
+        ).type;
+        const result = await send('/duel/daily/shot', {
+          shot_index: i,
+          input: { tapTime, shooterTapTime },
+          claimed_result: predicted,
+        });
+        expect(result.server_result).toBe(predicted);
+        if (predicted === 'goal') dailyGoals++;
+      }
+      const state = await send('/duel/daily/state');
+      if (period < 3) vi.setSystemTime(Date.parse(state.break_ends_at) + 10);
+      else expect(state.state).toBe('closed');
+    }
+    return dailyGoals;
+  }
+
+  async function playBonus() {
+    // No bonus levels are seeded by migrations. Use two accuracy challenges with different targets.
+    const rule = {
+      periodNumber: 1,
+      durationMs: 180000,
+      shotsLimit: 10,
+      goalFrequency: 0.45,
+      goalieFrequency: 0.5,
+      shooterFrequency: 0.65,
+      puckSpeedPerMs: 1.2,
+      goaliePattern: 'linear' as const,
+      goalieAmplitude: 1,
+      goalAmplitude: 220,
+    };
+    for (const target of [3, 9]) {
+      advance(10000);
+      const slug = 'career-day-' + target + '-' + randomUUID();
+      const game = await pool.query(
+        `insert into bonus_game
     (slug,title,skill_code,description,sort_order,status,access_type,unlock_price_stars,target_goals,qualification_rules,total_periods,break_duration_ms,period_rules,use_inventory,preview_revision,reward_coins,reward_stars,reward_experience,arena_theme_id,goalkeeper_ready_url,goalkeeper_save_url,revision)
     select $1,$1,'accuracy','', $2,'active','free',0,$2,$3,1,0,$4,true,1,100,1,50,id,'/ready.webp','/save.webp',1
     from arena_theme where status='active' order by id limit 1 returning id`,
-      [
-        slug,
+        [
+          slug,
+          target,
+          { type: 'goals_from_shots', targetGoals: target, shotsLimit: 10 },
+          JSON.stringify([rule]),
+        ],
+      );
+      const { attempt } = await send('/bonus-games/' + game.rows[0].id + '/attempts', {});
+      const path = '/bonus-games/attempts/' + attempt.id;
+      await send(path + '/preview/acknowledge', {});
+      const { attempt: playing } = await send(path + '/period/start', { loadout: gear });
+      const speed = playing.rules.periods[0].puck_speed_per_ms;
+      const goalie = buildBonusGoalieConfig(slug, slug, rule);
+      const flight = (PUCK_START.y - GOAL_OPENING.y) / speed;
+      const start = Date.now();
+      for (let i = 1; i <= 10; i++) {
+        let tapTime = Date.now() - start - (i - 1) * 1000 + 1800;
+        const seed = deriveShotSeed(playing.attempt_seed, 1, i);
+        const predict = () =>
+          resolvePerspectiveCourtShot(
+            { ...rule, puckSpeedPerMs: speed, tapTime, shooterTapTime: tapTime - (i - 1) * flight },
+            goalie,
+            seed,
+            i,
+            STICK_NEUTRAL,
+            getSessionPhaseOffsets(playing.attempt_seed),
+          ).type;
+        const aimForGoal = i <= 4;
+        for (let step = 0; step < 500 && (predict() === 'goal') !== aimForGoal; step++)
+          tapTime += 10;
+        vi.setSystemTime(start + tapTime + (i - 1) * 1000);
+        const shot = await send(path + '/shot', {
+          claimed_shot_index: i,
+          input: { tapTime, shooterTapTime: tapTime - (i - 1) * flight },
+          claimed_result: predict(),
+        });
+        if (shot.attempt.state === 'closed') break;
+      }
+      const end = (await send(path)).attempt;
+      console.log(
+        'DAYTEST bonus',
         target,
-        { type: 'goals_from_shots', targetGoals: target, shotsLimit: 10 },
-        JSON.stringify([rule]),
-      ],
-    );
-    const { attempt } = await send('/bonus-games/' + game.rows[0].id + '/attempts', {});
-    const path = '/bonus-games/attempts/' + attempt.id;
-    await send(path + '/preview/acknowledge', {});
-    const { attempt: playing } = await send(path + '/period/start', { loadout: gear });
-    const speed = playing.rules.periods[0].puck_speed_per_ms;
-    const goalie = buildBonusGoalieConfig(slug, slug, rule);
-    const flight = (PUCK_START.y - GOAL_OPENING.y) / speed;
-    const start = Date.now();
-    for (let i = 1; i <= 10; i++) {
-      let tapTime = Date.now() - start - (i - 1) * 1000 + 1800;
-      const seed = deriveShotSeed(playing.attempt_seed, 1, i);
-      const predict = () =>
-        resolvePerspectiveCourtShot(
-          { ...rule, puckSpeedPerMs: speed, tapTime, shooterTapTime: tapTime - (i - 1) * flight },
-          goalie,
-          seed,
-          i,
-          STICK_NEUTRAL,
-          getSessionPhaseOffsets(playing.attempt_seed),
-        ).type;
-      const aimForGoal = i <= 4;
-      for (let step = 0; step < 500 && (predict() === 'goal') !== aimForGoal; step++) tapTime += 10;
-      vi.setSystemTime(start + tapTime + (i - 1) * 1000);
-      const shot = await send(path + '/shot', {
-        claimed_shot_index: i,
-        input: { tapTime, shooterTapTime: tapTime - (i - 1) * flight },
-        claimed_result: predict(),
-      });
-      if (shot.attempt.state === 'closed') break;
+        end.state,
+        end.status,
+        end.goals,
+        end.shots_taken,
+        end.reward_granted,
+      );
+      expect(end.state).toBe('closed');
+      expect(end.reward_granted).toBe(target === 3);
+      expect(end.goals >= target).toBe(target === 3);
     }
-    const end = (await send(path)).attempt;
-    console.log(
-      'DAYTEST bonus',
-      target,
-      end.state,
-      end.status,
-      end.goals,
-      end.shots_taken,
-      end.reward_granted,
-    );
-    expect(end.state).toBe('closed');
-    expect(end.reward_granted).toBe(target === 3);
-    expect(end.goals >= target).toBe(target === 3);
   }
-  const bonus = await snapshot('bonuses');
-  expect(bonus.xp).toBe(daily.xp + 1);
-  expect(bonus.daily_goals_total).toBe(daily.daily_goals_total);
-  advance(10000);
-  const training = await send('/duel/training/start', { period_number: 1, goalie: 'own' });
-  expect(training.shots_limit).toBe(100);
-  const team = training.career.team;
-  let flights = 0;
-  const trainingStart = Date.now();
-  for (let i = 1; i <= 100; i++) {
-    advance(3000);
-    waitForShot(team, () => Date.now() - trainingStart - (i - 1) * 1000 - flights);
-    const tapTime = Date.now() - trainingStart - (i - 1) * 1000;
-    const shooterTapTime = tapTime - flights;
-    const shot = classicShot({
-      attack: team,
-      defense: team,
-      sceneMs: tapTime,
-      shooterMs: shooterTapTime,
-      seed: deriveShotSeed(training.training_seed, 1, i),
-      index: i,
-      offsets: getSessionPhaseOffsets(training.training_seed),
-    });
-    const res = await send('/duel/training/shot', {
-      training_seed: training.training_seed,
-      shot_index: i,
-      input: { tapTime, shooterTapTime },
-      claimed_result: shot.result.type,
-    });
-    expect(res.server_result).toBe(shot.result.type);
-    flights += shot.flightMs;
-  }
-  const open = await snapshot('open');
-  expect(open.xp).toBe(bonus.xp + 1);
-  expect(open.stock.stick).toBeCloseTo(bonus.stock.stick - 10, 3);
-  expect(open.stock.goalie_protection).toBeCloseTo(before.stock.goalie_protection - 10, 3);
-  advance(10000);
-  const drill = (payload: object) => send('/duel/training/goalie', payload);
-  const keeper = await drill({ action: 'start', skill: 'defense' });
-  const drillStart = Date.now();
-  let scene = 0;
-  flights = 0;
-  for (let index = 1; index <= 15; index++) {
-    const seed = deriveShotSeed(keeper.seed, 1, index);
-    for (let n = 0; n < 3000; n++) {
-      scene += 20;
-      const shooterMs = scene - flights;
-      if (!classicMotion(keeper.team, shooterMs).canShoot) continue;
+
+  async function playOpen(limit = 100) {
+    advance(10000);
+    const training = await send('/duel/training/start', { period_number: 1, goalie: 'own' });
+    expect(training.shots_limit).toBe(100);
+    const team = training.career.team;
+    let flights = 0;
+    const trainingStart = Date.now();
+    for (let i = 1; i <= limit; i++) {
+      advance(3000);
+      waitForShot(team, () => Date.now() - trainingStart - (i - 1) * 1000 - flights);
+      const tapTime = Date.now() - trainingStart - (i - 1) * 1000;
+      const shooterTapTime = tapTime - flights;
       const shot = classicShot({
-        attack: keeper.team,
-        defense: keeper.team,
-        sceneMs: scene,
-        shooterMs,
-        seed,
-        index,
-        offsets: getSessionPhaseOffsets(keeper.seed),
+        attack: team,
+        defense: team,
+        sceneMs: tapTime,
+        shooterMs: shooterTapTime,
+        seed: deriveShotSeed(training.training_seed, 1, i),
+        index: i,
+        offsets: getSessionPhaseOffsets(training.training_seed),
       });
-      if (shot.result.type !== 'save') continue;
-      vi.setSystemTime(drillStart + Math.round(scene) + (index - 1) * 1000);
-      const saved = await drill({
-        action: 'shot',
-        id: keeper.id,
-        index,
-        tapTime: scene,
-        shooterMs,
+      const res = await send('/duel/training/shot', {
+        training_seed: training.training_seed,
+        shot_index: i,
+        input: { tapTime, shooterTapTime },
+        claimed_result: shot.result.type,
       });
-      expect(saved.saves).toEqual([index]);
+      expect(res.server_result).toBe(shot.result.type);
       flights += shot.flightMs;
-      scene += shot.flightMs;
-      break;
     }
   }
-  expect((await drill({ action: 'state' })).state).toBe('closed');
-  const goalie = await snapshot('goalie');
-  expect(goalie.stock.stick).toBe(open.stock.stick);
-  expect(goalie.stock.goalie_protection).toBeCloseTo(open.stock.goalie_protection - 1.5, 3);
-  expect(goalie.skills[4] - open.skills[4]).toBe(3900);
-  const template = (
-    await pool.query(
-      "select id from amateur_duel_template where is_active and deleted_at is null and duel_kind='classic'",
-    )
-  ).rows[0].id;
-  let stars = goalie.xp;
-  let experience = goalie.experience;
-  for (let number = 1; number <= games; number++) {
+
+  async function playGoalie() {
+    advance(10000);
+    const drill = (payload: object) => send('/duel/training/goalie', payload);
+    const keeper = await drill({ action: 'start', skill: 'defense' });
+    const drillStart = Date.now();
+    let scene = 0;
+    let flights = 0;
+    for (let index = 1; index <= 15; index++) {
+      const seed = deriveShotSeed(keeper.seed, 1, index);
+      for (let n = 0; n < 3000; n++) {
+        scene += 20;
+        const shooterMs = scene - flights;
+        if (!classicMotion(keeper.team, shooterMs).canShoot) continue;
+        const shot = classicShot({
+          attack: keeper.team,
+          defense: keeper.team,
+          sceneMs: scene,
+          shooterMs,
+          seed,
+          index,
+          offsets: getSessionPhaseOffsets(keeper.seed),
+        });
+        if (shot.result.type !== 'save') continue;
+        vi.setSystemTime(drillStart + Math.round(scene) + (index - 1) * 1000);
+        const saved = await drill({
+          action: 'shot',
+          id: keeper.id,
+          index,
+          tapTime: scene,
+          shooterMs,
+        });
+        expect(saved.saves).toEqual([index]);
+        flights += shot.flightMs;
+        scene += shot.flightMs;
+        break;
+      }
+    }
+    expect((await drill({ action: 'state' })).state).toBe('closed');
+  }
+
+  async function playDuel(number: number, loadout = gear, intervalMs = 2800) {
+    const changes: { shot: number; stick: string; remaining: number; next?: number }[] = [];
+    const template = (
+      await pool.query(
+        "select id from amateur_duel_template where is_active and deleted_at is null and duel_kind='classic'",
+      )
+    ).rows[0].id;
     advance(15000);
     const rival = await opponent();
     const challenge = await send('/duel/amateur/challenge', {
@@ -293,7 +285,7 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
     });
     const path = '/duel/amateur/matches/' + challenge.match.id;
     await send(path + '/accept', {}, rival);
-    await send(path + '/ready', { loadout: gear });
+    await send(path + '/ready', { loadout });
     const active = (await send(path + '/ready', { loadout: {} }, rival)).match;
     expect(active.status).toBe('active');
     expect(active.ranked).toBe(true);
@@ -308,7 +300,7 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
       const start = Date.now();
       const air = [0, 0];
       for (let i = 1; i <= 30; i++) {
-        advance(2800);
+        advance(intervalMs);
         for (const [side, attack] of teams.entries()) {
           const elapsed = () =>
             Math.floor(Date.now() - start - (i - 1) * attack.resultMs - air[side]!);
@@ -334,6 +326,26 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
             pair[side]!,
           );
           expect(res.server_result).toBe(shot.result.type);
+          if (side === 0) {
+            const index = (p - 1) * 30 + i;
+            const last = changes.at(-1);
+            if (res.updated_loadout || last?.shot === index - 1) {
+              const inv = await send('/inventory/me');
+              const stick = inv.equipped.stickItemId;
+              const remaining = inv.items.stick.find(
+                (item: { id: string }) => item.id === stick,
+              )?.chargesAvailable;
+              if (res.updated_loadout) {
+                expect(res.updated_loadout.items).toContainEqual(
+                  expect.objectContaining({ kind: 'stick', id: stick }),
+                );
+                changes.push({ shot: index, stick, remaining });
+              } else if (last) {
+                expect(stick).toBe(last.stick);
+                last.next = remaining;
+              }
+            }
+          }
           air[side] = air[side]! + shot.flightMs;
         }
       }
@@ -354,6 +366,107 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
       result.opponent.goals,
       result.earned_reward,
     );
+    return { result, changes };
+  }
+
+  async function playGym() {
+    // The gym validates attempts separately. Only settle verified results here.
+    for (const exercise of ['barbell', 'run']) {
+      advance(120000);
+      const input = {
+        attemptId: randomUUID(),
+        exercise,
+        volume: 10,
+        targetVolume: 10,
+        quality: 1,
+        completed: true,
+        activeMs: 120000,
+      };
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        const first = await settleVerifiedGym(client, user, input);
+        expect(await settleVerifiedGym(client, user, input)).toEqual(first);
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+  }
+
+  async function purchase(offer: { id: string; starPrice: number; catalogVersion: number }) {
+    const buy = {
+      currency: 'stars',
+      expected_price_stars: offer.starPrice,
+      catalog_version: offer.catalogVersion,
+      idempotency_key: randomUUID(),
+    };
+    await send('/inventory/items/' + offer.id + '/purchase', buy);
+    await send('/inventory/items/' + offer.id + '/purchase', buy);
+  }
+
+  return {
+    advance,
+    send,
+    snapshot,
+    playDaily,
+    playBonus,
+    playOpen,
+    playGoalie,
+    playDuel,
+    playGym,
+    purchase,
+  };
+}
+
+export async function playCareerDay(setup: DaySetup) {
+  const { pool, user } = setup;
+  const {
+    advance,
+    send,
+    snapshot,
+    playDaily,
+    playBonus,
+    playOpen,
+    playGoalie,
+    playDuel,
+    playGym,
+    purchase,
+  } = careerSession(setup);
+  const split = process.env.CAREER_DAY_DUELS === '4+4';
+  const games = split ? 8 : Number(process.env.CAREER_DAY_DUELS ?? 3);
+  expect([1, 3, 8]).toContain(games);
+  const before = await snapshot('begin');
+  expect(before.fatigue).toEqual([0, 0]);
+  const dailyGoals = await playDaily();
+  const daily = await snapshot('daily');
+  expect(daily.stock.stick).toBe(before.stock.stick - 90);
+  expect(daily.xp - before.xp).toBe(2);
+  expect(daily.daily_goals_total - before.daily_goals_total).toBe(dailyGoals);
+  expect(daily.fatigue[0]).toBeCloseTo(9.7, 2);
+  expect(daily.fatigue[1]).toBe(0);
+
+  await playBonus();
+  const bonus = await snapshot('bonuses');
+  expect(bonus.xp).toBe(daily.xp + 1);
+  expect(bonus.daily_goals_total).toBe(daily.daily_goals_total);
+  await playOpen();
+  const open = await snapshot('open');
+  expect(open.xp).toBe(bonus.xp + 1);
+  expect(open.stock.stick).toBeCloseTo(bonus.stock.stick - 10, 3);
+  expect(open.stock.goalie_protection).toBeCloseTo(before.stock.goalie_protection - 10, 3);
+  await playGoalie();
+  const goalie = await snapshot('goalie');
+  expect(goalie.stock.stick).toBe(open.stock.stick);
+  expect(goalie.stock.goalie_protection).toBeCloseTo(open.stock.goalie_protection - 1.5, 3);
+  expect(goalie.skills[4] - open.skills[4]).toBe(3900);
+  let stars = goalie.xp;
+  let experience = goalie.experience;
+  for (let number = 1; number <= games; number++) {
+    const { result } = await playDuel(number);
     const after = await snapshot('duel' + number);
     stars += result.earned_reward.stars;
     experience += result.earned_reward.experience;
@@ -377,31 +490,7 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
     }
   }
   const ice = await snapshot('ice');
-  // The gym validates attempts separately. Only settle verified results here.
-  for (const exercise of ['barbell', 'run']) {
-    advance(120000);
-    const input = {
-      attemptId: randomUUID(),
-      exercise,
-      volume: 10,
-      targetVolume: 10,
-      quality: 1,
-      completed: true,
-      activeMs: 120000,
-    };
-    const client = await pool.connect();
-    try {
-      await client.query('begin');
-      const first = await settleVerifiedGym(client, user, input);
-      expect(await settleVerifiedGym(client, user, input)).toEqual(first);
-      await client.query('commit');
-    } catch (error) {
-      await client.query('rollback');
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
+  await playGym();
   const end = await snapshot('gym');
   expect(end.stock).toEqual(ice.stock);
   expect(end.skills[0] - ice.skills[0]).toBe(3900);
@@ -429,14 +518,7 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
   console.log('DAYTEST wear', wearCost, 'earned', end.xp - before.xp);
   const offer = careerCatalog.find((item: { kind: string }) => item.kind === 'recovery');
   expect(offer.starPrice).toBe(40);
-  const buy = {
-    currency: 'stars',
-    expected_price_stars: 40,
-    catalog_version: offer.catalogVersion,
-    idempotency_key: randomUUID(),
-  };
-  await send('/inventory/items/' + offer.id + '/purchase', buy);
-  await send('/inventory/items/' + offer.id + '/purchase', buy);
+  await purchase(offer);
   const purchased = await snapshot('purchase');
   expect(purchased.xp).toBe(end.xp - 40);
   expect(purchased.stock.recovery).toBe(1);
