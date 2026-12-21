@@ -10,7 +10,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import {
-  classicShot, classicMotion, deriveShotSeed,
+  classicShot, classicMotion, deriveShotSeed, resolvePerspectiveCourtShot, STICK_NEUTRAL,
   GAME_CORE_VERSION,
   getGoalie,
   getSessionPhaseOffsets,
@@ -20,7 +20,7 @@ import {
 } from '@hockey/game-core';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createJwt } from '../../src/auth/jwt.js';
 import { buildApp } from '../../src/app.js';
 import { applyMigrations } from '../../src/db/migrations.js';
@@ -782,6 +782,261 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await complete(u.authorization, run)).statusCode).toBe(200);
       return u;
     }
+
+    it('keeps the career journey consistent from the qualifying shot through a ranked duel and reconnect', async ({
+      onTestFinished,
+    }) => {
+      const beginner = await publishChain('beginner');
+      const amateur = await publishChain('amateur');
+      const player = await createUser();
+      const rival = await createUser();
+      const headers = { authorization: player.authorization };
+      const read = async (url: string) => {
+        const res = await app.inject({ method: 'GET', url, headers });
+        expect(res.statusCode, url).toBe(200);
+        return res.json();
+      };
+      const finish = async (authorization: string, step: string) => {
+        const run = (await start(authorization, randomUUID())).json().runId;
+        await view(authorization, run, step);
+        expect((await complete(authorization, run)).statusCode).toBe(200);
+        return run;
+      };
+      await finish(player.authorization, beginner.stepIds[0]!);
+      await pool.query('update users set daily_goals_total=99, xp=47 where id=$1', [player.userId]);
+      await pool.query(
+        'update users set beginner_onboarding_completed=true,daily_goals_total=100 where id=$1',
+        [rival.userId],
+      );
+      await finish(rival.authorization, amateur.stepIds[0]!);
+      // Keep the seeded template intact for the rest of the suite.
+      const saved = (
+        await pool.query(`select to_jsonb(t) as original from amateur_duel_template t
+        where duel_kind='classic' and is_active and deleted_at is null`)
+      ).rows[0].original;
+      onTestFinished(async () => {
+        await pool.query(
+          `update amateur_duel_template t set
+          (starts_at,ends_at,total_periods,shots_per_period,period_duration_ms,period_speed_presets,
+           period_rules,stake_amount,entry_fee_amount,ranked_enabled,win_star_reward)=
+          (s.starts_at,s.ends_at,s.total_periods,s.shots_per_period,s.period_duration_ms,s.period_speed_presets,
+           s.period_rules,s.stake_amount,s.entry_fee_amount,s.ranked_enabled,s.win_star_reward)
+          from jsonb_populate_record(null::amateur_duel_template,$1) s where t.id=s.id`,
+          [saved],
+        );
+      });
+      const template = await pool.query(
+        `update amateur_duel_template set
+        starts_at=now()-interval '1 day', ends_at=now()+interval '1 day',total_periods=1,
+        shots_per_period=3,period_duration_ms=60000,period_speed_presets=$1,period_rules=$2,
+        stake_amount=0,entry_fee_amount=0,ranked_enabled=true,win_star_reward=0
+        where duel_kind='classic' and is_active and deleted_at is null returning id`,
+        [
+          JSON.stringify([
+            {
+              periodNumber: 1,
+              goalFrequency: 0.55,
+              goalieFrequency: 0.65,
+              shooterFrequency: 0.8,
+              puckSpeedPerMs: 1.3,
+            },
+          ]),
+          JSON.stringify([{ periodNumber: 1, mode: 'quota', shotsLimit: 3, durationMs: 60000 }]),
+        ],
+      );
+      const challenge = () =>
+        app.inject({
+          method: 'POST',
+          url: '/duel/amateur/challenge',
+          headers,
+          payload: { template_id: template.rows[0].id, opponent_user_id: rival.userId },
+        });
+      expect((await challenge()).statusCode).toBe(403);
+      const daily = (
+        await app.inject({ method: 'POST', url: '/duel/daily/period/start', headers })
+      ).json();
+      expect(daily.career.amateur).toBe(false);
+      const speeds = daily.period_speed_presets[0];
+      expect(speeds).toMatchObject({ goalFrequency: 0.35, goalieFrequency: 0.52 });
+      const seed = deriveShotSeed(daily.daily_seed, 1, 1);
+      const offsets = getSessionPhaseOffsets(daily.daily_seed);
+      let tapTime = 100;
+      for (; tapTime < 30000; tapTime += 10) {
+        const motion = classicMotion(daily.career, tapTime);
+        if (
+          motion.canShoot &&
+          resolvePerspectiveCourtShot(
+            { ...speeds, tapTime, shooterTapTime: tapTime, shooterMotionTime: motion.motion },
+            getGoalie(daily.goalie_id),
+            seed,
+            1,
+            STICK_NEUTRAL,
+            offsets,
+          ).type === 'goal'
+        )
+          break;
+      }
+      expect(tapTime).toBeLessThan(30000);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(Date.now() + tapTime);
+        const shoot = () =>
+          app.inject({
+            method: 'POST',
+            url: '/duel/daily/shot',
+            headers,
+            payload: {
+              shot_index: 1,
+              input: { tapTime, shooterTapTime: tapTime },
+              claimed_result: 'goal',
+            },
+          });
+        expect((await shoot()).json().server_result).toBe('goal');
+        expect((await shoot()).statusCode).toBe(409);
+        expect((await read('/me')).amateurTransitionStatus).toBe('onboarding_pending');
+        expect((await read('/duel/daily/state')).amateur_qualifying_goals).toBe(100);
+        await pool.query(
+          "update day_pool set period_started_at=now()-interval '21 minutes' where user_id=$1",
+          [player.userId],
+        );
+        expect((await read('/duel/daily/state')).state).toBe('break_active');
+        expect((await challenge()).statusCode).toBe(403);
+        const balance = async () =>
+          (await pool.query('select xp from users where id=$1', [player.userId])).rows[0].xp;
+        const before = await balance();
+        const run = await finish(player.authorization, amateur.stepIds[0]!);
+        expect((await complete(player.authorization, run)).statusCode).toBe(200);
+        expect(await balance()).toBe(before);
+        const goalie = (await read('/me/career')).goalie.id;
+        expect(goalie).toBeTruthy();
+        const inv = await read('/inventory/me');
+        const items = [...inv.goalieItems, ...Object.values(inv.items).flat()].filter(
+          (i) => i.chargesAvailable > 0,
+        );
+        expect(items).toHaveLength(5);
+        const id = (kind: string) => items.find((i) => i.kind === kind).id;
+        const loadout = { stick: id('stick'), skates: id('skates'), nutrition: id('nutrition') };
+        const equip = await app.inject({
+          method: 'PATCH',
+          url: '/inventory/equipment',
+          headers,
+          payload: {
+            stickItemId: loadout.stick,
+            skatesItemId: loadout.skates,
+            nutritionItemId: loadout.nutrition,
+            goalieSkatesItemId: id('goalie_skates'),
+            goalieProtectionItemId: id('goalie_protection'),
+            replacementRules: { stick: 'sameOrLower' },
+          },
+        });
+        expect(equip.statusCode).toBe(200);
+        // Model the last paid shot on the original stick before buying its replacement.
+        await pool.query('update user_inventory_instance set charges_available=1 where id=$1', [
+          loadout.stick,
+        ]);
+        const offer = inv.careerCatalog.find(
+          (i: { kind: string; rarity: string }) => i.kind === 'stick' && i.rarity === 'common',
+        );
+        const key = randomUUID();
+        const buy = () =>
+          app.inject({
+            method: 'POST',
+            url: '/inventory/items/' + offer.id + '/purchase',
+            headers,
+            payload: {
+              currency: 'stars',
+              expected_price_stars: offer.starPrice,
+              catalog_version: 1,
+              idempotency_key: key,
+            },
+          });
+        const purchases = await Promise.all([buy(), buy()]);
+        expect(purchases.map((r) => r.statusCode)).toEqual([200, 200]);
+        expect(await balance()).toBe(before - offer.starPrice);
+        const created = await challenge();
+        expect(created.statusCode).toBe(200);
+        const matchId = created.json().match.id;
+        const url = '/duel/amateur/matches/' + matchId;
+        const post = (authorization: string, path: string, payload: object = {}) =>
+          app.inject({
+            method: 'POST',
+            url: url + '/' + path,
+            headers: { authorization },
+            payload,
+          });
+        expect((await post(rival.authorization, 'accept')).statusCode).toBe(200);
+        expect((await post(player.authorization, 'ready', { loadout })).statusCode).toBe(200);
+        const reconnect = async (authorization: string) =>
+          (await app.inject({ method: 'GET', url, headers: { authorization } })).json().match;
+        const preview = await reconnect(rival.authorization);
+        expect(preview.opponent.loadout.items).toEqual([]);
+        expect(preview.head_to_head.me.played).toBe(0);
+        expect((await post(rival.authorization, 'ready', { loadout: {} })).statusCode).toBe(200);
+        const players = [player.authorization, rival.authorization];
+        for (const token of players)
+          expect((await post(token, 'period/start')).statusCode).toBe(200);
+        const startedAt = Date.now();
+        for (let i = 1; i <= 3; i++) {
+          vi.setSystemTime(startedAt + 2000 * i);
+          for (const token of players) {
+            const m = await reconnect(token);
+            const p = m.me;
+            const input = {
+              tapTime: p.scene_elapsed_ms,
+              periodTapTime: p.clock.periodElapsedMs,
+              shooterTapTime: p.shooter_elapsed_ms,
+            };
+            const predicted = classicShot({
+              attack: p.classic,
+              defense: m.opponent.classic,
+              sceneMs: input.tapTime,
+              shooterMs: input.shooterTapTime,
+              seed: deriveShotSeed(m.match_seed, 1, i),
+              index: i,
+              offsets: getSessionPhaseOffsets(m.match_seed),
+            }).result.type;
+            const shot = { shot_index: i, input, claimed_result: predicted };
+            const res = await post(token, 'shot', shot);
+            expect(res.statusCode).toBe(200);
+            expect(res.json().server_result).toBe(predicted);
+            if (i === 3) expect((await post(token, 'shot', shot)).statusCode).toBe(409);
+          }
+        }
+        for (const token of players) {
+          const settled = await reconnect(token);
+          expect(settled.status).toBe('settled');
+          expect(settled.head_to_head.me).toMatchObject({ played: 1, shots: 3 });
+          expect(settled.head_to_head.opponent).toMatchObject({ played: 1, shots: 3 });
+        }
+        expect((await read('/duel/amateur/rating')).rating).toContainEqual(
+          expect.objectContaining({ user_id: player.userId, matches_played: 1 }),
+        );
+        const career = await read('/me/career');
+        expect(career.goalie.id).toBe(goalie);
+        expect(career.goalie.skills.map((s: { units: number }) => s.units)).toEqual([
+          300, 300, 300,
+        ]);
+        expect((await read('/users/' + rival.userId + '?summary=true&countersOnly=true')).duelStats).toMatchObject({
+          played: 1,
+          shots: 3,
+        });
+        const remaining = (await read('/inventory/me')).items.stick.filter(
+          (i: { chargesAvailable: number }) => i.chargesAvailable > 0,
+        );
+        expect(remaining).toHaveLength(1);
+        expect(remaining[0].id).not.toBe(loadout.stick);
+        expect(remaining[0].chargesAvailable).toBe(1798);
+        const events = await pool.query(
+          "select user_id from amateur_career_event where source='duel' and attempt_id=$1",
+          [matchId],
+        );
+        expect(events.rows.map((r) => r.user_id).sort()).toEqual(
+          [player.userId, rival.userId].sort(),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 
     async function wearSetup() {
       const u = await promoteCareer();
