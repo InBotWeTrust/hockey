@@ -98,6 +98,7 @@ describe.skipIf(!hasIntegrationEnv)('open-window advanced course', () => {
       game_core_version: GAME_CORE_VERSION, bank_version: 4,
     });
     const runId = start.json().state.run_id as string;
+    await pool.query('update open_window_training_run set game_core_version=142 where id=$1', [runId]);
     const state = await app.inject({ method: 'GET',
       url: `/duel/training/advanced/open-windows/notice_frame/state?run_id=${runId}`,
       headers: headers() });
@@ -117,6 +118,7 @@ describe.skipIf(!hasIntegrationEnv)('open-window advanced course', () => {
     const expired = await app.inject({ method: 'POST', url, headers: headers() });
     expect(expired.statusCode).toBe(200);
     expect(expired.json().state.run_id).toBe(runId);
+    expect(expired.json().state.game_core_version).toBe(142);
     expect(expired.json().state.attempt_started_at).toBeNull();
     expect(expired.json().state.attempt_token).not.toBe(start.json().state.attempt_token);
     expect(expired.json().restarted_due_to_reload).toBe(true);
