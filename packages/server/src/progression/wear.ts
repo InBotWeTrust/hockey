@@ -18,6 +18,7 @@ type Change = { slot: Slot; from: string; to: string | null; title: string | nul
 export type WearPlan = Preferences & {
   selected: Choice;
   classic?: ClassicTeam;
+  team?: ClassicTeam | null;
   skater?: ClassicSkater;
   amateur?: boolean;
   lastShot?: {tapTime:number;shooterTapTime:number;periodTapTime:number;resultPauseMs:number;flightMs:number};

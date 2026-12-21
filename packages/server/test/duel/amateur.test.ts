@@ -182,7 +182,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       fee?: number;
       ranked?: boolean;
       variant?: 'classic' | 'time_attack';
-      duelKind?: 'express' | 'express_plus' | 'classic';
+      duelKind?: 'express' | 'express_plus' | 'classic' | 'sniper' | 'marathon' | 'rhythm';
       periodRules?: Array<{
         periodNumber: number;
         mode: 'quota' | 'time_attack';
@@ -441,7 +441,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     return { skates, nutrition };
   }
 
-  async function careerClassic() {
+  async function careerClassic(duelKind: 'express' | 'express_plus' | 'classic' | 'sniper' | 'marathon' | 'rhythm' = 'classic') {
     await pool.query(
       'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=any($1::uuid[])',
       [[userA, userB]],
@@ -463,7 +463,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     const id = (
       await challenge(
         await createTemplate({
-          ranked: false,
+          ranked: false,duelKind,
           periodRules: [{ periodNumber: 1, mode: 'quota', shotsLimit: 3, durationMs: 60000 }],
         }),
       )
@@ -478,6 +478,24 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect((await call(tokenB, 'accept')).statusCode).toBe(200);
     return { id, call };
   }
+
+  it.each(['express','express_plus','sniper','marathon','rhythm'] as const)(
+    'career comparison in %s keeps its own rules and hides private choices',async kind=>{
+      const {call}=await careerClassic(kind);
+      const initial=(await call(tokenA)).json().match;
+      expect(initial.me.team.player.levels[1]).toBe(100);
+      expect(initial.opponent.team.goalie.levels).toEqual([0,0,0]);
+      expect(initial.head_to_head.me.played).toBe(0);
+      expect((await call(tokenA,'ready',{loadout:{}})).statusCode).toBe(200);
+      expect((await call(tokenB,'ready',{loadout:{}})).statusCode).toBe(200);
+      const locked=(await call(tokenB)).json().match;
+      expect(locked.rules.duelKind).toBe(kind);
+      expect(locked.me.classic).toBeUndefined();
+      expect(locked.opponent.team.player.levels[1]).toBe(100);
+      expect(locked.opponent.loadout.items).toEqual([]);
+      await pool.query('update amateur_career set player=null where user_id=$1',[userA]);
+      expect((await call(tokenB)).json().match.opponent.team.player.levels[1]).toBe(100);
+    });
 
   it('career classic settles three shots each once, excluding flights from skating and counting opponent attempts', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -529,6 +547,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     }
     const settled = (await call(tokenA)).json().match;
     expect(settled.status).toBe('settled');
+    expect(settled.gainedUnits).toEqual([200,0,200,300,300,300]);
     expect(settled.head_to_head.me).toMatchObject({ played: 1, shots: 3, saves: saves[0] });
     expect(settled.head_to_head.opponent).toMatchObject({ played: 1, shots: 3, saves: saves[1] });
     const events = (

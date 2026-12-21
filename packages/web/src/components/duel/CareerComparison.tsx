@@ -1,3 +1,4 @@
+import { duelFormatLabel } from './scoredDuel.js';
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
@@ -75,14 +76,14 @@ export function CareerComparison({
   onClose: () => void;
 }) {
   const [role, setRole] = useState<Role | null>(null);
-  const a = match.me.classic,
-    b = match.opponent.classic;
+  const a = match.me.classic ?? match.me.team,
+    b = match.opponent.classic ?? match.opponent.team;
   const pair = match.head_to_head;
   if (!a || !b || !pair) return null;
   const { me, opponent } = pair;
   return (
     <AccessibleModal
-      title="Дуэль · Классика"
+      title={'Дуэль · ' + duelFormatLabel(match.rules)}
       cardClassName="career-vs"
       onClose={onClose}
       headerAction={

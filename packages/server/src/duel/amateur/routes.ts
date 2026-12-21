@@ -793,6 +793,7 @@ interface DuelRulesSnapshot {
 
 interface DuelParticipantDTO {
   classic?: ClassicTeam;
+  team?: ClassicTeam;
   uniform_sprites: Record<string, string> | null;
   home_arena_artwork_url: string | null;
   last_shot_ends_ms?: number;
@@ -842,6 +843,7 @@ interface DuelParticipantDTO {
 }
 
 interface DuelMatchDTO {
+  gainedUnits?: number[];
   state_revision?: number;
   fight?: PersistedFight | null;
   fight_enabled?: boolean;
@@ -3931,6 +3933,7 @@ function participantDto(
       : null;
   return {
     ...(participant.career_plan?.classic ? {classic:participant.career_plan.classic} : {}),
+    ...(participant.career_plan?.team ? {team:participant.career_plan.team} : {}),
     clock: getParticipantClock(participant, getDuelPeriodRule(rules, Math.max(1, participant.current_period)).durationMs, nowMs),
     uniform_sprites: null,
     home_arena_artwork_url: null,
@@ -4311,7 +4314,7 @@ async function buildMatchDto(
     opponent: {
       ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
       ...(await scoredParticipantFields(client, match, opponent, rules, now)),
-      ...(opponent.career_plan && (opponent.career_plan.classic || match.status==='ready_check' || match.status==='invited')
+      ...(opponent.career_plan
         ? {loadout:emptyLoadout(rules.powerCap), inventory_report:[]} : {}),
       uniform_sprites: uniformSprites.get(opponent.user_id) ?? null,
       home_arena_artwork_url: homeArenaArtwork.get(opponent.user_id) ?? null,
@@ -4346,12 +4349,20 @@ async function buildMatchStateDto(
       : { shots: 0, goals: 0 };
   const attack = me.career_plan?.classic;
   const defense = opponent.career_plan?.classic;
-  if (match.source !== 'tournament' && match.duel_kind === 'classic' && (match.status === 'ready_check' || match.status === 'invited')) {
+  if (match.status === 'settled' && me.career_plan) {
+    const receipt = await client.query<{ units: number[] }>(
+      "select result->'gainedUnits' as units from amateur_career_event where user_id=$1 and source='duel' and attempt_id=$2",
+      [currentUserId, match.id],
+    );
+    if (receipt.rows[0]?.units) dto.gainedUnits = receipt.rows[0].units;
+  }
+  if (match.source !== 'tournament' && (match.status === 'ready_check' || match.status === 'invited')) {
     const mine=await projectTeam(client,me.user_id);
     const theirs=await projectTeam(client,opponent.user_id);
     if (mine && theirs) {
-      dto.me.classic=mine;
-      dto.opponent.classic=theirs;
+      const field = match.duel_kind === 'classic' ? 'classic' : 'team';
+      dto.me[field]=mine;
+      dto.opponent[field]=theirs;
     }
   }
   const rules = parseRulesSnapshot(match.rules_snapshot);
@@ -4395,10 +4406,11 @@ async function buildMatchStateDto(
         me.state === 'period_active' ? currentStats : null,
       ),
       ...(dto.me.classic ? {classic:dto.me.classic} : {}),
+      ...(dto.me.team ? {team:dto.me.team} : {}),
       uniform_sprites: dto.me.uniform_sprites,
       home_arena_artwork_url: dto.me.home_arena_artwork_url,
     },
-    ...(dto.me.classic ? {head_to_head:await duelPair(client,currentUserId,opponent.user_id)} : {}),
+    ...(dto.me.classic || dto.me.team ? {head_to_head:await duelPair(client,currentUserId,opponent.user_id)} : {}),
     server_now: now.toISOString(),
     match_seed:
       match.status === 'invited' || match.status === 'ready_check' || match.status === 'expired'
@@ -4908,14 +4920,15 @@ async function activateReadyMatch(
 ): Promise<DuelMatchRow> {
   const participants = await fetchParticipants(client, match.id);
   if (participants.some((participant) => participant.state !== 'ready')) return match;
-  if (match.source !== 'tournament' && rules.duelKind === 'classic' && participants.every(p => p.career_plan)) {
+  if (match.source !== 'tournament' && participants.every(p => p.career_plan)) {
+    const key = rules.duelKind === 'classic' ? 'classic' : 'team';
     for (const p of participants) {
       const team = await projectTeam(client,p.user_id,p.career_plan!);
       if (!team) throw new AppError('conflict','Вратарь недоступен.',409);
-      await client.query(`update amateur_duel_participant set career_plan=jsonb_set(career_plan,'{classic}',$3::jsonb)
-        where match_id=$1 and user_id=$2`,[match.id,p.user_id,team]);
+      await client.query(`update amateur_duel_participant set career_plan=jsonb_set(career_plan,array[$4::text],$3::jsonb)
+        where match_id=$1 and user_id=$2`,[match.id,p.user_id,team,key]);
     }
-    rules = {...rules,scoredClockVersion:2,goalieId:'rookie'};
+    if (key === 'classic') rules = {...rules,scoredClockVersion:2,goalieId:'rookie'};
   }
   const acceptedAtIso = now.toISOString();
   const matchSeed = deriveAmateurDuelSeed(
@@ -6817,7 +6830,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           );
         }
         const currentLoadout = loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap);
-        if (participant.career_plan?.classic)
+        if (participant.career_plan?.classic || participant.career_plan?.team)
           throw new AppError('conflict', 'Состав уже подтверждён.', 409);
         const stickOnly = await buildLoadoutSnapshot(
           client,
@@ -7405,7 +7418,8 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           const plan = participant.career_plan;
           plan.changes = [...(plan.changes ?? []), replacement];
           plan.selected.stick = replacement.to;
-          if(plan.classic)Object.assign(plan.classic,classicStick(plan.classic.player,equipmentTier(next.items[0]?.rarity)));
+          const team = plan.classic ?? plan.team;
+          if (team) Object.assign(team, classicStick(team.player, equipmentTier(next.items[0]?.rarity)));
           await client.query(
             `update amateur_duel_participant set loadout_snapshot=$3, career_plan=$4,
             inventory_effects_snapshot=$5 where match_id=$1 and user_id=$2`,

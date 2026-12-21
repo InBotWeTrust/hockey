@@ -149,6 +149,7 @@ export interface AmateurDuelRules {
 
 export interface AmateurDuelParticipant {
   classic?: ClassicTeam;
+  team?: ClassicTeam;
   uniform_sprites?: Record<string, string> | null;
   home_arena_artwork_url?: string | null;
   user_id: string;
@@ -286,6 +287,7 @@ export interface AmateurDuelMatch {
   settled_reason: string | null;
   accepted_at: string | null;
   settled_at: string | null;
+  gainedUnits?: number[];
   earned_reward?: { stars: number; experience: number } | null;
   fight_rewards?: Array<{ fight_id: string; won: boolean; stars: number; experience: number }>;
   created_at: string;

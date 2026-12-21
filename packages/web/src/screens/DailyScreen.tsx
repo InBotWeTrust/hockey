@@ -3733,8 +3733,9 @@ export function AmateurDuelPlayView({
     match.me.current_period < match.rules.totalPeriods;
   const usesTournamentPeriodLoadout =
     match.source === 'tournament' && match.rules.tournamentLoadoutLifecycleVersion === 1;
-  const loadoutEditable = !match.me.classic && isDuelLoadoutEditable(match.source, match.me.state);
-  const canCompare = match.me.classic && match.opponent.classic && match.head_to_head &&
+  const careerTeam = match.me.classic ?? match.me.team;
+  const loadoutEditable = !careerTeam && isDuelLoadoutEditable(match.source, match.me.state);
+  const canCompare = careerTeam && (match.opponent.classic ?? match.opponent.team) && match.head_to_head &&
     (match.status === 'ready_check' || (match.status === 'active' && match.me.state === 'accepted'));
   const comparison = canCompare && comparisonId === match.id ?
     <CareerComparison match={match} onClose={() => setComparisonId(null)}/> : null;
@@ -3954,7 +3955,7 @@ export function AmateurDuelPlayView({
             /> : <DuelRinkLoadoutHud
               match={match}
               selectedLoadout={selectedLoadout}
-              locked={(match.status === 'ready_check' && meReady) || (!!match.me.classic && match.status !== 'ready_check') || inFlight}
+              locked={(match.status === 'ready_check' && meReady) || (!!careerTeam && match.status !== 'ready_check') || inFlight}
               onSelectKind={setSelectedLoadoutKind}
             />
           }
@@ -4802,6 +4803,12 @@ export function DuelResultCard({
             )}
           </>
         )}
+        {match.gainedUnits && <>
+          <div className="section-label">Хоккеист</div>
+          <CareerGains units={match.gainedUnits}/>
+          <div className="section-label">Вратарь</div>
+          <CareerGains goalie units={match.gainedUnits.slice(3)}/>
+        </>}
         {match.rules.duelKind === 'sniper' && <SniperBreakdown me={match.me} opponent={match.opponent}/>}
         {match.rules.duelKind === 'rhythm' && (
           <div style={{marginTop:10,display:'grid',gap:8}}>

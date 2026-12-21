@@ -28,12 +28,25 @@ const stats = {
 };
 const match = {
   status: 'ready_check',
+  rules: { duelKind: 'classic' },
   me,
   opponent,
   head_to_head: { me: stats, opponent: stats },
 } as unknown as AmateurDuelMatchState;
 
 describe('Career comparison', () => {
+  it('labels the format without enabling classic physics', () => {
+    const preview = {
+      ...match,
+      rules: { ...match.rules, duelKind: 'express_plus' },
+      me: { display_name: me.display_name, team: me.classic },
+      opponent: { display_name: opponent.display_name, team: opponent.classic },
+    } as AmateurDuelMatchState;
+    render(<CareerComparison match={preview} onClose={() => {}} />);
+    expect(screen.getByText('Дуэль · Микс')).toBeTruthy();
+    expect(screen.getByText('Первая встреча')).toBeTruthy();
+  });
+
   it('switches athletes and shows the latest results in viewer order', () => {
     const view = render(<CareerComparison match={match} onClose={() => {}} />);
     expect(screen.getByText('Первая встреча')).toBeTruthy();

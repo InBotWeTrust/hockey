@@ -177,7 +177,7 @@ export async function recordCareerActivity(
   const player = row.player ?? newAthlete(now);
   const tracked = [
     ...player.skills,
-    ...((activity.kind === 'open' || activity.kind === 'goalie') && row.goalie ? row.goalie.skills : []),
+    ...(['open', 'goalie', 'duel'].includes(activity.kind) && row.goalie ? row.goalie.skills : []),
   ];
   const before = tracked.map((s) => s.units);
   apply(
@@ -205,7 +205,7 @@ export async function recordCareerActivity(
   const receipt = {
     ...result,
     ...(wear ? { wear } : {}),
-    ...(['daily', 'bonus', 'open', 'goalie'].includes(activity.kind)
+    ...(['daily', 'bonus', 'open', 'goalie', 'duel'].includes(activity.kind)
       ? { gainedUnits: tracked.map((s, i) => s.units - before[i]!) }
       : {}),
   };

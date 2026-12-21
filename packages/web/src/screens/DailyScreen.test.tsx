@@ -9511,6 +9511,7 @@ describe('DailyScreen', () => {
   it('shows a result modal for a settled amateur duel', async () => {
     const expressMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
+      gainedUnits: [200,0,200,300,300,300],
       earned_reward: { stars: 5, experience: 5 },
       ...{fight_rewards: [{fight_id:'one',won:true,stars:1,experience:1},{fight_id:'two',won:false,stars:0,experience:1}]},
       me: {
@@ -9555,6 +9556,8 @@ describe('DailyScreen', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Результат дуэли' });
     expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Прогресс вратаря')).toHaveTextContent('Защита+1');
+    expect(within(dialog).getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Сила+0,667');
     const fightResults = within(dialog).getAllByLabelText('Результат драки');
     expect(fightResults).toHaveLength(2);
     expect(fightResults[1]).toHaveTextContent('Драка: поражение');
