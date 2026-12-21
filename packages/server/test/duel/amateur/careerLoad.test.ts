@@ -9,7 +9,8 @@ import {
   getSessionPhaseOffsets,
   type ClassicTeam,
 } from '@hockey/game-core';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import postgres from 'pg';
 import { loadConfig } from '../../../src/config.js';
 import { buildApp } from '../../../src/app.js';
 import { createJwt } from '../../../src/auth/jwt.js';
@@ -229,6 +230,7 @@ it.skipIf(!process.env.CAREER_LOAD_PAIRS)(
       stopWorker = startDuelShotProgressWorker(app);
       console.log('PREPARED', pairs, spread);
       for (const phase of ['vs', 'ready'] as const) {
+        const sql = pairs === 1 && spread === 0 ? vi.spyOn(postgres.Client.prototype, 'query') : undefined;
         let peakQueue = 0;
         const watch = setInterval(() => {
           peakQueue = Math.max(peakQueue, pg.waitingCount);
@@ -243,6 +245,13 @@ it.skipIf(!process.env.CAREER_LOAD_PAIRS)(
           );
         } finally {
           clearInterval(watch);
+          if (sql) {
+            // Profile the single-pair run only. Spying would distort burst timings.
+            const calls = sql.mock.calls.length;
+            sql.mockRestore();
+            console.log('SQL', phase, calls);
+            expect.soft(calls, phase).toBeLessThanOrEqual(phase === 'vs' ? 50 : 90);
+          }
         }
         console.log('PEAK', phase, peakQueue);
       }

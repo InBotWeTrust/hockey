@@ -82,7 +82,7 @@ function scheduledTournamentLock(startsAt: Date, now: Date): GameplayLockState {
   };
 }
 
-function throwGameplayLock(state: GameplayLockState): never {
+export function throwGameplayLock(state: GameplayLockState): never {
   const until = state.endsAt === null ? '' : ` until ${state.endsAt.toISOString()}`;
   throw new AppError('conflict', `gameplay is locked${until}`, 409, {
     gameplayLock: state,

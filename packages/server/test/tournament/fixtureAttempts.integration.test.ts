@@ -2,7 +2,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
-import type { Pool } from 'pg';
+import postgres, { type Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GAME_CORE_VERSION, getGoalie, getSessionPhaseOffsets, resolvePerspectiveCourtShot } from '@hockey/game-core';
 import { buildApp } from '../../src/app.js';
@@ -2969,6 +2969,77 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
     ]);
     expect(profile.rowCount).toBe(0);
   });
+
+  it('starts simultaneous fixtures under one tournament lock per request', async () => {
+    const count = process.env.TOURNAMENT_LOAD === '1' ? 64 : 4;
+    const rules = lifecycleRules();
+    rules.config.participantLimit = count;
+    const { id: tournamentId, revision } = await createPublished(pool, 'parallel-ready', rules);
+    const { rows: users } = await pool.query<{ id: string }>(
+      `insert into users (id, display_name, timezone, level, lifetime_goals_total, experience)
+       select gen_random_uuid(), 'Starter ' || n, 'Europe/Moscow', 5, 500, 500 from generate_series(1,$1::int) n
+       returning id`,
+      [count],
+    );
+    for (const user of users) await applyToTournament(pool, tournamentId, user.id);
+    await generateRegularSchedule(pool, tournamentId, revision);
+    await publishRegularSchedule(pool, tournamentId);
+    const fixtures = await pool.query<{ fixture_id: string; home_user_id: string; away_user_id: string }>(
+      `select f.id as fixture_id, h.user_id as home_user_id, a.user_id as away_user_id
+         from tournament_fixture f
+         join tournament_round r on r.id=f.round_id
+         join tournament_participant h on h.id=f.home_participant_id
+         join tournament_participant a on a.id=f.away_participant_id
+        where f.tournament_id=$1 and r.stage='regular' and r.number=1`,
+      [tournamentId],
+    );
+    expect(fixtures.rowCount).toBe(count / 2);
+    const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+    const players: Array<{ headers: { authorization: string }; url: string; sub: string }> = [];
+    for (const row of fixtures.rows) {
+      const fixture = await alignAttemptWithTestClock(pool, row);
+      const opened = await openTournamentFixtureSegment(pool, {
+        tournamentId, fixtureId: fixture.fixture_id, userId: fixture.home_user_id,
+        now: new Date(fixture.scheduled_starts_at.getTime() + 1),
+      }, createTournamentDuelMatch);
+      const url = '/duel/amateur/matches/' + opened.duelMatchId;
+      for (const sub of [fixture.home_user_id, fixture.away_user_id]) {
+        const headers = { authorization: 'Bearer ' + await jwt.issueAccessToken({ sub }) };
+        players.push({ headers, url, sub });
+      }
+    }
+    for (const ready of [false, true]) {
+      const sql = count === 4 ? vi.spyOn(postgres.Client.prototype, 'query') : undefined;
+      try {
+        const started = performance.now();
+        const results = await Promise.all(players.map(async ({ headers, url, sub }, index) => {
+          const response = ready
+            ? await app.inject({ method: 'POST', url: url + '/ready', headers, payload: {} })
+            : await app.inject({ method: 'GET', url, headers });
+          const elapsed = performance.now() - started;
+          expect(response.statusCode).toBe(200);
+          const { match } = response.json();
+          expect(match.me.user_id).toBe(sub);
+          expect(match.opponent.user_id).toBe(players[index ^ 1]!.sub);
+          return { elapsed, status: match.status };
+        }));
+        for (let i = 0; i < count; i += 2) {
+          const states = results.slice(i, i + 2).map(result => result.status).sort();
+          expect(states).toEqual(ready ? ['active', 'ready_check'] : ['ready_check', 'ready_check']);
+        }
+        if (sql) {
+          const locks = sql.mock.calls.filter(([, params]) =>
+            Array.isArray(params) && params[0] === 'tournament:' + tournamentId);
+          expect(locks).toHaveLength(players.length);
+        } else {
+          const times = results.map(result => result.elapsed).sort((a, b) => a - b);
+          console.log('TOURNAMENT', ready ? 'ready' : 'vs', count, 'p95', Math.round(times[Math.ceil(count * 0.95) - 1]!));
+        }
+      } finally {
+        sql?.mockRestore();
+      }
+    }
+  }, 90_000);
 
   it.each(([
     { kind: 'classic', stage: 'playoff' },

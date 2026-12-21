@@ -30,10 +30,11 @@ export async function resolveAmateurAccess(
   const user = rows[0];
   if (!user) throw new AppError('not_found', 'user not found', 404);
 
-  const settings = await getGameSettings(db);
   const level = Number(user.level);
   const qualifyingGoals = Number(user.daily_goals_total);
-  const unlockGoalsRequired = user.career ? CAREER_UNLOCK_GOALS : settings.amateur.unlockGoalsRequired;
+  const unlockGoalsRequired = user.career
+    ? CAREER_UNLOCK_GOALS
+    : (await getGameSettings(db)).amateur.unlockGoalsRequired;
   const competitionLevel = resolveCompetitionLevel(level, qualifyingGoals, unlockGoalsRequired, user.amateur_access_preserved);
 
   return {

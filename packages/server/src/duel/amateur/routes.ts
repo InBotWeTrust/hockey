@@ -76,7 +76,7 @@ import {
   getTournamentGameplayLockState,
   getTournamentGameplayLockStates,
   getActiveClassicTournamentLock,
-  getSafeSegmentStartLockState,
+  throwGameplayLock,
   getSafeSegmentStartLockFromState,
   lockUserGameplay,
   GAMEPLAY_RECOVERY_MS,
@@ -137,11 +137,10 @@ async function duelLockDto(
   now: Date,
   maxSegmentDurationMs?: number,
 ): Promise<GameplayLockDTO | null> {
-  let lock = await getTournamentGameplayLockState(client, userId, now);
-  if (!lock.blocked && maxSegmentDurationMs !== undefined) {
-    lock = await getSafeSegmentStartLockState(client, { userId, now, maxSegmentDurationMs });
-  }
-  return toDuelLockDto(lock);
+  const lock = await getTournamentGameplayLockState(client, userId, now);
+  return toDuelLockDto(maxSegmentDurationMs === undefined
+    ? lock
+    : getSafeSegmentStartLockFromState(lock, now, maxSegmentDurationMs));
 }
 
 function toDuelLockDto(lock: GameplayLockState): GameplayLockDTO | null {
@@ -199,13 +198,10 @@ async function assertOrdinaryDuelStart(
   rules: DuelRulesSnapshot,
   now: Date,
 ): Promise<void> {
+  const locks = await getTournamentGameplayLockStates(client, userIds, now);
   for (const userId of userIds) {
-    await assertTournamentGameplayAllowed(client, userId, now);
-    await assertSafeSegmentStart(client, {
-      userId,
-      now,
-      maxSegmentDurationMs: duelAdmissionDurationMs(rules),
-    });
+    const lock = getSafeSegmentStartLockFromState(locks.get(userId)!, now, duelAdmissionDurationMs(rules));
+    if (lock.blocked) throwGameplayLock(lock);
   }
 }
 
@@ -2652,17 +2648,19 @@ async function lockMatchRewardRecipients(client: PoolClient, matchIds: string[])
     'select m.id from amateur_duel_match m where m.id=any($1::uuid[]) order by m.id for update of m',
     [matchIds],
   );
-  const tournamentUsers = await client.query<{ user_id: string }>(
-    'select user_id from tournament_participant where tournament_id=any($1::uuid[])',
-    [tournaments.rows.map((row) => row.tournament_id)],
-  );
+  const tournamentUsers = tournaments.rows.length === 0 ? [] : (
+    await client.query<{ user_id: string }>(
+      'select user_id from tournament_participant where tournament_id=any($1::uuid[])',
+      [tournaments.rows.map((row) => row.tournament_id)],
+    )
+  ).rows;
   // A final can pay players outside this duel. Batch readers must acquire their
   // entire recipient set before the first match, not extend locks in recent order.
   // Balance/experience writes must serialize, while unrelated shot FK checks may proceed.
   await client.query('select id from users where id = any($1::uuid[]) order by id for no key update', [
     [
       ...identities.rows.flatMap((row) => [row.challenger_user_id, row.opponent_user_id]),
-      ...tournamentUsers.rows.map((row) => row.user_id),
+      ...tournamentUsers.map((row) => row.user_id),
     ],
   ]);
 }
@@ -2794,17 +2792,13 @@ async function fetchCurrentPeriodStats(
   };
 }
 
-async function fetchRecentPeriods(
-  client: PoolClient,
-  matchId: string,
-  userId: string,
-): Promise<PeriodLogRow[]> {
-  const { rows } = await client.query<PeriodLogRow>(
-    `select period_number, shots_taken, goals, duration_ms, closed_reason, ended_at
+async function fetchRecentPeriods(client: PoolClient, matchId: string) {
+  const { rows } = await client.query<PeriodLogRow & { user_id: string }>(
+    `select user_id, period_number, shots_taken, goals, duration_ms, closed_reason, ended_at
        from amateur_duel_period_log
-      where match_id = $1 and user_id = $2
+      where match_id = $1
       order by period_number`,
-    [matchId, userId],
+    [matchId],
   );
   return rows;
 }
@@ -3201,7 +3195,7 @@ async function settleMatchIfReady(
     }
   }
 
-  const refreshed = await fetchParticipants(client, match.id);
+  const refreshed = windowEnded ? await fetchParticipants(client, match.id) : participants;
   const a = refreshed.find((p) => p.side === 'challenger')!;
   const b = refreshed.find((p) => p.side === 'opponent')!;
   const aDone = a.state === 'completed';
@@ -3688,11 +3682,10 @@ async function reconcileMatch(
     match.source !== 'tournament' && match.status === 'active'
       ? (await reconcileParticipantTimers(client, match, now)) || aidChanged
       : aidChanged;
-  const tournamentAttempt = await reconcileTournamentAttemptForDuel(client, {
-    duelMatchId: match.id,
-    now,
-  });
-  if (tournamentAttempt.changed) {
+  const tournamentAttempt = match.source === 'tournament'
+    ? await reconcileTournamentAttemptForDuel(client, { duelMatchId: match.id, now })
+    : null;
+  if (tournamentAttempt?.changed) {
     const reconciledMatch = await fetchMatchForUpdate(client, match.id);
     return {
       match: reconciledMatch,
@@ -4175,6 +4168,17 @@ async function buildMatchDto(
   now: Date,
   inventoryAvailable?: InventoryAvailabilityItem[],
 ): Promise<DuelMatchDTO> {
+  return (await buildMatchView(client, match, currentUserId, now, inventoryAvailable)).dto;
+}
+
+// Raw rows stay local to the response builder. Do not spread them into either public DTO.
+async function buildMatchView(
+  client: PoolClient,
+  match: DuelMatchRow,
+  currentUserId: string,
+  now: Date,
+  inventoryAvailable?: InventoryAvailabilityItem[],
+) {
   match = await materializeLegacyVenueSnapshot(client, match);
   const participants = await fetchParticipants(client, match.id);
   const me = participants.find((participant) => participant.user_id === currentUserId);
@@ -4219,10 +4223,7 @@ async function buildMatchDto(
     opponent.state === 'period_active'
       ? await fetchCurrentPeriodStats(client, match.id, opponent.user_id, opponent.current_period)
       : null;
-  let duelLock =
-    match.source === 'tournament' || isTerminalMatchStatus(match.status)
-      ? null
-      : await duelLockDto(client, currentUserId, now);
+  let duelLock: GameplayLockDTO | null = null;
   if (
     match.source !== 'tournament' &&
     (match.status === 'invited' || match.status === 'ready_check')
@@ -4241,23 +4242,19 @@ async function buildMatchDto(
         ? rules
         : makeRulesSnapshot(template, await getGameSettings(client));
     const duration = duelAdmissionDurationMs(admissionRules);
-    duelLock ??= await duelLockDto(client, currentUserId, now, duration);
+    const locks = await getTournamentGameplayLockStates(client, [currentUserId, opponent.user_id], now);
+    const admissionLock = (id: string) =>
+      toDuelLockDto(getSafeSegmentStartLockFromState(locks.get(id)!, now, duration));
+    duelLock = admissionLock(currentUserId);
     if (duelLock === null) {
-      const opponentLock = await duelLockDto(client, opponent.user_id, now, duration);
+      const opponentLock = admissionLock(opponent.user_id);
       if (opponentLock !== null) duelLock = { ...opponentLock, subject: 'opponent' };
     }
-  } else if (
-    match.source !== 'tournament' &&
-    match.status === 'active' &&
-    me.state === 'accepted' &&
-    me.current_period < rules.totalPeriods
-  ) {
-    duelLock ??= await duelLockDto(
-      client,
-      currentUserId,
-      now,
-      getDuelPeriodRule(rules, me.current_period + 1).durationMs,
-    );
+  } else if (match.source !== 'tournament' && match.status === 'active') {
+    const duration = me.state === 'accepted' && me.current_period < rules.totalPeriods
+      ? getDuelPeriodRule(rules, me.current_period + 1).durationMs
+      : undefined;
+    duelLock = await duelLockDto(client, currentUserId, now, duration);
   }
   if (
     duelLock?.reason === 'scheduled_tournament' &&
@@ -4271,7 +4268,7 @@ async function buildMatchDto(
   ) {
     duelLock = null;
   }
-  return {
+  const dto: DuelMatchDTO = {
     id: match.id,
     template_id: match.template_id,
     duel_lock: duelLock,
@@ -4335,6 +4332,7 @@ async function buildMatchDto(
       home_arena_artwork_url: homeArenaArtwork.get(opponent.user_id) ?? null,
     },
   };
+  return { dto, me, opponent };
 }
 
 function earnedRewardFromMetadata(
@@ -4354,14 +4352,7 @@ async function buildMatchStateDto(
   currentUserId: string,
   now: Date,
 ): Promise<DuelMatchStateDTO> {
-  const dto = await buildMatchDto(client, match, currentUserId, now);
-  const participants = await fetchParticipants(client, match.id);
-  const me = participants.find((participant) => participant.user_id === currentUserId)!;
-  const opponent = participants.find((participant) => participant.user_id !== currentUserId)!;
-  const currentStats =
-    me.state === 'period_active'
-      ? await fetchCurrentPeriodStats(client, match.id, currentUserId, me.current_period)
-      : { shots: 0, goals: 0 };
+  const { dto, me, opponent } = await buildMatchView(client, match, currentUserId, now);
   const attack = me.career_plan?.classic;
   const defense = opponent.career_plan?.classic;
   if (match.status === 'settled' && me.career_plan) {
@@ -4380,22 +4371,11 @@ async function buildMatchStateDto(
       dto.opponent[field]=theirs;
     }
   }
-  const rules = parseRulesSnapshot(match.rules_snapshot);
-  const meForDto = await participantWithTournamentLoadoutPreview(client, match, me, rules);
+  const { rules } = dto;
   const effects = effectsFromUnknown(me.inventory_effects_snapshot);
   const loadout = loadoutFromUnknown(me.loadout_snapshot, rules.powerCap);
-  const periodEndsAt =
-    me.state === 'period_active' && me.period_started_at !== null
-      ? new Date(
-          getEffectivePeriodStart(me,now.getTime())!.getTime() + getDuelPeriodRule(rules, me.current_period).durationMs,
-        ).toISOString()
-      : null;
-  const breakEndsAt =
-    me.state === 'break_active' && me.break_started_at !== null
-      ? new Date(me.break_started_at.getTime() + rules.breakDurationMs).toISOString()
-      : null;
-  const recentPeriods = await fetchRecentPeriods(client, match.id, currentUserId);
-  const opponentRecentPeriods = await fetchRecentPeriods(client, match.id, dto.opponent.user_id);
+  const periods = await fetchRecentPeriods(client, match.id);
+  const periodLog = (id: string) => periods.filter(row => row.user_id === id).map(periodLogDto);
   return {
     ...dto,
     state_revision: Number(
@@ -4410,32 +4390,14 @@ async function buildMatchStateDto(
     fight_enabled: false,
     fight_paused_at: null,
     fight_availability: { allowed: false, reason: 'disabled', remainingMs: 0, remainingCalls: 0 },
-    me: {
-      ...(await scoredParticipantFields(client, match, me, rules, now)),
-      ...participantDto(
-        meForDto,
-        match,
-        rules,
-        now.getTime(),
-        await fetchAvailableInventory(client, currentUserId),
-        me.state === 'period_active' ? currentStats : null,
-      ),
-      ...(dto.me.classic ? {classic:dto.me.classic} : {}),
-      ...(dto.me.team ? {team:dto.me.team} : {}),
-      uniform_sprites: dto.me.uniform_sprites,
-      home_arena_artwork_url: dto.me.home_arena_artwork_url,
-    },
     ...(dto.me.classic || dto.me.team ? {head_to_head:await duelPair(client,currentUserId,opponent.user_id)} : {}),
     server_now: now.toISOString(),
     match_seed:
       match.status === 'invited' || match.status === 'ready_check' || match.status === 'expired'
         ? null
         : match.match_seed,
-    current_period_shots: currentStats.shots,
-    current_period_goals: currentStats.goals,
-    period_started_at: getEffectivePeriodStart(me,now.getTime())?.toISOString() ?? null,
-    period_ends_at: periodEndsAt,
-    break_ends_at: breakEndsAt,
+    current_period_shots: dto.me.current_period_shots,
+    current_period_goals: dto.me.current_period_goals,
     period_speed_presets: attack && defense ? rules.periodSpeedPresets.map(({periodNumber})=>({
        periodNumber,goalFrequency:.5,goalieFrequency:defense.keeperHz,shooterFrequency:attack.shooterHz,puckSpeedPerMs:attack.puck,
     })) : effectivePeriodSpeedPresets(
@@ -4443,8 +4405,8 @@ async function buildMatchStateDto(
       periodSpeedEffectsForLoadout(effects, loadout),
     ),
     stick_effects: stickEffectsFromInventory(effects),
-    recent_periods: recentPeriods.map(periodLogDto),
-    opponent_recent_periods: opponentRecentPeriods.map(periodLogDto),
+    recent_periods: periodLog(currentUserId),
+    opponent_recent_periods: periodLog(opponent.user_id),
   };
 }
 
@@ -6370,14 +6332,16 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
               and state in ('loadout_pending', 'ready')`,
           [match.id, req.user.id, now, JSON.stringify(loadout), plan],
         );
-        const tournamentAttemptReady = await mirrorTournamentAttemptReady(client, {
+        const tournamentAttemptReady = match.source === 'tournament' && await mirrorTournamentAttemptReady(client, {
           duelMatchId: match.id,
           userId: req.user.id,
           readyAt: now,
         });
+        // The match and reward recipients stay locked until this transaction commits.
+        // Readiness only updated the participant and the linked attempt so far.
         match = await activateReadyMatch(
           client,
-          await fetchMatchForUpdate(client, match.id),
+          match,
           rules,
           now,
           opts.duelSeedSecret,
@@ -6385,7 +6349,8 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         );
         if (tournamentAttemptReady && match.status === 'active') {
           await markTournamentAttemptActive(client, match.id);
-          match = await fetchMatchForUpdate(client, match.id);
+          // Activation adjusts ends_at. Refresh it without reacquiring the same locks.
+          match = await fetchMatchSnapshot(client, match.id);
         }
         const readyNotice =
           tournamentAttemptReady && opts.systemUserId !== undefined
