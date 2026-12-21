@@ -574,6 +574,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     });
     expect(started.statusCode).toBe(200);
     const session = started.json();
+    await pool.query('update initial_training_run set game_core_version=142 where id=$1', [session.run_id]);
     expect(session.scene.goalie_id).toBe('rookie');
     const preset = getDailyPeriodSpeedPreset(1);
     const offsets = getSessionPhaseOffsets(session.seed);
@@ -617,6 +618,8 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     });
     expect(replayedCompleted.statusCode).toBe(200);
     expect(replayedCompleted.json()).toEqual(completed.json());
+    expect((await pool.query('select game_core_version from initial_training_shot where run_id=$1',
+      [session.run_id])).rows).toEqual([{ game_core_version: 142 }]);
 
     const repeated = await app.inject({
       method: 'POST',

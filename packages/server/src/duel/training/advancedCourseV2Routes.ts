@@ -334,7 +334,7 @@ export const advancedTrainingV2Routes: FastifyPluginAsync<{ trainingSeedSecret: 
             (run_id, shot_index, scenario_id, input, server_result, evaluation, game_core_version)
            values ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7)`,
           [run.id, body.data.shot_index, movementId, JSON.stringify(body.data.input),
-            evaluation.result.type, JSON.stringify({ response }), GAME_CORE_VERSION]);
+            evaluation.result.type, JSON.stringify({ response }), run.game_core_version]);
         return response;
       });
     });

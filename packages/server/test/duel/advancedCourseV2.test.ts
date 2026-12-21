@@ -132,6 +132,7 @@ describe.skipIf(!hasIntegrationEnv)('advanced training V2 lifecycle', () => {
       url: '/duel/training/advanced/v2/near_goalie/start', headers: headers() });
     let state = start.json().state;
     const runId = state.run_id as string;
+    await pool.query('update advanced_training_v2_run set game_core_version=142 where id=$1', [runId]);
     const shot = async (claimedResult = 'miss') => {
       state = await prepareEpisode(state, nextGoalTap(state));
       const response = await app.inject({ method: 'POST',
@@ -154,6 +155,8 @@ describe.skipIf(!hasIntegrationEnv)('advanced training V2 lifecycle', () => {
         input: { tapTime: first.tap_time }, claimed_result: 'goal' } });
     expect(duplicate.statusCode).toBe(200);
     expect(duplicate.json()).toEqual(first);
+    expect((await pool.query('select game_core_version from advanced_training_v2_shot where run_id=$1',
+      [runId])).rows).toEqual([{ game_core_version: 142 }]);
     await shot();
     expect(state).toMatchObject({ stage: 'practice', side_successes: { left: 1, right: 1 } });
     const assessment = await app.inject({ method: 'POST',
