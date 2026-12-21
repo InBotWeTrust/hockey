@@ -1,3 +1,4 @@
+import { readCareer } from '../progression/career.js';
 import { spendCareerPeriod } from '../progression/wear.js';
 import type { Pool, PoolClient } from 'pg';
 import {
@@ -91,6 +92,7 @@ export interface ClassicPeriodLogEntry {
 }
 
 export interface ClassicGameState {
+  careerFatigue?: number;
   tournament_id: string;
   tournament_title: string;
   tournament_day: number;
@@ -1185,7 +1187,10 @@ async function buildState(
       preset.goalFrequency +
       activeLoadoutItems.reduce((sum, item) => sum + item.effectGoalFrequencyDelta, 0),
   })) as TournamentClassicRules['periodSpeedPresets'];
+  const career = session.state === 'idle' || session.state === 'break_active'
+    ? await readCareer(client, userId) : null;
   return {
+    ...(career ? { careerFatigue: career.player.fatigue.total } : {}),
     tournament_id: context.tournamentId,
     tournament_title: context.tournamentTitle,
     tournament_day: context.tournamentDay,

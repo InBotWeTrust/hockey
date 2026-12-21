@@ -2544,6 +2544,30 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(state.json().match.duel_lock?.blocked).toBe(true);
   });
 
+  it('charges only confirmed opposing shots to the tournament keeper once', async()=>{
+    const {call,id}=await careerClassic();
+    await pool.query("update amateur_duel_match set source='tournament' where id=$1",[id]);
+    await pool.query("update game_settings set value='true'::jsonb where key='tournaments.enabled'");
+    await attachTournamentHierarchy(id,{slug:'keeper-wear',tournamentStatus:'regular',fixtureStatus:'active',segmentStatus:'active'});
+    const protection=(await pool.query(
+      "insert into user_inventory_instance(user_id,inventory_item_id,charges_available) select $1,id,10 from admin_inventory_items where item_kind='goalie_protection' and deleted_at is null limit 1 returning id",
+      [userA])).rows[0].id;
+    await pool.query('insert into user_equipment(user_id,equipped_goalie_protection_instance_id) values ($1,$2) on conflict(user_id) do update set equipped_goalie_protection_instance_id=$2',[userA,protection]);
+    for(const token of [tokenA,tokenB])expect((await call(token,'ready',{loadout:{}})).statusCode).toBe(200);
+    await pool.query('update user_equipment set equipped_goalie_protection_instance_id=null where user_id=$1',[userA]);
+    for(const token of [tokenA,tokenB]){
+      expect((await call(token,'period/start')).statusCode).toBe(200);
+      for(let i=1;i<=3;i++){
+        const res=await call(token,'shot',{shot_index:i,input:{tapTime:i*400},claimed_result:'miss'});
+        expect(res.statusCode).toBe(200);
+      }
+    }
+    await call(tokenA);
+    await call(tokenB);
+    expect((await pool.query('select charges_available from user_inventory_instance where id=$1',[protection])).rows[0].charges_available).toBe(7);
+    expect((await pool.query("select source from amateur_career_event where user_id=$1 and attempt_id=$2",[userA,id])).rows).toEqual([{source:'tournament_keeper'}]);
+  });
+
   it('allows tournament-source period and shot mutations while an ordinary-duel lock applies', async () => {
     const matchId = (await challenge(await createTemplate())).json().match.id;
     expect((await acceptReadyAndStart(matchId)).statusCode).toBe(200);

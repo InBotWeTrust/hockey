@@ -7677,6 +7677,8 @@ function ClassicTournamentPlayView({
         applyResolvedState={applyClassicResolvedState}
         duelCondition={duelCondition}
         longCourtBackground={AMATEUR_TOURNAMENT_COURT_BACKGROUND}
+        rinkCover={canStart && !shouldShowSummary && data.careerFatigue !== undefined
+          ? <CareerSoloPanel skater={{player:{fatigue:data.careerFatigue}}}/> : undefined}
         hudAddon={
           <ClassicRinkLoadoutHud
             state={data}

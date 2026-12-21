@@ -504,6 +504,8 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       now: NOW,
       seedSecret: SEED_SECRET,
     };
+    const preview=await getClassicGameState(pool,opts);
+    expect(preview.careerFatigue).toBe(0);
     await startClassicGamePeriod(pool, { ...opts, loadout: { stick } });
     await submitClassicGameShot(pool, {
       ...opts,
@@ -511,7 +513,11 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       input: { tapTime: 0 },
       claimedResult: 'miss',
     });
-    await getClassicGameState(pool, { ...opts, now: new Date(NOW.getTime() + 1500000) });
+    const next={ ...opts, now: new Date(NOW.getTime() + 1500000) };
+    await getClassicGameState(pool, next);
+    const repeated=await getClassicGameState(pool,next);
+    expect(repeated.inventory_consumption).toContainEqual(expect.objectContaining({id:stick,charges:1}));
+    expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='tournament_period'",[PLAYER_ID])).rows[0].n).toBe(1);
     expect(
       (
         await pool.query('select charges_available from user_inventory_instance where id=$1', [

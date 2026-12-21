@@ -1324,7 +1324,7 @@ describe('DailyScreen', () => {
       const body = url.includes('/tournaments/classic-1/game-context')
         ? { action: 'play_classic', tournamentDay: 1, result: null, message: null }
         : url.includes('/tournaments/classic-1/classic/state')
-          ? classicIdleState
+          ? {...classicIdleState,careerFatigue:24}
           : baseState;
       return new Response(JSON.stringify(body), {
         status: 200,
@@ -1335,6 +1335,7 @@ describe('DailyScreen', () => {
     renderWith(['/?view=classic&section=tournaments&tournament=classic-1&tab=schedule']);
 
     expect(await screen.findByText('Кубок классики · 1-й тур')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar',{name:'Усталость'})).toHaveAttribute('aria-valuenow','24');
     expect(screen.getByRole('button', { name: 'НАЧАТЬ' })).toBeInTheDocument();
     expect(
       fetchMock.mock.calls.some(([input]) => String(input).includes('/duel/daily/state')),

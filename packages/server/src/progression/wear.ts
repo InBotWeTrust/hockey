@@ -216,6 +216,38 @@ export async function spendMatchStick(
   return report.changes.at(-1);
 }
 
+// Skater stock is already handled by the tournament's period reservations.
+export async function spendTournamentKeeper(
+  client: PoolClient,
+  userId: string,
+  matchId: string,
+  plan: WearPlan,
+  periods: { shots: number; ms: number; goalie_hz: number }[],
+  now: Date,
+) {
+  const faced = periods.reduce((n, p) => n + p.shots, 0);
+  if (!faced) return;
+  const activeMs = Math.max(1, periods.reduce((n, p) => n + p.ms, 0));
+  const goalieDistance = periods.reduce(
+    (n, p) => n + movementFor(p.ms, 0, p.goalie_hz).goalieDistance, 0,
+  );
+  const event = { kind: 'tournament', shots: 0, faced, activeMs, reusedDaily: false } as const;
+  const inserted = await client.query(
+    `insert into amateur_career_event(user_id,source,attempt_id,version,occurred_at,activity,result)
+     values ($1,'tournament_keeper',$2,1,$3,$4,'{}') on conflict do nothing`,
+    [userId, matchId, now, event],
+  );
+  if (!inserted.rowCount) return;
+  await client.query('select user_id from amateur_career where user_id=$1 for update', [userId]);
+  const wear = await spendCareerWear(client, userId, event, plan, {
+    plan, movement: { playerDistance: 0, playerHz: 0, goalieDistance },
+  });
+  await client.query(
+    "update amateur_career_event set result=$3 where user_id=$1 and source='tournament_keeper' and attempt_id=$2",
+    [userId, matchId, { wear }],
+  );
+}
+
 // A unique period log guards these debits. Career points and tournament
 // standings have separate settlement rules and must not be awarded per period.
 export async function spendCareerPeriod(

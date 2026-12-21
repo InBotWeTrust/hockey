@@ -3,7 +3,7 @@ import { duelPair } from '../../progression/comparison.js';
 import { equipmentTier, projectTeam } from '../../progression/classic.js';
 import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
 import { recordCareerActivity } from '../../progression/career.js';
-import { movementFor, spendMatchStick, type WearPlan } from '../../progression/wear.js';
+import { movementFor, spendMatchStick, spendTournamentKeeper, type WearPlan } from '../../progression/wear.js';
 import { matchOptions, matchPlan } from '../../progression/preferences.js';
 import { createGameplayRequestTiming, type GameplayRequestTiming } from '../requestTiming.js';
 import { randomInt } from 'node:crypto';
@@ -599,6 +599,7 @@ interface DuelPeriodRule {
 
 interface DuelParticipantRow {
   career_plan?: WearPlan | null;
+  tournament_keeper?: WearPlan | null;
   result_pause_stops_period: boolean;
   result_paused_ms: number;
   result_pause_starts_at: Date | null;
@@ -2750,7 +2751,7 @@ async function fetchParticipants(
   matchId: string,
 ): Promise<DuelParticipantRow[]> {
   const { rows } = await client.query<DuelParticipantRow>(
-    `select match_id, user_id, side, state, ready_at, loadout_snapshot, current_period, career_plan,
+    `select match_id, user_id, side, state, ready_at, loadout_snapshot, current_period, career_plan, tournament_keeper,
             period_started_at, break_started_at, completed_at, shots_taken, goals, active_duration_ms,
             stake_reserved, entry_fee_paid, reserved_inventory_item_id,
             reserved_inventory_charges, consumed_inventory_charges,
@@ -3005,7 +3006,7 @@ async function settleCareerDuel(
   participants: DuelParticipantRow[],
   now: Date,
 ) {
-  if (!participants.some((p) => p.career_plan)) return;
+  if (!participants.some((p) => p.career_plan || p.tournament_keeper)) return;
   const periods = (
     await client.query<{
       user_id: string;
@@ -3026,6 +3027,13 @@ async function settleCareerDuel(
     )
   ).rows;
   for (const p of [...participants].sort((a, b) => a.user_id.localeCompare(b.user_id))) {
+    if (match.source === 'tournament') {
+      if (p.tournament_keeper) {
+        const opposing = periods.filter(period => period.user_id !== p.user_id);
+        await spendTournamentKeeper(client, p.user_id, match.id, p.tournament_keeper, opposing, now);
+      }
+      continue;
+    }
     if (!p.career_plan) continue;
     let playerMs = 0,
       goalieMs = 0,
@@ -4920,6 +4928,20 @@ async function activateReadyMatch(
 ): Promise<DuelMatchRow> {
   const participants = await fetchParticipants(client, match.id);
   if (participants.some((participant) => participant.state !== 'ready')) return match;
+  if (match.source === 'tournament') {
+    await client.query(
+      `update amateur_duel_participant p set tournament_keeper=jsonb_build_object(
+        'selected',jsonb_build_object('stick',null,'skates',null,
+          'goalie_protection',e.equipped_goalie_protection_instance_id,
+          'goalie_skates',e.equipped_goalie_skates_instance_id,
+          'nutrition',e.equipped_nutrition_instance_id),
+        'nutritionFor',case when c.nutrition_for in ('goalie','both') then 'goalie' else 'none' end,
+        'replacementRules',c.replacement_rules)
+      from amateur_career c left join user_equipment e using(user_id)
+      where p.match_id=$1 and c.user_id=p.user_id and c.goalie_id is not null`,
+      [match.id],
+    );
+  }
   if (match.source !== 'tournament' && participants.every(p => p.career_plan)) {
     const key = rules.duelKind === 'classic' ? 'classic' : 'team';
     for (const p of participants) {
