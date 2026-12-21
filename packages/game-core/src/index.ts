@@ -241,3 +241,12 @@ export * from './caretaker/game.js';
 
 export * from './barGames/poolCue.js';
 export * from './barGames/poolReactions.js';
+export {
+  addAmateurSkillUnits,
+  amateurSkillLevel,
+  initialAmateurForm,
+  closeAmateurFormDay,
+  effectiveAmateurSkill,
+  amateurDuelSpeed,
+  type AmateurForm,
+} from './amateurProgression.js';
