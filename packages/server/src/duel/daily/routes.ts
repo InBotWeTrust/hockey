@@ -28,6 +28,7 @@ import { appendEvent } from '../eventLog.js';
 import { deriveDailySeed, deriveShotSeed } from '../seed.js';
 import { reconcileDayPool, type DayPoolRow } from './reconcile.js';
 import {
+  CAREER_UNLOCK_GOALS,
   getConfiguredDailyPeriodSpeedPreset,
   getGameSettings,
   type GameSettings,
@@ -455,6 +456,7 @@ async function buildState(
     gameplayLock?.reason === 'recent_gameplay' ? gameplayLock.ends_at : null;
   const previousGame = await fetchPreviousGameStats(client, userId);
   const solo = await dailyCareerState(client,userId,pool,settings.daily.totalPeriods);
+  const unlockGoalsRequired = solo ? CAREER_UNLOCK_GOALS : settings.amateur.unlockGoalsRequired;
 
   if (pool === null) {
     const lifetime = await fetchLifetime(client, userId);
@@ -468,7 +470,7 @@ async function buildState(
       lifetime_total_shots: lifetime.shots,
       lifetime_total_goals: lifetime.goals,
       amateur_qualifying_goals: lifetime.qualifyingGoals,
-      amateur_unlock_goals_required: settings.amateur.unlockGoalsRequired,
+      amateur_unlock_goals_required: unlockGoalsRequired,
       period_started_at: null,
       period_ends_at: null,
       break_ends_at: null,
@@ -537,7 +539,7 @@ async function buildState(
     lifetime_total_shots: lifetimeStored.shots + currentShots,
     lifetime_total_goals: lifetimeStored.goals + currentGoals,
     amateur_qualifying_goals: lifetimeStored.qualifyingGoals,
-    amateur_unlock_goals_required: settings.amateur.unlockGoalsRequired,
+    amateur_unlock_goals_required: unlockGoalsRequired,
     period_started_at: periodStartedAt,
     period_ends_at: periodEndsAt,
     break_ends_at: breakEndsAt,

@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { getGameSettings } from '../duel/gameSettings.js';
+import { CAREER_UNLOCK_GOALS, getGameSettings } from '../duel/gameSettings.js';
 import { AppError } from '../plugins/errors.js';
 import { resolveCompetitionLevel, type CompetitionLevel } from './summary.js';
 
@@ -33,7 +33,7 @@ export async function resolveAmateurAccess(
   const settings = await getGameSettings(db);
   const level = Number(user.level);
   const qualifyingGoals = Number(user.daily_goals_total);
-  const unlockGoalsRequired = user.career ? 100 : settings.amateur.unlockGoalsRequired;
+  const unlockGoalsRequired = user.career ? CAREER_UNLOCK_GOALS : settings.amateur.unlockGoalsRequired;
   const competitionLevel = resolveCompetitionLevel(level, qualifyingGoals, unlockGoalsRequired, user.amateur_access_preserved);
 
   return {

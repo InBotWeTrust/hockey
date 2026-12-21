@@ -783,6 +783,24 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       return u;
     }
 
+    it('uses the career threshold in idle, playing and resumed daily states alongside legacy players', async () => {
+      await pool.query("update game_settings set value='300' where key='amateur.unlock_goals_required'");
+      const u = await prepare();
+      await pool.query('update amateur_career_rules set enabled=false');
+      const legacy = await createUser();
+      await pool.query('update users set beginner_onboarding_completed=true where id=$1', [legacy.userId]);
+      const state = async (authorization: string) =>
+        (await app.inject({ method: 'GET', url: '/duel/daily/state', headers: { authorization } })).json();
+      const threshold = (await u.request('/me')).json().amateurUnlockGoalsRequired;
+      expect(threshold).toBe(100);
+      expect((await state(legacy.authorization)).amateur_unlock_goals_required).toBe(300);
+      expect((await state(u.authorization)).amateur_unlock_goals_required).toBe(threshold);
+      const entry = await u.request('/duel/daily/period/start', 'POST');
+      expect(entry.json().amateur_unlock_goals_required).toBe(threshold);
+      expect((await state(u.authorization)).amateur_unlock_goals_required).toBe(threshold);
+      expect((await state(legacy.authorization)).amateur_unlock_goals_required).toBe(300);
+    });
+
     it('keeps the career journey consistent from the qualifying shot through a ranked duel and reconnect', async ({
       onTestFinished,
     }) => {

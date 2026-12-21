@@ -8,7 +8,7 @@ import {
 } from '@hockey/game-core';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { getGameSettings } from '../duel/gameSettings.js';
+import { CAREER_UNLOCK_GOALS, getGameSettings } from '../duel/gameSettings.js';
 import { AppError } from '../plugins/errors.js';
 import { resolveCompetitionLevel } from '../profile/summary.js';
 import { createMediaProxyUrl } from '../storage/mediaAccess.js';
@@ -268,7 +268,7 @@ function requiredChain(
   }
   if (
     !row.amateur_onboarding_completed &&
-    (row.career ? numberValue(row.daily_goals_total) >= 100 : competitionLevel !== 'beginner') &&
+    (row.career ? numberValue(row.daily_goals_total) >= CAREER_UNLOCK_GOALS : competitionLevel !== 'beginner') &&
     row.amateur_enforcement_enabled &&
     row.amateur_version_id !== null
   ) {

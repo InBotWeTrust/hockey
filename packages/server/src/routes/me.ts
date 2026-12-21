@@ -6,7 +6,7 @@ import { getFanSummary } from '../social/service.js';
 import { z } from 'zod';
 import { recomputeEffectiveProfile, type DisplaySource } from '../auth/profile.js';
 import { canUseExperimentalTrainingCourt } from '../auth/featureAccess.js';
-import { getGameSettings, type GameSettings } from '../duel/gameSettings.js';
+import { CAREER_UNLOCK_GOALS, getGameSettings, type GameSettings } from '../duel/gameSettings.js';
 import { AppError } from '../plugins/errors.js';
 import {
   buildProfileProgress,
@@ -116,7 +116,7 @@ async function getMe(app: Parameters<FastifyPluginAsync>[0], userId: string, opt
   }
   const row = rows[0]!;
   const settings = await getGameSettings(app.pg);
-  if (row.career) settings.amateur.unlockGoalsRequired = 100;
+  if (row.career) settings.amateur.unlockGoalsRequired = CAREER_UNLOCK_GOALS;
   const profileProgress = options.countersOnly
     ? await readPublicProfileProgress(app.pg, row, settings)
     : await buildProfileProgress(app.pg, row, { claimedOnly: false, settings });
