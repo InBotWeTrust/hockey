@@ -1,3 +1,4 @@
+import { GoalieDrill } from './GoalieDrill.js';
 import { CareerComparison } from '../components/duel/CareerComparison.js';
 import { userKeys } from '../lib/queryKeys.js';
 import { CareerGains, CareerSoloPanel, IceIndicator } from './CareerSoloPanel.js';
@@ -1434,6 +1435,10 @@ function TrainingPlaceholder({
       </AccessibleModal>
     ) : null;
 
+  if (trainingSection === 'keeper') {
+    return <GoalieDrill onBack={() => navigate('/?view=training', {replace:true})}/>;
+  }
+
   if (!trainingExercisesEnabled && (trainingSection === 'course' || trainingSection === 'advanced')) {
     return <ModeShell title="Тренировка" onBack={onBack} variant="section-hub"><p className="modal-copy">В разработке</p></ModeShell>;
   }
@@ -1622,6 +1627,7 @@ function TrainingPlaceholder({
         <ModeShell title="Тренировка" onBack={onBack} variant="section-hub">
           <InitialTrainingHub
             catalog={courseCatalog}
+            onGoalie={data?.career?.amateur ? () => openTrainingExercise('/?view=training&section=keeper&play=1') : undefined}
             onOpenCourse={() =>
               navigate(`/?view=training&section=course${fromSectionsSuffix}`, { replace: true })
             }

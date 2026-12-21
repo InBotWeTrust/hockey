@@ -8,6 +8,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import {
+  classicShot, classicMotion, deriveShotSeed,
   GAME_CORE_VERSION,
   getGoalie,
   getSessionPhaseOffsets,
@@ -898,6 +899,69 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const before = await read();
       await settle('cancel', { ...event, shots: 0, activeMs: 0 });
       expect(await read()).toEqual(before);
+    });
+
+    it('awards only defense for fifteen confirmed saves and locks the individual drill for the day', async () => {
+      const {u}=await wearSetup();
+      const send=async(payload:object)=>{
+        const res=await app.inject({method:'POST',url:'/duel/training/goalie',headers:{authorization:u.authorization},payload});
+        expect(res.statusCode).toBe(200);
+        return res.json();
+      };
+      const start={action:'start',skill:'defense'};
+      const {id,seed,team}=await send(start);
+      const offsets=getSessionPhaseOffsets(seed);
+      let tapTime=0;
+      let flight=0;
+      for(let index=1;index<=15;index++){
+        const key=deriveShotSeed(seed,1,index);
+        for(let tries=0;tries<3000;tries++){
+          tapTime+=20;
+          const shooterMs=tapTime-flight;
+          if(!classicMotion(team,shooterMs).canShoot)continue;
+          const shot=classicShot({attack:team,defense:team,sceneMs:tapTime,shooterMs,seed:key,index,offsets});
+          if(shot.result.type!=='save')continue;
+          await pool.query("update goalie_drill set started_at=now()-$2::int*interval '1 millisecond' where user_id=$1",
+            [u.userId,Math.round(tapTime+1000*(index-1))]);
+          const next=await send({action:'shot',id,index,tapTime,shooterMs});
+          expect(next.saves).toEqual([index]);
+          flight+=shot.flightMs;
+          tapTime+=shot.flightMs;
+          break;
+        }
+      }
+      const result=await send({action:'state'});
+      expect(result).toMatchObject({state:'closed',gains:[0,3900,0],quality:1,shots:15});
+      expect((await send(start)).id).toBe(id);
+      expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='goalie'",[u.userId])).rows[0].n).toBe(15);
+    });
+
+    it('protects the individual drill and keeps only goalie wear on exit', async () => {
+      const post = (authorization: string, payload: object) => app.inject({
+        method:'POST',url:'/duel/training/goalie',headers:{authorization},payload,
+      });
+      const start = {action:'start',skill:'defense'};
+      expect((await post((await prepare()).authorization,start)).statusCode).toBe(403);
+      const {u,read}=await wearSetup();
+      const send=(payload:object)=>post(u.authorization,payload);
+      const before=await read();
+      const entry=await send(start);
+      expect(entry.statusCode).toBe(200);
+      const {id}=entry.json();
+      const shot={action:'shot',id,index:1,tapTime:10,shooterMs:10};
+      const pair=await Promise.all([send(shot),send(shot)]);
+      expect(pair.map(r=>r.statusCode).sort()).toEqual([200,409]);
+      expect((await send({action:'leave',id})).json().state).toBe('idle');
+      const after=await read();
+      expect(after.items.stick).toEqual(before.items.stick);
+      expect(after.goalieItems).toContainEqual(expect.objectContaining({kind:'goalie_protection',chargesAvailable:2399.9}));
+      const replay=await send({action:'start',skill:'speed'});
+      expect(replay.json().id).not.toBe(id);
+      expect((await send(shot)).statusCode).toBe(409);
+      await pool.query("update goalie_drill set started_at=now()-interval '45 seconds' where user_id=$1",[u.userId]);
+      const done=await send({action:'state'});
+      expect(done.json()).toMatchObject({state:'closed',quality:0,activeMs:40000});
+      expect((await send(start)).json()).toMatchObject({state:'closed',id:replay.json().id});
     });
 
     it('allows only a guest until promotion and charges a personal keeper only while facing shots',async()=>{

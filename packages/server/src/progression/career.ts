@@ -177,7 +177,7 @@ export async function recordCareerActivity(
   const player = row.player ?? newAthlete(now);
   const tracked = [
     ...player.skills,
-    ...(activity.kind === 'open' && row.goalie ? row.goalie.skills : []),
+    ...((activity.kind === 'open' || activity.kind === 'goalie') && row.goalie ? row.goalie.skills : []),
   ];
   const before = tracked.map((s) => s.units);
   apply(

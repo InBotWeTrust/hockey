@@ -1,3 +1,17 @@
+.goalie-drill-tabs .segmented-tabs {
+  grid-template-columns: 1fr 0.9fr 1.45fr !important;
+}
+.career-keeper-choice.goalie-drill-tabs {
+  bottom: 52%;
+}
+section.career-solo.goalie-drill-rule {
+  bottom: 25%;
+  flex-direction: column;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.25;
+  gap: 5px;
+}
 .career-keeper-choice .segmented-tabs__item {
   padding-inline: 3px;
   font-size: clamp(11px, 3.2vw, 13px);

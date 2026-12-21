@@ -74,6 +74,7 @@ export function initialTrainingFeedbackCopy(
 }
 
 export function InitialTrainingHub({
+  onGoalie,
   catalog,
   onOpenCourse,
   onOpenTraining,
@@ -81,6 +82,7 @@ export function InitialTrainingHub({
   loading = false,
 }: {
   catalog: InitialTrainingCatalogResponse;
+  onGoalie?: (() => void) | undefined;
   onOpenCourse: () => void;
   onOpenTraining: () => void;
   onOpenAdvanced: () => void;
@@ -115,6 +117,17 @@ export function InitialTrainingHub({
         </span>
         <ChevronRight className="card-chevron" size={20} strokeWidth={2.7} aria-hidden="true" />
       </button>
+
+      {onGoalie && <button type="button" className="section-card-surface amateur-hub-card initial-training-mode-card"
+        onClick={onGoalie} disabled={loading}>
+        <span className="amateur-hub-card__art" aria-hidden="true">
+          <img src="/modes/amateur-game.webp" alt="" draggable={false} />
+        </span>
+        <span className="amateur-hub-card__copy">
+          <strong>Тренировка вратаря</strong><span>Реакция, защита и выносливость</span>
+        </span>
+        <ChevronRight className="card-chevron" size={20} strokeWidth={2.7} aria-hidden="true" />
+      </button>}
 
       <AdvancedTrainingHubCard
         completedCount={advanced.completed_count}

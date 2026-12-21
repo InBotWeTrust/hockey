@@ -310,6 +310,30 @@ describe('daily character visuals', () => {
 });
 
 describe('daily and training appearance routing', () => {
+  it('shows independent keeper targets and the completed daily receipt', async () => {
+    const rules={
+      speed:{goal:18,shots:40,rounds:1,limit:40000},
+      defense:{goal:15,shots:30,rounds:1,limit:0},
+      endurance:{goal:12,shots:30,rounds:3,limit:0},
+    };
+    vi.mocked(fetch).mockImplementation(async(input,init)=>{
+      const url=String(input);
+      const drill=url.includes('training/goalie');
+      const body=drill?JSON.parse(String(init?.body)):{};
+      const response=body.action==='start'?{state:'closed',skill:body.skill,rules,earned:27,target:36,
+        speeds:{periodNumber:1,goalFrequency:0.5,goalieFrequency:0.52,shooterFrequency:0.45,puckSpeedPerMs:0.7},
+        shots:90,saves:[21,3,12],gains:[0,0,2925],serverMs:Date.now()}:{state:'idle',rules};
+      return new Response(JSON.stringify(drill?response:url.includes('training/state')?trainingIdleState:baseState),
+        {status:200,headers:{'content-type':'application/json'}});
+    });
+    renderWith(['/?view=training&section=keeper&play=1']);
+    fireEvent.click(await screen.findByRole('tab',{name:'Выносливость'}));
+    expect(screen.getByText(/По 12 сейвов за 30 бросков/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));
+    expect(await screen.findByText(/Зачтено сейвов 27 из 36/)).toBeInTheDocument();
+    expect(screen.getByText('+9,75')).toBeInTheDocument();
+  });
+
   it('prepares an open career session on the rink without a period picker', async()=>{
     const team=classicTeam({levels:[0,0,0],forms:[80,80,80],fatigue:0},{levels:[0,0,0],forms:[80,80,80],fatigue:0},{});
     const career={amateur:true,ownGoalie:false,skater:team,team:null,activeMs:0};

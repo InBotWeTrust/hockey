@@ -1,3 +1,4 @@
+import { goalieDrill } from '../../progression/goalieDrill.js';
 import {randomUUID} from 'node:crypto';
 import {beginOpen,openView,openSpeeds,settleOpenShot,type OpenPlan} from '../../progression/open.js';
 import { recordCareerActivity } from '../../progression/career.js';
@@ -407,6 +408,15 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
       },
     );
   };
+
+  app.post('/duel/training/goalie', { preHandler: [app.authenticate] }, async (req) =>
+    withTransaction(app, async (client) => {
+      await lockUserGameplay(client, req.user.id);
+      const now = new Date();
+      const day = await fetchLocalToday(client, await fetchUserTimezone(client, req.user.id), now);
+      return goalieDrill(client, req.user.id, day, now, req.body);
+    }),
+  );
 
   app.get('/duel/training/state', { preHandler: [app.authenticate] }, async (req) =>
     withTransaction(app, async (client): Promise<TrainingStateResponse> => {
