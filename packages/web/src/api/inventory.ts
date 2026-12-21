@@ -18,6 +18,7 @@ export interface InventoryItem {
   currencyPrice: number;
   starPrice?: number;
   chargesPerPurchase: number;
+  resourceCapacity?: number;
   lowStockThreshold?: number;
   resourceUnit?: DuelInventoryResourceUnit;
   resourceLabel?: string;
@@ -79,6 +80,8 @@ export interface InventoryState {
     id: string;
     itemId: string;
     kind: 'goalie_skates' | 'goalie_protection';
+    resourceCapacity: number;
+    rarity: InventoryItem['rarity'];
     title: string;
     resourceUnit: 'distance' | 'shot';
     chargesAvailable: number;
@@ -94,6 +97,8 @@ export interface InventoryState {
     stickItemId: string | null;
     skatesItemId: string | null;
     nutritionItemId: string | null;
+    goalieSkatesItemId?: string | null;
+    goalieProtectionItemId?: string | null;
   };
   items: Record<InventoryKind, InventoryItem[]>;
   purchaseHistory?: InventoryPurchase[];
@@ -105,6 +110,8 @@ export interface EquipmentPatch {
   stickItemId?: string | null;
   skatesItemId?: string | null;
   nutritionItemId?: string | null;
+  goalieSkatesItemId?: string | null;
+  goalieProtectionItemId?: string | null;
 }
 
 export function fetchMyInventory(): Promise<InventoryState> {

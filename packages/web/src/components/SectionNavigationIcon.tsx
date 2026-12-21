@@ -43,6 +43,8 @@ const icons: Record<string, LucideIcon> = {
   bar: Beer,
   inventory: Shirt,
   uniform: Shirt,
+  hockeyPlayer: Shirt,
+  goalie: Shield,
   arena: Goal,
   speed: Zap,
   accuracy: Target,

@@ -1,3 +1,4 @@
+import { CareerLockerRoom } from './CareerLockerRoom.js';
 import { LockerCosmetics, type LockerCosmeticsControls } from '../components/LockerCosmetics.js';
 import { LocalLockerCabinet, type LockerCategory } from '../components/LocalLockerCabinet.js';
 import {SectionLoading} from '../components/SectionLoading.js';
@@ -31,6 +32,9 @@ export function LockerRoomScreen(): JSX.Element {
     setCategory(kind);
     if (kind === 'uniform' || kind === 'arena') cosmeticsControls.current?.open(kind);
     else equipmentControls.current?.open(kind);
+  }
+  if (profile.data?.amateurStarterSet && owner) {
+    return <CareerLockerRoom key={owner} owner={owner} level={level} />;
   }
   return (
     <SectionPanorama

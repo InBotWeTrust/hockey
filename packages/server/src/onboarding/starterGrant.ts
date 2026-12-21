@@ -85,8 +85,8 @@ export async function grantAmateurStarterSet(
   for (const item of items.rows) {
     const charges = rules ? rules.starter_items[item.item_kind] : item.charges_per_purchase;
     const instance = await client.query<{ id: string }>(
-      `insert into user_inventory_instance (user_id, inventory_item_id, charges_available)
-       values ($1, $2, $3) returning id`,
+      `insert into user_inventory_instance (user_id, inventory_item_id, charges_available, resource_capacity)
+       values ($1, $2, $3, $3) returning id`,
       [userId, item.id, charges],
     );
     await client.query(

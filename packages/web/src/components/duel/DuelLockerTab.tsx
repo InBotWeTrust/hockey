@@ -142,6 +142,29 @@ function duelEquipmentDisplayTitle(item: Pick<InventoryItem, 'kind' | 'rarity' |
   return 'Бронзовое питание';
 }
 
+export function RecoveryStockModal({ recoveryItems, onClose, onOpenInventory }: {
+  recoveryItems: InventoryItem[];
+  onClose: () => void;
+  onOpenInventory: () => void;
+}): JSX.Element {
+  return (
+    <AccessibleModal title="Наборы для восстановления" onRequestClose={onClose}
+      headerAction={<button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}><X size={15} /></button>}>
+      {recoveryItems.some(item => item.chargesAvailable > 0) ? (
+        <div className="recovery-stock-list">
+          {recoveryItems.filter(item => item.chargesAvailable > 0).map(item => (
+            <article className="glass recovery-stock-item" key={item.id}>
+              <img src={item.imageUrl ?? '/inventory/recovery-30.webp'} alt="" />
+              <span><strong>{item.title}</strong><small>В запасе: {item.chargesAvailable}</small></span>
+            </article>
+          ))}
+        </div>
+      ) : <p className="modal-copy">Наборов восстановления пока нет в запасе.</p>}
+      <div className="modal-actions"><button type="button" className="modal-primary btn btn--cta" onClick={() => { onClose(); onOpenInventory(); }}>В магазин</button></div>
+    </AccessibleModal>
+  );
+}
+
 export interface DuelLockerControls { open: (kind: InventoryEquipmentKind | 'recovery') => void; }
 export function DuelLockerTab({
   onInfo,
@@ -260,20 +283,7 @@ export function DuelLockerTab({
       </button>
       </>}
       {recoveryOpen && (
-        <AccessibleModal title="Наборы для восстановления" onRequestClose={() => setRecoveryOpen(false)}
-          headerAction={<button type="button" className="icon-btn" aria-label="Закрыть" onClick={() => setRecoveryOpen(false)}><X size={15} /></button>}>
-          {recoveryItems.some(item => item.chargesAvailable > 0) ? (
-            <div className="recovery-stock-list">
-              {recoveryItems.filter(item => item.chargesAvailable > 0).map(item => (
-                <article className="glass recovery-stock-item" key={item.id}>
-                  <img src={item.imageUrl ?? '/inventory/recovery-30.webp'} alt="" />
-                  <span><strong>{item.title}</strong><small>В запасе: {item.chargesAvailable}</small></span>
-                </article>
-              ))}
-            </div>
-          ) : <p className="modal-copy">Наборов восстановления пока нет в запасе.</p>}
-          <div className="modal-actions"><button type="button" className="modal-primary btn btn--cta" onClick={() => { setRecoveryOpen(false); onOpenInventory(); }}>В магазин</button></div>
-        </AccessibleModal>
+        <RecoveryStockModal recoveryItems={recoveryItems} onClose={() => setRecoveryOpen(false)} onOpenInventory={onOpenInventory} />
       )}
       {selectedKind !== null && (
         <DuelEquipmentDetailsModal

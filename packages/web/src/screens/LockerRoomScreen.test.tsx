@@ -3,12 +3,12 @@ import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LockerRoomScreen } from './LockerRoomScreen.js';
 import { apiFetch } from '../api/apiFetch.js';
-import { fetchMyInventory } from '../api/inventory.js';
+import { fetchMyInventory, patchEquipment, type InventoryState } from '../api/inventory.js';
 vi.mock('../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
 vi.mock('../api/cosmetics.js',()=>({fetchCosmetics:vi.fn(),selectCosmetic:vi.fn()}));
 vi.mock('../api/inventory.js', () => ({ fetchMyInventory: vi.fn(), patchEquipment: vi.fn() }));
@@ -135,4 +135,204 @@ it('does not open equipment after dragging across an object, but keeps normal ta
   pointer('pointerdown',180,460);pointer('pointerup',180,460);
   fireEvent.click(target,{detail:1});
   expect(await screen.findByRole('dialog',{name:'Коньки'})).toBeInTheDocument();
+});
+
+function setupCareer(goalie = true) {
+  const athlete = {
+    fatigue: { total: 23.6 },
+    skills: [75, 80, 85].map((percent) => ({ form: { percent } })),
+  };
+  vi.mocked(apiFetch).mockImplementation(async (url) =>
+    url === '/me/career'
+      ? { player: athlete, goalie: goalie ? { ...athlete, fatigue: { total: 12 } } : null }
+      : { competitionLevel: goalie ? 'amateur' : 'beginner', amateurStarterSet: true },
+  );
+  const inventory = {
+    balances: { tokens: 0, stars: 0 },
+    equipped: {
+      stickItemId: null,
+      skatesItemId: null,
+      nutritionItemId: null,
+      goalieSkatesItemId: null,
+      goalieProtectionItemId: null,
+    },
+    goalieItems: goalie
+      ? [
+          {
+            id: 'pads1',
+            itemId: 'catalog-id',
+            kind: 'goalie_protection' as const,
+            title: 'Защита вратаря',
+            resourceUnit: 'shot' as const,
+            resourceCapacity: 2400,
+            rarity: 'common' as const,
+            chargesAvailable: 600,
+            chargesReserved: 0,
+          },
+        ]
+      : [],
+    items: { stick: [], skates: [], nutrition: [], recovery: [] },
+  };
+  vi.mocked(fetchMyInventory).mockResolvedValue(inventory);
+  return inventory;
+}
+
+it('opens one protection slot from three zones and keeps the selected item on the goalie', async () => {
+  const inventory = setupCareer();
+  vi.mocked(patchEquipment).mockResolvedValue({
+    ...inventory,
+    equipped: { ...inventory.equipped, goalieProtectionItemId: 'pads1' },
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  expect(screen.queryByRole('button', { name: 'Выбрать площадку' })).toBeNull();
+  expect(screen.getByRole('button', { name: /Вратарь.*Усталость 12%.*форма 80%/ })).toBeVisible();
+  for (const zone of [/Ловушка/, /Клюшка вратаря/]) {
+    fireEvent.click(screen.getByRole('button', { name: zone }));
+    expect(await screen.findByRole('dialog', { name: 'Защита вратаря' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+  fireEvent.click(screen.getByRole('button', { name: /Щитки/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Защита вратаря.*600/ }));
+  await waitFor(() =>
+    expect(patchEquipment).toHaveBeenCalledWith({ goalieProtectionItemId: 'pads1' }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /Щитки/ })).toHaveTextContent('25%'),
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Хоккеист' }));
+  expect(screen.getByRole('button', { name: 'Выбрать площадку' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Хоккеист.*Усталость 24%.*форма 80%/ })).toBeVisible();
+});
+
+it('keeps the goalie cabinet hidden until the personal goalie is granted', async () => {
+  setupCareer(false);
+  mount();
+  await screen.findByRole('button', { name: /Хоккеист.*Усталость/ });
+  expect(screen.queryByRole('tab', { name: 'Вратарь' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Щитки/ })).toBeNull();
+});
+
+it('loads one inventory snapshot and explains the two condition meters', async () => {
+  setupCareer();
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: /Хоккеист.*Усталость/ }));
+  const modal = await screen.findByRole('dialog', { name: 'Хоккеист' });
+  expect(modal).toHaveTextContent('Сила броска · 75%');
+  expect(modal).toHaveTextContent('Скорость · 80%');
+  expect(modal).toHaveTextContent('Выносливость · 85%');
+  expect(fetchMyInventory).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the previous selection on failure and retries without purchasing', async () => {
+  const inventory = setupCareer();
+  vi.mocked(patchEquipment)
+    .mockRejectedValueOnce(new Error('conflict'))
+    .mockResolvedValueOnce({
+      ...inventory,
+      equipped: { ...inventory.equipped, goalieProtectionItemId: 'pads1' },
+    });
+  mount();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  fireEvent.click(screen.getByRole('button', { name: /Щитки/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Защита вратаря.*600/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось сохранить выбор');
+  expect(screen.getByRole('button', { name: /Клубная защита/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Защита вратаря.*600/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('button', { name: /Щитки/ })).toHaveTextContent('25%');
+  expect(patchEquipment).toHaveBeenCalledTimes(2);
+});
+
+it('opens the same team uniform and recovery stock from the goalie cabinet', async () => {
+  setupCareer();
+  mount();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  await waitFor(() => expect(useCosmeticsStore.getState().data).not.toBeNull());
+  for (const [button, dialog] of [
+    [/Маска вратаря/, 'Выбор формы'],
+    [/Восстановление/, 'Наборы для восстановления'],
+  ] as const) {
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(await screen.findByRole('dialog', { name: dialog })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+});
+
+it('renders the club goalie kit and follows the selected team uniform', async () => {
+  setupCareer();
+  mount();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  await waitFor(() => expect(useCosmeticsStore.getState().data).not.toBeNull());
+  const jersey = document.querySelector('.career-goalie [data-part=jersey]');
+  expect(jersey).toHaveAttribute('src', '/locker-room/career/club-goalie-jersey.webp');
+  act(() =>
+    useCosmeticsStore.getState().accept('locker-owner', {
+      products: [
+        {
+          id: 'uniform-amber',
+          kind: 'uniform',
+          title: 'Янтарь',
+          description: '',
+          owned: true,
+          available: true,
+          lockedReason: null,
+          coins: 0,
+          starPrice: 0,
+          images: [],
+          sprites: {},
+          cover: '',
+        },
+      ],
+      selectedUniformId: 'uniform-amber',
+      selectedArenaId: null,
+      balances: { coins: 0, stars: 0 },
+      amateur: true,
+    }),
+  );
+  expect(jersey?.getAttribute('src')).toContain('separate-v7/amber/jersey-');
+});
+
+it('uses the starter pack capacity on both sides and disables nutrition with one selection', async () => {
+  const snapshot: InventoryState = setupCareer();
+  snapshot.items.nutrition = [
+    {
+      id: 'pack',
+      kind: 'nutrition',
+      title: 'Питание',
+      description: '',
+      currencyPrice: 0,
+      imageUrl: null,
+      rarity: 'common',
+      powerScore: 0,
+      duelPeriodCost: 0,
+      chargesAvailable: 3600000,
+      chargesReserved: 0,
+      chargesPerPurchase: 4500000,
+      resourceCapacity: 7200000,
+      resourceUnit: 'energy_ms',
+    },
+  ];
+  snapshot.equipped.nutritionItemId = 'pack';
+  vi.mocked(patchEquipment).mockResolvedValue({
+    ...snapshot,
+    equipped: { ...snapshot.equipped, nutritionItemId: null },
+  });
+  mount();
+  expect(await screen.findByRole('button', { name: 'Выбрать питание' })).toHaveTextContent('50%');
+  fireEvent.click(screen.getByRole('tab', { name: 'Вратарь' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Питание, 50%' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Без питания/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(patchEquipment).toHaveBeenCalledWith({ nutritionItemId: null });
+  fireEvent.click(screen.getByRole('tab', { name: 'Хоккеист' }));
+  expect(screen.getByRole('button', { name: 'Выбрать питание' })).toHaveTextContent('—');
+  expect(document.querySelector('img[data-item=nutrition]')?.getAttribute('src')).toContain(
+    'nutrition-empty',
+  );
 });

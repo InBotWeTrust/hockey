@@ -1,0 +1,266 @@
+.career-locker .locker-room-content {
+  container-type: size;
+  overflow: hidden;
+}
+.career-locker .section-scene__page {
+  touch-action: auto;
+}
+.career-locker .section-scene__dock {
+  justify-content: flex-start;
+  gap: var(--navigation-gap);
+}
+.career-locker .locker-room-content > h1 {
+  font-size: clamp(18px, 6cqw, 25px);
+}
+.career-view {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pinch-zoom;
+  cursor: grab;
+}
+.career-view::-webkit-scrollbar {
+  display: none;
+}
+.career-view.dragging {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+.career-rail {
+  --top: calc(clamp(48px, 9cqh, 78px) + var(--app-safe-top, 0px));
+  display: flex;
+  width: 200%;
+  height: 100%;
+  background:
+    linear-gradient(#050a12ab, transparent 17%),
+    url('/locker-room/career/room-panorama.webp') center top / 100% 109% no-repeat;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.career-rail:has(> :only-child) {
+  width: 100%;
+  background-size:
+    100% 100%,
+    200% 109%;
+  background-position: left top;
+}
+.career-page {
+  flex: 1 0 0;
+  min-width: 0;
+  height: 100%;
+  scroll-snap-align: center;
+}
+.career-rail .career-page .local-locker-cabinet {
+  position: relative;
+  width: min(90cqw, 60cqh);
+  height: calc((95% - var(--top)) / 0.885);
+  margin: var(--top) auto 0;
+  filter: drop-shadow(0 6px 6px #030607bd);
+}
+.career-rail .local-locker-cabinet__scene {
+  container-type: size;
+}
+.career-rail .local-locker-cabinet__background {
+  clip-path: inset(0 0 11.5% round 4px 4px 1px 1px);
+}
+.career-rail .local-locker-cabinet__target {
+  touch-action: pan-x pinch-zoom;
+}
+.career-rail .local-locker-cabinet__target:focus-visible {
+  outline: 2px solid white;
+}
+.career-rail .local-locker-cabinet__scene:after {
+  content: '';
+  position: absolute;
+  inset: 88.5% 0 auto;
+  height: 1.6%;
+  background: linear-gradient(#0009, transparent);
+  filter: blur(2px);
+  pointer-events: none;
+}
+.career-rail .local-locker-cabinet__stock {
+  background: #131e2de0;
+  font-size: clamp(10px, 3.2cqw, 11px);
+  padding: 0 5px;
+  gap: 3px;
+}
+.career-rail .local-locker-cabinet__stock svg {
+  width: 14px;
+  height: 14px;
+}
+.career-rail .career-badge--uniform {
+  bottom: 27%;
+}
+.career-goalie .local-locker-cabinet__item {
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(1px 3px 3px #02071370);
+}
+.career-goalie [data-part='jersey'] {
+  object-position: top;
+}
+.career-goalie img[data-part='stick'] {
+  object-fit: fill;
+}
+.career-goalie[data-team='club'] {
+  --team-filter: url(#locker-club-blue);
+}
+.career-goalie[data-grade='club'] {
+  --grade: grayscale(1) brightness(0.77);
+}
+.career-goalie[data-grade='common'] {
+  --grade: saturate(0.6);
+}
+.career-goalie :is([data-part='glove'], [data-part='stick'], [data-part='pads']) {
+  filter: var(--team-filter, brightness(1)) var(--grade, brightness(1))
+    drop-shadow(1px 3px 3px #02071370);
+}
+.career-status {
+  position: absolute;
+  z-index: 3;
+  top: 16.8%;
+  left: 88.5%;
+  transform: translate(-50%, -50%);
+  width: clamp(55px, 19.5cqw, 76px);
+  display: grid;
+  gap: clamp(4px, 1cqh, 8px);
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 14px;
+  touch-action: pan-x pinch-zoom;
+}
+.career-metric {
+  display: grid;
+  gap: clamp(3px, 0.7cqh, 5px);
+  padding: clamp(4px, 1cqh, 7px) clamp(5px, 1.9cqw, 8px);
+  background: linear-gradient(128deg, #ffffff18, transparent 52%, #ffffff0d), #102036b8;
+  border: 1px solid #ffffff80;
+  border-radius: clamp(11px, 3.8cqw, 15px);
+  box-shadow:
+    0 3px 8px #08172736,
+    inset 0 1px 0 #ffffff36,
+    inset 0 -1px 0 #ffffff12;
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+}
+.career-metric > span:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  gap: 2px;
+  line-height: 1;
+  font-size: clamp(10px, 3.5cqw, 13px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.career-metric svg {
+  width: clamp(14px, 4.9cqw, 19px);
+  height: auto;
+  flex: none;
+  stroke-width: 1.55;
+}
+.career-track {
+  display: block;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #101b2c85;
+  box-shadow:
+    inset 0 1px 2px #11192c33,
+    0 1px 0 #ffffff32;
+}
+.career-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4c91ff, #64e3ff);
+}
+.career-track[data-tone='fatigue'] i {
+  background: linear-gradient(90deg, #ffe075, #ff8b38);
+}
+.career-stats,
+.career-options,
+.career-retry {
+  display: grid;
+  gap: 12px;
+}
+.career-stats .career-track {
+  height: 9px;
+  margin-block: 6px;
+}
+.career-retry {
+  padding: 100px 20px;
+}
+.career-locker .locker-room-content > section[aria-label='Форма и площадка'] {
+  position: absolute;
+  inset: auto 16px 16px;
+  z-index: 3;
+}
+.career-locker .locker-room-content > section[aria-label='Форма и площадка']:has([role='alert']) {
+  background: var(--liquid-card-bg);
+  padding: 12px;
+  border-radius: 16px;
+  backdrop-filter: var(--liquid-blur);
+}
+.career-locker .locker-room-content > section[aria-label='Форма и площадка'] [role='status'] {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+.career-equipment .modal-copy { margin-block: 0 12px; }
+.career-options[data-slot='goalie_protection'] [data-grade='club'] img {
+  filter: grayscale(1) brightness(.8);
+}
+.career-options {
+  max-height: 52dvh;
+  overflow-y: auto;
+  padding: 3px;
+}
+.career-option.duel-equipment-option {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  border-radius: 16px;
+  border: 1px solid var(--liquid-border);
+}
+.career-option[aria-pressed='true'] {
+  border-color: #429cff;
+  box-shadow: 0 0 0 1px #429cff;
+}
+.career-option img {
+  position: static;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #94a3b82a;
+}
+.career-option[data-grade='common'] img {
+  background: #d89b5338;
+}
+.career-option[data-grade='rare'] img {
+  background: #a4bcde55;
+}
+.career-option:is([data-grade='epic'], [data-grade='legendary']) img {
+  background: #ffbe184d;
+}
+.career-option small {
+  display: block;
+  margin-top: 5px;
+  color: var(--liquid-muted);
+}

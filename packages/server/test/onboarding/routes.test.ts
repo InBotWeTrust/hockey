@@ -771,6 +771,81 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       return { ...user, request, ticket, step: published.stepIds[0]! };
     }
 
+    it('saves only owned, compatible goalie instances and never charges for switching', async () => {
+      const u = await prepare();
+      const equip = (payload: Record<string, string | null>, authorization = u.authorization) =>
+        app.inject({
+          method: 'PATCH',
+          url: '/inventory/equipment',
+          payload,
+          headers: { authorization },
+        });
+      expect((await equip({ goalieSkatesItemId: null })).statusCode).toBe(403);
+      await pool.query('update users set daily_goals_total=100 where id=$1', [u.userId]);
+      const run = (await start(u.authorization, randomUUID())).json().runId;
+      await view(u.authorization, run, u.step);
+      await complete(u.authorization, run);
+      const read = async () => (await u.request('/inventory/me')).json();
+      const before = await read();
+      const skates = before.goalieItems.find((i: { kind: string }) => i.kind === 'goalie_skates');
+      const protection = before.goalieItems.find(
+        (i: { kind: string }) => i.kind === 'goalie_protection',
+      );
+      const stick = before.items.stick.find(
+        (i: { chargesAvailable: number }) => i.chargesAvailable > 0,
+      );
+      expect(
+        before.items.nutrition.find((i: { chargesAvailable: number }) => i.chargesAvailable > 0)
+          .resourceCapacity,
+      ).toBe(7200000);
+      expect(skates.resourceCapacity).toBe(6000);
+      const selection = {
+        goalieSkatesItemId: skates.id,
+        goalieProtectionItemId: protection.id,
+        stickItemId: stick.id,
+      };
+      expect((await equip(selection)).statusCode).toBe(200);
+      expect((await equip(selection)).json().equipped).toMatchObject(selection);
+      expect((await read()).equipped).toMatchObject(selection);
+      expect(
+        (await equip({ goalieProtectionItemId: skates.id, stickItemId: null })).statusCode,
+      ).toBe(409);
+      expect((await equip({ goalieSkatesItemId: skates.itemId })).statusCode).toBe(409);
+      expect((await equip({ goalieSkatesItemId: 'invalid' })).statusCode).toBe(400);
+      expect((await read()).equipped).toMatchObject(selection);
+      const other = await createUser();
+      await pool.query(
+        'update users set daily_goals_total=100, beginner_onboarding_completed=true where id=$1',
+        [other.userId],
+      );
+      const otherRun = (await start(other.authorization, randomUUID())).json().runId;
+      await view(other.authorization, otherRun, u.step);
+      expect((await complete(other.authorization, otherRun)).statusCode).toBe(200);
+      expect((await equip({ goalieSkatesItemId: skates.id }, other.authorization)).statusCode).toBe(
+        409,
+      );
+      const cleared = await equip({ goalieProtectionItemId: null });
+      expect(cleared.json().equipped).toMatchObject({ ...selection, goalieProtectionItemId: null });
+      expect(cleared.json().balances).toEqual(before.balances);
+      expect(cleared.json().goalieItems).toEqual(before.goalieItems);
+      const simultaneous = await Promise.all([
+        equip({ goalieProtectionItemId: protection.id }),
+        equip({ goalieSkatesItemId: null }),
+      ]);
+      expect(simultaneous.map((result) => result.statusCode)).toEqual([200, 200]);
+      expect((await read()).equipped).toMatchObject({ ...selection, goalieSkatesItemId: null });
+      expect((await equip({ goalieSkatesItemId: skates.id })).statusCode).toBe(200);
+      expect(
+        (await app.inject({ method: 'PATCH', url: '/inventory/equipment', payload: selection }))
+          .statusCode,
+      ).toBe(401);
+      await pool.query('update user_inventory_instance set charges_available=0 where id=$1', [
+        skates.id,
+      ]);
+      expect((await read()).equipped.goalieSkatesItemId).toBeNull();
+      expect((await equip({ goalieSkatesItemId: skates.id })).statusCode).toBe(409);
+    });
+
     it('keeps the mentor anonymous before and during qualification', async () => {
       const u = await prepare();
       for (const goals of [99, 100]) {
