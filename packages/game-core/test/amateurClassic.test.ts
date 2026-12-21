@@ -17,6 +17,14 @@ describe('career classic', () => {
     goalie_skates: 3,
     goalie_protection: 3,
   });
+  it('applies explicit bonuses deterministically without changing old snapshots',()=>{
+    const kit={stick:3,skates:3,goalie_skates:3,goalie_protection:3};
+    const bonuses={stick:[16,24,25],skates:[0,0.5,0.75],goalie_skates:[1,0.5,0.25],goalie_protection:[0,2,3],nutrition:[3,6,9]};
+    const team=classicTeam(max,max,{...kit,bonuses});
+    expect(team).toMatchObject({puck:1.375,edge:0.75,slowLoss:0.25,width:elite.width-0.75});
+    expect(classicTeam(max,max,{...kit,bonuses})).toEqual(team);
+    expect(classicTeam(max,max,kit)).toEqual(elite);
+  });
   it('derives separate role values and keeps timing independent of skates', () => {
     expect(club).toMatchObject({
       resultMs: 1000,

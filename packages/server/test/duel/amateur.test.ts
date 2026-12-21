@@ -653,7 +653,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(
       (await pool.query('select game_core_version from amateur_duel_match where id=$1', [id]))
         .rows[0].game_core_version,
-    ).toBe(142);
+    ).toBe(143);
   });
 
   it('career classic gives both players independent contact pauses, replay and a continuous period clock', async () => {

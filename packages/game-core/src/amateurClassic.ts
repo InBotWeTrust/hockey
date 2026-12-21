@@ -28,7 +28,10 @@ export interface ClassicAthlete {
   forms: number[];
   fatigue: number;
 }
-type Kit = Partial<Record<'stick' | 'skates' | 'goalie_skates' | 'goalie_protection', number>>;
+type Slot = 'stick' | 'skates' | 'goalie_skates' | 'goalie_protection';
+export type CareerBonuses = Record<Slot | 'nutrition', readonly number[]>;
+type Kit = Partial<Record<Slot, number>> & { bonuses?:CareerBonuses };
+const bonus = (kit:Kit,slot:Slot) => kit.bonuses?.[slot][(kit[slot]??0)-1];
 const ramp = (skill: number) => Math.max(0, (skill - 60) / 40);
 const grade = (tier = 0) => Math.max(0, (tier - 1) / 2);
 const round = (n: number) => Number(n.toFixed(5));
@@ -44,9 +47,10 @@ function delay(end: number, fatigue: number) {
 function skill(a: ClassicAthlete, i: number) {
   return effectiveAmateurSkill(a.levels[i]!, a.forms[i]!);
 }
-export function classicStick(player: ClassicAthlete, tier = 0) {
+export function classicStick(player: ClassicAthlete, tier = 0, bonuses?:CareerBonuses) {
+  const percent=bonuses?.stick[tier-1];
   return {
-    puck: round((0.7 + 0.004 * skill(player, 0)) * (1 + [0, 0.16, 0.24, 0.28][tier]!)),
+    puck: round((0.7 + 0.004 * skill(player, 0)) * (1 + (percent===undefined?[0, 0.16, 0.24, 0.28][tier]!:percent/100))),
     postCut: 0.25 * grade(tier),
   };
 }
@@ -55,10 +59,10 @@ export function classicSkater(player: ClassicAthlete, kit: Kit) {
   const endurance = Math.round(20 + 0.8 * skill(player, 2));
   return {
     player,
-    ...classicStick(player, kit.stick),
+    ...classicStick(player, kit.stick, kit.bonuses),
     resultMs: speed.resultMs,
     shooterHz: kit.skates ? speed.equippedHz : speed.clubHz,
-    edge: grade(kit.skates),
+    edge: bonus(kit,'skates') ?? grade(kit.skates),
     first: delay(endurance, player.fatigue),
     stop: Math.round(3000 - 20 * endurance + 40 * Math.max(0, player.fatigue - 40)),
   };
@@ -70,14 +74,14 @@ export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit:
     w = skill(goalie, 1);
   const goalieEndurance = Math.round(20 + 0.8 * skill(goalie, 2));
   const protection = kit.goalie_protection
-    ? 6 + 21 * ramp(w) + (4 - Math.max(0, (w - 75) / 25)) * grade(kit.goalie_protection)
+    ? 6 + 21 * ramp(w) + (4 - Math.max(0, (w - 75) / 25)) * ((bonus(kit,'goalie_protection') ?? 4*grade(kit.goalie_protection))/4)
     : 0;
   return {
     ...classicSkater(player, kit),
     goalie,
     keeperHz: round(0.52 + 0.0012 * g + (kit.goalie_skates ? 0.021 + 0.089 * ramp(g) : 0)),
     width: round((64 + 0.26 * w + protection) * amateurGoalieWidthFactor(goalie.fatigue)),
-    slowLoss: 1 - grade(kit.goalie_skates),
+    slowLoss: bonus(kit,'goalie_skates') ?? (1 - grade(kit.goalie_skates)),
     goalieFirst: delay(goalieEndurance, 0),
   };
 }

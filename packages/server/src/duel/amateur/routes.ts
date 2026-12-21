@@ -1,4 +1,5 @@
 import {classicCondition,classicKeeperTime,classicMotion,classicShot,classicStick} from '@hockey/game-core';
+import {equipmentSnapshot} from '../../progression/economy.js';
 import { announcedFunds, forecast, fundStandings } from './funds.js';
 import { duelPair } from '../../progression/comparison.js';
 import { equipmentTier, projectTeam } from '../../progression/classic.js';
@@ -4937,19 +4938,21 @@ async function activateReadyMatch(
           'goalie_skates',e.equipped_goalie_skates_instance_id,
           'nutrition',e.equipped_nutrition_instance_id),
         'nutritionFor',case when c.nutrition_for in ('goalie','both') then 'goalie' else 'none' end,
-        'replacementRules',c.replacement_rules)
+        'replacementRules',c.replacement_rules) || $2::jsonb
       from amateur_career c left join user_equipment e using(user_id)
       where p.match_id=$1 and c.user_id=p.user_id and c.goalie_id is not null`,
-      [match.id],
+      [match.id,await equipmentSnapshot(client)],
     );
   }
   if (match.source !== 'tournament' && participants.every(p => p.career_plan)) {
     const key = rules.duelKind === 'classic' ? 'classic' : 'team';
+    const equipment=match.game_core_version>=143?await equipmentSnapshot(client):{};
     for (const p of participants) {
+      Object.assign(p.career_plan!,equipment);
       const team = await projectTeam(client,p.user_id,p.career_plan!);
       if (!team) throw new AppError('conflict','Вратарь недоступен.',409);
-      await client.query(`update amateur_duel_participant set career_plan=jsonb_set(career_plan,array[$4::text],$3::jsonb)
-        where match_id=$1 and user_id=$2`,[match.id,p.user_id,team,key]);
+      await client.query(`update amateur_duel_participant set career_plan=jsonb_set(career_plan || $5::jsonb,array[$4::text],$3::jsonb)
+        where match_id=$1 and user_id=$2`,[match.id,p.user_id,team,key,equipment]);
     }
     if (key === 'classic') rules = {...rules,scoredClockVersion:2,goalieId:'rookie'};
   }
@@ -7150,7 +7153,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         const attack = participant.career_plan?.classic;
         const defense = participants.find(p=>p.user_id!==req.user.id)?.career_plan?.classic;
         if (attack) {
-          if (!defense || match.game_core_version !== 142) throw new AppError('conflict','Версия матча недоступна.',409);
+          if (!defense || ![142,143].includes(match.game_core_version)) throw new AppError('conflict','Версия матча недоступна.',409);
           rules.shotResultPauseMs=attack.resultMs;
           if(participant.period_paused_at)throw new AppError('conflict','Матч на паузе.',409);
           const wall=body.input.periodTapTime ?? body.input.tapTime + participant.result_paused_ms;
@@ -7442,7 +7445,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           plan.changes = [...(plan.changes ?? []), replacement];
           plan.selected.stick = replacement.to;
           const team = plan.classic ?? plan.team;
-          if (team) Object.assign(team, classicStick(team.player, equipmentTier(next.items[0]?.rarity)));
+          if (team) Object.assign(team, classicStick(team.player, equipmentTier(next.items[0]?.rarity),plan.bonuses));
           await client.query(
             `update amateur_duel_participant set loadout_snapshot=$3, career_plan=$4,
             inventory_effects_snapshot=$5 where match_id=$1 and user_id=$2`,

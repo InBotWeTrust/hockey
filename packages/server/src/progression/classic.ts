@@ -54,5 +54,5 @@ export async function projectKit(
       }
     }
   }
-  return kit;
+  return plan?.bonuses?{...kit,bonuses:plan.bonuses}:kit;
 }

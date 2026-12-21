@@ -3,12 +3,14 @@ import {
   amateurWear,
   spendAmateurNutrition,
   spendAmateurSlot,
+  type CareerBonuses,
   type ClassicTeam,
   type ClassicSkater,
   type AmateurItem,
   type AmateurMovement,
   type AmateurWearEvent,
 } from '@hockey/game-core';
+import {equipmentSnapshot} from './economy.js';
 import type { Preferences } from './preferences.js';
 
 const slots = ['stick', 'skates', 'nutrition', 'goalie_skates', 'goalie_protection'] as const;
@@ -16,6 +18,8 @@ type Slot = (typeof slots)[number];
 type Choice = Partial<Record<Slot, string | null>>;
 type Change = { slot: Slot; from: string; to: string | null; title: string | null };
 export type WearPlan = Preferences & {
+  bonuses?:CareerBonuses;
+  replacements?:Record<Slot,boolean[]>;
   selected: Choice;
   classic?: ClassicTeam;
   team?: ClassicTeam | null;
@@ -92,10 +96,10 @@ async function spendStock(
   for (const slot of needed) {
     const current = stock.find((item) => item.slot === slot && item.id === selected[slot]);
     if (!current) continue;
-    const reserve = stock.filter((item) => item.slot === slot && item.id !== current.id);
+    const reserve = stock.filter((item) => item.slot === slot && item.id !== current.id && plan.replacements?.[slot][item.tier-1]!==false);
     const rule = plan.replacementRules[slot] ?? 'off';
     const food =
-      slot === 'nutrition' ? spendAmateurNutrition(demand, current, reserve, rule) : null;
+      slot === 'nutrition' ? spendAmateurNutrition(demand, current, reserve, rule,plan.bonuses?.nutrition) : null;
     const result =
       food ??
       spendAmateurSlot(
@@ -287,7 +291,7 @@ export async function spendCareerPeriod(
       : { ...time, kind: 'bonus' };
   const wear = await spendCareerWear(client, userId, event, row, {
     movement: movementFor(input.ms, input.hz),
-    plan: { ...row, selected },
+    plan: { ...row, selected,...await equipmentSnapshot(client) },
     goalieMs: 0,
   });
   await client.query(

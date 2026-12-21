@@ -95,6 +95,41 @@ describe.skipIf(!hasIntegrationEnv)('/admin/*', () => {
     return { authorization: `Bearer ${token}` };
   }
 
+  it('versions economy drafts, validates them and schedules a checked revision only once',async()=>{
+   const read=(token=adminToken)=>app.inject({method:'GET',url:'/admin/economy',headers:auth(token)});
+   const post=(path:string,payload:Record<string,unknown>,token=adminToken)=>app.inject({method:'POST',url:'/admin/economy/'+path,headers:auth(token),payload});
+   expect((await app.inject({method:'GET',url:'/admin/economy'})).statusCode).toBe(401);
+   expect((await read(playerToken)).statusCode).toBe(403);
+   for (const action of ['draft','check','publish'])expect((await post(action,{},playerToken)).statusCode).toBe(403);
+   const {config,id:base}=(await read()).json();
+   const bad=structuredClone(config);
+   bad.gear.stick[0].resource=0;
+   expect((await post('draft',{base,config:bad})).statusCode).toBe(400);
+   config.gear.stick[0].stars=12;
+   config.gear.stick[0].bonus=15;
+   config.gear.stick[1].replacement=false;
+   const drafts=await Promise.all([post('draft',{base,config}),post('draft',{base,config})]);
+   expect(drafts.map(r=>r.statusCode).sort()).toEqual([200,409]);
+   const id=drafts.find(r=>r.statusCode===200)!.json().id;
+   expect((await post('publish',{id})).statusCode).toBe(409);
+   const report=(await post('check',{id})).json();
+   expect(report.scenarios).toHaveLength(8);
+   expect(report.scenarios[7]).toMatchObject({days:360,duels:130,adminStars:0,testStars:0,free:{club:4,stars:0,coins:0}});
+   expect(report.scenarios[7].free.missingFood).toBeGreaterThan(0);
+   expect(report.scenarios[7].tiers[2].orders).toBeGreaterThan(report.scenarios[6].tiers[2].orders);
+   const results=await Promise.all([post('publish',{id}),post('publish',{id})]);
+   expect(results[0]!.statusCode).toBe(200);
+   expect(results[0]!.json()).toEqual(results[1]!.json());
+   expect((await pool.query('select * from duel_fund_version')).rowCount).toBe(1);
+   const {activeGear,equipmentSnapshot}=await import('../../src/progression/economy.js');
+   expect(await activeGear(pool)).toBeUndefined();
+   await pool.query("update career_economy_revision set effective_month='2000-01' where id=$1",[id]);
+   expect((await activeGear(pool))?.gear.stick[0]?.stars).toBe(12);
+   expect(await equipmentSnapshot(pool)).toMatchObject({bonuses:{stick:[15,24,28]},replacements:{stick:[true,false,true]}});
+   expect((await read()).json().history[0]).toMatchObject({id,author:adminId,checked_by:adminId,published_by:adminId});
+   expect((await post('draft',{base:id,config})).statusCode).toBe(200);
+   expect((await post('publish',{id})).statusCode).toBe(409);
+  });
   const packageInput = {
     slug: 'admin-test-package',
     title: ' Игровой запас ',

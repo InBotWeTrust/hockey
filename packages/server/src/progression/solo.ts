@@ -1,3 +1,4 @@
+import {equipmentSnapshot} from './economy.js';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import {
@@ -53,6 +54,7 @@ export async function soloPlan(
       ).rows[0]
     : undefined;
   const plan: WearPlan = {
+    ...await equipmentSnapshot(client),
     selected: {
       stick: gear?.stickItemId === undefined ? (equipped?.stick ?? null) : gear.stickItemId,
       skates: gear?.skatesItemId === undefined ? (equipped?.skates ?? null) : gear.skatesItemId,
@@ -150,6 +152,6 @@ export async function debitDailyStick(
         ).rows[0]?.rarity,
       )
     : 0;
-  Object.assign(plan.skater, classicStick(plan.skater.player, tier));
+  Object.assign(plan.skater, classicStick(plan.skater.player, tier,plan.bonuses));
   await client.query('update day_pool set career_plan=$2 where id=$1', [id, plan]);
 }

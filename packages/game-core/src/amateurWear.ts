@@ -134,13 +134,17 @@ export function spendAmateurNutrition(
   equipped: AmateurItem | null,
   reserve: readonly AmateurItem[],
   rule: AmateurReplacement = 'off',
+  percentages?: readonly number[],
 ) {
   const { playerNutritionMs, goalieNutritionMs } = demand;
   checkRange(playerNutritionMs, 0, Number.MAX_SAFE_INTEGER, 'Player nutrition');
   checkRange(goalieNutritionMs, 0, Number.MAX_SAFE_INTEGER, 'Goalie nutrition');
   const total = playerNutritionMs + goalieNutritionMs;
   const result = spendAmateurSlot(equipped, reserve, total, rule);
-  const saved = result.spent.reduce((sum, item) => sum + item.amount * FOOD_CUT[item.tier], 0);
+  const saved = result.spent.reduce((sum, item) => {
+    const percent = percentages?.[item.tier - 1];
+    return sum + item.amount * (percent === undefined ? FOOD_CUT[item.tier] : percent / 100);
+  }, 0);
   // Proportional sharing gives each recipient the same covered fraction.
   const reduction = total ? Math.min(0.09, saved / total) : 0;
   return {

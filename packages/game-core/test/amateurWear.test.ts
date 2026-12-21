@@ -12,6 +12,11 @@ const lower = { id: 'c', tier: 1, remaining: 900 } as const;
 const elite = { id: 'd', tier: 3, remaining: 3600 } as const;
 
 describe('amateur equipment demand', () => {
+  it('scales a custom nutrition bonus by the covered share',()=>{
+    const result=spendAmateurNutrition({playerNutritionMs:3,goalieNutritionMs:3},first,[],'off',[2,4,8]);
+    expect(result.playerReduction).toBeCloseTo(0.02);
+    expect(result.goalieReduction).toBeCloseTo(0.02);
+  });
   it('uses opponent shots and actual distance for a duel', () => {
     expect(amateurWear(duel, movement, 'both')).toMatchObject({
       stick: 15,
