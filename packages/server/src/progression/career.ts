@@ -123,7 +123,11 @@ export async function recordCareerActivity(
   userId: string,
   attemptId: string,
   activity: AmateurActivity,
-  options: WearOptions & { occurredAt?: Date; settledBonusReduction?: number } = {},
+  options: WearOptions & {
+    occurredAt?: Date;
+    settledBonusReduction?: number;
+    workout?: { activeMs: number; volume: number; targetVolume: number; completed: boolean };
+  } = {},
 ) {
   const row = (
     await client.query<Career>('select * from amateur_career where user_id=$1 for update', [userId])
@@ -173,7 +177,7 @@ export async function recordCareerActivity(
     row.player?.updatedMs ?? 0,
     row.goalie?.updatedMs ?? 0,
   );
-  const duration = 'activeMs' in activity ? activity.activeMs : 0;
+  const duration = 'activeMs' in activity ? activity.activeMs : options.workout?.activeMs ?? 0;
   const player = row.player ?? newAthlete(now);
   const tracked = [
     ...player.skills,
@@ -205,7 +209,8 @@ export async function recordCareerActivity(
   const receipt = {
     ...result,
     ...(wear ? { wear } : {}),
-    ...(['daily', 'bonus', 'open', 'goalie', 'duel'].includes(activity.kind)
+    ...(options.workout ? { workout: options.workout } : {}),
+    ...(['daily', 'bonus', 'open', 'goalie', 'duel', 'gym'].includes(activity.kind)
       ? { gainedUnits: tracked.map((s, i) => s.units - before[i]!) }
       : {}),
   };

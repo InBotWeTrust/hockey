@@ -1,3 +1,4 @@
+import { settleVerifiedGym } from '../../src/progression/gym.js';
 import type { AmateurActivity } from '@hockey/game-core';
 import { recordCareerActivity } from '../../src/progression/career.js';
 import { grantStatAchievements } from '../../src/achievements/service.js';
@@ -899,6 +900,41 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const before = await read();
       await settle('cancel', { ...event, shots: 0, activeMs: 0 });
       expect(await read()).toEqual(before);
+    });
+
+    it('settles verified gym volume and quality separately and ignores repeat attempts', async () => {
+      const {u,read}=await wearSetup();
+      const before=(await u.request('/me/career')).json();
+      expect(before.gym).toMatchObject({strength:0,endurance:0,form:{strength:80,endurance:80},fatigue:0});
+      const stock=await read();
+      const submit=async(input:unknown)=>{
+        const client=await pool.connect();
+        try {
+          await client.query('begin');
+          const receipt=await settleVerifiedGym(client,u.userId,input);
+          await client.query('commit');
+          return receipt;
+        }catch(error){
+          await client.query('rollback');
+          throw error;
+        }finally{client.release()}
+      };
+      const part={attemptId:'lift-1',exercise:'barbell',volume:5,targetVolume:10,quality:0.4,completed:false,activeMs:10000};
+      await expect(submit({...part,quality:2})).rejects.toThrow();
+      await expect(submit({...part,volume:-1})).rejects.toThrow();
+      await expect(submit({...part,activeMs:0})).rejects.toThrow();
+      const attempts=await Promise.all([submit(part),submit(part)]);
+      expect(attempts[0]).toEqual(attempts[1]);
+      expect(attempts[0]?.gainedUnits).toEqual([1560,0,0]);
+      const run=await submit({...part,attemptId:'run-1',exercise:'run',volume:10,quality:1,completed:true});
+      expect(run?.gainedUnits).toEqual([0,0,3900]);
+      const after=(await u.request('/me/career')).json();
+      expect(after.gym.strength).toBeGreaterThan(0);
+      expect(after.gym.endurance).toBeGreaterThan(0);
+      expect(after.gym.fatigue).toBeGreaterThan(10);
+      expect(after.goalie.skills).toEqual(before.goalie.skills);
+      expect((await read()).items).toEqual(stock.items);
+      expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='gym'",[u.userId])).rows[0].n).toBe(2);
     });
 
     it('awards only defense for fifteen confirmed saves and locks the individual drill for the day', async () => {

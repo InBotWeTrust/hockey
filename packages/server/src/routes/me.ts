@@ -1,3 +1,4 @@
+import { gymInput } from '../progression/gym.js';
 import { readCareer } from '../progression/career.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { getFanSummary } from '../social/service.js';
@@ -217,7 +218,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
     z.object({}).strict().parse(req.query);
     const career = await readCareer(app.pg, req.user.id);
     if (!career) throw new AppError('not_found', 'Карьера недоступна', 404);
-    return career;
+    return { ...career, gym: gymInput(career.player) };
   });
 
   app.get('/me', { preHandler: [app.authenticate] }, async (req) => {
