@@ -390,6 +390,14 @@ it.skipIf(!process.env.CAREER_LOAD_PAIRS)(
       (select count(*)::int from amateur_duel_match where ranked and status='settled') matches,
       (select count(*)::int from shot_session where mode='amateur_duel') shots,
       (select count(*)::int from load_processed) processed,
+      (select count(*)::int from amateur_duel_participant p
+        join users u on u.id=p.user_id
+        join user_achievement_stages goals on goals.user_id=p.user_id
+          and goals.achievement_id='career-goals' and goals.stage_number=1
+        join user_achievement_stages streak on streak.user_id=p.user_id
+          and streak.achievement_id='career-streak' and streak.stage_number=1
+        where u.lifetime_shots_total=p.shots_taken and u.lifetime_goals_total=p.goals
+          and coalesce((goals.progress->>'total')::int,0)=p.goals and (streak.progress->>'days')::int >= 1) careers,
       (select count(*)::int from (
         select user_id,match_id from load_processed group by user_id,match_id
         having count(*)=$1 and count(distinct payload->>'lifetimeShots')=$1
@@ -415,6 +423,7 @@ it.skipIf(!process.env.CAREER_LOAD_PAIRS)(
         matches: pairs,
         shots: quota * players.length,
         processed: quota * players.length,
+        careers: players.length,
         batches: players.length,
         receipts: players.length,
         gear: players.length * 2,

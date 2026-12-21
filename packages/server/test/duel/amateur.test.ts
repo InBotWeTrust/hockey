@@ -28,6 +28,7 @@ import { waitForBlockedWriter } from '../helpers/postgresLocks.js';
 import { reconcileCompletedMonthlyRating } from '../../src/duel/amateur/monthlyRewards.js';
 import { getBlockedPlayoffOpponentIds } from '../../src/duel/amateur/playoffOpponentLock.js';
 import { rescheduleTournamentFixture } from '../../src/tournament/service.js';
+import { openFirstAchievementStages } from '../../src/achievements/stageProgress.js';
 import { observeCareerActivityStreak } from '../../src/achievements/service.js';
 
 interface QueryPlanNode {
@@ -8427,6 +8428,47 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(await drainDuelShotProgress(pool)).toBe(false);
     expect((await pool.query('select count(*)::int as count from duel_shot_progress')).rows[0].count).toBe(0);
     expect((await pool.query('select lifetime_shots_total from users where id=$1',[userA])).rows[0].lifetime_shots_total).toBe(1);
+  });
+
+  it('credits deferred goals and activity when settlement opens the first stages before the worker', async () => {
+    const id = await createActiveMatch(false, 2);
+    const shotAt = new Date(Date.now() - 3000);
+    const settledAt = new Date(shotAt.getTime() + 2000);
+    const goal = {
+      eventKey: 'deferred:' + id, matchId: id, userId: userA, occurredAt: shotAt,
+      progress: { lifetimeShots: 6000, lifetimeGoals: 5000, level: 2, goal: true },
+    };
+    const client = await pool.connect();
+    try {
+      await enqueueDuelShotProgress(client, goal);
+      await enqueueDuelShotProgress(client, {
+        ...goal, eventKey: goal.eventKey + ':miss', occurredAt: new Date(shotAt.getTime() + 1000),
+        progress: { ...goal.progress, lifetimeShots: 6001, goal: false },
+      });
+      // Simulate the synchronous settlement opening the catalogue before deferred work.
+      await openFirstAchievementStages(client, userA, settledAt);
+    } finally {
+      client.release();
+    }
+    expect(await drainDuelShotProgress(pool)).toBe(true);
+    expect(await drainDuelShotProgress(pool)).toBe(false);
+    const stages = await pool.query(
+      `select achievement_id, opened_at, completed_at, progress from user_achievement_stages
+         where user_id=$1 and stage_number=1 and achievement_id in ('career-goals','career-streak','ice-hand')`,
+      [userA],
+    );
+    expect(stages.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ achievement_id: 'career-goals', opened_at: shotAt,
+        completed_at: shotAt, progress: { total: 5000 } }),
+      expect.objectContaining({ achievement_id: 'career-streak', opened_at: shotAt,
+        progress: { days: expect.any(Number) } }),
+      expect.objectContaining({ achievement_id: 'ice-hand', opened_at: settledAt }),
+    ]));
+    const receipts = await pool.query(
+      'select event_key from achievement_stage_events where user_id=$1 and achievement_id=$2',
+      [userA, 'career-goals'],
+    );
+    expect(receipts.rows).toEqual([{ event_key: goal.eventKey }]);
   });
 
   it('processes a saved batch once and preserves goals when the last shot missed', async () => {

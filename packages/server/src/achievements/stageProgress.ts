@@ -99,7 +99,16 @@ export async function openFirstAchievementStages(
     await client.query(
       `insert into user_achievement_stages
        (user_id, achievement_id, stage_number, opened_at)
-     select $1, stage.achievement_id, stage.stage_number, $2
+     select $1, stage.achievement_id, stage.stage_number,
+            -- Settlement can initialize the catalogue before accepted shots are processed.
+            -- Only new first stages fed by the queue need the earlier observation time.
+            case when stage.achievement_id in ('career-goals', 'career-streak')
+              then least($2::timestamptz, (
+                select occurred_at from duel_shot_progress
+                 where user_id = $1 order by occurred_at, event_key limit 1
+              ))
+              else $2::timestamptz
+            end
        from achievement_stages stage
        join achievements achievement on achievement.id = stage.achievement_id
       where stage.stage_number = 1
