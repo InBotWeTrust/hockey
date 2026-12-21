@@ -1,5 +1,6 @@
 import { useTrophyHistory } from '../../profile/useTrophyHistory.js';
 import { useOwnProfileSummary } from '../../profile/useOwnProfileSummary.js';
+import { CareerPassport } from '../../components/duel/CareerComparison.js';
 import { useNavigationTiming } from '../../performance/navigationTiming.js';
 import { usePublicProfile } from '../usePublicProfile.js';
 import { BarChallengeButton } from '../../bar/BarChallengeButton.js';
@@ -42,6 +43,7 @@ interface UserProfileSheetProps {
   sender: UserPickerItem | null;
   onClose: () => void;
   hideMessageAction?: boolean;
+  inspectingDuel?: boolean;
 }
 
 export function PublicExperienceBadge({ experience }: { experience: number }): JSX.Element {
@@ -200,6 +202,7 @@ export function PublicSportingPassport({
           <span>В игре</span>
         </div>
       </div>
+      {profile.classic && profile.duelStats && <CareerPassport classic={profile.classic} stats={profile.duelStats}/>}
       <section className="profile-trophy-showcase public-profile-trophies" aria-label="Витрина наград">
         {trophies.map(([section, label, value, Icon]) => {
           const content = (
@@ -240,6 +243,7 @@ export function UserProfileSheet({
   sender,
   onClose,
   hideMessageAction = false,
+  inspectingDuel = false,
 }: UserProfileSheetProps): JSX.Element | null {
   if (!sender) return null;
   if (sender.accountKind === 'official') {
@@ -251,7 +255,7 @@ export function UserProfileSheet({
       />
     );
   }
-  return <UserProfileSheetContent key={sender.userId} sender={sender} onClose={onClose} />;
+  return <UserProfileSheetContent inspectingDuel={inspectingDuel} key={sender.userId} sender={sender} onClose={onClose} />;
 }
 
 function OfficialAccountSheet({
@@ -317,10 +321,12 @@ function OfficialAccountSheet({
 }
 
 function UserProfileSheetContent({
+  inspectingDuel,
   sender,
   onClose,
 }: {
   sender: UserPickerItem;
+  inspectingDuel: boolean;
   onClose: () => void;
 }): JSX.Element {
   const meId = useAuthStore((s) => s.user?.id ?? null);
@@ -356,7 +362,7 @@ function UserProfileSheetContent({
   const canCurrentUserDuel =
     myProfile?.competitionLevel === 'amateur' || myProfile?.competitionLevel === 'professional';
   const canDuel =
-    !isSelf &&
+    !inspectingDuel && !isSelf &&
     canCurrentUserDuel &&
     (profile?.competitionLevel === 'amateur' || profile?.competitionLevel === 'professional');
   const previewAvailability = useQuery({

@@ -1,3 +1,4 @@
+import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
 import type { AchievementSummary } from '../achievements/summary.js';
 // Row types — one per chat table. snake_case to match SQL columns; conversion
 // to camelCase happens at the API boundary (routes layer) in PR 2.
@@ -227,6 +228,8 @@ export interface ChannelPostReactionUserDTO {
 }
 
 export interface UserPublicProfileDTO {
+  classic?: ClassicTeam;
+  duelStats?: DuelTotals;
   bio?: string;
   id: string;
   displayName: string;

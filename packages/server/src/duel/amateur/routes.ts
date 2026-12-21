@@ -1,3 +1,7 @@
+import {classicCondition,classicKeeperTime,classicMotion,classicShot,classicStick} from '@hockey/game-core';
+import { duelPair } from '../../progression/comparison.js';
+import { equipmentTier, projectTeam } from '../../progression/classic.js';
+import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
 import { recordCareerActivity } from '../../progression/career.js';
 import { movementFor, spendMatchStick, type WearPlan } from '../../progression/wear.js';
 import { matchOptions, matchPlan } from '../../progression/preferences.js';
@@ -309,7 +313,7 @@ const shotBodySchema = z.object({
   input: z.object({
     tapTime: z.number(),
     periodTapTime: z.number().nonnegative().optional(),
-    resultPauseMs: z.union([z.literal(1), z.literal(1000)]).optional(),
+    resultPauseMs: z.union([z.literal(1), z.number().int().min(700).max(1000)]).optional(),
     shooterTapTime: z.number().optional(),
     puckSpeedPerMs: z.number().optional(),
     shooterFrequency: z.number().optional(),
@@ -748,7 +752,7 @@ interface DuelRulesSnapshot {
   rhythmBoardContactLimit?: 3;
   rhythmMinimumSeries?: 4;
   scoredClockVersion?: 2;
-  shotResultPauseMs?: 1000;
+  shotResultPauseMs?: number;
   marathonWindowMs?: MarathonWindowMs;
   marathonSpeedStages?: DuelTimedSpeedStage[];
   sniperScoring?: MarksmanshipScoringRules;
@@ -788,6 +792,7 @@ interface DuelRulesSnapshot {
 }
 
 interface DuelParticipantDTO {
+  classic?: ClassicTeam;
   uniform_sprites: Record<string, string> | null;
   home_arena_artwork_url: string | null;
   last_shot_ends_ms?: number;
@@ -904,6 +909,7 @@ export function duelVenueRole(
 }
 
 interface DuelMatchStateDTO extends DuelMatchDTO {
+  head_to_head?: { me: DuelTotals; opponent: DuelTotals };
   match_seed: string | null;
   current_period_shots: number;
   current_period_goals: number;
@@ -2860,11 +2866,15 @@ async function closeParticipantPeriod(
     participant.current_period,
   );
   const endedAt = now;
+  const last = participant.career_plan?.lastShot;
+  const skatingMs = participant.career_plan?.classic
+    ? restoreScoredSceneClocks(durationMs, last, last?.flightMs ?? 0).shooter_elapsed_ms
+    : null;
   await client.query(
     `insert into amateur_duel_period_log
        (match_id, user_id, period_number, started_at, ended_at, shots_taken, goals,
-        duration_ms, closed_reason, career_movement_ms)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        duration_ms, closed_reason, career_movement_ms, career_skating_ms)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      on conflict (match_id, user_id, period_number) do nothing`,
     [
       participant.match_id,
@@ -2881,6 +2891,7 @@ async function closeParticipantPeriod(
         : Math.max(0, durationMs - elapsedResultPauseMs(
             { ...participant, result_pause_stops_period: true }, now.getTime(),
           )),
+      skatingMs,
     ],
   );
 
@@ -3000,14 +3011,15 @@ async function settleCareerDuel(
       shots: number;
       hz: number;
       goalie_hz: number;
+      skating_ms: number | null;
     }>(
       `
- select p.user_id,p.career_movement_ms as ms,p.shots_taken as shots,
+ select p.user_id,p.career_movement_ms as ms,p.shots_taken as shots,p.career_skating_ms as skating_ms,
  coalesce(avg((s.input_payload->>'shooterFrequency')::float8),0)::float8 as hz,
  coalesce(avg((s.input_payload->>'goalieFrequency')::float8),0)::float8 as goalie_hz
  from amateur_duel_period_log p left join shot_session s on s.amateur_duel_match_id=p.match_id
  and s.user_id=p.user_id and s.period_number=p.period_number and s.mode='amateur_duel'
- where p.match_id=$1 group by p.user_id,p.period_number,p.career_movement_ms,p.shots_taken`,
+ where p.match_id=$1 group by p.user_id,p.period_number,p.career_movement_ms,p.shots_taken,p.career_skating_ms`,
       [match.id],
     )
   ).rows;
@@ -3024,12 +3036,18 @@ async function settleCareerDuel(
       if (period.user_id === p.user_id) {
         shots += period.shots;
         playerMs += period.ms;
-        playerDistance += movementFor(period.ms, period.hz).playerDistance;
+        const skating = p.career_plan.classic
+          ? classicMotion(p.career_plan.classic, period.skating_ms ?? period.ms).motion
+          : period.ms;
+        playerDistance += movementFor(skating, p.career_plan.classic?.shooterHz ?? period.hz).playerDistance;
         nutritionMs += period.ms * Math.max(1, period.hz / 0.75);
       } else {
         faced += period.shots;
         goalieMs += period.ms;
-        goalieDistance += movementFor(period.ms, 0, period.goalie_hz).goalieDistance;
+        const skating = p.career_plan.classic
+          ? classicKeeperTime(p.career_plan.classic, period.ms)
+          : period.ms;
+        goalieDistance += movementFor(skating, 0, p.career_plan.classic?.keeperHz ?? period.goalie_hz).goalieDistance;
       }
     }
     if (!shots && !faced) continue;
@@ -3715,7 +3733,7 @@ async function reconcileParticipantTimers(
       const timeoutAt = new Date(participant.period_started_at.getTime() + Number(participant.period_paused_ms ?? 0) + (rules.scoredClockVersion === 2 ? 0 : Number(participant.result_paused_ms ?? 0)) + periodRule.durationMs);
       let closed = false;
       const lateShotGraceMs =
-        rules.duelKind === 'sniper' || rules.duelKind === 'marathon' || rules.duelKind === 'rhythm'
+        participant.career_plan?.classic || rules.duelKind === 'sniper' || rules.duelKind === 'marathon' || rules.duelKind === 'rhythm'
           ? TAP_TIME_STALE_TOLERANCE_MS
           : 0;
       if (now.getTime() >= timeoutAt.getTime() + lateShotGraceMs && timeoutAt <= match.ends_at) {
@@ -3912,6 +3930,7 @@ function participantDto(
       ? new Date(participant.break_started_at.getTime() + rules.breakDurationMs).toISOString()
       : null;
   return {
+    ...(participant.career_plan?.classic ? {classic:participant.career_plan.classic} : {}),
     clock: getParticipantClock(participant, getDuelPeriodRule(rules, Math.max(1, participant.current_period)).durationMs, nowMs),
     uniform_sprites: null,
     home_arena_artwork_url: null,
@@ -4002,6 +4021,14 @@ async function scoredParticipantFields(
   client: PoolClient, match: DuelMatchRow, participant: DuelParticipantRow,
   rules: DuelRulesSnapshot, now: Date,
 ): Promise<Partial<DuelParticipantDTO>> {
+  if (participant.career_plan?.classic) {
+    const clock=getParticipantClock(participant,getDuelPeriodRule(rules,Math.max(1,participant.current_period)).durationMs,now.getTime());
+    const last=participant.career_plan.lastShot;
+    return {classic:participant.career_plan.classic,clock,
+      ...restoreScoredSceneClocks(clock.periodElapsedMs,last,last?.flightMs??0),
+      result_pause_starts_at:participant.result_pause_starts_at?.toISOString()??null,
+      result_pause_ends_at:participant.result_pause_ends_at?.toISOString()??null};
+  }
   const cacheable = rules.duelKind === 'rhythm' && isTerminalMatchStatus(match.status);
   let storeResult = false;
   if (cacheable) {
@@ -4138,6 +4165,7 @@ async function buildMatchDto(
   const uniformSprites = await selectedUniformSprites(client, [me.user_id, opponent.user_id]);
   const homeArenaArtwork = await selectedHomeArenaArtwork(client, [me.user_id, opponent.user_id]);
   const rules = parseRulesSnapshot(match.rules_snapshot);
+  if (me.career_plan?.classic) rules.shotResultPauseMs = me.career_plan.classic.resultMs;
   const earnedReward =
     match.status === 'settled' && match.source !== 'tournament'
       ? await client
@@ -4283,6 +4311,8 @@ async function buildMatchDto(
     opponent: {
       ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
       ...(await scoredParticipantFields(client, match, opponent, rules, now)),
+      ...(opponent.career_plan && (opponent.career_plan.classic || match.status==='ready_check' || match.status==='invited')
+        ? {loadout:emptyLoadout(rules.powerCap), inventory_report:[]} : {}),
       uniform_sprites: uniformSprites.get(opponent.user_id) ?? null,
       home_arena_artwork_url: homeArenaArtwork.get(opponent.user_id) ?? null,
     },
@@ -4314,10 +4344,16 @@ async function buildMatchStateDto(
     me.state === 'period_active'
       ? await fetchCurrentPeriodStats(client, match.id, currentUserId, me.current_period)
       : { shots: 0, goals: 0 };
-  const opponentCurrentStats =
-    opponent.state === 'period_active'
-      ? await fetchCurrentPeriodStats(client, match.id, opponent.user_id, opponent.current_period)
-      : null;
+  const attack = me.career_plan?.classic;
+  const defense = opponent.career_plan?.classic;
+  if (match.source !== 'tournament' && match.duel_kind === 'classic' && (match.status === 'ready_check' || match.status === 'invited')) {
+    const mine=await projectTeam(client,me.user_id);
+    const theirs=await projectTeam(client,opponent.user_id);
+    if (mine && theirs) {
+      dto.me.classic=mine;
+      dto.opponent.classic=theirs;
+    }
+  }
   const rules = parseRulesSnapshot(match.rules_snapshot);
   const meForDto = await participantWithTournamentLoadoutPreview(client, match, me, rules);
   const effects = effectsFromUnknown(me.inventory_effects_snapshot);
@@ -4358,15 +4394,11 @@ async function buildMatchStateDto(
         await fetchAvailableInventory(client, currentUserId),
         me.state === 'period_active' ? currentStats : null,
       ),
+      ...(dto.me.classic ? {classic:dto.me.classic} : {}),
       uniform_sprites: dto.me.uniform_sprites,
       home_arena_artwork_url: dto.me.home_arena_artwork_url,
     },
-    opponent: {
-      ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
-      ...(await scoredParticipantFields(client, match, opponent, rules, now)),
-      uniform_sprites: dto.opponent.uniform_sprites,
-      home_arena_artwork_url: dto.opponent.home_arena_artwork_url,
-    },
+    ...(dto.me.classic ? {head_to_head:await duelPair(client,currentUserId,opponent.user_id)} : {}),
     server_now: now.toISOString(),
     match_seed:
       match.status === 'invited' || match.status === 'ready_check' || match.status === 'expired'
@@ -4377,7 +4409,9 @@ async function buildMatchStateDto(
     period_started_at: getEffectivePeriodStart(me,now.getTime())?.toISOString() ?? null,
     period_ends_at: periodEndsAt,
     break_ends_at: breakEndsAt,
-    period_speed_presets: effectivePeriodSpeedPresets(
+    period_speed_presets: attack && defense ? rules.periodSpeedPresets.map(({periodNumber})=>({
+       periodNumber,goalFrequency:.5,goalieFrequency:defense.keeperHz,shooterFrequency:attack.shooterHz,puckSpeedPerMs:attack.puck,
+    })) : effectivePeriodSpeedPresets(
       rules,
       periodSpeedEffectsForLoadout(effects, loadout),
     ),
@@ -4874,6 +4908,15 @@ async function activateReadyMatch(
 ): Promise<DuelMatchRow> {
   const participants = await fetchParticipants(client, match.id);
   if (participants.some((participant) => participant.state !== 'ready')) return match;
+  if (match.source !== 'tournament' && rules.duelKind === 'classic' && participants.every(p => p.career_plan)) {
+    for (const p of participants) {
+      const team = await projectTeam(client,p.user_id,p.career_plan!);
+      if (!team) throw new AppError('conflict','Вратарь недоступен.',409);
+      await client.query(`update amateur_duel_participant set career_plan=jsonb_set(career_plan,'{classic}',$3::jsonb)
+        where match_id=$1 and user_id=$2`,[match.id,p.user_id,team]);
+    }
+    rules = {...rules,scoredClockVersion:2,goalieId:'rookie'};
+  }
   const acceptedAtIso = now.toISOString();
   const matchSeed = deriveAmateurDuelSeed(
     match.id,
@@ -6774,6 +6817,8 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           );
         }
         const currentLoadout = loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap);
+        if (participant.career_plan?.classic)
+          throw new AppError('conflict', 'Состав уже подтверждён.', 409);
         const stickOnly = await buildLoadoutSnapshot(
           client,
           req.user.id,
@@ -6948,6 +6993,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
                   current_period = current_period + 1,
                   period_started_at = $3,
                   period_paused_ms = 0,
+                  career_plan = career_plan - 'lastShot',
                   result_paused_ms = 0,
                   result_pause_starts_at = null,
                   result_pause_ends_at = null,
@@ -7065,6 +7111,27 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           participant.current_period,
         );
         const periodRule = getDuelPeriodRule(rules, participant.current_period);
+        const attack = participant.career_plan?.classic;
+        const defense = participants.find(p=>p.user_id!==req.user.id)?.career_plan?.classic;
+        if (attack) {
+          if (!defense || match.game_core_version !== 142) throw new AppError('conflict','Версия матча недоступна.',409);
+          rules.shotResultPauseMs=attack.resultMs;
+          if(participant.period_paused_at)throw new AppError('conflict','Матч на паузе.',409);
+          const wall=body.input.periodTapTime ?? body.input.tapTime + participant.result_paused_ms;
+          assertDuelTapTimeFresh(participant,0,wall,now);
+          const last=participant.career_plan?.lastShot;
+          const previousFlight=last ? last.tapTime-last.shooterTapTime+last.flightMs : 0;
+          const scene=body.input.tapTime;
+          if (wall>=periodRule.durationMs || Math.abs(wall-scene-participant.result_paused_ms)>100 ||
+              scene+1<(last?last.tapTime+last.flightMs:0) ||
+              (body.input.resultPauseMs!==undefined && body.input.resultPauseMs!==attack.resultMs))
+            throw new AppError('conflict','Время броска не совпадает с часами матча.',409);
+          const shooter=body.input.shooterTapTime??Math.max(0,scene-previousFlight);
+          if(shooter<0||Math.abs(shooter-scene+previousFlight)>100)
+            throw new AppError('conflict','Время движения хоккеиста не совпадает.',409);
+          body.input.shooterTapTime=shooter;
+          body.input.periodTapTime=scene+participant.result_paused_ms;
+        }
         if (rules.duelKind === 'rhythm') {
           const periodTap = body.input.periodTapTime ?? body.input.tapTime;
           const sceneTap = Math.max(0, periodTap - Number(participant.result_paused_ms ?? 0));
@@ -7147,7 +7214,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         if (!periodSpeeds)
           throw new AppError('server_error', 'missing effective period speeds', 500);
         const elapsedMs = Math.max(0, body.input.tapTime);
-        const condition = getTimedDuelPlayerCondition({
+        const condition = attack ? classicCondition(attack,body.input.shooterTapTime!) : getTimedDuelPlayerCondition({
           seed: match.match_seed,
           userId: participant.user_id,
           periodNumber: participant.current_period,
@@ -7190,7 +7257,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           tapTime: body.input.tapTime,
           ...(rhythmSampler ? {rhythmTravel:rhythmSampler.travelAt(body.input.tapTime,rhythmHistory),rhythmBoardContacts:rhythmSampler.boardContactsAt(body.input.tapTime,rhythmHistory),
             shooterMotionTime:rhythmSampler.motionAt(body.input.tapTime,rhythmHistory)} : {}),
-          ...(isScoredDuel && body.input.periodTapTime !== undefined ? { periodTapTime, resultPauseMs: rules.shotResultPauseMs ?? body.input.resultPauseMs ?? 1000 } : {}),
+          ...((attack || isScoredDuel) && body.input.periodTapTime !== undefined ? { periodTapTime, resultPauseMs: rules.shotResultPauseMs ?? body.input.resultPauseMs ?? 1000 } : {}),
           ...(body.input.shooterTapTime !== undefined
             ? { shooterTapTime: body.input.shooterTapTime }
             : {}),
@@ -7202,13 +7269,18 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           shooterFrequency: rhythmSampler ? periodSpeeds.shooterFrequency : effectiveShooterFrequency,
           goalieFrequency: periodSpeeds.goalieFrequency,
           goalFrequency: periodSpeeds.goalFrequency,
+          ...(attack && defense ? {goalFrequency:.5,goalieFrequency:defense.keeperHz,
+            shooterFrequency:attack.shooterHz,puckSpeedPerMs:attack.puck,
+            shooterMotionTime:classicMotion(attack,body.input.shooterTapTime!).motion} : {}),
         };
         const shotSeed = deriveShotSeed(
           match.match_seed,
           participant.current_period,
           body.shot_index,
         );
-        const result = resolvePerspectiveCourtShot(
+        const careerShot = attack && defense ? classicShot({attack,defense,sceneMs:shotInput.tapTime,shooterMs:body.input.shooterTapTime!,
+          seed:shotSeed,index:body.shot_index,offsets:getSessionPhaseOffsets(match.match_seed)}) : null;
+        const result = careerShot?.result ?? resolvePerspectiveCourtShot(
           shotInput,
           getGoalie(rules.goalieId),
           shotSeed,
@@ -7255,12 +7327,15 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           // Reserve the fixed pause atomically with the unique accepted shot.
           const pauseStartsAt = new Date(participant.period_started_at!.getTime() +
             Number(participant.period_paused_ms ?? 0) + (rules.scoredClockVersion === 2 ? 0 : Number(participant.result_paused_ms ?? 0)) +
-            periodTapTime + (PUCK_START.y - GOAL_OPENING.y) / shotInput.puckSpeedPerMs);
+            periodTapTime + (careerShot?.flightMs ?? (PUCK_START.y - GOAL_OPENING.y) / shotInput.puckSpeedPerMs));
+          if (careerShot && participant.career_plan) {
+            participant.career_plan.lastShot={tapTime:shotInput.tapTime,shooterTapTime:body.input.shooterTapTime!,periodTapTime,resultPauseMs:rules.shotResultPauseMs,flightMs:careerShot.flightMs};
+          }
           await client.query(
             `update amateur_duel_participant set result_paused_ms=result_paused_ms+$3,
-               result_pause_starts_at=$4, result_pause_ends_at=$5 where match_id=$1 and user_id=$2`,
+               result_pause_starts_at=$4, result_pause_ends_at=$5, career_plan=coalesce($6::jsonb,career_plan) where match_id=$1 and user_id=$2`,
             [match.id, req.user.id, rules.shotResultPauseMs, pauseStartsAt,
-             new Date(pauseStartsAt.getTime() + rules.shotResultPauseMs)],
+             new Date(pauseStartsAt.getTime() + rules.shotResultPauseMs),careerShot ? participant.career_plan : null],
           );
         }
         if (match.source === 'challenge') {
@@ -7330,6 +7405,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           const plan = participant.career_plan;
           plan.changes = [...(plan.changes ?? []), replacement];
           plan.selected.stick = replacement.to;
+          if(plan.classic)Object.assign(plan.classic,classicStick(plan.classic.player,equipmentTier(next.items[0]?.rarity)));
           await client.query(
             `update amateur_duel_participant set loadout_snapshot=$3, career_plan=$4,
             inventory_effects_snapshot=$5 where match_id=$1 and user_id=$2`,
@@ -7449,7 +7525,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         throw new AppError('conflict', 'explicit finish is unavailable for this duel', 409);
       if (participant.state === 'period_active' && participant.period_started_at) {
         if (participant.period_paused_at) throw new AppError('conflict', 'duel period is paused', 409);
-        const deadline = new Date(getEffectivePeriodStart(participant, now.getTime())!.getTime() + rules.periodRules[0]!.durationMs);
+        const deadline = new Date(getEffectivePeriodStart(participant, now.getTime())!.getTime() + getDuelPeriodRule(rules,participant.current_period).durationMs);
         if (now < deadline) throw new AppError('conflict', 'duel period has not ended', 409);
         await closeParticipantPeriod(client, participant, rules, deadline, 'timeout');
       }

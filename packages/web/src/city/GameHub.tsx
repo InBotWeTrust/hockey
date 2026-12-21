@@ -1,3 +1,4 @@
+import { DuelProfileLink } from '../components/DuelProfileLink.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { useAmateurAccess } from "../amateur/useAmateurAccess.js";
 import { prioritizeGameEntries } from "./gameNotifications.js";
@@ -41,6 +42,7 @@ export type ModeInfoModalContent = { title: string; text: string };
 export type ArenaEntryKind = 'daily' | 'training' | 'duel' | 'classic' | 'bar';
 
 export interface ArenaEntry {
+  opponentId?: string;
   mapGroup?: 'daily'|'training'|'duel'|'tournament'|'bar';
   mapLabel?: string;
   mapTimer?: string;
@@ -587,6 +589,7 @@ export function GameHub({
         arenaActionId === `duel-${event.id}` ||
         isArenaLaunching ||
         invitePending,
+      opponentId: event.opponent.user_id,
       opponentName: event.opponent.display_name,
       opponentAvatarUrl: event.opponent.avatar_url,
       typeLabel: duelFormatLabel(event.rules),
@@ -1322,6 +1325,7 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
               margin: '0 auto',
             }}
           >
+            <DuelProfileLink key={entry.id} id={entry.opponentId} name={entry.opponentName || entry.title} avatar={entry.opponentAvatarUrl}>
             <UserAvatar
               avatarUrl={entry.opponentAvatarUrl}
               name={entry.opponentName}
@@ -1332,6 +1336,7 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
                 boxShadow: '0 0 12px rgba(72, 204, 255, 0.46)',
               }}
             />
+            </DuelProfileLink>
             <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div
                 className="arena-duel-opponent-name"

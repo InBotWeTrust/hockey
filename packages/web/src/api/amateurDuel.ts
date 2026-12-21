@@ -1,5 +1,5 @@
 import type { CareerPreferences } from './inventory.js';
-import type { FightState } from '@hockey/game-core';
+import type { ClassicTeam, DuelTotals, FightState } from '@hockey/game-core';
 import type {
   DailyPeriodSpeedPreset,
   DuelInventoryResourceUnit,
@@ -110,7 +110,7 @@ export interface AmateurDuelRules {
   rhythmBoardContactLimit?:3;
   rhythmMinimumSeries?:4;
   scoredClockVersion?: 2;
-  shotResultPauseMs?: 1000;
+  shotResultPauseMs?: number;
   marathonWindowMs?: 4000 | 7000;
   marathonSpeedStages?: Array<{ startsAtMs: number; shooterSpeedDelta: number }>;
   sniperScoring?: MarksmanshipScoringRules;
@@ -148,6 +148,7 @@ export interface AmateurDuelRules {
 }
 
 export interface AmateurDuelParticipant {
+  classic?: ClassicTeam;
   uniform_sprites?: Record<string, string> | null;
   home_arena_artwork_url?: string | null;
   user_id: string;
@@ -306,6 +307,7 @@ export interface AmateurDuelFight {
   starts_at:string|null; resolved_at:string|null; winner_user_id:string|null; engine_state:FightState|null;
 }
 export interface AmateurDuelMatchState extends AmateurDuelMatch {
+  head_to_head?: { me: DuelTotals; opponent: DuelTotals };
   state_revision?:number;
   fight_enabled?:boolean;
   fight_paused_at?:string|null;

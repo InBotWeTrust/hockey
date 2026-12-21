@@ -1,0 +1,170 @@
+import { amateurDuelSpeed, effectiveAmateurSkill } from './amateurProgression.js';
+import { amateurGoalieWidthFactor } from './amateurFatigue.js';
+import { getGoalie } from './balance/goalies.js';
+import {
+  getPerspectiveCourtGoalieHitbox,
+  getPerspectiveCourtGoalOpening,
+} from './court/perspective.js';
+import { GOALIE_Y } from './goalie/types.js';
+import { GOAL_OPENING, PUCK_START } from './rink.js';
+import type { SessionPhaseOffsets } from './session.js';
+import { simulateShooter } from './shooter/simulate.js';
+import { STICK_NEUTRAL, type ShotResult } from './shot/types.js';
+import type { DuelPlayerCondition } from './duelInventory.js';
+
+export interface DuelTotals {
+  played: number;
+  wins: number;
+  draws: number;
+  goals: number;
+  shots: number;
+  saves: number;
+  activeMs: number;
+  recent: ('win' | 'draw' | 'loss')[];
+}
+
+export interface ClassicAthlete {
+  levels: number[];
+  forms: number[];
+  fatigue: number;
+}
+type Kit = Partial<Record<'stick' | 'skates' | 'goalie_skates' | 'goalie_protection', number>>;
+const ramp = (skill: number) => Math.max(0, (skill - 60) / 40);
+const grade = (tier = 0) => Math.max(0, (tier - 1) / 2);
+const round = (n: number) => Number(n.toFixed(5));
+function delay(end: number, fatigue: number) {
+  const scale = [1, 0.95, 0.9, 0.82, 0.75, 0.67, 0.6];
+  const x = Math.max(0, Math.min(60, fatigue - 40)) / 10;
+  const i = Math.min(5, Math.floor(x));
+  return Math.round(
+    (7000 + ((46000 / 1.75 - 7000) * (end - 20)) / 80) *
+      (scale[i]! + (scale[i + 1]! - scale[i]!) * (x - i)),
+  );
+}
+function skill(a: ClassicAthlete, i: number) {
+  return effectiveAmateurSkill(a.levels[i]!, a.forms[i]!);
+}
+export function classicStick(player: ClassicAthlete, tier = 0) {
+  return {
+    puck: round((0.7 + 0.004 * skill(player, 0)) * (1 + [0, 0.16, 0.24, 0.28][tier]!)),
+    postCut: 0.25 * grade(tier),
+  };
+}
+export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit) {
+  const speed = amateurDuelSpeed(player.levels[1]!, player.forms[1]!);
+  const g = skill(goalie, 0),
+    w = skill(goalie, 1);
+  const endurance = Math.round(20 + 0.8 * skill(player, 2));
+  const goalieEndurance = Math.round(20 + 0.8 * skill(goalie, 2));
+  const protection = kit.goalie_protection
+    ? 6 + 21 * ramp(w) + (4 - Math.max(0, (w - 75) / 25)) * grade(kit.goalie_protection)
+    : 0;
+  return {
+    player,
+    goalie,
+    ...classicStick(player, kit.stick),
+    resultMs: speed.resultMs,
+    shooterHz: kit.skates ? speed.equippedHz : speed.clubHz,
+    edge: grade(kit.skates),
+    keeperHz: round(0.52 + 0.0012 * g + (kit.goalie_skates ? 0.021 + 0.089 * ramp(g) : 0)),
+    width: round((64 + 0.26 * w + protection) * amateurGoalieWidthFactor(goalie.fatigue)),
+    slowLoss: 1 - grade(kit.goalie_skates),
+    first: delay(endurance, player.fatigue),
+    goalieFirst: delay(goalieEndurance, 0),
+    stop: Math.round(3000 - 20 * endurance + 40 * Math.max(0, player.fatigue - 40)),
+  };
+}
+export type ClassicTeam = ReturnType<typeof classicTeam>;
+
+// Integrate each speed segment so changing speed never jumps to a new phase.
+export function classicMotion(team: ClassicTeam, ms: number) {
+  const cycle = team.first + 10000 + team.stop;
+  const t = ms % cycle;
+  const motion =
+    Math.floor(ms / cycle) * (team.first + 7500) +
+    Math.min(t, team.first) +
+    0.85 * Math.min(5000, Math.max(0, t - team.first)) +
+    0.65 * Math.min(5000, Math.max(0, t - team.first - 5000));
+  const speed =
+    t < team.first ? 1 : t < team.first + 5000 ? 0.85 : t < team.first + 10000 ? 0.65 : 0;
+  return { motion, speed, canShoot: speed > 0 };
+}
+export function classicCondition(team: ClassicTeam, ms: number): DuelPlayerCondition {
+  const { speed, canShoot, motion } = classicMotion(team, ms);
+  return {
+    canShoot,
+    shooterSpeedMultiplier: speed,
+    puckSpeedDelta: 0,
+    status: !canShoot ? 'exhausted_stop' : speed < 1 ? 'tired' : 'normal',
+    fatigueLevel: !canShoot
+      ? 'resting'
+      : speed === 1
+        ? 'none'
+        : speed === 0.85
+          ? 'medium'
+          : 'heavy',
+    stumbleActive: false,
+    shooterXOffsetPx: 0,
+    fatigueMs: ms,
+    nutritionConsumed: ms * Math.max(1, team.shooterHz / 0.75),
+    skatesConsumed: (2 * motion * team.shooterHz) / 1000,
+  };
+}
+export function classicKeeperTime(team: ClassicTeam, ms: number) {
+  return ms - 0.15 * Math.max(0, ms - team.goalieFirst);
+}
+export function classicShot({
+  attack,
+  defense,
+  sceneMs,
+  shooterMs,
+  seed,
+  index,
+  offsets,
+}: {
+  attack: ClassicTeam;
+  defense: ClassicTeam;
+  sceneMs: number;
+  shooterMs: number;
+  seed: string;
+  index: number;
+  offsets: SessionPhaseOffsets;
+}): { result: ShotResult; post: boolean; flightMs: number } {
+  const cfg = getGoalie('rookie');
+  const input = {
+    tapTime: sceneMs,
+    puckSpeedPerMs: attack.puck,
+    shooterFrequency: attack.shooterHz,
+    goalFrequency: 0.5,
+    goalieFrequency: defense.keeperHz,
+  };
+  const x = simulateShooter(
+    classicMotion(attack, shooterMs).motion + offsets.shooter,
+    attack.shooterHz,
+  ).x;
+  const saveMs = (PUCK_START.y - GOALIE_Y) / attack.puck;
+  const crossing = sceneMs + saveMs;
+  const box = getPerspectiveCourtGoalieHitbox(
+    input,
+    cfg,
+    seed,
+    index,
+    STICK_NEUTRAL,
+    offsets,
+    classicKeeperTime(defense, crossing),
+  );
+  const width =
+    defense.width - (crossing >= defense.goalieFirst ? defense.slowLoss : 0) - 2 * attack.edge;
+  if (Math.abs(x - box.centerX) <= width / 2)
+    return {
+      result: { type: 'save', goalieContact: { x, y: GOALIE_Y } },
+      post: false,
+      flightMs: saveMs,
+    };
+  const goal = getPerspectiveCourtGoalOpening(input, cfg, offsets);
+  const flightMs = (PUCK_START.y - GOAL_OPENING.y) / attack.puck;
+  const outside = Math.max(goal.xMin - x, x - goal.xMax);
+  if (outside > attack.postCut)
+    return { result: { type: 'miss', reason: 'wide' }, post: outside <= 6, flightMs };
+  return { result: { type: 'goal', hitPoint: { x, y: GOAL_OPENING.y } }, post: false, flightMs };
+}

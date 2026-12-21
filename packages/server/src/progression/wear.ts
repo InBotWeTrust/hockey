@@ -3,6 +3,7 @@ import {
   amateurWear,
   spendAmateurNutrition,
   spendAmateurSlot,
+  type ClassicTeam,
   type AmateurItem,
   type AmateurMovement,
   type AmateurWearEvent,
@@ -15,6 +16,8 @@ type Choice = Partial<Record<Slot, string | null>>;
 type Change = { slot: Slot; from: string; to: string | null; title: string | null };
 export type WearPlan = Preferences & {
   selected: Choice;
+  classic?: ClassicTeam;
+  lastShot?: {tapTime:number;shooterTapTime:number;periodTapTime:number;resultPauseMs:number;flightMs:number};
   defaultRules?: Preferences['replacementRules'];
   changes?: Change[];
 };

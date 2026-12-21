@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GoalieConfig } from '@hockey/game-core';
 import * as gameCore from '@hockey/game-core';
 import { useState } from 'react';
-import { PlayView, TRAINING_COURSE_GOAL_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, type PlayShotResolver } from './PlayView.js';
+import { computeInitialPlayClocks, PlayView, TRAINING_COURSE_GOAL_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, type PlayShotResolver } from './PlayView.js';
 import type * as ReactModule from 'react';
 import { useAuthStore } from '../auth/authStore.js';
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
@@ -178,6 +178,29 @@ const beachGoalie: GoalieConfig = {
 };
 
 describe('PlayView', () => {
+  it('does not count the remaining puck flight as skating when a career shot is acknowledged', () => {
+    const timing = {
+      sessionStartedAt: new Date(0).toISOString(),
+      serverNow: new Date(2100).toISOString(),
+      receivedAtPerformanceMs: 100,
+      initialSceneElapsedMs: 1400,
+      initialShooterElapsedMs: 700,
+      resultPauseStartsAt: new Date(2600).toISOString(),
+      resultPauseEndsAt: new Date(3300).toISOString(),
+      freezeShooterInFlight: true,
+    };
+    const now = vi.spyOn(performance, 'now').mockReturnValue(200);
+    expect(computeInitialPlayClocks(timing)).toMatchObject({
+      sceneElapsedMs: 1500,
+      shooterElapsedMs: 700,
+      remainingFlightMs: 400,
+    });
+    now.mockReturnValue(1450);
+    expect(computeInitialPlayClocks(timing)).toMatchObject({
+      sceneElapsedMs: 2050,
+      shooterElapsedMs: 850,
+    });
+  });
   it('renders the opposite arena keeper on unchanged host ice and refreshes it with opponent selection', async () => {
     appearanceProbe.goalie.mockClear();
     const common = { suppressedByModal:false,showIceCar:false,onBack:()=>undefined,

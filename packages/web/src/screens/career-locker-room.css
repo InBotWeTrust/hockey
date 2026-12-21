@@ -254,8 +254,15 @@
   background:rgba(66,156,255,.2);
   font-weight:700;
 }
-.career-match-gear { display:flex; gap:6px; pointer-events:auto; }
-.career-match-gear button { width:32px; height:32px; position:relative; border-radius:50%; padding:2px; }
+.career-match-gear { display:flex; width:max-content; gap:6px; pointer-events:auto; }
+.career-match-gear button {
+  flex: 0 0 auto;
+  width: clamp(36px, 11vw, 44px);
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 50%;
+  padding: 3px;
+}
 .career-match-gear img { height:100%; width:100%; object-fit:contain; }
 .career-match-gear small { position:absolute; bottom:-9px; left:50%; transform:translateX(-50%); color:white; background:#152338cc; border-radius:8px; padding:1px 3px; font-size:10px; }
 .career-options {

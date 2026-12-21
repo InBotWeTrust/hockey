@@ -1,3 +1,5 @@
+import { projectTeam } from '../progression/classic.js';
+import { duelTotals } from '../progression/comparison.js';
 import type { Pool, PoolClient } from 'pg';
 import type {
   ChatDTO,
@@ -450,10 +452,12 @@ export async function getUserPublicProfile(
   );
   if (r.rowCount === 0) return null;
   const row = r.rows[0]!;
-  const [profileProgress, trophySummary, trophyDetails] = await Promise.all([
+  const [profileProgress, trophySummary, trophyDetails,classic,duelStats] = await Promise.all([
     options.countersOnly ? readPublicProfileProgress(pool, row) : buildProfileProgress(pool, row, { claimedOnly: false }),
     fetchTrophySummary(pool, row.id),
     options.summary || options.countersOnly ? Promise.resolve(undefined) : fetchTrophyDetails(pool, row.id),
+    projectTeam(pool,row.id),
+    duelTotals(pool,row.id),
   ]);
 
   return {
@@ -463,6 +467,8 @@ export async function getUserPublicProfile(
     bio: row.bio ?? '',
     competitionLevel: profileProgress.competitionLevel,
     stats: profileProgress.stats,
+    ...(classic ? {classic}:{}),
+    duelStats,
     achievements: profileProgress.achievements,
     ...(profileProgress.achievementSummary ? { achievementSummary: profileProgress.achievementSummary } : {}),
     currencyBalance: Number(row.currency_balance),

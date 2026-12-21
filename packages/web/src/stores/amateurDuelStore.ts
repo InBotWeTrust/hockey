@@ -143,6 +143,9 @@ function applyShotAcknowledgement(
   return retainDuelClock(match, {
     ...match,
     state_revision:acknowledgement.state_revision??match.state_revision??0,
+    ...(acknowledgement.participant.classic && acknowledgement.updated_loadout ? {
+      period_speed_presets:match.period_speed_presets.map(p=>({...p,puckSpeedPerMs:acknowledgement.participant.classic!.puck})),
+    } : {}),
     ...(acknowledgement.server_now ? {
       server_now: acknowledgement.server_now,
       received_at_performance_ms: performance.now(),

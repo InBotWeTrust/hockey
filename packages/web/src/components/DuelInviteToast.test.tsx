@@ -122,6 +122,21 @@ describe('DuelInviteToast', () => {
     });
   });
 
+  it('inspects an invite without accepting and reports withdrawal while viewing', async () => {
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const accept = vi.spyOn(amateurDuelApi,'acceptAmateurDuel');
+    renderToast(false,client);
+    emitInvite();
+    await waitFor(() => expect(screen.getByRole('button', {name:'Принять'})).toBeEnabled());
+    fireEvent.click(await screen.findByRole('button',{name:'Профиль игрока Дима'}));
+    expect(await screen.findByTestId('profile-sheet-backdrop')).toBeInTheDocument();
+    act(()=>client.setQueryData(['amateur-duel','invite-status','11111111-1111-1111-1111-111111111111'],
+      {match:{status:'cancelled',me:{state:'invited'}}}));
+    expect(await screen.findByText('Вызов отозван')).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Принять'})).toBeNull();
+    expect(accept).not.toHaveBeenCalled();
+  });
+
   it('accepts an incoming invite and opens the duel rink', async () => {
     const matchId = '22222222-2222-2222-2222-222222222222';
     const accept = vi.spyOn(amateurDuelApi, 'acceptAmateurDuel').mockResolvedValue({

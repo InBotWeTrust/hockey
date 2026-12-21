@@ -1,3 +1,5 @@
+import { CareerComparison } from '../components/duel/CareerComparison.js';
+import { userKeys } from '../lib/queryKeys.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import type { EquipmentPatch as CareerPatch } from '../api/inventory.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
@@ -11,6 +13,7 @@ import { SniperBreakdown } from "../components/duel/SniperBreakdown.js";
 import { useVenueNavigation } from "../components/VenuePanorama.js";
 import { RhythmShotNotice } from "../components/duel/RhythmShotNotice.js";
 import { createRhythmMovementSampler } from "@hockey/game-core";
+import { classicShot, classicMotion, classicCondition, classicKeeperTime } from '@hockey/game-core';
 import { finishAmateurDuelPeriod } from "../api/amateurDuel.js";
 import { EnduranceTimer, enduranceTimerTone } from "../components/EnduranceTimer.js";
 import { marathonWindowEndAtShot, marathonWindowRemainingMs } from "../components/duel/marathonClock.js";
@@ -51,6 +54,7 @@ import { SegmentedTabs } from "../components/SegmentedTabs.js";
 import { DuelLimitsSection } from "../components/duel/DuelLimitsSection.js";
 import { TrainingHistorySection } from "../components/TrainingHistorySection.js";
 import { UserAvatar } from "../chat/components/UserAvatar.js";
+import { DuelProfileLink } from '../components/DuelProfileLink.js';
 import { UserProfileSheet } from "../chat/components/UserProfileSheet.js";
 import { isLastSeenOnline } from "../chat/lastSeen.js";
 import { AccessibleModal } from "../components/AccessibleModal.js";
@@ -2946,7 +2950,7 @@ function AmateurDuelsPage({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {selectedOpponent.displayName}
+                          <DuelProfileLink id={selectedOpponent.userId} name={selectedOpponent.displayName} avatar={selectedOpponent.avatarUrl} />
                         </div>
                       </div>
                       <button
@@ -3226,6 +3230,7 @@ export function DuelListCard({
           gridRow: '1 / span 2',
         }}
       >
+        <DuelProfileLink id={match.status === 'invited' ? match.opponent.user_id : undefined} name={match.opponent.display_name} avatar={match.opponent.avatar_url}>
         <UserAvatar
           avatarUrl={match.opponent.avatar_url}
           name={match.opponent.display_name}
@@ -3236,6 +3241,7 @@ export function DuelListCard({
             boxShadow: '0 10px 18px rgba(15,23,42,0.16)',
           }}
         />
+        </DuelProfileLink>
         {isLastSeenOnline(match.opponent.last_seen_at) && (
           <span
             aria-label={`${match.opponent.display_name} в сети`}
@@ -3387,6 +3393,7 @@ export function AmateurDuelPlayView({
   const showAmateurRestriction = (): void => {
     guardAmateurMutation(amateurAccess, () => undefined);
   };
+  const [comparisonId, setComparisonId] = useState<string | null>(null);
   const liveMatch = useAmateurDuelStore((s) => s.match);
   const [shotAnimationActive, setShotAnimationActive] = useState(false);
   const lastActiveMatchRef = useRef<AmateurDuelMatchState | null>(null);
@@ -3407,6 +3414,15 @@ export function AmateurDuelPlayView({
   const ready = useAmateurDuelStore((s) => s.ready);
   const confirmTournamentLoadout = useAmateurDuelStore((s) => s.confirmTournamentLoadout);
   const queryClient = useQueryClient();
+  useEffect(() => {
+    if (match?.id !== matchId || match?.me.state === 'period_active') setComparisonId(null);
+    if (match?.status === 'settled' && match.source !== 'tournament') {
+      for (const id of [match.me.user_id, match.opponent.user_id]) {
+        void queryClient.invalidateQueries({queryKey: userKeys.profile(id)});
+        void queryClient.invalidateQueries({queryKey: userKeys.summary(match.me.user_id, id)});
+      }
+    }
+  }, [matchId, match?.id, match?.status, match?.me.state, match?.source, match?.me.user_id, match?.opponent.user_id, queryClient]);
   useEffect(() => {
     if (match?.source !== 'tournament' || match.status !== 'settled') return;
     void queryClient.invalidateQueries({ queryKey: ['tournaments'] });
@@ -3600,8 +3616,8 @@ export function AmateurDuelPlayView({
     if (!match || match.rules.scoredClockVersion !== 2 || match.me.state !== 'period_active' ||
         shotAnimationActive || shotRequestActive || !match.period_ends_at) return;
     const serverNow = Date.parse(match.server_now) + Math.max(0, performance.now() - (match.received_at_performance_ms ?? performance.now()));
-    if (serverNow < Date.parse(match.period_ends_at) || finishingExpiredPeriodRef.current === match.id) return;
-    finishingExpiredPeriodRef.current = match.id;
+    if (serverNow < Date.parse(match.period_ends_at) || finishingExpiredPeriodRef.current === match.id + ":" + match.me.current_period) return;
+    finishingExpiredPeriodRef.current = match.id + ":" + match.me.current_period;
     void finishAmateurDuelPeriod(match.id).then(({match: next}) => applyState(next))
       .catch(() => { finishingExpiredPeriodRef.current = null; void refresh(); });
   }, [match, now, shotAnimationActive, shotRequestActive, applyState, refresh]);
@@ -3708,7 +3724,13 @@ export function AmateurDuelPlayView({
     match.me.current_period < match.rules.totalPeriods;
   const usesTournamentPeriodLoadout =
     match.source === 'tournament' && match.rules.tournamentLoadoutLifecycleVersion === 1;
-  const loadoutEditable = isDuelLoadoutEditable(match.source, match.me.state);
+  const loadoutEditable = !match.me.classic && isDuelLoadoutEditable(match.source, match.me.state);
+  const canCompare = match.me.classic && match.opponent.classic && match.head_to_head &&
+    (match.status === 'ready_check' || (match.status === 'active' && match.me.state === 'accepted'));
+  const comparison = canCompare && comparisonId === match.id ?
+    <CareerComparison match={match} onClose={() => setComparisonId(null)}/> : null;
+  const compareButton = canCompare && <button type="button" className="btn btn--ghost"
+    onClick={() => setComparisonId(match.id)}>Сравнить составы</button>;
   const startDuelPeriodWithPending = async (): Promise<void> => {
     const started = await startPeriod(
       duelStartPeriodLoadoutSelection(pendingLoadoutChangesRef.current),
@@ -3795,7 +3817,8 @@ export function AmateurDuelPlayView({
     match.me.current_period_shots < localShotClock.shotIndex;
   const pauseStartsAt = localPausePending ? localShotClock.startsAt : match.me.result_pause_starts_at;
   const pauseEndsAt = localPausePending ? localShotClock.endsAt : match.me.result_pause_ends_at;
-  const fightClockPaused = !!match.me.fight_aid_until || (!!match.fight_paused_at && match.fight?.status !== 'offered');
+  const sharedPause = !!match.me.classic && match.me.clock?.running === false && match.me.clock.remainingMs > 0;
+  const fightClockPaused = sharedPause || !!match.me.fight_aid_until || (!!match.fight_paused_at && match.fight?.status !== 'offered');
   const scoredClockDelta = () => scoredActiveDeltaMs(Date.parse(match.server_now),
     Date.parse(match.server_now) + Math.max(0, performance.now() - (match.received_at_performance_ms ?? performance.now())),
     pauseStartsAt, pauseEndsAt, fightClockPaused);
@@ -3922,12 +3945,12 @@ export function AmateurDuelPlayView({
             /> : <DuelRinkLoadoutHud
               match={match}
               selectedLoadout={selectedLoadout}
-              locked={(match.status === 'ready_check' && meReady) || inFlight}
+              locked={(match.status === 'ready_check' && meReady) || (!!match.me.classic && match.status !== 'ready_check') || inFlight}
               onSelectKind={setSelectedLoadoutKind}
             />
           }
           scoreboardGoals={duelDisplayScore(match.rules.duelKind, match.me)}
-          scoreboardOpponent={duelScoreboardOpponent(match)}
+          scoreboardOpponent={{...duelScoreboardOpponent(match), ...(canCompare ? {onCompare:()=>setComparisonId(match.id)} : {})}}
         />
         {showDirectResultModal && (
           <DuelResultModal
@@ -4003,6 +4026,7 @@ export function AmateurDuelPlayView({
             </div>
           </div>
         </AccessibleModal>
+        {comparison}
         <DuelDevStatePanel match={match} now={now} />
       </>
     );
@@ -4021,6 +4045,8 @@ export function AmateurDuelPlayView({
         : `Соперник: ${opponentDisplayName}. Выберите инвентарь и нажмите «Готов».`;
     return (
       <ModeShell title="Комната дуэли" onBack={onBack}>
+        {compareButton}
+        {comparison}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <TotalCell label="ФОРМАТ" value={`${match.rules.totalPeriods}П`} />
           <TotalCell label="ТИП" value={duelFormatLabel(match.rules)} />
@@ -4064,6 +4090,14 @@ export function AmateurDuelPlayView({
 
   if (match.me.state === 'period_active') {
     const activePeriodRule = currentDuelPeriodRule(match);
+    const attack = match.me.classic;
+    const defense = match.opponent.classic;
+    const sceneHeld = () => {
+      if (sharedPause) return true;
+      if (!pauseStartsAt || !pauseEndsAt) return false;
+      const t = duelMatchNowMs(match,Date.now());
+      return t >= Date.parse(pauseStartsAt) && t < Date.parse(pauseEndsAt);
+    };
     return (
       <>
         <PlayView<AmateurDuelMatchState>
@@ -4090,6 +4124,7 @@ export function AmateurDuelPlayView({
           receivedAtPerformanceMs={match.received_at_performance_ms}
           initialSceneElapsedMs={match.me.scene_elapsed_ms}
           initialShooterElapsedMs={match.me.shooter_elapsed_ms}
+          freezeShooterInFlight={!!attack}
           goals={match.current_period_goals}
           scoreboardGoals={duelDisplayScore(match.rules.duelKind, match.me)}
           shots={match.current_period_shots}
@@ -4103,7 +4138,9 @@ export function AmateurDuelPlayView({
           backLabel={duelBackLabel(match.source, false)}
           scoreLabel={match.rules.duelKind === 'sniper' ? 'ОЧКИ' : 'ГОЛЫ'}
           canStartAction={
-            match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'
+            attack ? () => !sharedPause && (!pauseEndsAt || duelMatchNowMs(match,Date.now()) >= Date.parse(pauseEndsAt)) &&
+              (match.me.clock?.remainingMs ?? 0) > periodClockDelta()
+              : match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'
               ? () =>
                   periodEndsAt === undefined ||
                   periodEndsAt === null ||
@@ -4119,7 +4156,11 @@ export function AmateurDuelPlayView({
           onShotSubmissionAbandoned={index => useAmateurDuelStore.getState().discardPendingShots(match.id, match.me.current_period, index)}
           onShotSubmissionCountChange={count => setShotRequestActive(count > 0)}
           shotResolver={
-            match.rules.duelKind === 'sniper' && match.rules.sniperScoring
+            attack && defense ? context => {
+              const shot=classicShot({attack,defense,sceneMs:context.input.tapTime,shooterMs:context.input.shooterTapTime??context.input.tapTime,
+                seed:context.seed,index:context.shotIndex,offsets:context.phaseOffsets});
+              return {...shot.result,post:shot.post,contactMs:shot.flightMs};
+            } : match.rules.duelKind === 'sniper' && match.rules.sniperScoring
               ? (context) => {
                   const classification = classifyMarksmanshipShot({
                     shotInput: context.input,
@@ -4149,7 +4190,7 @@ export function AmateurDuelPlayView({
             applyShotStateAtContact: true,
             shotResultPauseMs: match.rules.shotResultPauseMs,
           } : {})}
-          separatePeriodClock={match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'}
+          separatePeriodClock={!!attack || match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'}
           onSceneClock={rhythmSampler && (match.rules.rhythmVersion === 3 || match.rules.rhythmVersion === 4) ? (scene) => {
             const latest=rhythmNoticeShots.at(-1);
             if (!latest?.goal || (rhythmNoticeExpiry?.matchId===match.id && rhythmNoticeExpiry.index===rhythmNoticeShots.length && rhythmNoticeExpiry.goalTravel===latest.travel)) return;
@@ -4158,7 +4199,10 @@ export function AmateurDuelPlayView({
             const expired=match.rules.rhythmVersion===4 ? boardContacts-(latest.boardContacts??0)>=3 : travel-latest.travel>2+1e-9;
             if (expired) setRhythmNoticeExpiry({matchId:match.id,index:rhythmNoticeShots.length,goalTravel:latest.travel,travel,boardContacts});
           } : undefined}
-          shooterMotionTime={rhythmSampler ? (ms, pauses) => rhythmSampler.motionAt(ms,mergeRhythmFlightPauses(match.me.rhythm_shots??[],pauses)) : undefined}
+          sceneTimeScale={attack ? () => sceneHeld() ? 0 : 1 : undefined}
+          clockRebaseKey={attack ? match.me.result_pause_ends_at ?? match.period_started_at ?? undefined : undefined}
+          courtMotionTime={defense ? (target,ms) => target==='goalie' ? classicKeeperTime(defense,ms) : ms : undefined}
+          shooterMotionTime={attack ? (_scene,_pauses,shooterMs) => classicMotion(attack,shooterMs).motion : rhythmSampler ? (ms, pauses) => rhythmSampler.motionAt(ms,mergeRhythmFlightPauses(match.me.rhythm_shots??[],pauses)) : undefined}
           onShotResolved={(context) => {
             setShotAnimationActive(true);
             if (!pausedScoredClock) return null;
@@ -4174,7 +4218,7 @@ export function AmateurDuelPlayView({
               : previousWindowEndsAt;
             marathonFrozenMsRef.current = Math.min(windowMs, Math.max(0, frozenWindowEndsAt - startsAt));
             setLocalShotClock({shotIndex:context.shotIndex,sceneTapTime:context.input.tapTime,flightMs,startsAt: new Date(startsAt).toISOString(),
-              endsAt: new Date(startsAt + 1000).toISOString(),
+              endsAt: new Date(startsAt + (match.rules.shotResultPauseMs ?? 1000)).toISOString(),
               previousEndsAt: match.me.result_pause_ends_at ?? null,
               goalAtMs: (match.me.clock?.periodElapsedMs ?? 0) + periodClockDelta() + flightMs,
               goal: context.result.type === 'goal',
@@ -4193,7 +4237,7 @@ export function AmateurDuelPlayView({
             return null;
           }}
           submitShot={async (args) => {
-            const requestArgs = match.rules.duelKind === 'rhythm'
+            const requestArgs = attack || match.rules.duelKind === 'rhythm'
               ? {...args, input:{...args.input, periodTapTime:args.input.tapTime + (args.shotIndex - 1) * (match.rules.shotResultPauseMs ?? 1000)}}
               : args;
             const result = await submitShot(requestArgs);
@@ -4222,7 +4266,8 @@ export function AmateurDuelPlayView({
             if (visible) showSniperScore(sniperPendingPartsRef.current);
           }}
           applyState={applyState}
-          duelCondition={(elapsed, speeds) => {
+          duelCondition={(elapsed, speeds, _reusable, shooterMs) => {
+            if (attack) return classicCondition(attack,shooterMs??elapsed);
             const condition = duelCondition(elapsed, speeds);
             if (!condition) return condition;
             if (rhythmSampler && !rhythmSampler.conditionAt(elapsed).canShoot)
@@ -4307,6 +4352,8 @@ export function AmateurDuelPlayView({
   return (
     <ModeShell title="Дуэль" onBack={onBack}>
       <DuelOpponentPanel match={match} />
+      {compareButton}
+      {comparison}
       <DuelRulesPanel match={match} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         <TotalCell

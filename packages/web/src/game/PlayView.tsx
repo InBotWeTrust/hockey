@@ -66,7 +66,7 @@ import {
 } from '../components/ScoreBoard.js';
 import { ResultModal, type ResultModalKind } from '../components/ResultModal.js';
 import type { Scale } from './coords.js';
-import { createGameLoop, type GameLoop, type SpeedOverrides } from './loop.js';
+import { createGameLoop, type GameLoop, type GameLoopClocks, type SpeedOverrides } from './loop.js';
 import { PixiStage } from './PixiStage.js';
 import { FittedNotice } from './FittedNotice.js';
 import { Goal, type GoalOptions } from './renderer/Goal.js';
@@ -112,7 +112,7 @@ export interface PlayShotContext {
   shooterX: number;
 }
 
-export type PlayShotResolver = (context: PlayShotContext) => ShotResult;
+export type PlayShotResolver = (context: PlayShotContext) => ShotResult & { contactMs?: number; post?: boolean };
 
 export interface PlayResultPresentation {
   title?: string;
@@ -337,6 +337,7 @@ export interface PlayViewProps<TState> {
   receivedAtPerformanceMs?: number | undefined;
   initialSceneElapsedMs?: number | undefined;
   initialShooterElapsedMs?: number | undefined;
+  freezeShooterInFlight?: boolean;
   clockRebaseKey?: string | number | undefined;
   periodEndsAt?: number | undefined;
   resultPauseStartsAt?: string | undefined;
@@ -398,12 +399,13 @@ export interface PlayViewProps<TState> {
   canStartAction?: (() => boolean) | undefined;
   onBeachWaterTap?: ((x: number, y: number, time: number) => boolean | Promise<boolean>) | undefined;
   beachEnvironment?: BonusChallengeEnvironmentRules['beach'] | undefined;
-  shooterMotionTime?: ((sceneMs: number, pauses: readonly BonusChallengeShotPause[]) => number) | undefined;
+  shooterMotionTime?: ((sceneMs: number, pauses: readonly BonusChallengeShotPause[], shooterMs: number) => number) | undefined;
   duelCondition?:
     | ((
         elapsedMs: number,
         speeds: SpeedOverrides,
         reusable?: DuelPlayerCondition,
+        shooterMs?: number,
       ) => DuelPlayerCondition | null)
     | undefined;
   hudAddon?: ReactNode;
@@ -484,6 +486,7 @@ const PERSPECTIVE_HITBOX_OPTIONS: HitboxesOptions = {
 };
 
 interface PlaySessionTiming {
+  freezeShooterInFlight?: boolean;
   sessionStartedAt: string | null;
   serverNow: string | null;
   receivedAtPerformanceMs: number | null;
@@ -493,19 +496,20 @@ interface PlaySessionTiming {
   initialShooterElapsedMs?: number | null;
 }
 
-export function computeInitialPlayClocks(timing: PlaySessionTiming): {
-  sceneElapsedMs: number;
-  shooterElapsedMs: number;
-} {
+export function computeInitialPlayClocks(timing: PlaySessionTiming): GameLoopClocks {
   const receivedAt = timing.receivedAtPerformanceMs ?? performance.now();
   const wallElapsed = Math.max(0, performance.now() - receivedAt);
   const serverNowMsForPause = timing.serverNow ? Date.parse(timing.serverNow) : 0;
   const clientElapsed = scoredActiveDeltaMs(serverNowMsForPause, serverNowMsForPause + wallElapsed,
     timing.resultPauseStartsAt, timing.resultPauseEndsAt);
   if (timing.initialSceneElapsedMs != null && timing.initialShooterElapsedMs != null) {
+    // A snapshot can arrive while the puck is still travelling. Only the rink advances until contact.
+    const flight = timing.freezeShooterInFlight && timing.resultPauseStartsAt
+      ? Math.max(0, Date.parse(timing.resultPauseStartsAt) - serverNowMsForPause) : 0;
     return {
+      ...(flight > wallElapsed ? {remainingFlightMs: flight - wallElapsed} : {}),
       sceneElapsedMs: Math.max(0, timing.initialSceneElapsedMs) + clientElapsed,
-      shooterElapsedMs: Math.max(0, timing.initialShooterElapsedMs) + clientElapsed,
+      shooterElapsedMs: Math.max(0, timing.initialShooterElapsedMs) + Math.max(0, clientElapsed - flight),
     };
   }
   if (!timing.sessionStartedAt || !timing.serverNow) {
@@ -664,6 +668,7 @@ export function PlayView<TState>({
   receivedAtPerformanceMs,
   initialSceneElapsedMs,
   initialShooterElapsedMs,
+  freezeShooterInFlight = false,
   clockRebaseKey,
   periodEndsAt,
   periodRemainingMs,
@@ -797,6 +802,7 @@ export function PlayView<TState>({
     queuedPracticeShotRef.current = null;
   }, [active, clockRebaseKey, practiceShotWindow?.targetMs]);
   const sessionTimingRef = useRef<PlaySessionTiming>({
+    freezeShooterInFlight,
     resultPauseStartsAt: resultPauseStartsAt ?? null,
     resultPauseEndsAt: resultPauseEndsAt ?? null,
     sessionStartedAt: sessionStartedAt ?? null,
@@ -806,6 +812,7 @@ export function PlayView<TState>({
     initialShooterElapsedMs: initialShooterElapsedMs ?? null,
   });
   sessionTimingRef.current = {
+    freezeShooterInFlight,
     resultPauseStartsAt: resultPauseStartsAt ?? null,
     resultPauseEndsAt: resultPauseEndsAt ?? null,
     sessionStartedAt: sessionStartedAt ?? null,
@@ -1519,17 +1526,16 @@ export function PlayView<TState>({
         },
         getTimeScale: (sceneMs) => shotAnimationInProgressRef.current
           ? 1 : sceneTimeScaleRef.current?.(sceneMs) ?? 1,
-        ...(courtMotionTimeRef.current ? { getCourtMotionTime: (target: 'goal' | 'goalie', ms: number) =>
-          courtMotionTimeRef.current!(target, ms) } : {}),
+        getCourtMotionTime: (target, ms) => courtMotionTimeRef.current?.(target, ms) ?? ms,
         getEpisodeSample: (sceneMs) => episodeSamplerRef.current?.(sceneMs) ?? null,
-        getDuelCondition: (elapsedMs, activeSpeeds, reusable) =>
-          duelConditionRef.current?.(elapsedMs, activeSpeeds, reusable) ?? null,
+        getDuelCondition: (elapsedMs, activeSpeeds, reusable, shooterMs) =>
+          duelConditionRef.current?.(elapsedMs, activeSpeeds, reusable, shooterMs) ?? null,
         // Ready lobbies create this loop before a format's motion hook is present.
         // Read availability dynamically, just like the callback's current implementation.
         get getShooterMotionTime() {
           return shooterMotionTimeRef.current
-            ? (ms: number, pauses: readonly BonusChallengeShotPause[]) =>
-                shooterMotionTimeRef.current!(ms, pauses)
+            ? (ms: number, pauses: readonly BonusChallengeShotPause[], shooterMs: number) =>
+                shooterMotionTimeRef.current!(ms, pauses, shooterMs)
             : undefined;
         },
         ...(skidVisualRef.current ? {
@@ -1841,7 +1847,7 @@ export function PlayView<TState>({
 
     const tapTime = loop.getSceneT();
     const shooterTapTime = loop.getShooterT();
-    const duelShotCondition = duelConditionRef.current?.(tapTime, overrides) ?? null;
+    const duelShotCondition = duelConditionRef.current?.(tapTime, overrides, undefined, shooterTapTime) ?? null;
     if (duelShotCondition && !duelShotCondition.canShoot) return;
     const shooterMotionT = loop.getShooterMotionT();
     const effectiveShooterFreq = shooterMotionT !== undefined ? overrides.shooterFreq : Math.max(
@@ -1889,7 +1895,7 @@ export function PlayView<TState>({
     const cyberpunk=cyberpunkRef.current;
     const beachShot = cyberpunk?resolveCyberpunkCourtShot(input,activeCfg,seed,shotIndex,cyberpunk.rules,cyberpunk.taps,offsets): beachRules ? resolveBeachCourtShot(input, activeCfg, seed, shotIndex,
       sampleBeachPuddles(beachRules.puddles, tapTime), offsets, courtMotionTimeRef.current) : null;
-    const result: ShotResult = beachShot?.result ??
+    const result: ReturnType<PlayShotResolver> = beachShot?.result ??
       shotResolverRef.current?.({
         input,
         goalieConfig: activeCfg,
@@ -1909,12 +1915,12 @@ export function PlayView<TState>({
         phaseOffsets: offsets,
         shooterX: sx,
         result,
-        flightMs:beachShot?.flight.durationMs ?? (PUCK_START.y-GOAL_OPENING.y)/puckSpeed,
+        flightMs:result.contactMs ?? beachShot?.flight.durationMs ?? (PUCK_START.y-GOAL_OPENING.y)/puckSpeed,
       }) ?? null;
 
     let subText: string | null = null;
     let displayKind: ResultModalKind = result.type;
-    const flightMs = beachShot?.flight.durationMs ?? (PUCK_START.y - GOAL_OPENING.y) / puckSpeed;
+    const flightMs = result.contactMs ?? beachShot?.flight.durationMs ?? (PUCK_START.y - GOAL_OPENING.y) / puckSpeed;
     const visualFlightMs = reduceMotion && !shotResultPauseMs ? 0 : flightMs;
     const visualPauseMs = shotResultPauseMs ?? (reduceMotion ? 1 : SHOT_RESULT_PAUSE_MS);
     const rawGoalCross = tapTime + (beachShot?.flight.arrivalMsAtY(GOAL_OPENING.y) ?? flightMs);
@@ -1949,7 +1955,7 @@ export function PlayView<TState>({
     } else if (result.type === 'miss') {
       const goalOffsetAtCross = simulateGoal(activeCfg, tGoalCross, offsets.goal).offsetX;
       const dist = distanceToNewTrainingCourtGoalEdge(sx, goalOffsetAtCross);
-      if (dist <= TRAINING_NEW_COURT_POST_EDGE_DISTANCE) displayKind = 'post';
+      if (result.post ?? (dist <= TRAINING_NEW_COURT_POST_EDGE_DISTANCE)) displayKind = 'post';
       subText =
         displayKind === 'post'
           ? 'Штанга спасает!'
@@ -2681,7 +2687,7 @@ export function PlayView<TState>({
       {isShowingResult && lastResult && !inlineResultNotice && (
         <ResultModal
           result={lastResult}
-          durationMs={reduceMotion ? 1 : SHOT_RESULT_PAUSE_MS}
+          durationMs={shotResultPauseMs ?? (reduceMotion ? 1 : SHOT_RESULT_PAUSE_MS)}
           subText={resultSubText}
           displayKind={resultDisplayKind ?? undefined}
           title={resultPresentation?.title ?? resultCopy?.[resultDisplayKind ?? lastResult.type]}

@@ -1,3 +1,5 @@
+import {ChevronRight} from 'lucide-react';
+
 export type GameScoreboardMetricTone = 'default' | 'timer' | 'muted' | 'warning' | 'danger';
 export type GameScoreboardMetricEmphasis = 'default' | 'large' | 'small';
 
@@ -18,6 +20,7 @@ export interface GameScoreboardRow {
 }
 
 export interface GameScoreboardStatusLine {
+  onCompare?: () => void;
   id: string;
   label: string;
   value: string;
@@ -50,6 +53,7 @@ export interface ScoreBoardProps {
 }
 
 export interface ScoreBoardOpponent {
+  onCompare?: () => void;
   scoreSeparator?: string;
   scoreColumnWeight?: number;
   name: string;
@@ -115,6 +119,7 @@ export function buildGameScoreboardModel({
     ? {
         id: 'opponent',
         label: opponent.name,
+        ...(opponent.onCompare ? {onCompare:opponent.onCompare} : {}),
         value: `${opponent.shotsLabel ?? String(opponent.shots)} · ${opponent.time.toUpperCase()}`,
         avatarUrl: opponent.avatarUrl,
         tone: opponent.timeTone ?? 'muted',
@@ -210,7 +215,13 @@ export function GameScoreboard({
               {statusLine.label.trim().charAt(0).toUpperCase() || '?'}
             </span>
           )}
-          <span className="game-scoreboard__status-label">{statusLine.label}</span>
+          {statusLine.onCompare ? (
+            <button type="button" className="game-scoreboard__compare" aria-label={'Сравнить с '+statusLine.label}
+              onClick={statusLine.onCompare}>
+              <span className="game-scoreboard__status-label">{statusLine.label}</span>
+              <ChevronRight size={14} aria-hidden="true"/>
+            </button>
+          ) : <span className="game-scoreboard__status-label">{statusLine.label}</span>}
           <span className="game-scoreboard__status-value">{statusLine.value}</span>
         </div>
       )}

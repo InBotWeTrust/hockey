@@ -1,6 +1,8 @@
 import { useAuthStore } from '../auth/authStore.js';
 import { useDuelInviteMatch, isDuelInviteMissing } from '../chat/useDuelInviteMatch.js';
 import { useAmateurAccess } from '../amateur/useAmateurAccess.js';
+import { UserProfileSheet } from '../chat/components/UserProfileSheet.js';
+import { AppToast } from './AppToast.js';
 import { InvitationToast } from './InvitationToast.js';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -41,6 +43,8 @@ export function DuelInviteToast({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [toast, setToast] = useState<DuelInviteToastState | null>(null);
+  const [inspecting, setInspecting] = useState(false);
+  const [notice, setNotice] = useState('');
   const amateurAccess = useAmateurAccess();
   const owner = useRef<string | null>(null);
   const seen = useRef(new Set<string>());
@@ -50,8 +54,11 @@ export function DuelInviteToast({
     isDuelInviteMissing(matchQuery.error) ||
     (!!match && (match.status !== 'invited' || match.me.state !== 'invited'));
   useEffect(() => {
-    if (resolved) setToast(null);
-  }, [resolved]);
+    if (!resolved) return;
+    if (inspecting) setNotice(match?.status === 'cancelled' ? 'Вызов отозван' : 'Вызов больше недоступен');
+    setInspecting(false);
+    setToast(null);
+  }, [resolved, inspecting, match?.status]);
 
   useEffect(() => {
     const onInvite = (event: Event): void => {
@@ -68,6 +75,8 @@ export function DuelInviteToast({
       if (seen.current.size > 200) seen.current.delete(seen.current.values().next().value!);
       const deadline = Date.parse(invite.endsAt);
       if (Number.isFinite(deadline) && deadline <= Date.now()) return;
+      setInspecting(false);
+      setNotice('');
       setToast({ chatId: detail.chatId, message: detail.message, invite, displayUntil: null });
     };
     window.addEventListener(DUEL_INVITE_RECEIVED_EVENT, onInvite);
@@ -87,20 +96,26 @@ export function DuelInviteToast({
     }
     const replyDeadline = Date.parse(toast.invite.endsAt);
     const until = Math.min(
-      toast.displayUntil,
+      inspecting && Number.isFinite(replyDeadline) ? replyDeadline : toast.displayUntil,
       Number.isFinite(replyDeadline) ? replyDeadline : Infinity,
     );
     const remaining = until - Date.now();
     if (remaining <= 0) {
       setToast(null);
+      setInspecting(false);
+      if (inspecting && Number.isFinite(replyDeadline) && replyDeadline <= Date.now()) setNotice('Время ответа истекло');
       return;
     }
     const timeoutId = window.setTimeout(
-      () => setToast((current) => (current === toast ? null : current)),
+      () => {
+        if (inspecting && Number.isFinite(replyDeadline) && replyDeadline <= Date.now()) setNotice('Время ответа истекло');
+        setInspecting(false);
+        setToast((current) => (current === toast ? null : current));
+      },
       remaining,
     );
     return () => window.clearTimeout(timeoutId);
-  }, [suppressed, toast]);
+  }, [suppressed, toast, inspecting]);
 
   const acceptMut = useMutation({
     mutationFn: (matchId: string) => acceptAmateurDuel(matchId),
@@ -131,16 +146,21 @@ export function DuelInviteToast({
     !toast ||
     suppressed ||
     resolved ||
-    (toast.displayUntil !== null && toast.displayUntil <= Date.now()) ||
+    (!inspecting && toast.displayUntil !== null && toast.displayUntil <= Date.now()) ||
     Date.parse(toast.invite.endsAt) <= Date.now()
   )
-    return null;
+    return notice && !suppressed ? <AppToast message={notice} onDismiss={() => setNotice('')} /> : null;
 
   const pending = acceptMut.isPending || declineMut.isPending || matchQuery.isFetching || !match;
   const name = toast.invite.challengerName || toast.message.senderDisplayName || 'Соперник';
 
+  if (inspecting) return <UserProfileSheet inspectingDuel
+    sender={{userId:toast.message.senderId,displayName:name,avatarUrl:toast.message.senderAvatarUrl ?? null}}
+    onClose={()=>setInspecting(false)} />;
   return (
     <InvitationToast
+      inspectName={name}
+      onInspect={() => setInspecting(true)}
       name={`${name} вызывает на дуэль`}
       avatarUrl={toast.message.senderAvatarUrl}
       description={toast.invite.templateTitle}

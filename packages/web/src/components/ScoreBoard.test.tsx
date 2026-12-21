@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +16,15 @@ function expectTextOrder(text: string, parts: string[]): void {
 }
 
 describe('ScoreBoard', () => {
+  it('opens the comparison only on an explicit opponent tap', () => {
+    let calls = 0;
+    render(<ScoreBoard period={1} timer="01:00" goals={0} shots={0} opponent={{
+      name:'Иван',avatarUrl:null,goals:0,shots:0,time:'Ждём',onCompare:()=>{calls++},
+    }}/>);
+    expect(calls).toBe(0);
+    fireEvent.click(screen.getByRole('button',{name:'Сравнить с Иван'}));
+    expect(calls).toBe(1);
+  });
   it('keeps long feedback from widening the rink scoreboard stack', () => {
     const stackRule = designSystemCss.match(/\.game-scoreboard-stack \{(?<body>[\s\S]*?)\n\}/)?.groups?.body;
     expect(stackRule).toContain('grid-template-columns: minmax(0, 1fr);');

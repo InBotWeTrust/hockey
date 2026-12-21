@@ -1,3 +1,4 @@
+import {classicTeam,classicShot,getSessionPhaseOffsets} from '@hockey/game-core';
 import {GameMenuProvider,useGameMenu} from '../city/GameMenuContext.js';
 import { arenaDuelCtaLabel } from '../city/GameHub.js';
 import {GameEntryRoute} from '../app/GameEntryRoute.js';
@@ -762,6 +763,108 @@ describe('DailyScreen', () => {
     const before = sample!();
     monotonic += 750;
     expect(sample!() - before).toBe(750);
+  });
+
+  it('career classic runs the same clock, keeper and shot as the server', async () => {
+    const a = classicTeam(
+      { levels: [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
+      { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 },
+      {},
+    );
+    const b = classicTeam(a.goalie, a.goalie, {});
+    let props: PlayViewModule.PlayViewProps<AmateurDuelMatchState> | undefined;
+    vi.spyOn(PlayViewModule, 'PlayView').mockImplementation((value) => {
+      props = value as PlayViewModule.PlayViewProps<AmateurDuelMatchState>;
+      return <div data-testid="classic-probe" />;
+    });
+    const now = Date.now();
+    const snapshot: AmateurDuelMatchState = {
+      ...settledDuelMatch,
+      status: 'active',
+      outcome: null,
+      settled_at: null,
+      state_revision: 0,
+      match_seed: 'ice',
+      server_now: new Date(now).toISOString(),
+      ends_at: new Date(now + 600000).toISOString(),
+      rules: {
+        ...settledDuelMatch.rules,
+        duelKind: 'classic',
+        scoredClockVersion: 2,
+        shotResultPauseMs: 700,
+      },
+      me: {
+        ...settledDuelMatch.me,
+        classic: a,
+        state: 'period_active',
+        clock: { periodElapsedMs: 0, totalActiveMs: 0, remainingMs: 60000, running: true },
+      },
+      opponent: { ...settledDuelMatch.opponent, classic: b },
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (input) =>
+        new Response(
+          JSON.stringify(String(input).includes('/matches/') ? { match: snapshot } : { items: [] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <AmateurDuelPlayView
+            matchId={snapshot.id}
+            tournamentId={null}
+            tournamentFixtureId={null}
+            onBack={() => {}}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(props?.shotResultPauseMs).toBe(700));
+    expect(props?.separatePeriodClock).toBe(true);
+    expect(props?.courtMotionTime?.('goalie', 8000)).toBe(7850);
+    expect(props?.courtMotionTime?.('goal', 8000)).toBe(8000);
+    expect(props?.canStartAction?.()).toBe(true);
+    const current = useAmateurDuelStore.getState().match!;
+    const after = Date.now();
+    const pauseEnd = new Date(after + 650).toISOString();
+    act(() =>
+      useAmateurDuelStore
+        .getState()
+        .applyState({
+          ...current,
+          state_revision: 25,
+          server_now: new Date(after).toISOString(),
+          received_at_performance_ms: performance.now(),
+          me: {
+            ...current.me,
+            result_pause_starts_at: new Date(after - 50).toISOString(),
+            result_pause_ends_at: pauseEnd,
+          },
+        }),
+    );
+    expect(props?.canStartAction?.()).toBe(false);
+    expect(props?.sceneTimeScale?.(1000)).toBe(0);
+    for (const ms of [50, 777, 2000, 3000, 8900]) {
+      const offsets = getSessionPhaseOffsets('ice');
+      const expected = classicShot({
+        attack: a,
+        defense: b,
+        sceneMs: ms,
+        shooterMs: ms,
+        seed: 's',
+        index: 1,
+        offsets,
+      });
+      expect(
+        props?.shotResolver?.({
+          input: { tapTime: ms, shooterTapTime: ms },
+          seed: 's',
+          shotIndex: 1,
+          phaseOffsets: offsets,
+        } as PlayViewModule.PlayShotContext),
+      ).toEqual({ ...expected.result, post: expected.post, contactMs: expected.flightMs });
+    }
   });
 
   it('waits for all queued shots before leaving or explicitly finishing an expired period', async () => {
@@ -7639,6 +7742,9 @@ describe('DailyScreen', () => {
     renderWith(['/?view=amateur&section=duels']);
     fireEvent.click(await screen.findByRole('tab', { name: 'Вызвать' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Выбрать соперника Соперник' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Профиль игрока Соперник' }));
+    expect(await screen.findByTestId('profile-sheet-backdrop')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('profile-sheet-backdrop')).getByRole('button', { name: 'Закрыть' }));
     expect(screen.getByRole('button', { name: 'Вызвать игрока' })).toBeEnabled();
     const select = screen.getByRole('combobox', { name: 'Шаблон дуэли' });
     fireEvent.click(select);

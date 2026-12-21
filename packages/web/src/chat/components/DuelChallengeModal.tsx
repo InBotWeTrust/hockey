@@ -18,6 +18,7 @@ import {
 } from '../../amateur/amateurAccess.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 
+import { DuelProfileLink } from '../../components/DuelProfileLink.js';
 interface DuelChallengeModalProps {
   opponentUserId: string;
   opponentName: string;
@@ -226,11 +227,11 @@ export function DuelChallengeModal({
     <AccessibleModal
       title="Тип дуэли"
       ariaLabel="Выбор типа дуэли"
-      copy={<>Выберите формат вызова для {opponentName}.</>}
+      copy={<>Выберите формат вызова для <DuelProfileLink id={opponentUserId} name={opponentName} />.</>}
       onRequestClose={onClose}
       closeBlocked={challengeMutation.isPending}
       backdropStyle={{
-        zIndex: 340,
+        zIndex: 260,
         alignItems: 'flex-start',
         paddingTop: 'calc(48px + var(--app-safe-top))',
       }}

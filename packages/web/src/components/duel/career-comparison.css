@@ -1,0 +1,239 @@
+.modal-card.career-vs {
+  width: min(100%, 398px);
+  max-height: 93dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.career-vs__teams {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-inline: -14px;
+  --team-height: clamp(110px, 21dvh, 176px);
+}
+.career-vs__teams::before,
+.career-vs__teams::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--team-height);
+  pointer-events: none;
+  content: '';
+}
+.career-vs__teams::before {
+  background:
+    linear-gradient(108deg, #034989bf, #143763bf 48%, #96131cb0 52%, #cf2025bf),
+    url('/sprites/amateur-central-half-c950229b0ea9.webp') center 9% / cover;
+}
+.career-vs__teams::after {
+  content: 'VS';
+  inset-inline: 25%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: clamp(24px, 8vw, 36px);
+  font-weight: 1000;
+  transform: skewX(-11deg);
+  text-shadow: 0 4px 5px #0f172b;
+}
+.career-vs__side {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column-reverse;
+}
+.career-vs__name,
+.career-vs__recent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+}
+.career-vs__name {
+  justify-content: flex-start;
+  padding: 8px;
+  font-size: clamp(12px, 3.4vw, 14px);
+  border-bottom: 1px solid var(--liquid-border);
+}
+.career-vs__side:last-child .career-vs__name {
+  flex-direction: row-reverse;
+}
+.career-vs__name strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.career-vs__kit {
+  position: relative;
+  height: var(--team-height);
+  overflow: hidden;
+}
+.career-vs__side:last-child .career-vs__kit {
+  transform: scaleX(-1);
+}
+.career-vs__side:last-child .career-vs__kit img {
+  transform: scaleX(-1);
+}
+.career-vs__kit button {
+  position: absolute;
+  inset: 5% auto 13% 0;
+  width: 40%;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.career-vs__kit button:first-child {
+  inset: 16% auto 0 40%;
+  width: 56%;
+  z-index: 1;
+}
+.career-vs__kit button:last-child img {
+  width: 167.5%;
+  margin-left: -10%;
+}
+.career-vs__kit button:first-child img {
+  width: 112.5%;
+  margin-left: -21%;
+}
+.career-vs__kit button[aria-pressed='true'] img {
+  filter: drop-shadow(0 0 5px #bdeaff);
+}
+.career-vs__kit img {
+  pointer-events: none;
+  max-width: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 3px #001a32a0);
+}
+.career-vs__action {
+  width: 100%;
+  margin-top: 10px;
+}
+.career-vs__metric > div > span {
+  font-size: 12px;
+}
+.career-vs__metric b {
+  color: #2174bf;
+}
+.career-vs__metric b:last-child {
+  color: #bb273c;
+}
+:root[data-theme='dark'] .career-vs__metric b {
+  color: #8cd6ff;
+}
+:root[data-theme='dark'] .career-vs__metric b:last-child {
+  color: #ff9799;
+}
+.career-vs__section {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  text-align: center;
+}
+.career-vs__section > strong {
+  font-size: 15px;
+}
+.career-vs__section > span,
+.career-vs__form {
+  font-size: 11px;
+  color: var(--muted);
+}
+.career-vs__recent {
+  --duel-result-size: 10px;
+}
+.career-vs__metric > div,
+.career-passport div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.career-vs__metric b {
+  width: 23%;
+  text-align: left;
+}
+.career-vs__metric b:last-child {
+  text-align: right;
+}
+.career-vs__bars {
+  gap: 4px;
+  margin: 3px 0;
+}
+.career-vs__bars span {
+  flex: 1;
+  background: var(--liquid-inset-bg);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.career-vs__bars i {
+  display: block;
+  height: 5px;
+  background: linear-gradient(to right, #ff4456, #ff9d90);
+  border-radius: 8px;
+}
+.career-vs__bars span:first-child i {
+  margin-left: auto;
+  background: linear-gradient(to left, #1969db, #61d7ff);
+}
+.career-vs__bars[data-fatigue='true'] span i {
+  background: linear-gradient(to right, #f37917, #ffc854);
+}
+.career-vs__bars[data-fatigue='true'] span:first-child i {
+  transform: scaleX(-1);
+}
+@media (max-height: 710px) {
+  .career-vs__teams {
+    --team-height: 110px;
+  }
+  .career-vs__section {
+    margin-top: 7px;
+    gap: 4px;
+  }
+  .career-vs .career-vs__action {
+    padding-block: 9px;
+    min-height: 40px;
+  }
+  .career-vs__bars {
+    margin: 2px 0;
+  }
+}
+.career-passport {
+  margin: 10px 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.career-passport summary {
+  cursor: pointer;
+  font-weight: 800;
+  padding: 10px 0;
+}
+.career-passport div {
+  padding: 4px 0;
+}
+.career-passport section {
+  margin-top: 10px;
+}
+.game-scoreboard__compare {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.game-scoreboard__compare::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
+.game-scoreboard__compare svg {
+  flex-shrink: 0;
+}
