@@ -771,6 +771,19 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       return { ...user, request, ticket, step: published.stepIds[0]! };
     }
 
+    it('keeps the mentor anonymous before and during qualification', async () => {
+      const u = await prepare();
+      for (const goals of [99, 100]) {
+        await pool.query('update users set daily_goals_total=$2 where id=$1', [u.userId, goals]);
+        const ticket = await u.ticket();
+        expect(ticket.starterSet.pending).toBe(goals === 100);
+        expect(JSON.stringify(ticket)).not.toMatch(/Арсенич|Арсеньевич/i);
+        const claim = await u.request('/achievements/amateur-ticket/claim', 'POST');
+        expect(claim.statusCode).toBe(409);
+        expect(claim.body).not.toMatch(/Арсенич|Арсеньевич/i);
+      }
+    });
+
     it('qualifies only on confirmed daily goals, resumes the story and settles exactly once', async () => {
       const u = await prepare();
       await grantStatAchievements(pool, u.userId, {

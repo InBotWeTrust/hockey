@@ -139,7 +139,7 @@ export async function recordCareerActivity(
       activity.kind === 'goalie' ||
       (activity.kind === 'open' && activity.ownGoalie))
   ) {
-    throw new AppError('amateur_goalie_required', 'Сначала получи вратаря у Арсенича', 409);
+    throw new AppError('amateur_goalie_required', 'Сначала перейди в Любители, чтобы получить своего вратаря.', 409);
   }
   const occurredAt = options.occurredAt ?? new Date();
   const now = Math.max(

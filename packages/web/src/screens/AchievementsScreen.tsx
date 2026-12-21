@@ -91,7 +91,7 @@ function categoryMatches(achievement: AchievementDto, filter: AchievementFilter)
 function statusText(achievement: AchievementDto): string {
   if (achievement.availability === 'future') return 'Скоро';
   if (achievement.status === 'claimed') return 'Получено';
-  if (achievement.starterSet?.pending) return 'У Арсенича';
+  if (achievement.starterSet?.pending) return 'Переход доступен';
   return 'Не получено';
 }
 
@@ -480,7 +480,7 @@ export function AchievementsScreen({
                 disabled={continueStory.isPending}
                 onClick={() => continueStory.mutate()}
               >
-                К Арсеничу
+                Перейти в Любители
               </button>
             </div>
           )}

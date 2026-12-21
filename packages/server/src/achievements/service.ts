@@ -183,7 +183,7 @@ function mapAchievementRow(row: AchievementRow): ProfileAchievementDTO {
     ...(kit ? {
       starterSet: starterSet(kit, row.pending_starter),
       requirement: 'Забей 100 голов в ежедневной игре.',
-      description: 'Арсенич вручает стартовые комплекты хоккеиста и вратаря при переходе в Любители.',
+      description: 'При переходе в Любители ты получишь два стартовых комплекта.',
       rewardCurrency: 0, rewardStars: 0, rewardExperience: 0, rewardTokens: 0,
     } : {}),
     ...(completedAt !== null ? { completedAt: completedAt.toISOString() } : {}),
