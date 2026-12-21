@@ -46,8 +46,9 @@ function budget(gear: Gear, n: number, months: number, tier: number | null) {
   }
   return { stars, coins, orders, club, missingFood };
 }
-export function estimateEconomy({ gear, funds }: Economy) {
+export function estimateEconomy({ gear, funds, tour }: Economy) {
   return {
+    tournament: tournamentEstimate({ gear, funds, tour }),
     scenarios: [30, 60, 90, 130].flatMap((n) =>
       [1, 12].map((months) => ({
         duels: n,
@@ -64,4 +65,49 @@ export function estimateEconomy({ gear, funds }: Economy) {
       half: awardAt(funds[scope], 1, Math.floor(funds[scope].target / 2)),
     })),
   };
+}
+
+// Value of equipment used in a game, not a second order for whole items.
+function unitCost(gear: Gear, shots: number, duel: boolean) {
+  const seconds = shots * (duel ? 177.55 / 78.367 : 2.0804);
+  const volume = need(shots, seconds, duel ? shots : 0, duel ? seconds : 0);
+  let coins = 0,
+    stars = 0;
+  for (const [i, key] of slots.entries()) {
+    const item = gear[key][2]!;
+    coins += (volume[i]! * item.coins) / item.resource;
+    stars += (volume[i]! * item.stars) / item.resource;
+  }
+  return { coins, rate: coins / stars };
+}
+
+export function tournamentEstimate({ gear, tour: t }: Economy) {
+  const regular = unitCost(gear, t.shots, false),
+    playoff = unitCost(gear, t.playShots, true);
+  return [t.wins, Math.round((3 * t.wins - 1) / 2), 2 * t.wins - 1].map((length) => {
+    const stages = (['regular', 'playoff'] as const).map((key) => {
+      const first = key === 'regular';
+      const games = first ? t.days : length * t.rounds;
+      const price = first ? regular : playoff;
+      const wear = first && t.daily ? 0 : price.coins * games;
+      const cost = wear + (first ? t.fee : 0);
+      const prizes = t[key].slice(0, !first && !t.bronze ? 3 : undefined).map((stars, i) => {
+        const gap = ((t.cover[i] ?? 0) * cost) / 100 - stars * price.rate;
+        const coins = Math.max(0, Math.round(gap / 100) * 100);
+        return {
+          stars,
+          coins,
+          coverage: cost ? Math.round(((coins + stars * price.rate) * 100) / cost) : null,
+        };
+      });
+      return { key, games, wear: Math.round(wear), cost: Math.round(cost), prizes };
+    });
+    const all = stages.flatMap((stage) => stage.prizes);
+    return {
+      length,
+      stages,
+      coins: all.reduce((sum, r) => sum + r.coins, 0),
+      stars: all.reduce((sum, r) => sum + r.stars, 0),
+    };
+  });
 }

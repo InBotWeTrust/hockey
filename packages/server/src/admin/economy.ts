@@ -21,6 +21,11 @@ export function registerEconomy(app: FastifyInstance) {
       id: current?.id ?? 0,
       config: current?.config ?? initialEconomy(),
       report: current?.report ?? null,
+      approvals: (
+        await app.pg.query(
+          'select revision,approved_at,snapshot from tournament_cost_approval order by revision desc limit 30',
+        )
+      ).rows,
       history: rows.map(({ config: _c, report: _r, ...entry }) => entry),
     };
   });
@@ -48,7 +53,7 @@ export function registerEconomy(app: FastifyInstance) {
       ).rows[0];
     });
   });
-  for (const action of ['check', 'publish'] as const) {
+  for (const action of ['check', 'publish', 'approve-tournament'] as const) {
     app.post('/admin/economy/' + action, auth, async (req) => {
       const { id } = selection.parse(req.body);
       return transaction(app, async (db) => {
@@ -72,6 +77,15 @@ export function registerEconomy(app: FastifyInstance) {
           return report;
         }
         if (!row.report) throw new AppError('conflict', 'Сначала проверь расчёт.', 409);
+        if (action === 'approve-tournament') {
+          await db.query(
+            `insert into tournament_cost_approval(revision,approved_by,snapshot)
+            select id,$2,jsonb_build_object('tour',config->'tour','gear',config->'gear','tournament',report->'tournament')
+            from career_economy_revision where id=$1 and report ? 'tournament' on conflict do nothing`,
+            [id, req.user.id],
+          );
+          return { id };
+        }
         if (row.published_at) return { id, month: row.effective_month };
         const version = (
           await db.query(
@@ -91,10 +105,7 @@ export function registerEconomy(app: FastifyInstance) {
   }
 }
 
-async function transaction<T>(
-  app: FastifyInstance,
-  run: (db: PoolClient) => Promise<T>,
-) {
+async function transaction<T>(app: FastifyInstance, run: (db: PoolClient) => Promise<T>) {
   const db = await app.pg.connect();
   try {
     await db.query('begin');

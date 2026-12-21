@@ -130,6 +130,36 @@ describe.skipIf(!hasIntegrationEnv)('/admin/*', () => {
    expect((await post('draft',{base:id,config})).statusCode).toBe(200);
    expect((await post('publish',{id})).statusCode).toBe(409);
   });
+  it('approves a separate tournament estimate without activating the shop or rating',async()=>{
+    const post=(path:string,payload:Record<string,unknown>,token=adminToken)=>app.inject({method:'POST',url:'/admin/economy/'+path,headers:auth(token),payload});
+    const read=async()=>(await app.inject({method:'GET',url:'/admin/economy',headers:auth(adminToken)})).json();
+    const {config,id:base}=await read();
+    config.tour.daily=true;
+    config.tour.fee=3500;
+    config.tour.bronze=false;
+    const {id}=(await post('draft',{base,config})).json();
+    expect((await post('approve-tournament',{id},playerToken)).statusCode).toBe(403);
+    expect((await post('approve-tournament',{id})).statusCode).toBe(409);
+    const {tournament}=(await post('check',{id})).json();
+    expect(tournament.map((r:{length:number})=>r.length)).toEqual([3,4,5]);
+    for(const result of tournament){
+      expect(result.stages[0]).toMatchObject({games:13,wear:0,cost:3500});
+      expect(result.stages[1].games).toBe(3*result.length);
+      expect(result.stages[1].cost).toBe(result.stages[1].wear);
+      expect(result.stages[1].prizes).toHaveLength(3);
+      expect(result.coins%100).toBe(0);
+    }
+    const saved=await Promise.all([post('approve-tournament',{id}),post('approve-tournament',{id})]);
+    expect(saved.map(r=>r.statusCode)).toEqual([200,200]);
+    config.tour.daily=false;
+    const next=(await post('draft',{base:id,config})).json().id;
+    const revised=(await post('check',{id:next})).json().tournament;
+    expect(revised[0].stages[0].cost).toBeGreaterThan(3500);
+    const original=(await read()).approvals.find((r:{revision:number})=>r.revision===id);
+    expect(original.snapshot.tournament).toEqual(tournament);
+    expect(original.snapshot.tour.daily).toBe(true);
+    expect((await read()).history[0].effective_month).toBeNull();
+  });
   const packageInput = {
     slug: 'admin-test-package',
     title: ' Игровой запас ',
