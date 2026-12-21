@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {createCareerGoalie} from '../../src/progression/career.js';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_MARKSMANSHIP_SCORING_RULES,
@@ -130,7 +131,8 @@ function marksmanshipInput(tapTime: number): SubmitBonusShotInput['input'] {
 }
 
 function withoutShooterTime(): SubmitBonusShotInput['input'] {
-  const { shooterTapTime: _omitted, ...input } = GOAL_INPUT;
+  const input: Partial<typeof GOAL_INPUT> = { ...GOAL_INPUT };
+  Reflect.deleteProperty(input,'shooterTapTime');
   return input as SubmitBonusShotInput['input'];
 }
 
@@ -1047,6 +1049,10 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
   it('settles concurrent retries of a target-reaching marksmanship shot exactly once', async () => {
     const userId = await createUser();
     const game = await createMarksmanshipGame(155);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)',[userId]);
+    await pool.query('update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',[userId]);
+    const client=await pool.connect();
+    try { await createCareerGoalie(client,userId); } finally { client.release(); }
     const attemptId = await createActiveAttempt(userId, game.id);
     const input = {
       userId,
@@ -1062,6 +1068,7 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
       submitBonusShot(pool, input),
     ]);
 
+    expect(responses.map(r=>r.attempt.career?.gainedUnits)).toEqual([[900,900,0],[900,900,0]]);
     expect(responses).toEqual([
       expect.objectContaining({ awardedPoints: 155, totalPoints: 155 }),
       expect.objectContaining({ awardedPoints: 155, totalPoints: 155 }),

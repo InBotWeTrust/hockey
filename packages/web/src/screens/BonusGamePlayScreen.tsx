@@ -36,6 +36,8 @@ import type {
   BonusPeriodRule,
 } from '../api/bonusGames.js';
 import { startBonusAttempt } from '../api/bonusGames.js';
+import { CareerMatchGear } from './CareerMatchGear.js';
+import { CareerSoloPanel, CareerGains } from './CareerSoloPanel.js';
 import { fetchMyInventory, type InventoryEquipmentKind } from '../api/inventory.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import type { GameScoreboardModel } from '../components/ScoreBoard.js';
@@ -412,6 +414,7 @@ export function BonusResult({
           <BonusResultMetric label="Попадания" value={`${accuracy}%`} />
         </div>
       ) : null}
+      <CareerGains units={attempt.career?.gainedUnits}/>
       {kind === 'completed' && attempt.record && <dl className="bonus-game-record-result">
         {!enduranceRules && <div><dt>Время прохождения</dt><dd>{formatBonusRecord('speed',attempt.record)}</dd></div>}
         <div><dt>Личный рекорд</dt><dd>{formatBonusRecord(attempt.rules.skill_code,attempt.record.personalBest)}</dd></div>
@@ -549,7 +552,19 @@ function BonusInventoryPicker({
           Не удалось загрузить инвентарь.
         </p>
       ) : null}
-      <div className="bonus-game-inventory-fields">
+      {inventory.data?.preferences ? (
+        <div className="bonus-career-gear">
+          <CareerMatchGear inventory={inventory.data} solo period overrides={{}}
+            selection={{stick:null,skates:null,nutrition:null,...selection}} disabled={busy}
+            change={patch=>onChange({
+              ...selection,
+              ...(patch.stickItemId !== undefined ? {stick:patch.stickItemId} : {}),
+              ...(patch.skatesItemId !== undefined ? {skates:patch.skatesItemId} : {}),
+              ...(patch.nutritionItemId !== undefined ? {nutrition:patch.nutritionItemId} : {}),
+            })}/>
+          <p className="modal-copy">Автозамена и питание по настройкам раздевалки.</p>
+        </div>
+      ) : <div className="bonus-game-inventory-fields">
         {kinds.map(({ kind, label }) => (
           <label key={kind}>
             <span>{label}</span>
@@ -569,7 +584,7 @@ function BonusInventoryPicker({
             </select>
           </label>
         ))}
-      </div>
+      </div>}
       <div className="modal-actions">
         <button type="button" className="btn btn--ghost" disabled={busy} onClick={onCancel}>
           Назад
@@ -884,9 +899,12 @@ export function BonusGamePlayScreen(): JSX.Element {
   const handleStartPeriod = useCallback(async (): Promise<BonusGameAttempt | null> => {
     if (inFlight) return null;
     const result = await startPeriod(attempt?.rules.use_inventory ? inventorySelection : undefined);
-    if (result !== null) setInventoryOpen(false);
+    if (result !== null) {
+      setInventoryOpen(false);
+      if (attempt?.career) setInventorySelection({});
+    }
     return result;
-  }, [attempt?.rules.use_inventory, inFlight, inventorySelection, startPeriod]);
+  }, [attempt?.rules.use_inventory, attempt?.career, inFlight, inventorySelection, startPeriod]);
   const requestStartPeriod = useCallback(async (): Promise<BonusGameAttempt | null> => {
     if (attempt?.rules.use_inventory) {
       setInventoryOpen(true);
@@ -1251,6 +1269,8 @@ export function BonusGamePlayScreen(): JSX.Element {
                     : 'НАЧАТЬ'
                   : undefined
         }
+        rinkCover={isIdle && !isBetweenPeriods && !previewRequired && !inventoryOpen && attempt.career ?
+          <CareerSoloPanel skater={attempt.career}/> : null}
         primaryActionBlocked={needsReconcile || Boolean(challengeEnvironment?.beach?.interactive && inFlight && !pendingShot)}
         inactiveAction={
           isIdle && !isBetweenPeriods && !previewRequired ? requestStartPeriod : undefined

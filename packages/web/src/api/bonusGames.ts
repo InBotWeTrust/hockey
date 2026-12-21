@@ -200,6 +200,7 @@ export interface BonusRecordPage { rows: BonusRecordPlayer[]; currentUser: Bonus
 export const fetchBonusRecords = (gameId: string, offset = 0): Promise<BonusRecordPage> => apiFetch(`/bonus-games/${gameId}/records?offset=${offset}`);
 
 export interface BonusGameAttempt {
+  career?: {player:{fatigue:number};gainedUnits?:number[]};
   record?: BonusRecordResult | null;
   challenge_level?: 1 | 2 | 3 | null;
   id: string;

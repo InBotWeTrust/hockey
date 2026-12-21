@@ -48,6 +48,8 @@ section.career-solo {
   width: clamp(34px, 9vw, 42px);
   background: #e9f2fddb;
 }
+.bonus-career-gear .career-match-gear { margin: 15px auto 22px; gap: 20px; }
+.bonus-career-gear .career-match-gear img,
 .career-solo .career-match-gear img {
   border-radius: 50%;
   object-fit: cover;

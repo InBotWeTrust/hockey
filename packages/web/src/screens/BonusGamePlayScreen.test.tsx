@@ -713,6 +713,31 @@ describe('BonusGamePlayScreen', () => {
     },
   );
 
+  it('picks career items for a single bonus period without a dropdown',async()=>{
+    const base=attempt();
+    const startPeriod=vi.fn(async()=>null);
+    setStore({attempt:{...base,state:'idle',current_period:0,period_started_at:null,
+      career:{player:{fatigue:12}},rules:{...base.rules,use_inventory:true}},startPeriod});
+    const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+    client.setQueryData(['inventory','me'],{preferences:{replacementRules:{},nutritionFor:'both'},equipped:{},
+      items:{stick:[{id:'stick',title:'Тестовая клюшка',kind:'stick',rarity:'common',chargesAvailable:5,chargesPerPurchase:10,resourceUnit:'shot'}],skates:[],nutrition:[]}});
+    renderScreen(undefined,{queryClient:client});
+    fireEvent.click(screen.getByText('НАЧАТЬ'));
+    expect(screen.queryByRole('combobox')).toBeNull();
+    fireEvent.click(await screen.findByRole('button',{name:'Клюшка · ∞'}));
+    expect(screen.getByText('На этот период')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Тестовая клюшка'));
+    fireEvent.click(screen.getByText('Начать период'));
+    expect(startPeriod).toHaveBeenCalledWith({stick:'stick'});
+  });
+
+  it('shows only server-confirmed skill gains on a failed endurance attempt',()=>{
+    setStore({attempt:enduranceAttempt({status:'failed',state:'closed',closed_at:'2026-08-24T10:01:05.000Z',
+      career:{player:{fatigue:12},gainedUnits:[0,0,450]}})});
+    renderScreen();
+    expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+1,5');
+  });
+
   it('keeps the last authoritative survived time when the terminal DTO clears period timestamps', async () => {
     vi.useFakeTimers();
     let performanceNow = 1_000;

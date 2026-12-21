@@ -341,6 +341,7 @@ export interface BonusGameDTO {
 }
 
 export interface BonusGameAttemptDTO {
+  career?: {player:{fatigue:number};gainedUnits?:number[]};
   rhythmShots?: Array<{travel:number;boardContacts?:number;goal:boolean}>;
   record?: BonusRecordResult | null;
   id: string;

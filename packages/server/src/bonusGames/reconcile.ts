@@ -1,4 +1,5 @@
 import {BONUS_RHYTHM_SETTLEMENT_GRACE_MS} from './rhythm.js';
+import {settleBonusCareer} from './career.js';
 import { settleBonusRecord } from './records.js';
 import type { PoolClient } from 'pg';
 import { AppError } from '../plugins/errors.js';
@@ -257,5 +258,6 @@ export async function reconcileBonusAttempt(
     }
   }
 
+  if (current.state === 'closed') await settleBonusCareer(client,current);
   return current;
 }

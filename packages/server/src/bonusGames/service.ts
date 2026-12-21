@@ -1,6 +1,7 @@
 import {BONUS_RHYTHM_SETTLEMENT_GRACE_MS} from './rhythm.js';
 import { countRhythmBoardContacts, projectRhythm } from '@hockey/game-core';
 import { bonusLocationPrerequisiteSql } from './challengeLevels.js';
+import {settleBonusCareer,bonusCareerView} from './career.js';
 import { getBonusRecordResult, settleBonusRecord } from './records.js';
 import { challengeLevelPreview, buildChallengeLevelEnvironment, supportsChallengeLevels, type ChallengeLevel } from './challengeLevels.js';
 import {cyberpunkEarliestTap,cyberpunkEnvironmentForHistory,cyberpunkShooterMotion} from '@hockey/game-core';
@@ -270,6 +271,8 @@ export async function loadBonusAttemptDto(
     currentLoadout: derived.current_loadout,
   });
   dto.record = await getBonusRecordResult(client, attempt.id);
+  const career=await bonusCareerView(client,attempt);
+  if(career)dto.career=career;
   if (Number(attempt.game_core_version) >= 71 && (attempt.rules_snapshot.challengeEnvironment || attempt.rules_snapshot.skillCode === 'rhythm')) {
     dto.currentPeriodShotPauses = (await fetchBonusPeriodShotState(client, attempt.id, Number(attempt.current_period))).shotPauses;
   }
@@ -963,6 +966,7 @@ export async function abandonBonusAttempt(
         returning *`,
         [input.now, attempt.id],
       );
+      await settleBonusCareer(client,rows[0]!);
       result = await loadBonusAttemptDto(client, rows[0]!);
     }
     await client.query('commit');
@@ -1612,6 +1616,7 @@ export async function submitBonusShot(
                 );
                 attempt = completed.rows[0]!;
                 await settleBonusRecord(client, attempt, recordElapsedMs, input.now);
+                await settleBonusCareer(client,attempt);
                 balances = await lockBonusEconomyBalances(client, input.userId, input.now);
               } else if (
                 isMarksmanship || isRhythm ||

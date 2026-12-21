@@ -12,8 +12,10 @@ export function CareerMatchGear({
   change,
   disabled,
   solo = false,
+  period = false,
 }: {
   solo?: boolean;
+  period?: boolean;
   inventory: InventoryState;
   selection: AmateurDuelLoadoutSelection;
   overrides: EquipmentPatch;
@@ -72,6 +74,7 @@ export function CareerMatchGear({
           state={state}
           close={() => setSlot(null)}
           solo={solo}
+          period={period}
           onMatchChange={change}
         />
       )}

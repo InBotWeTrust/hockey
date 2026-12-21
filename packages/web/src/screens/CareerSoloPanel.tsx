@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Shirt } from 'lucide-react';
-import type { ClassicSkater } from '@hockey/game-core';
 import './career-solo.css';
 import './career-locker-room.css';
 
@@ -8,7 +7,7 @@ export function CareerSoloPanel({
   skater,
   children,
 }: {
-  skater: ClassicSkater;
+  skater: { player: { fatigue: number } };
   children?: ReactNode;
 }) {
   const fatigue = Math.round(skater.player.fatigue);

@@ -123,7 +123,7 @@ export async function recordCareerActivity(
   userId: string,
   attemptId: string,
   activity: AmateurActivity,
-  options: WearOptions & { occurredAt?: Date } = {},
+  options: WearOptions & { occurredAt?: Date; settledBonusReduction?: number } = {},
 ) {
   const row = (
     await client.query<Career>('select * from amateur_career where user_id=$1 for update', [userId])
@@ -148,16 +148,20 @@ export async function recordCareerActivity(
       409,
     );
   }
-  const wear = await spendCareerWear(
-    client,
-    userId,
-    activity,
-    {
-      replacementRules: row.replacement_rules,
-      nutritionFor: row.nutrition_for,
-    },
-    options,
-  );
+  const reduction = activity.kind === 'bonus' ? options.settledBonusReduction : undefined;
+  const wear =
+    reduction === undefined
+      ? await spendCareerWear(
+          client,
+          userId,
+          activity,
+          {
+            replacementRules: row.replacement_rules,
+            nutritionFor: row.nutrition_for,
+          },
+          options,
+        )
+      : undefined;
   const occurredAt = options.occurredAt ?? new Date();
   const now = Math.max(
     occurredAt.getTime(),
@@ -173,7 +177,7 @@ export async function recordCareerActivity(
     duration,
     result.player,
     result.skills.slice(0, 3),
-    wear?.playerReduction ?? 0,
+    reduction ?? wear?.playerReduction ?? 0,
   );
   if (row.goalie)
     apply(

@@ -1,9 +1,11 @@
 import path from 'node:path';
+import {createCareerGoalie} from '../../src/progression/career.js';
 import { fileURLToPath } from 'node:url';
 import { GAME_CORE_VERSION } from '@hockey/game-core';
 import type { Pool, PoolClient } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { findOrCreateTelegramUser } from '../../src/auth/users.js';
+import { bonusOutcome } from '../../src/bonusGames/career.js';
 import { reconcileBonusAttempt } from '../../src/bonusGames/reconcile.js';
 import {
   BONUS_GAME_CATALOG_LOCK_CLASS_ID,
@@ -418,6 +420,16 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
     expect(revised.attempt.previewRequired).toBe(true);
   });
 
+  it('uses the highest confirmed bonus result even on the first clear',()=>{
+    const both = {personalImproved:true,globalImproved:true};
+    expect(bonusOutcome('completed',true,both)).toBe('globalRecord');
+    expect(bonusOutcome('completed',true,{...both,globalImproved:false})).toBe('personalRecord');
+    expect(bonusOutcome('completed',true,null)).toBe('firstClear');
+    expect(bonusOutcome('completed',false,null)).toBe('repeat');
+    expect(bonusOutcome('failed',true,both)).toBe('failed');
+    expect(bonusOutcome('abandoned',true,both)).toBe('abandoned');
+  });
+
   it('applies career wear only to confirmed bonus shots on abandonment', async () => {
     const userId = await createUser();
     const game = await createGame({ sortOrder: 1, useInventory: true });
@@ -446,7 +458,10 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
       result: 'save',
       createdAt: NOW,
     });
-    await abandonBonusAttempt(pool, { userId, attemptId, now: new Date(NOW.getTime() + 2000) });
+    const abandoned = await abandonBonusAttempt(pool, { userId, attemptId, now: new Date(NOW.getTime() + 2000) });
+    expect(abandoned.career?.gainedUnits).toEqual([0,0,0]);
+    const events = await pool.query("select activity from amateur_career_event where user_id=$1 and source='bonus'",[userId]);
+    expect(events.rows).toMatchObject([{activity:{shots:1,outcome:'abandoned',activeMs:2000}}]);
     expect(
       (
         await pool.query(
@@ -632,6 +647,26 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
       goalWindowStartedAt: null,
       goalWindowEndsAt: null,
     });
+  });
+
+  it('settles a failed endurance attempt once without awarding qualification goals',async()=>{
+    const userId=await createUser();
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)',[userId]);
+    await pool.query('update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',[userId]);
+    const client=await pool.connect();
+    try { await createCareerGoalie(client,userId); } finally { client.release(); }
+    const game=await createGame({sortOrder:1,skillCode:'endurance',targetGoals:1,periods:[ENDURANCE_PERIOD],breakDurationMs:0});
+    const {attempt}=await startOrResumeBonusAttempt(pool,{userId,gameId:game.id,now:NOW,seedSecret:SEED_SECRET});
+    expect(attempt.career?.player.fatigue).toBe(0);
+    await startAcknowledgedPeriod(userId,attempt.id,NOW);
+    await insertShot(pool,{userId,attemptId:attempt.id,periodNumber:1,shotIndex:1,result:'save',createdAt:NOW});
+    const end=new Date(NOW.getTime()+7000);
+    await Promise.all([reconcile(attempt.id,end),reconcile(attempt.id,end)]);
+    const events=await pool.query(`select activity,result,daily_goals_total from amateur_career_event e join users u on u.id=e.user_id
+      where e.attempt_id=$1 and e.source='bonus'`,[attempt.id]);
+    expect(events.rows).toMatchObject([{activity:{outcome:'failed',challenge:'endurance',activeMs:7000},
+      result:{gainedUnits:[0,0,450]},daily_goals_total:100}]);
+    expect(events.rows[0].result.player.total).toBeCloseTo(7000/150000);
   });
 
   it('fails endurance at the earlier goal deadline and clears its window', async () => {

@@ -46,8 +46,10 @@ export function CareerLockerModal({
   close,
   onMatchChange,
   solo = false,
+  period = false,
 }: {
   solo?: boolean;
+  period?: boolean;
   onMatchChange?: (patch: EquipmentPatch) => void;
   state: InventoryState;
   slot: Slot;
@@ -103,7 +105,11 @@ export function CareerLockerModal({
         )}
         {onMatchChange && (
           <p className="modal-copy">
-            {solo ? 'На все периоды ежедневной игры' : 'Только на эту дуэль'}
+            {period
+              ? 'На этот период'
+              : solo
+                ? 'На все периоды ежедневной игры'
+                : 'Только на эту дуэль'}
           </p>
         )}
         {slot === 'goalie_protection' && (
@@ -158,7 +164,7 @@ export function CareerLockerModal({
             );
           })}
         </div>
-        {prefs && (
+        {prefs && !period && (
           <>
             {slot === 'nutrition' && (
               <fieldset className="career-rules">
