@@ -8,6 +8,7 @@ import { getGoalie, getSessionPhaseOffsets, resolvePerspectiveCourtShot } from '
 import { buildApp } from '../../src/app.js';
 import { createJwt } from '../../src/auth/jwt.js';
 import { applyMigrations } from '../../src/db/migrations.js';
+import { createCareerGoalie } from '../../src/progression/career.js';
 import { createTournamentDuelMatch } from '../../src/duel/amateur/routes.js';
 import { cancelTournamentDuel } from '../../src/duel/amateur/lifecycle.js';
 import { getNearestScheduledTournamentBlock } from '../../src/duel/gameplayLocks.js';
@@ -2969,6 +2970,103 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
     expect(profile.rowCount).toBe(0);
   });
 
+  it.each([
+    { kind: 'classic', stage: 'playoff' },
+    { kind: 'express', stage: 'playoff' },
+    { kind: 'express_plus', stage: 'playoff' },
+    { kind: 'classic', stage: 'regular' },
+    { kind: 'express', stage: 'regular' },
+    { kind: 'express_plus', stage: 'regular' },
+  ] as const)(
+    'settles a played $kind $stage duel once without ordinary rating or career rewards',
+    async ({ kind, stage }) => {
+      const quota = { mode: 'quota', durationMs: 60_000, shotsLimit: 1 };
+      const timed = { mode: 'time_attack', durationMs: 60_000, shotsLimit: null };
+      const periods = kind === 'express_plus' ? [quota, timed] : [kind === 'classic' ? quota : timed];
+      await pool.query('update amateur_duel_template set is_active=false where duel_kind=$1 and id<>$2', [
+        kind, TEMPLATE_ID,
+      ]);
+      await pool.query(
+        `update amateur_duel_template set duel_kind=$2, total_periods=$3, shots_per_period=1,
+           period_rules=$4, period_speed_presets=case when $3::smallint=1 then period_speed_presets - 1
+             else period_speed_presets end where id=$1`,
+        [TEMPLATE_ID, kind, periods.length, JSON.stringify(periods.map((rule, i) => ({
+          ...rule, periodNumber: i + 1,
+        })))],
+      );
+      const open = stage === 'regular' ? openFirstRegularAttempt : openFirstPlayoffAttempt;
+      const { fixture, opened } = await open(pool, 'play-' + kind.replace('_', '-'));
+      const users = [fixture.home_user_id, fixture.away_user_id];
+      await pool.query(
+        'update users set daily_goals_total=100, amateur_onboarding_completed=true where id=any($1::uuid[])',
+        [users],
+      );
+      const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+      const client = await pool.connect();
+      try {
+        for (const user of users) {
+          await client.query('insert into amateur_career(user_id,version) values ($1,1)', [user]);
+          await createCareerGoalie(client, user);
+        }
+      } finally {
+        client.release();
+      }
+      const headers = await Promise.all(users.map(async sub => ({
+        authorization: 'Bearer ' + await jwt.issueAccessToken({ sub }),
+      })));
+      const url = '/duel/amateur/matches/' + opened.duelMatchId;
+      const postBoth = async (path: string, payload = {}) => {
+        for (const auth of headers) {
+          const response = await app.inject({ method: 'POST', url: url + path, headers: auth, payload });
+          expect(response.statusCode, path).toBe(200);
+        }
+      };
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        await postBoth('/ready');
+        // Both players still have to confirm equipment and enter the rink.
+        vi.setSystemTime(Date.now() + 3000);
+        for (const [index, rule] of periods.entries()) {
+          if (index) vi.setSystemTime(Date.now() + 31_000);
+          await postBoth('/tournament-loadout', { loadout: {} });
+          await postBoth('/period/start');
+          vi.setSystemTime(Date.now() + 1000);
+          await postBoth('/shot', { shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss' });
+          if (rule.mode === 'time_attack') vi.setSystemTime(Date.now() + rule.durationMs);
+        }
+        for (const auth of headers) {
+          const result = await app.inject({ method: 'GET', url, headers: auth });
+          expect(result.statusCode).toBe(200);
+          expect(result.json().match).toMatchObject({
+            source: 'tournament', status: 'settled', rules: { duelKind: kind },
+            me: { shots_taken: periods.length }, opponent: { shots_taken: periods.length },
+          });
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+      const receipts = await pool.query(
+        'select user_id, source, activity from amateur_career_event where attempt_id=$1',
+        [opened.duelMatchId],
+      );
+      expect(receipts.rows.map(row => row.user_id).sort()).toEqual(users.sort());
+      for (const row of receipts.rows)
+        expect(row).toMatchObject({ source: 'tournament_keeper', activity: { faced: periods.length } });
+      const ratings = await pool.query('select 1 from amateur_duel_rating_match where match_id=$1', [
+        opened.duelMatchId,
+      ]);
+      expect(ratings.rowCount).toBe(0);
+      const attempts = await pool.query(
+        `select status, result_snapshot from tournament_fixture_attempt
+          where fixture_id=$1 and attempt_number=1`,
+        [fixture.fixture_id],
+      );
+      expect(attempts.rows[0]).toMatchObject({
+        status: 'settled', result_snapshot: { homeShots: periods.length, awayShots: periods.length },
+      });
+    },
+  );
+
   it('marks the linked tournament attempt active after both players become ready', async () => {
     const { fixture, opened } = await openFirstPlayoffAttempt(pool, 'attempt-ready-active');
     const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
@@ -3744,6 +3842,19 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
       attempt_outcome: 'replay',
       attempt_winner: null,
     });
+  });
+
+  it('keeps time for equipment confirmation in the regular Express replay', async () => {
+    await pool.query("update amateur_duel_template set is_active=false where duel_kind='express'");
+    await pool.query(
+      `update amateur_duel_template set duel_kind='express', total_periods=1,
+         period_speed_presets=period_speed_presets - 1, period_rules=$2 where id=$1`,
+      [TEMPLATE_ID, JSON.stringify([
+        { periodNumber: 1, mode: 'time_attack', durationMs: 180_000, shotsLimit: null },
+      ])],
+    );
+    const { replay } = await createRegularReplay(pool, app, 'regular-express-replay');
+    expect(replay.hard_deadline_at.getTime() - replay.readiness_expires_at.getTime()).toBe(240_000);
   });
 
   it('creates and opens a regular replay with an immediate three-minute manual readiness window', async () => {

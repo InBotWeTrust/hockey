@@ -31,6 +31,7 @@ const designSystemCss = readFileSync(resolve(process.cwd(), 'src/app/design-syst
 import {
   DailyScreen,
   AmateurDuelPlayView,
+  DuelInventoryMiniHud,
   GameHub,
   DEMO_SPEED_OVERRIDES,
   DemoCompletionModal,
@@ -745,6 +746,36 @@ describe('arena level presentation', () => {
 });
 
 describe('DailyScreen', () => {
+  it.each(['break_active', 'accepted'] as const)('keeps spent skates visible between career Mix periods in %s', async state => {
+    const now = Date.now();
+    const athlete = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 };
+    const skates = {
+      id: 'my-skates', kind: 'skates', title: 'Коньки', rarity: 'common',
+      powerScore: 0, duelPeriodCost: 0, chargesReserved: 0, resourceUnit: 'distance',
+    } as const;
+    const match: AmateurDuelMatchState = {
+      ...settledDuelMatch, source: 'challenge', status: 'active', outcome: null, settled_at: null,
+      rules: { ...settledDuelMatch.rules, duelKind: 'express_plus', totalPeriods: 2 },
+      server_now: new Date(now).toISOString(),
+      starts_at: new Date(now - 100000).toISOString(), ends_at: new Date(now + 600000).toISOString(),
+      break_ends_at: state === 'break_active' ? new Date(now + 60000).toISOString() : null,
+      me: {
+        ...settledDuelMatch.me, state, current_period: 1,
+        team: classicTeam(athlete, athlete, { skates: 1 }),
+        loadout: { powerScore: 0, powerCap: 100, items: [{ ...skates, resourceAvailable: 50 }] },
+        inventory_available: [{ ...skates, description: '', imageUrl: null, chargesAvailable: 50 }],
+        inventory_report: [{ periodNumber: 1, consumed: [{ ...skates, charges: 12, remainingReserved: 38 }] }],
+      },
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => new Response(JSON.stringify(
+      String(input).includes('/matches/') ? { match } : { items: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } }));
+    renderWith(['/?view=amateur&match=match-1&play=1']);
+    const button = await screen.findByRole('button', { name: /^Коньки:/ });
+    expect(button).toBeDisabled();
+    await waitFor(() => expect(button).toHaveTextContent('38'));
+  });
+
   it('updates the Mix break countdown across second boundaries between polls', async () => {
     vi.useFakeTimers();
     const now = Date.now();
@@ -2910,6 +2941,22 @@ describe('DailyScreen', () => {
     expect(
       duelInventoryItemRemaining(activeMatch, activeMatch.me.loadout.items[1]!, liveCondition),
     ).toBe(45_000);
+
+    const athlete = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 };
+    const classic = classicTeam(athlete, athlete, { skates: 1 });
+    const resumed = {
+      ...activeMatch,
+      me: { ...activeMatch.me, classic, shooter_elapsed_ms: 2000, inventory_report: [] },
+    };
+    // Two seconds of skating, even if the period clock includes flights and result pauses.
+    const hud = render(<DuelInventoryMiniHud match={resumed} liveCondition={liveCondition} />);
+    const badge = () => within(hud.container).getByRole('button', { name: /^Коньки/ });
+    expect(badge()).toHaveTextContent(String(Math.floor(50 - 4 * classic.shooterHz)));
+    expect(within(hud.container).getByText('45 сек')).toBeInTheDocument();
+    hud.rerender(<DuelInventoryMiniHud match={resumed} liveCondition={liveCondition} shooterElapsedMs={4000} />);
+    expect(badge()).toHaveTextContent(String(Math.floor(50 - 8 * classic.shooterHz)));
+    hud.rerender(<DuelInventoryMiniHud match={activeMatch} liveCondition={liveCondition} />);
+    expect(badge()).toHaveTextContent('39');
   });
 
   it('names blocked duel shot button states by condition', () => {
@@ -9612,6 +9659,26 @@ describe('DailyScreen', () => {
     expect(screen.queryByRole('dialog', { name: 'Результат дуэли' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('location')).toHaveTextContent('/?view=amateur&section=duels');
     expect(refreshAfterGameExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the completed draw when the tournament already returns its pending replay', async () => {
+    const match = {
+      ...settledDuelMatch, source: 'tournament', outcome: 'draw', winner_user_id: null,
+      opponent: { ...settledDuelMatch.opponent, goals: settledDuelMatch.me.goals },
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = String(input);
+      const data = url.includes('/matches/') ? { match } :
+        url.includes('/fixtures/f1/attempt') ? {
+          attempt: { number: 2, kind: 'replay', status: 'pending', duelMatchId: null },
+          series: null, tournament: { status: 'regular', winnerUserId: null }, nextGame: null,
+        } : { ...baseState, dismissed: true };
+      return new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
+    });
+    renderWith(['/?view=amateur&section=tournaments&tournament=t1&fixture=f1&match=match-1&play=1']);
+    const dialog = await screen.findByRole('dialog', { name: 'Результат дуэли' });
+    expect(within(dialog).getByText('Ничья')).toBeInTheDocument();
+    expect(within(dialog).getByText('Назначена переигровка')).toBeInTheDocument();
   });
 
   it('waits for the authoritative tournament result before opening the result modal', async () => {

@@ -3446,6 +3446,8 @@ export function AmateurDuelPlayView({
   const optimisticAddShot = useAmateurDuelStore((s) => s.optimisticAddShot);
   const submitShot = useAmateurDuelStore((s) => s.submitShot);
   const [shotRequestActive, setShotRequestActive] = useState(false);
+  // Sample the rink clock on existing HUD renders without rendering per frame.
+  const skatingClock = useRef({ matchId: '', period: 0, ms: 0 });
   const rhythmPendingShotRef=useRef<{index:number;travel:number;boardContacts?:number;goal:boolean}|null>(null);
   const rhythmLocalShotsRef = useRef<Array<NonNullable<AmateurDuelMatchState['me']['rhythm_shots']>[number] & {index:number}>>([]);
   const [rhythmNoticeExpiry,setRhythmNoticeExpiry]=useState<{matchId:string;index:number;goalTravel:number;travel:number;boardContacts?:number}|null>(null);
@@ -3816,11 +3818,15 @@ export function AmateurDuelPlayView({
     const next = await updateLoadout({ stick: itemId });
     if (next) setSelectedLoadoutKind(null);
   };
+  // The fixture endpoint switches to the replay as soon as the draw is settled.
+  const attempt = tournamentAttempt.data?.attempt;
   const tournamentResultReady =
     match.source !== 'tournament' ||
-    (tournamentAttempt.isSuccess &&
-      tournamentAttempt.data?.attempt?.duelMatchId === match.id &&
-      !['pending', 'ready_check', 'active'].includes(tournamentAttempt.data.attempt.status));
+    (tournamentAttempt.isSuccess && attempt !== undefined && (
+      attempt.duelMatchId === match.id
+        ? !['pending', 'ready_check', 'active'].includes(attempt.status)
+        : match.outcome === 'draw' && attempt.kind === 'replay'
+    ));
 
   const fightNow=Date.parse(match.server_now)+Math.max(0,performance.now()-(match.received_at_performance_ms??performance.now()));
   const localPausePending = localShotClock !== null &&
@@ -3952,7 +3958,9 @@ export function AmateurDuelPlayView({
                   ...(patch.nutritionItemId !== undefined ? {nutrition:patch.nutritionItemId} : {}),
                 }));
               }}
-            /> : <DuelRinkLoadoutHud
+            /> : careerTeam && match.status === 'active' && match.me.current_period > 0 ? (
+              <DuelInventoryMiniHud match={match} />
+            ) : <DuelRinkLoadoutHud
               match={match}
               selectedLoadout={selectedLoadout}
               locked={(match.status === 'ready_check' && meReady) || (!!careerTeam && match.status !== 'ready_check') || inFlight}
@@ -4201,7 +4209,11 @@ export function AmateurDuelPlayView({
             shotResultPauseMs: match.rules.shotResultPauseMs,
           } : {})}
           separatePeriodClock={!!attack || match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'}
-          onSceneClock={rhythmSampler && (match.rules.rhythmVersion === 3 || match.rules.rhythmVersion === 4) ? (scene) => {
+          onSceneClock={attack ? (_scene, shooterMs) => {
+            skatingClock.current.matchId = match.id;
+            skatingClock.current.period = match.me.current_period;
+            skatingClock.current.ms = shooterMs;
+          } : rhythmSampler && (match.rules.rhythmVersion === 3 || match.rules.rhythmVersion === 4) ? (scene) => {
             const latest=rhythmNoticeShots.at(-1);
             if (!latest?.goal || (rhythmNoticeExpiry?.matchId===match.id && rhythmNoticeExpiry.index===rhythmNoticeShots.length && rhythmNoticeExpiry.goalTravel===latest.travel)) return;
             const travel=rhythmSampler.travelAt(scene,rhythmPauses);
@@ -4310,6 +4322,11 @@ export function AmateurDuelPlayView({
               <DuelInventoryMiniHud
                 match={match}
                 liveCondition={liveDuelCondition}
+                shooterElapsedMs={
+                  skatingClock.current.matchId === match.id && skatingClock.current.period === match.me.current_period
+                    ? skatingClock.current.ms
+                    : match.me.shooter_elapsed_ms
+                }
                 {...(loadoutEditable
                   ? { onSelectKind: setSelectedLoadoutKind }
                   : {})}
@@ -4441,7 +4458,9 @@ export function DuelResultModal({
   now?: number;
   onOpenNextGame?: (fixtureId: string) => void;
 }): JSX.Element {
-  const nextGame = tournamentAttempt?.nextGame ?? null;
+  const replay = match.outcome === 'draw' && tournamentAttempt?.attempt?.kind === 'replay' &&
+    tournamentAttempt.attempt.duelMatchId !== match.id;
+  const nextGame = replay ? null : tournamentAttempt?.nextGame ?? null;
   const nextGameDisplay =
     nextGame === null ? null : tournamentNextGameDisplay(nextGame.breakEndsAt, now);
   return (
@@ -4452,6 +4471,7 @@ export function DuelResultModal({
         {...(tournamentAttempt === undefined ? {} : { tournamentAttempt })}
         footer={
           <>
+            {replay && <p className="modal-copy">Назначена переигровка</p>}
             {nextGame !== null && (
               <div className="tournament-duel-result__next-game">
                 {nextGame.available ? (
@@ -6508,13 +6528,18 @@ function createDuelConditionForMatch(
 export function DuelInventoryMiniHud({
   match,
   liveCondition,
+  shooterElapsedMs = match.me.shooter_elapsed_ms,
   onSelectKind,
 }: {
   match: AmateurDuelMatch;
   liveCondition?: DuelPlayerCondition | null;
+  shooterElapsedMs?: number | undefined;
   onSelectKind?: (kind: InventoryEquipmentKind) => void;
 }): JSX.Element | null {
   const availableItems = match.me.inventory_available ?? [];
+  const skating = match.me.classic && shooterElapsedMs !== undefined
+    ? classicCondition(match.me.classic, shooterElapsedMs)
+    : liveCondition;
 
   return (
     <div
@@ -6529,7 +6554,7 @@ export function DuelInventoryMiniHud({
       {DUEL_INVENTORY_SLOTS.map((slot) => {
         const selectedItem = match.me.loadout.items.find((cur) => cur.kind === slot.kind);
         const selectedRemaining = selectedItem
-          ? duelInventoryItemRemaining(match, selectedItem, liveCondition)
+          ? duelInventoryItemRemaining(match, selectedItem, slot.kind === 'skates' ? skating : liveCondition)
           : 0;
         const item =
           selectedItem && !(slot.kind === 'stick' && selectedRemaining <= 0)
@@ -6543,7 +6568,7 @@ export function DuelInventoryMiniHud({
           : available
             ? artworkForInventoryItem(available)
             : placeholderArtworkForKind(slot.kind);
-        const remainingCharges = item ? duelInventoryItemRemaining(match, item, liveCondition) : 0;
+        const remainingCharges = item ? selectedRemaining : 0;
         const isSelected = item !== undefined;
         const inventoryBadge = item
           ? duelInventoryBadgeLabel(item.kind, remainingCharges, item.resourceUnit)

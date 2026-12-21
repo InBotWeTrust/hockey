@@ -463,8 +463,18 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     const id = (
       await challenge(
         await createTemplate({
-          ranked: false,duelKind,
-          periodRules: [{ periodNumber: 1, mode: 'quota', shotsLimit: 3, durationMs: 60000 }],
+          ranked: false,
+          duelKind,
+          totalPeriods: duelKind === 'express_plus' ? 2 : 1,
+          periodDurationMs: duelKind === 'marathon' ? 240_000 : 150_000,
+          ...(duelKind === 'classic'
+            ? { periodRules: [{ periodNumber: 1, mode: 'quota' as const, shotsLimit: 3, durationMs: 60000 }] }
+            : duelKind === 'express_plus'
+              ? { periodRules: [
+                  { periodNumber: 1, mode: 'quota' as const, shotsLimit: 1, durationMs: 180_000 },
+                  { periodNumber: 2, mode: 'time_attack' as const, shotsLimit: null, durationMs: 180_000 },
+                ] }
+              : {}),
         }),
       )
     ).json().match.id;
@@ -496,6 +506,66 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       await pool.query('update amateur_career set player=null where user_id=$1',[userA]);
       expect((await call(tokenB)).json().match.opponent.team.player.levels[1]).toBe(100);
     });
+
+  it.each(['express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)(
+    'settles career %s once across timeout, readback and both perspectives',
+    async (kind) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const { id, call } = await careerClassic(kind);
+      const tokens = [tokenA, tokenB];
+      for (const token of tokens)
+        expect((await call(token, 'ready', { loadout: {} })).statusCode).toBe(200);
+
+      const mix = kind === 'express_plus';
+      const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
+      const playPeriod = async () => {
+        for (const token of tokens)
+          expect((await call(token, 'period/start')).statusCode).toBe(200);
+        advance(1000);
+        for (const token of tokens) {
+          const shot = await call(token, 'shot', {
+            shot_index: 1,
+            input: { tapTime: 1000, periodTapTime: 1000 },
+            claimed_result: 'miss',
+          });
+          expect(shot.statusCode).toBe(200);
+        }
+      };
+      if (mix) {
+        await playPeriod();
+        expect((await call(tokenA)).json().match.me.state).toBe('break_active');
+        advance(121_000);
+      }
+      await playPeriod();
+      const running = (await call(tokenB)).json().match;
+      const duration = kind === 'marathon' ? 240_000 : kind.startsWith('express') ? 180_000 : 150_000;
+      expect(running.rules.periodRules.at(-1)).toMatchObject({
+        mode: 'time_attack', durationMs: duration, shotsLimit: null,
+      });
+      // Let the server's 12-second late-shot window expire without a client finish request.
+      advance(duration + 12_000);
+      const left = (await call(tokenA)).json().match;
+      const right = (await call(tokenB)).json().match;
+      const shots = mix ? 2 : 1;
+      for (const [mine, other] of [[left, right], [right, left]]) {
+        expect(mine.status).toBe('settled');
+        expect(mine.me).toMatchObject({ shots_taken: shots, goals: other.opponent.goals });
+        if (!kind.startsWith('express')) {
+          expect(mine.me.format_score).toEqual(expect.any(Number));
+          expect(mine.me.format_score).toBe(other.opponent.format_score);
+        }
+        expect(mine.head_to_head.me).toMatchObject({ played: 1, shots });
+      }
+      expect((await call(tokenA)).json().match.status).toBe('settled');
+      const events = await pool.query(
+        "select user_id, activity from amateur_career_event where source='duel' and attempt_id=$1",
+        [id],
+      );
+      expect(events.rows.map(row => row.user_id).sort()).toEqual([userA, userB].sort());
+      for (const row of events.rows)
+        expect(row.activity).toMatchObject({ format: kind, shots, faced: shots });
+    },
+  );
 
   it('career classic settles three shots each once, excluding flights from skating and counting opponent attempts', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -565,6 +635,10 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       )
     ).rows[0].remaining;
     expect(100 - remaining).toBeCloseTo(expected, 3);
+    const reported = settled.me.inventory_report
+      .flatMap((period: { consumed: { id: string; charges: number }[] }) => period.consumed)
+      .find((item: { id: string }) => item.id === skates);
+    expect(reported?.charges).toBeCloseTo(100 - remaining, 3);
   });
 
   it('career classic separates the first meeting, latest ten and profile totals across formats', async () => {

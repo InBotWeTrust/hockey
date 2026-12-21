@@ -2830,6 +2830,11 @@ async function closeParticipantPeriod(
   const durationMs = getParticipantClock(participant, getDuelPeriodRule(rules, participant.current_period).durationMs, now.getTime()).periodElapsedMs;
   const loadout = loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap);
   const inventoryReport = inventoryReportFromUnknown(participant.inventory_report);
+  const classic = participant.career_plan?.classic;
+  const last = participant.career_plan?.lastShot;
+  const skatingMs = classic
+    ? restoreScoredSceneClocks(durationMs, last, last?.flightMs ?? 0).shooter_elapsed_ms
+    : null;
   if (loadout.items.some((item) => item.resourceUnit !== 'period')) {
     const effects = effectsFromUnknown(participant.inventory_effects_snapshot);
     const basePeriodSpeeds = rules.periodSpeedPresets.find(
@@ -2859,7 +2864,10 @@ async function closeParticipantPeriod(
       ),
     }, rules.marathonSpeedStages, durationMs);
     await consumeInventoryForShot(client, participant, loadout, inventoryReport, {
-      skatesConsumed: condition.skatesConsumed,
+      // Report the same distance as settlement, excluding flight and result pauses.
+      skatesConsumed: classic && skatingMs !== null
+        ? classicCondition(classic, skatingMs).skatesConsumed
+        : condition.skatesConsumed,
       nutritionConsumed: condition.nutritionConsumed,
       consumeShot: false,
     });
@@ -2871,10 +2879,6 @@ async function closeParticipantPeriod(
     participant.current_period,
   );
   const endedAt = now;
-  const last = participant.career_plan?.lastShot;
-  const skatingMs = participant.career_plan?.classic
-    ? restoreScoredSceneClocks(durationMs, last, last?.flightMs ?? 0).shooter_elapsed_ms
-    : null;
   await client.query(
     `insert into amateur_duel_period_log
        (match_id, user_id, period_number, started_at, ended_at, shots_taken, goals,
