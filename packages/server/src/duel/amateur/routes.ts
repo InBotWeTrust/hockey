@@ -1,4 +1,5 @@
 import {classicCondition,classicKeeperTime,classicMotion,classicShot,classicStick} from '@hockey/game-core';
+import { assertShotVersion } from '../../progression/coreVersion.js';
 import {equipmentSnapshot} from '../../progression/economy.js';
 import { announcedFunds, forecast, previewTables } from './funds.js';
 import { duelPair } from '../../progression/comparison.js';
@@ -4950,7 +4951,8 @@ async function activateReadyMatch(
   }
   if (match.source !== 'tournament' && participants.every(p => p.career_plan)) {
     const key = rules.duelKind === 'classic' ? 'classic' : 'team';
-    const equipment=match.game_core_version>=143?await equipmentSnapshot(client):{};
+    // The match and both teams are pinned together at second readiness.
+    const equipment = await equipmentSnapshot(client);
     for (const p of participants) {
       Object.assign(p.career_plan!,equipment);
       const team = await projectTeam(client,p.user_id,p.career_plan!);
@@ -6920,6 +6922,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         const participants = await fetchParticipants(client, match.id);
         const participant = participants.find((p) => p.user_id === req.user.id);
         if (!participant) throw new AppError('forbidden', 'duel match access denied', 403);
+        assertShotVersion(match.game_core_version, participants.some(p => !!p.career_plan || !!p.tournament_keeper));
         if (match.source === 'tournament' && participant.state === 'period_active') {
           return { match: await buildMatchStateDto(client, match, req.user.id, now) };
         }
@@ -7154,10 +7157,11 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           participant.current_period,
         );
         const periodRule = getDuelPeriodRule(rules, participant.current_period);
+        assertShotVersion(match.game_core_version, participants.some(p => !!p.career_plan || !!p.tournament_keeper));
         const attack = participant.career_plan?.classic;
         const defense = participants.find(p=>p.user_id!==req.user.id)?.career_plan?.classic;
         if (attack) {
-          if (!defense || ![142,143].includes(match.game_core_version)) throw new AppError('conflict','Версия матча недоступна.',409);
+          if (!defense) throw new AppError('conflict','Версия матча недоступна.',409);
           rules.shotResultPauseMs=attack.resultMs;
           if(participant.period_paused_at)throw new AppError('conflict','Матч на паузе.',409);
           const wall=body.input.periodTapTime ?? body.input.tapTime + participant.result_paused_ms;

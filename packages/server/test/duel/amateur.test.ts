@@ -489,6 +489,76 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     return { id, call };
   }
 
+  it('pins engine and equipment together on second readiness across a deployment', async () => {
+    const { call, id } = await careerClassic();
+    expect((await call(tokenA, 'ready', { loadout: {} })).statusCode).toBe(200);
+    await pool.query('update amateur_duel_match set game_core_version=142 where id=$1', [id]);
+    const { initialEconomy } = await import('../../src/progression/economy.js');
+    const config = initialEconomy();
+    config.gear.stick[2]!.bonus = 26;
+    const { rows } = await pool.query(
+      "insert into duel_fund_version(effective_month,rules) values('2000-01',$1) returning version", [config.funds],
+    );
+    const fund = rows[0].version;
+    try {
+      await pool.query(
+        `insert into career_economy_revision(config,checked_at,published_at,effective_month,fund_version)
+         values($1,now(),now(),'2000-01',$2)`, [config, fund],
+      );
+      expect((await call(tokenB, 'ready', { loadout: {} })).statusCode).toBe(200);
+    } finally {
+      await pool.query('delete from career_economy_revision where fund_version=$1', [fund]);
+      await pool.query('delete from duel_fund_version where version=$1', [fund]);
+    }
+    for (const token of [tokenA, tokenB])
+      expect((await call(token, 'period/start')).statusCode).toBe(200);
+    const saved = await pool.query(
+      `select m.game_core_version, p.career_plan #> '{bonuses,stick,2}' as bonus
+        from amateur_duel_participant p join amateur_duel_match m on m.id=p.match_id where m.id=$1`, [id],
+    );
+    expect(saved.rows).toEqual(Array(2).fill({ game_core_version: 143, bonus: 26 }));
+  });
+
+  it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)(
+    'resumes both players on the same core after a mid-match upgrade in %s', async kind => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const { id, call } = await careerClassic(kind);
+      const tokens = [tokenA, tokenB];
+      for (const token of tokens)
+        expect((await call(token, 'ready', { loadout: {} })).statusCode).toBe(200);
+      const version = (v: number) => pool.query(
+        'update amateur_duel_match set game_core_version=$2 where id=$1', [id, v],
+      );
+      await version(142);
+      for (const token of tokens) expect((await call(token, 'period/start')).statusCode).toBe(200);
+      vi.setSystemTime(Date.now() + 1000);
+      const shot = {
+        shot_index: 1, claimed_result: 'miss',
+        input: { tapTime: 1000, periodTapTime: 1000, shooterTapTime: 1000 },
+      };
+      expect((await call(tokenA, 'shot', shot)).statusCode).toBe(200);
+      const resumed = (await call(tokenB)).json().match;
+      expect(resumed.opponent.shots_taken).toBe(1);
+      expect(resumed.rules.duelKind).toBe(kind);
+      await version(999);
+      expect((await call(tokenB, 'shot', shot)).statusCode).toBe(409);
+      await version(142);
+      expect((await call(tokenB, 'shot', shot)).statusCode).toBe(200);
+      for (const token of tokens) {
+        const retry = await call(token, 'shot', shot);
+        expect(retry.statusCode).toBe(['sniper', 'marathon', 'rhythm'].includes(kind) ? 200 : 409);
+        const match = (await call(token)).json().match;
+        expect([match.me.shots_taken, match.opponent.shots_taken]).toEqual([1, 1]);
+      }
+      const shots = await pool.query(
+        'select user_id, game_core_version from shot_session where amateur_duel_match_id=$1', [id],
+      );
+      expect(shots.rows).toHaveLength(2);
+      for (const user of [userA, userB])
+        expect(shots.rows).toContainEqual({ user_id: user, game_core_version: 142 });
+    },
+  );
+
   it.each(['express','express_plus','sniper','marathon','rhythm'] as const)(
     'career comparison in %s keeps its own rules and hides private choices',async kind=>{
       const {call}=await careerClassic(kind);
@@ -516,6 +586,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       for (const token of tokens)
         expect((await call(token, 'ready', { loadout: {} })).statusCode).toBe(200);
 
+      await pool.query('update amateur_duel_match set game_core_version=142 where id=$1', [id]);
       const mix = kind === 'express_plus';
       const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
       const playPeriod = async () => {
@@ -588,6 +659,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect((await call(tokenB, 'ready', { loadout: {} })).statusCode).toBe(200);
     for (const token of [tokenA, tokenB])
       expect((await call(token, 'period/start')).statusCode).toBe(200);
+    await pool.query('update amateur_duel_match set game_core_version=142 where id=$1', [id]);
     const start = Date.now();
     let expected = 0;
     const saves = [0,0];

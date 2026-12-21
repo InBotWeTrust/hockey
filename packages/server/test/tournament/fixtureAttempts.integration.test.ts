@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getGoalie, getSessionPhaseOffsets, resolvePerspectiveCourtShot } from '@hockey/game-core';
+import { GAME_CORE_VERSION, getGoalie, getSessionPhaseOffsets, resolvePerspectiveCourtShot } from '@hockey/game-core';
 import { buildApp } from '../../src/app.js';
 import { createJwt } from '../../src/auth/jwt.js';
 import { applyMigrations } from '../../src/db/migrations.js';
@@ -2970,16 +2970,16 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
     expect(profile.rowCount).toBe(0);
   });
 
-  it.each([
+  it.each(([
     { kind: 'classic', stage: 'playoff' },
     { kind: 'express', stage: 'playoff' },
     { kind: 'express_plus', stage: 'playoff' },
     { kind: 'classic', stage: 'regular' },
     { kind: 'express', stage: 'regular' },
     { kind: 'express_plus', stage: 'regular' },
-  ] as const)(
-    'settles a played $kind $stage duel once without ordinary rating or career rewards',
-    async ({ kind, stage }) => {
+  ] as const).flatMap(entry => [142, GAME_CORE_VERSION].map(core => ({ ...entry, core }))))(
+    'settles a played $kind $stage duel on core $core once without ordinary rating or career rewards',
+    async ({ kind, stage, core }) => {
       const quota = { mode: 'quota', durationMs: 60_000, shotsLimit: 1 };
       const timed = { mode: 'time_attack', durationMs: 60_000, shotsLimit: null };
       const periods = kind === 'express_plus' ? [quota, timed] : [kind === 'classic' ? quota : timed];
@@ -3024,6 +3024,10 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         await postBoth('/ready');
+        const version = (v: number) => pool.query(
+          'update amateur_duel_match set game_core_version=$2 where id=$1', [opened.duelMatchId, v],
+        );
+        if (core !== GAME_CORE_VERSION) await version(core);
         // Both players still have to confirm equipment and enter the rink.
         vi.setSystemTime(Date.now() + 3000);
         for (const [index, rule] of periods.entries()) {
@@ -3031,7 +3035,16 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
           await postBoth('/tournament-loadout', { loadout: {} });
           await postBoth('/period/start');
           vi.setSystemTime(Date.now() + 1000);
-          await postBoth('/shot', { shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss' });
+          const payload = { shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss' };
+          if (!index && core === 142) {
+            await version(999);
+            for (const auth of headers) {
+              const invalid = await app.inject({ method: 'POST', url: url + '/shot', headers: auth, payload });
+              expect(invalid.statusCode).toBe(409);
+            }
+            await version(142);
+          }
+          await postBoth('/shot', payload);
           if (rule.mode === 'time_attack') vi.setSystemTime(Date.now() + rule.durationMs);
         }
         for (const auth of headers) {
@@ -3045,6 +3058,13 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
       } finally {
         vi.useRealTimers();
       }
+      const shots = await pool.query(
+        'select user_id, game_core_version from shot_session where amateur_duel_match_id=$1', [opened.duelMatchId],
+      );
+      expect(shots.rows).toHaveLength(periods.length * 2);
+      for (const user of users)
+        expect(shots.rows.filter(row => row.user_id === user).map(row => row.game_core_version))
+          .toEqual(periods.map(() => core));
       const receipts = await pool.query(
         'select user_id, source, activity from amateur_career_event where attempt_id=$1',
         [opened.duelMatchId],
