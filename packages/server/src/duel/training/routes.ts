@@ -1,3 +1,4 @@
+import { supportsCareerShot } from '../../progression/coreVersion.js';
 import { goalieDrill } from '../../progression/goalieDrill.js';
 import {randomUUID} from 'node:crypto';
 import {openGear,beginOpen,openView,openSpeeds,settleOpenShot,type OpenPlan} from '../../progression/open.js';
@@ -285,7 +286,7 @@ async function buildTrainingState(
     server_now: now.toISOString(),
     goalie_id: settings.training.goalieId,
     period_speed_presets: settings.daily.periodSpeedPresets,
-    ...(session.career_plan && session.game_core_version===GAME_CORE_VERSION ? await openView(client,userId,session.career_plan) : {}),
+    ...(session.career_plan && supportsCareerShot(session.game_core_version) ? await openView(client,userId,session.career_plan) : {}),
     tournament_day_locked: tournamentDayLocked,
     gameplay_lock: gameplayLock,
     tournament_day_starts_at: tournamentLock.tournamentStartsAt?.toISOString() ?? null,
@@ -476,7 +477,7 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         now,
       );
       if (parsed.data.goalie && session?.state!=='closed') {
-        if(session && session.game_core_version!==GAME_CORE_VERSION)
+        if (session && !supportsCareerShot(session.game_core_version))
           throw new AppError('conflict','Обнови тренировку после смены дня.',409);
         const plan = await beginOpen(client,req.user.id,parsed.data.goalie==='own',session?.career_plan,parsed.data.gear);
         const seed=deriveTrainingSeed(req.user.id,localToday+':'+randomUUID(),1,opts.trainingSeedSecret);
@@ -485,6 +486,7 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
            training_seed,shots_limit,started_at,career_resumed_at,career_plan)
            values ($1,$2,1,'active',$3,$4,$5,$6,$6,$7)
            on conflict(user_id,day_date) do update set selected_period=1,training_seed=excluded.training_seed,
+           game_core_version=excluded.game_core_version,
            career_resumed_at=excluded.career_resumed_at,career_plan=excluded.career_plan
            where training_session.state='active' returning *`,
           [req.user.id,localToday,GAME_CORE_VERSION,seed,Math.min(100,settings.training.shotsLimit),now,plan]
@@ -616,6 +618,8 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
           throw new AppError('conflict', 'training session is closed', 409);
         }
 
+        if (session.career_plan && !supportsCareerShot(session.game_core_version))
+          throw new AppError('conflict', 'Версия тренировки недоступна.', 409);
         if (session.career_plan && body.training_seed !== session.training_seed) {
           throw new AppError('conflict', 'Тренировка уже перезапущена.', 409);
         }

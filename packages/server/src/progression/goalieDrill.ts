@@ -1,3 +1,4 @@
+import { supportsCareerShot } from './coreVersion.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -126,6 +127,7 @@ export async function goalieDrill(
     );
   }
   if ('id' in cmd && cmd.id !== run.id) throw conflict();
+  if (!run.closed && !supportsCareerShot(run.version) && cmd.action !== 'leave') throw conflict();
   const rule = rules[run.skill];
   const wall = record ? now.getTime() - record.started_at.getTime() : 0;
   const plan = run.plan;
@@ -143,7 +145,6 @@ export async function goalieDrill(
     if (!timeout && cmd.action === 'shot') {
       await actionAllowed();
       if (
-        run.version !== GAME_CORE_VERSION ||
         cmd.index !== run.shots + 1 ||
         cmd.tapTime < run.lastContact ||
         Math.abs(elapsed - cmd.tapTime) > 2500 ||

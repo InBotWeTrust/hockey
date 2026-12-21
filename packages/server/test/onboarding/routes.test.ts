@@ -1315,6 +1315,64 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await send(start)).json()).toMatchObject({state:'closed',id:replay.json().id});
     });
 
+    it.each(['own', 'guest'] as const)('keeps the %s open practice snapshot across a core upgrade', async goalie => {
+      const { u } = await wearSetup();
+      const send = (path: string, payload?: object) => app.inject({
+        method: payload ? 'POST' : 'GET', url: '/duel/training/' + path,
+        headers: { authorization: u.authorization }, ...(payload ? { payload } : {}),
+      });
+      const entry = { period_number: 1, goalie };
+      const initial = (await send('start', entry)).json();
+      expect(initial.career.ownGoalie).toBe(goalie === 'own');
+      const seed = initial.training_seed;
+      const shot = { training_seed: seed, shot_index: 1, input: { tapTime: 50 }, claimed_result: 'miss' };
+      await pool.query('update training_session set game_core_version=142 where user_id=$1', [u.userId]);
+      const resumed = (await send('state')).json();
+      expect(resumed).toMatchObject({
+        career: initial.career, training_seed: seed, period_speed_presets: initial.period_speed_presets,
+      });
+      expect((await send('shot', shot)).statusCode).toBe(200);
+      expect((await send('shot', shot)).statusCode).toBe(409);
+      const next = await send('start', entry);
+      expect(next.statusCode).toBe(200);
+      expect(next.json().training_seed).not.toBe(seed);
+      expect(next.json().shots_taken).toBe(1);
+      expect((await send('shot', { ...shot, shot_index: 2 })).statusCode).toBe(409);
+      expect((await send('shot', { ...shot, training_seed: next.json().training_seed, shot_index: 2 })).statusCode).toBe(200);
+      const versions = await pool.query(
+        "select game_core_version from shot_session where user_id=$1 and mode='training' order by shot_index",
+        [u.userId],
+      );
+      expect(versions.rows.map(r => r.game_core_version)).toEqual([142, GAME_CORE_VERSION]);
+      await pool.query('update training_session set game_core_version=999 where user_id=$1', [u.userId]);
+      expect((await send('shot', { ...shot, training_seed: next.json().training_seed, shot_index: 3 })).statusCode).toBe(409);
+      expect((await send('start', entry)).statusCode).toBe(409);
+      expect((await pool.query("select 1 from amateur_career_event where source='open' and user_id=$1", [u.userId])).rowCount).toBe(2);
+    });
+
+    it('continues a goalie drill after a compatible core upgrade without spending twice', async () => {
+      const { u, read } = await wearSetup();
+      const send = (payload: object) => app.inject({
+        method: 'POST', url: '/duel/training/goalie', headers: { authorization: u.authorization }, payload,
+      });
+      const initial = (await send({ action: 'start', skill: 'defense' })).json();
+      const setVersion = (version: number) => pool.query(
+        "update goalie_drill set run=jsonb_set(run,'{version}',to_jsonb($2::int)) where user_id=$1",
+        [u.userId, version],
+      );
+      const shot = { action: 'shot', id: initial.id, index: 1, tapTime: 10, shooterMs: 10 };
+      await setVersion(999);
+      expect((await send(shot)).statusCode).toBe(409);
+      await setVersion(142);
+      expect((await send({ action: 'state' })).json()).toMatchObject({ id: initial.id, team: initial.team });
+      expect((await send(shot)).statusCode).toBe(200);
+      expect((await send(shot)).statusCode).toBe(409);
+      expect((await send({ action: 'state' })).json().shots).toBe(1);
+      expect((await read()).goalieItems).toContainEqual(expect.objectContaining({
+        kind: 'goalie_protection', chargesAvailable: 2399.9,
+      }));
+    });
+
     it('validates temporary gear on open training and keeps the locker selection',async()=>{
       const {u,id,read}=await wearSetup();
       const start=(gear:object,goalie='own')=>app.inject({method:'POST',url:'/duel/training/start',
