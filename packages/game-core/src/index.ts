@@ -250,3 +250,27 @@ export {
   amateurDuelSpeed,
   type AmateurForm,
 } from './amateurProgression.js';
+export {
+  amateurActivity,
+  type AmateurActivity,
+  type AmateurWearEvent,
+  type AmateurLoad,
+  type AmateurSkillGain,
+} from './amateurActivity.js';
+export {
+  applyAmateurLoad,
+  initialAmateurFatigue,
+  restAmateur,
+  useAmateurRecovery,
+  amateurGoalieWidthFactor,
+  type AmateurFatigue,
+} from './amateurFatigue.js';
+export {
+  amateurWear,
+  spendAmateurSlot,
+  spendAmateurNutrition,
+  type AmateurItem,
+  type AmateurMovement,
+  type AmateurNutritionFor,
+  type AmateurReplacement,
+} from './amateurWear.js';

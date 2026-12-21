@@ -4,7 +4,7 @@ const LEVEL_CURVE = [
   [0, 0], [10, 5], [30, 10], [150, 25], [624, 50], [1248, 75], [2080, 100],
 ] as const;
 
-function checkRange(value: number, min: number, max: number, name: string): void {
+export function checkRange(value: number, min: number, max: number, name: string): void {
   if (!Number.isFinite(value) || value < min || value > max) {
     throw new RangeError(`${name} must be between ${min} and ${max}`);
   }

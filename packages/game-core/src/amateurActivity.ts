@@ -1,0 +1,166 @@
+import { addAmateurSkillUnits, checkRange } from './amateurProgression.js';
+
+// Same keys as the amateur duel API. express_plus is Mix.
+const DUELS = {
+  classic: { weights: [2, 3, 2, 3, 3, 3], player: [12, 7], goalie: 12 },
+  express: { weights: [1, 3, 1, 4, 3, 2], player: [7, 4], goalie: 7 },
+  express_plus: { weights: [2, 3, 2, 3, 4, 3], player: [10, 6], goalie: 10 },
+  sniper: { weights: [2, 2, 1, 2, 5, 2], player: [10, 6], goalie: 12 },
+  marathon: { weights: [1, 2, 5, 3, 3, 5], player: [15, 9], goalie: 13 },
+  rhythm: { weights: [1, 3, 3, 3, 4, 4], player: [10, 6], goalie: 10 },
+} as const;
+
+const BONUS = {
+  speed: [0, 6, 0],
+  accuracy: [2, 2, 0],
+  marksmanship: [2, 2, 0],
+  rhythm: [0, 4, 2],
+  endurance: [0, 0, 6],
+} as const;
+const MULTIPLIERS = {
+  globalRecord: 3,
+  personalRecord: 2,
+  firstClear: 1.5,
+  repeat: 1,
+  failed: 0.25,
+  abandoned: 0,
+};
+const TRAINING = { barbell: 0, run: 2, speed: 3, defense: 4, endurance: 5 } as const;
+
+interface IceAttempt {
+  /** Active time excluding explicit pauses and waiting. */
+  activeMs: number;
+  shots: number;
+}
+
+/** One verified result. Cancelled matches and duplicate settlements are filtered by the server. */
+export type AmateurActivity =
+  | { kind: 'lesson'; lesson: number; firstCompletion: boolean }
+  | { kind: 'gym'; exercise: 'barbell' | 'run'; quality: number }
+  | (IceAttempt & { kind: 'duel'; format: keyof typeof DUELS; faced: number })
+  | (IceAttempt & { kind: 'daily' })
+  | (IceAttempt & { kind: 'open'; ownGoalie: boolean; priorShots?: number })
+  | (IceAttempt & { kind: 'goalie'; skill: 'speed' | 'defense' | 'endurance'; quality: number })
+  | (IceAttempt & {
+      kind: 'bonus';
+      challenge: keyof typeof BONUS;
+      outcome: keyof typeof MULTIPLIERS;
+    });
+
+/** Tournament progression has its own rules. A reused daily result is never billed twice. */
+export type AmateurWearEvent =
+  | AmateurActivity
+  | (IceAttempt & {
+      kind: 'tournament';
+      faced: number;
+      reusedDaily: boolean;
+    });
+
+export interface AmateurLoad {
+  total: number;
+  floor: number;
+}
+
+export interface AmateurSkillGain {
+  units: number;
+  load: number;
+  workoutQuality: number;
+}
+
+function checkCount(value: number, name: string) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(name);
+}
+
+export function checkAmateurActivity(event: AmateurWearEvent) {
+  if ('activeMs' in event) {
+    checkCount(event.activeMs, 'Invalid active time');
+    checkCount(event.shots, 'Invalid shot count');
+  }
+  if ('quality' in event) checkRange(event.quality, 0, 1, 'Workout quality');
+  if (event.kind === 'duel' || event.kind === 'tournament')
+    checkCount(event.faced, 'Invalid opposing shot count');
+  if (event.kind === 'open') checkCount(event.priorShots ?? 0, 'Invalid previous shot count');
+  if (event.kind === 'lesson') {
+    checkCount(event.lesson, 'Invalid lesson');
+    checkRange(event.lesson, 1, 7, 'Lesson');
+  }
+}
+
+function gain(points = 0, load = points, workoutQuality = 0): AmateurSkillGain {
+  return { units: addAmateurSkillUnits(0, points), load, workoutQuality };
+}
+
+function timedLoad(activeMs: number): AmateurLoad {
+  const total = activeMs / 150000;
+  return { total, floor: total / 6 };
+}
+
+/** Skill order: shot power, skating speed, endurance, goalie speed, defense, goalie endurance.
+ * Form load and workout support continue accruing even at maximum lifetime skill.
+ */
+export function amateurActivity(event: AmateurActivity) {
+  checkAmateurActivity(event);
+  type Trio = [AmateurSkillGain, AmateurSkillGain, AmateurSkillGain];
+  const skills: [...Trio, ...Trio] = [gain(), gain(), gain(), gain(), gain(), gain()];
+  const result = {
+    skills,
+    player: { total: 0, floor: 0 },
+    goalie: { total: 0, floor: 0 },
+  };
+  if ('activeMs' in event && event.activeMs === 0) return result;
+  switch (event.kind) {
+    case 'lesson':
+      if (event.firstCompletion) {
+        for (const i of [0, 1, 2] as const) skills[i] = gain(2, 0);
+      }
+      break;
+    case 'duel': {
+      const { weights, player, goalie } = DUELS[event.format];
+      weights.forEach((value, i) => {
+        skills[i] = gain(value / 3, value);
+      });
+      result.player = { total: player[0], floor: player[1] };
+      result.goalie = { total: goalie, floor: goalie * 0.6 };
+      break;
+    }
+    case 'daily': {
+      const fraction = Math.min(1, event.shots / 90);
+      [4, 2, 4].forEach((value, i) => {
+        skills[i] = gain(value * fraction, 4 * fraction);
+      });
+      result.player = { total: 10, floor: 3 };
+      break;
+    }
+    case 'open': {
+      const available = Math.max(0, 100 - (event.priorShots ?? 0));
+      const part = Math.min(event.shots, available) / 100;
+      skills[0] = gain(2 * part);
+      skills[1] = gain(5 * part, 10 * part, part);
+      skills[2] = gain(2 * part);
+      result.player = timedLoad(event.activeMs);
+      if (event.ownGoalie) {
+        for (const i of [3, 4, 5] as const) skills[i] = gain(4 * part);
+        result.goalie = timedLoad(event.activeMs);
+      }
+      break;
+    }
+    case 'bonus': {
+      const factor = event.shots ? MULTIPLIERS[event.outcome] : 0;
+      BONUS[event.challenge].forEach((base, i) => {
+        skills[i] = gain(base * factor);
+      });
+      result.player = timedLoad(event.activeMs);
+      break;
+    }
+    case 'gym':
+    case 'goalie': {
+      const i = TRAINING[event.kind === 'gym' ? event.exercise : event.skill];
+      const points = 13 * event.quality;
+      skills[i] = gain(points, points, event.quality);
+      if (event.kind === 'gym') result.player = { total: 6, floor: 2 };
+      else result.goalie = timedLoad(event.activeMs);
+      break;
+    }
+  }
+  return result;
+}
