@@ -131,6 +131,35 @@ export async function fundStandings(db: Pool | PoolClient, month: string, closed
   return tables;
 }
 
+// The same seven tables serve every viewer. Never reuse live data for settlement.
+// Bound the cache to one open month per pool. Refresh names even in a quiet league.
+type Tables = ReturnType<typeof fundStandings>;
+const recent = new WeakMap<
+  Pool,
+  { month: string; stamp: string; expires: number; tables: Tables }
+>();
+export async function previewTables(pool: Pool, month: string, closed: boolean) {
+  if (closed) return fundStandings(pool, month, true);
+  const { rows } = await pool.query<{ stamp: string }>(
+    `
+ select count(*)::text || '/' || coalesce(max(updated_at)::text,'') as stamp
+ from amateur_duel_match where season_key=$1 and ranked and source<>'tournament' and status='settled'`,
+    [month],
+  );
+  const stamp = rows[0]!.stamp;
+  const prior = recent.get(pool);
+  if (prior?.month === month && prior.stamp === stamp && prior.expires > Date.now())
+    return prior.tables;
+  const tables = fundStandings(pool, month, false);
+  recent.set(pool, { month, stamp, expires: Date.now() + 15000, tables });
+  try {
+    return await tables;
+  } catch (error) {
+    if (recent.get(pool)?.tables === tables) recent.delete(pool);
+    throw error;
+  }
+}
+
 export const places = (scope: RatingScope, n: number) =>
   scope === 'overall' ? Math.min(n, 50, Math.max(3, Math.floor(n / 5))) : Math.min(n, 3);
 export const matchesPlayed = (rows: { matches_played: number }[]) =>

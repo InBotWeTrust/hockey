@@ -38,10 +38,11 @@ export async function reconcileCompletedMonthlyRating(pool: Pool, now: Date): Pr
   await announcedFunds(pool,new Date(now.getTime()+10800000).toISOString().slice(0,7));
   for (;;) {
     const { rows: seasons } = await pool.query<{ season_key: string }>(
-      `select distinct m.season_key
-       from amateur_duel_match m
+      `select m.season_key from (
+          select season_key from amateur_duel_match where ranked and source <> 'tournament'
+          union select season_key from duel_fund_month
+       ) m
       where m.season_key < to_char($1::timestamptz at time zone 'Europe/Moscow', 'YYYY-MM')
-        and m.ranked and m.source <> 'tournament'
         and not exists (
           select 1 from monthly_duel_rating_season s where s.season_key = m.season_key
         )

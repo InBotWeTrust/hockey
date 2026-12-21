@@ -100,6 +100,28 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
     return users;
   }
 
+  it('archives an announced month with zero games without paying anyone',async()=>{
+    await pool.query("insert into duel_fund_version(effective_month,rules) values ('2026-08',$1)",[defaultFunds()]);
+    await reconcileCompletedMonthlyRating(pool,new Date('2026-08-03T00:00:00Z'));
+    await reconcileCompletedMonthlyRating(pool,september);
+    expect((await pool.query("select eligible_count,rewarded_count from monthly_duel_rating_season where season_key='2026-08'")).rows).toEqual([{eligible_count:0,rewarded_count:0}]);
+    expect((await pool.query('select * from monthly_duel_rating_economy_event')).rowCount).toBe(0);
+  });
+
+  it('shares one forecast across scopes and refreshes it when a tied match is cancelled',async()=>{
+    const users=await seedSeason('2026-08',2);
+    await pool.query(`insert into amateur_duel_participant(match_id,user_id,side,state,shots_taken)
+      select id,challenger_user_id,'challenger','completed',1 from amateur_duel_match
+      union all select id,opponent_user_id,'opponent','completed',1 from amateur_duel_match`);
+    await pool.query('update amateur_duel_rating_match set points=1,draws=1,wins=0');
+    const {previewTables}=await import('../../../src/duel/amateur/funds.js');
+    const [a,b]=await Promise.all([previewTables(pool,'2026-08',false),previewTables(pool,'2026-08',false)]);
+    expect(a).toBe(b);
+    expect(a.get('classic')!.map(row=>row.user_id)).toEqual(users);
+    await pool.query("update amateur_duel_match set status='cancelled' where id=(select id from amateur_duel_match limit 1)");
+    expect((await previewTables(pool,'2026-08',false)).get('overall')![0]!.matches_played).toBe(29);
+  });
+
   it('uses the announced fund once per valid match and freezes all final results', async () => {
     const users = await seedSeason('2026-08', 2);
     await pool.query(`insert into amateur_duel_participant(match_id,user_id,side,state,shots_taken)

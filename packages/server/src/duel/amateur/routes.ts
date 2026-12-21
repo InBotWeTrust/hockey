@@ -1,6 +1,6 @@
 import {classicCondition,classicKeeperTime,classicMotion,classicShot,classicStick} from '@hockey/game-core';
 import {equipmentSnapshot} from '../../progression/economy.js';
-import { announcedFunds, forecast, fundStandings } from './funds.js';
+import { announcedFunds, forecast, previewTables } from './funds.js';
 import { duelPair } from '../../progression/comparison.js';
 import { equipmentTier, projectTeam } from '../../progression/classic.js';
 import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
@@ -7646,7 +7646,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
     );
     const fund=await announcedFunds(app.pg,seasonKey);
     const closed=snapshot.rows.length>0;
-    const tables=fund?await fundStandings(app.pg,seasonKey,closed):undefined;
+    const tables=fund?await previewTables(app.pg,seasonKey,closed):undefined;
     const closedSettings = snapshot.rows[0]?.settings_snapshot as
       | typeof settings.amateur.monthlyRating
       | undefined;
@@ -7691,6 +7691,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
            select season_key from amateur_duel_rating_live
            union
            select season_key from monthly_duel_rating_placement
+           union select season_key from duel_fund_month
          ) seasons
         order by season_key desc`,
     );

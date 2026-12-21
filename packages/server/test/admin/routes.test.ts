@@ -105,6 +105,9 @@ describe.skipIf(!hasIntegrationEnv)('/admin/*', () => {
    const bad=structuredClone(config);
    bad.gear.stick[0].resource=0;
    expect((await post('draft',{base,config:bad})).statusCode).toBe(400);
+   const oversized=structuredClone(config);
+   oversized.gear.nutrition[2].resource=35792;
+   expect((await post('draft',{base,config:oversized})).statusCode).toBe(400);
    config.gear.stick[0].stars=12;
    config.gear.stick[0].bonus=15;
    config.gear.stick[1].replacement=false;

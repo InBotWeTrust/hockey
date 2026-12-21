@@ -22,12 +22,12 @@ const funds = z
     rhythm: scale(3),
   })
   .strict();
-const stock = (max: number) =>
+const stock = (max: number, resource = positive) =>
   z
     .array(
       z
         .object({
-          resource: positive,
+          resource,
           stars: positive,
           coins: positive,
           bonus: z.number().min(0).max(max).multipleOf(0.01),
@@ -41,7 +41,7 @@ const gear = z
   .object({
     stick: stock(28),
     skates: stock(1),
-    nutrition: stock(9),
+    nutrition: stock(9, positive.max(Math.floor(2147483647 / 60000))),
     goalie_skates: stock(1),
     goalie_protection: stock(4),
   })

@@ -1145,6 +1145,33 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       );
     });
 
+    it('honors published gear capacity, availability and the new price on a repeated purchase',async()=>{
+      const u=await promoteCareer();
+      const {initialEconomy}=await import('../../src/progression/economy.js');
+      const config=initialEconomy();
+      config.gear.stick[0]!.available=false;
+      Object.assign(config.gear.nutrition[0]!,{resource:125,stars:5});
+      const {rows}=await pool.query(`insert into duel_fund_version(effective_month,rules) values('2000-01',$1) returning version`,[config.funds]);
+      try{
+        const revision=(await pool.query(`insert into career_economy_revision(config,checked_at,published_at,effective_month,fund_version) values($1,now(),now(),'2000-01',$2) returning id`,[config,rows[0].version])).rows[0].id;
+        const before=(await u.request('/inventory/me')).json();
+        const common=(kind:string)=>before.careerCatalog.find((r:{kind:string;rarity:string})=>r.kind===kind&&r.rarity==='common');
+        expect(common('stick')).toBeUndefined();
+        const food=common('nutrition');
+        expect(food).toMatchObject({catalogVersion:revision+1,starPrice:5,chargesPerPurchase:7500000});
+        const key=randomUUID();
+        const buy=(version:number)=>app.inject({method:'POST',url:'/inventory/items/'+food.id+'/purchase',headers:{authorization:u.authorization},payload:{currency:'stars',expected_price_stars:5,catalog_version:version,idempotency_key:key}});
+        expect((await buy(1)).statusCode).toBe(409);
+        const first=await buy(revision+1);
+        expect(first.statusCode).toBe(200);
+        const repeated=(await buy(revision+1)).json();
+        expect(repeated.balances.stars).toBe(before.balances.stars-5);
+        expect(repeated.items.nutrition.filter((i:{resourceCapacity:number})=>i.resourceCapacity===7500000)).toHaveLength(1);
+      }finally{
+        await pool.query('delete from career_economy_revision where fund_version=$1',[rows[0].version]);
+        await pool.query('delete from duel_fund_version where version=$1',[rows[0].version]);
+      }
+    });
     it('checks both currencies and versions and awards one career shop item under concurrent retries', async () => {
       const u = await promoteCareer();
       const read = async () => (await u.request('/inventory/me')).json();
