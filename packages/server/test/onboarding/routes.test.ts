@@ -1,6 +1,7 @@
 import { getGameplayLockState } from '../../src/duel/gameplayLocks.js';
 import { playCareerDay } from './gameDay.js';
 import { playCareerWeek } from './gameWeek.js';
+import { playCareerMonth } from './gameMonth.js';
 import { getUserPublicProfile } from '../../src/chat/service.js';
 import { settleVerifiedGym } from '../../src/progression/gym.js';
 import type { AmateurActivity } from '@hockey/game-core';
@@ -1102,6 +1103,44 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
         vi.useRealTimers();
       }
     }
+    it.runIf(process.env.CAREER_MONTH === '1').each([250, 400])(
+      'replays a career month across all rating formats with %i matches',
+      async (count) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+          const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+          await playCareerMonth(pool, count, async () => {
+            const { u, patch } = await wearSetup();
+            return {
+              user: u.userId,
+              buy: async (item, currency) => {
+                const r = await app.inject({
+                  method: 'POST',
+                  url: '/inventory/items/' + item.id + '/purchase',
+                  headers: { authorization: 'Bearer ' + (await jwt.issueAccessToken({ sub: u.userId })) },
+                  payload: {
+                    currency,
+                    ...(currency === 'stars'
+                      ? { expected_price_stars: item.starPrice }
+                      : { expected_price_coins: item.currencyPrice }),
+                    catalog_version: item.catalogVersion,
+                    idempotency_key: randomUUID(),
+                  },
+                });
+                expect(r.statusCode, r.json().error?.message).toBe(200);
+              },
+              equip: async (fields) => {
+                expect((await patch(fields)).statusCode).toBe(200);
+              },
+            };
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+      180_000,
+    );
+
     async function wearSetup() {
       const u = await promoteCareer();
       const read = async () => (await u.request('/inventory/me')).json();
