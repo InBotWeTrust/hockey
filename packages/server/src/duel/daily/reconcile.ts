@@ -1,3 +1,4 @@
+import { recordCareerDaily } from '../../progression/career.js';
 import { grantCompletionReward } from '../completionRewards.js';
 import type { PoolClient } from 'pg';
 import { evaluateDailyClosedAchievements } from '../../achievements/engine.js';
@@ -204,6 +205,7 @@ export async function reconcileDayPool(
       midnight,
       pool.id,
     ]);
+    await recordCareerDaily(client, pool.user_id, pool.id);
     await appendEvent(client, pool.user_id, 'day_pool_closed', {
       day_pool_id: pool.id,
       reason: 'day_end',

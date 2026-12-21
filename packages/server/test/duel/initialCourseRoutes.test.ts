@@ -563,6 +563,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
   });
 
   it('grants the first-clear reward once and unlocks the next exercise', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values($1,1)',[userId]);
     await pool.query(
       `update game_settings set value = to_jsonb('wall'::text) where key = 'training.goalie_id'`,
     );
@@ -636,6 +637,8 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     });
     expect(repeatShot.statusCode).toBe(200);
     expect(repeatShot.json().reward_granted).toBeNull();
+    const career = (await pool.query('select player from amateur_career where user_id=$1',[userId])).rows[0];
+    expect(career.player.skills.map((s:{units:number})=>s.units)).toEqual([600,600,600]);
 
     const { rows } = await pool.query<{ xp: number; experience: number }>(
       'select xp, experience from users where id = $1',

@@ -39,6 +39,7 @@ export function ProfileStorySeriesScreen({ series = 1 }: { series?: 1 | 2 }): JS
   if (series === 2)
     return (
       <AmateurStoryFlow
+        starterSet={profileQuery.data.amateurStarterSet === true}
         unlockGoalsRequired={profileQuery.data.amateurUnlockGoalsRequired}
         mode="replay"
         onClose={returnToCatalog}

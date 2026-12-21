@@ -75,6 +75,15 @@ export interface InventoryTransactionPage {
 }
 
 export interface InventoryState {
+  goalieItems?: Array<{
+    id: string;
+    itemId: string;
+    kind: 'goalie_skates' | 'goalie_protection';
+    title: string;
+    resourceUnit: 'distance' | 'shot';
+    chargesAvailable: number;
+    chargesReserved: number;
+  }>;
   visitorCard?: VisitorState['card'];
   balances: {
     tokens: number;

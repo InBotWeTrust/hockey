@@ -23,6 +23,7 @@ type Queryable = Pool | PoolClient;
 type RequiredOnboarding = NonNullable<OnboardingRequiredDTO['required']>;
 
 interface ApplicabilityRow {
+  career: boolean;
   beginner_onboarding_completed: boolean;
   amateur_onboarding_completed: boolean;
   level: number | string;
@@ -267,7 +268,7 @@ function requiredChain(
   }
   if (
     !row.amateur_onboarding_completed &&
-    competitionLevel !== 'beginner' &&
+    (row.career ? numberValue(row.daily_goals_total) >= 100 : competitionLevel !== 'beginner') &&
     row.amateur_enforcement_enabled &&
     row.amateur_version_id !== null
   ) {
@@ -281,7 +282,8 @@ async function loadApplicabilityRow(
   userId: string,
 ): Promise<ApplicabilityRow | undefined> {
   const { rows } = await db.query<ApplicabilityRow>(
-    `select u.beginner_onboarding_completed,
+    `select exists(select 1 from amateur_career where user_id=u.id) as career,
+            u.beginner_onboarding_completed,
             u.amateur_onboarding_completed,
             u.level,
             u.daily_goals_total,
@@ -403,7 +405,9 @@ async function getRequiredOnboardingDetails(
   const settings = await getGameSettings(db);
   const chainKey = requiredChain(row, settings.amateur.unlockGoalsRequired);
   if (!chainKey) return { required: null, row };
-  return { required: await loadPublishedVersion(db, chainKey, mediaAccessSecret), row };
+  const required = await loadPublishedVersion(db, chainKey, mediaAccessSecret);
+  if (required && chainKey === 'amateur' && row.career) required.starterSet = true;
+  return { required, row };
 }
 
 export async function getRequiredOnboarding(

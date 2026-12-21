@@ -2,7 +2,8 @@ import { hasAmateurAchievementAccess, isAmateurAchievementCategory, lockAmateurA
 import {decorateBarAchievement,hasBarAmateurAccess} from './barAccess.js';
 import type { Pool, PoolClient } from 'pg';
 import { observeFanAchievement } from './fanStages.js';
-import { getGameSettings, type GameSettings } from '../duel/gameSettings.js';
+import { starterSet, type StarterItems } from '../onboarding/starterGrant.js';
+import type { GameSettings } from '../duel/gameSettings.js';
 import { observeAchievementStage, openFirstAchievementStages } from './stageProgress.js';
 import { USER_ACTIVITY_STREAK_CTES } from '../profile/activityStreak.js';
 
@@ -25,6 +26,7 @@ export interface AchievementStats {
 }
 
 export interface ProfileAchievementDTO {
+  starterSet?: ReturnType<typeof starterSet>;
   id: string;
   photoUrl: string;
   title: string;
@@ -56,6 +58,8 @@ export interface ProfileAchievementDTO {
 }
 
 interface AchievementRow {
+  starter_items: StarterItems | null;
+  pending_starter: boolean;
   id: string;
   photo_url: string;
   title: string;
@@ -146,6 +150,7 @@ export function resolveStageDisplayProgress({
 }
 
 function mapAchievementRow(row: AchievementRow): ProfileAchievementDTO {
+  const kit = row.id === 'amateur-ticket' && row.starter_items;
   const isTiered = row.stage_number !== null;
   const completedAt = isTiered ? row.stage_completed_at : row.completed_at;
   const claimedAt = isTiered ? row.stage_claimed_at : row.claimed_at;
@@ -174,7 +179,13 @@ function mapAchievementRow(row: AchievementRow): ProfileAchievementDTO {
     rewardTokens: Number(row.stage_reward_tokens ?? row.reward_tokens),
     status,
     isUnlocked: completedAt !== null,
-    isClaimable: status === 'completed_unclaimed',
+    isClaimable: !kit && status === 'completed_unclaimed',
+    ...(kit ? {
+      starterSet: starterSet(kit, row.pending_starter),
+      requirement: 'Забей 100 голов в ежедневной игре.',
+      description: 'Арсенич вручает стартовые комплекты хоккеиста и вратаря при переходе в Любители.',
+      rewardCurrency: 0, rewardStars: 0, rewardExperience: 0, rewardTokens: 0,
+    } : {}),
     ...(completedAt !== null ? { completedAt: completedAt.toISOString() } : {}),
     ...(claimedAt !== null ? { claimedAt: claimedAt.toISOString() } : {}),
     ...(isTiered
@@ -240,6 +251,9 @@ export async function completeAchievementCandidates(
        )
        join achievements achievement on achievement.id = candidate.achievement_id
       where achievement.availability = 'active'
+        and (candidate.achievement_id <> 'amateur-ticket' or not exists (
+          select 1 from amateur_career where user_id = candidate.user_id
+        ))
      on conflict (user_id, achievement_id) do nothing
      returning achievement_id`,
     [JSON.stringify(payload)],
@@ -250,6 +264,21 @@ export async function completeAchievementCandidates(
 
 export const grantAchievements = completeAchievements;
 
+// The ticket for career players is settled separately by the onboarding transaction.
+const legacyTicketEligible = `u.daily_goals_total >= coalesce(
+  $2::int,
+  (select (value #>> '{}')::int from game_settings where key = 'amateur.unlock_goals_required'),
+  300
+) and not exists (select 1 from amateur_career where user_id = u.id)`;
+
+export async function qualifiesForLegacyTicket(db: Queryable, userId: string): Promise<boolean> {
+  const { rows } = await db.query<{ eligible: boolean }>(
+    `select ${legacyTicketEligible} as eligible from users u where u.id = $1`,
+    [userId, null],
+  );
+  return rows[0]?.eligible === true;
+}
+
 export async function grantStatAchievements(
   db: Queryable,
   userId: string,
@@ -259,25 +288,15 @@ export async function grantStatAchievements(
   const achievementIds: string[] = STAT_ACHIEVEMENT_RULES.filter((rule) =>
     rule.isSatisfied(stats),
   ).map((rule) => rule.id);
-  const settings = suppliedSettings ?? await getGameSettings(db);
-  if (stats.lifetimeGoals >= settings.amateur.unlockGoalsRequired) {
-    achievementIds.push('amateur-ticket');
-  }
-  if (await hasPaidPurchase(db, userId)) achievementIds.push('wallet');
-  await completeAchievements(db, userId, achievementIds, { source: 'stats', stats });
-}
-
-async function hasPaidPurchase(db: Queryable, userId: string): Promise<boolean> {
-  const { rows } = await db.query<{ exists: boolean }>(
-    `select exists (
-       select 1
-         from payments
-        where user_id = $1
-          and status = 'paid'
-     ) as exists`,
-    [userId],
+  const { rows } = await db.query<{ eligible: boolean; paid: boolean }>(
+    `select ${legacyTicketEligible} as eligible,
+            exists (select 1 from payments where user_id = u.id and status = 'paid') as paid
+       from users u where u.id = $1`,
+    [userId, suppliedSettings?.amateur.unlockGoalsRequired ?? null],
   );
-  return rows[0]?.exists === true;
+  if (rows[0]?.eligible) achievementIds.push('amateur-ticket');
+  if (rows[0]?.paid) achievementIds.push('wallet');
+  await completeAchievements(db, userId, achievementIds, { source: 'stats', stats });
 }
 
 export async function fetchAchievementCatalogueForUser(
@@ -297,6 +316,9 @@ export async function fetchAchievementCatalogueForUser(
             a.category, a.availability, a.future_tag,
             a.reward_currency, a.reward_stars, a.reward_experience, a.reward_tokens,
             ua.completed_at, ua.claimed_at,
+            case when a.id='amateur-ticket' and rules.version is not null then coalesce(ua.completion_context->'items',rules.starter_items) end as starter_items,
+            case when a.id='amateur-ticket' and rules.version is not null then
+              ua.claimed_at is null and (select daily_goals_total>=100 from users where id=$1) end as pending_starter,
             stage_state.stage_number, stage_state.stage_total,
             stage_state.stage_requirement, stage_state.stage_target, stage_state.stage_progress,
             stage_state.stage_reward_currency, stage_state.stage_reward_stars,
@@ -304,6 +326,8 @@ export async function fetchAchievementCatalogueForUser(
             stage_state.stage_completed_at, stage_state.stage_claimed_at,
             coalesce(stage_history.history, '[]'::jsonb) as stage_history
        from achievements a
+       left join amateur_career career on career.user_id = $1 and a.id='amateur-ticket'
+       left join amateur_career_rules rules on rules.version=career.version
        left join user_achievements ua
          on ua.achievement_id = a.id and ua.user_id = $1
        left join lateral (

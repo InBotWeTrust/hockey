@@ -83,9 +83,11 @@ export const amateurStoryScenes: readonly AmateurStoryScene[] = [
   },
 ];
 
-export function getAmateurStoryScenes(unlockGoalsRequired: number): readonly AmateurStoryScene[] {
+export function getAmateurStoryScenes(unlockGoalsRequired: number, starterSet = false): readonly AmateurStoryScene[] {
   return amateurStoryScenes.map((scene) => ({
     ...scene,
-    copy: scene.copy.replace('{unlockGoalsRequired}', String(unlockGoalsRequired)),
+    copy: starterSet && scene.id === 'equipment-gift'
+      ? '– В дуэлях тебе поможет твой вратарь.\n\nАрсенич пододвигает коробки ближе.\n\n– Тебе клюшка и коньки. Ему коньки и защита. Питание на двоих.'
+      : scene.copy.replace('{unlockGoalsRequired}', String(unlockGoalsRequired)),
   }));
 }

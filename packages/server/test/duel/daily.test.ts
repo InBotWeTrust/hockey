@@ -756,6 +756,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
   });
 
   it('day boundary: pool dated yesterday gets closed and state returns idle/period=0', async () => {
+    await pool.query('insert into amateur_career(user_id, version) values ($1, 1)', [userId]);
     await startPeriod();
     await submitShot(1);
     // Force pool's day_date to yesterday in user's timezone.
@@ -786,6 +787,12 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     );
     expect(rows[0].state).toBe('closed');
     expect(rows[0].closed_reason).toBe('day_end');
+    const events = await pool.query(
+      `select activity, occurred_at < date_trunc('day', now(), 'Europe/Moscow') as previous_day
+         from amateur_career_event where user_id=$1`,
+      [userId],
+    );
+    expect(events.rows).toMatchObject([{ activity: { kind: 'daily', shots: 1 }, previous_day: true }]);
   });
 
   it('starts a fresh 15-minute second break after the first break was shortened', async () => {
@@ -808,6 +815,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     expect(game.json().completed).toBe(false);
   });
   it('runs 3 periods with 2 breaks, then stays closed until the next local day', async () => {
+    await pool.query('insert into amateur_career(user_id, version) values ($1, 1)', [userId]);
     const beforeReward = await pool.query('select xp, experience from users where id=$1', [userId]);
     for (let p = 1; p <= 3; p += 1) {
       const start = await startPeriod();
@@ -847,6 +855,15 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     await getState();
     const repeatedReward = await pool.query('select xp, experience from users where id=$1', [userId]);
     expect(repeatedReward.rows).toEqual(afterReward.rows);
+    const career = await pool.query(
+      `select c.player, e.activity from amateur_career c
+         join amateur_career_event e using(user_id) where user_id=$1`,
+      [userId],
+    );
+    expect(career.rows).toMatchObject([{
+      activity: { kind: 'daily', shots: 90 },
+      player: { skills: [{ units: 1200 }, { units: 600 }, { units: 1200 }] },
+    }]);
     const ledger = await pool.query("select metadata from currency_ledger where user_id=$1 and reason=$2", [userId, 'daily_completion_reward']);
     expect(ledger.rows).toHaveLength(1);
     expect(ledger.rows[0].metadata).toMatchObject({ stars: 2, experience: 2 });

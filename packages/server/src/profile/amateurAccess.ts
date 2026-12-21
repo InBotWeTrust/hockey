@@ -21,14 +21,19 @@ export async function resolveAmateurAccess(
     level: number | string;
     daily_goals_total: number | string;
     amateur_access_preserved: boolean;
-  }>(`select level, daily_goals_total, amateur_access_preserved from users where id = $1`, [userId]);
+    career: boolean;
+    ready: boolean;
+  }>(`select level, daily_goals_total, amateur_access_preserved,
+       c.user_id is not null as career,
+       u.amateur_onboarding_completed and c.goalie_id is not null as ready
+     from users u left join amateur_career c on c.user_id=u.id where u.id = $1`, [userId]);
   const user = rows[0];
   if (!user) throw new AppError('not_found', 'user not found', 404);
 
   const settings = await getGameSettings(db);
   const level = Number(user.level);
   const qualifyingGoals = Number(user.daily_goals_total);
-  const unlockGoalsRequired = settings.amateur.unlockGoalsRequired;
+  const unlockGoalsRequired = user.career ? 100 : settings.amateur.unlockGoalsRequired;
   const competitionLevel = resolveCompetitionLevel(level, qualifyingGoals, unlockGoalsRequired, user.amateur_access_preserved);
 
   return {
@@ -36,7 +41,7 @@ export async function resolveAmateurAccess(
     unlockGoalsRequired,
     qualifyingGoals,
     goalsRemaining: Math.max(0, unlockGoalsRequired - qualifyingGoals),
-    hasFullAccess: competitionLevel !== 'beginner',
+    hasFullAccess: user.career ? qualifyingGoals >= unlockGoalsRequired && user.ready : competitionLevel !== 'beginner',
   };
 }
 

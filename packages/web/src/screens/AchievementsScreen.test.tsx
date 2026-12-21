@@ -132,6 +132,25 @@ describe('AchievementsScreen', () => {
     fireEvent.click(task);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+  it('shows both starter sets and never offers a separate currency claim', async () => {
+    mockAchievementsApi([makeAchievement({
+      id: 'amateur-ticket', title: 'Билет в Любители', category: 'career',
+      starterSet: {pending:true, items:[
+        {kind:'stick',charges:1800},{kind:'skates',charges:7200},
+        {kind:'nutrition',charges:7200000},{kind:'goalie_skates',charges:6000},
+        {kind:'goalie_protection',charges:2400},
+      ]},
+    })]);
+    renderAchievements();
+    fireEvent.click(await screen.findByRole('button',{name:/Билет в Любители/}));
+    const modal=within(screen.getByRole('dialog'));
+    expect(modal.getByText(/клюшка и коньки/i)).toBeInTheDocument();
+    expect(modal.getByText(/коньки и защита/i)).toBeInTheDocument();
+    expect(modal.getByText(/120 мин/)).toBeInTheDocument();
+    expect(modal.queryByRole('button',{name:'Забрать'})).toBeNull();
+    expect(modal.getByRole('button',{name:'К Арсеничу'})).toBeInTheDocument();
+  });
+
   it('shows a one-time hockey feat without an artificial level 1 of 1', async () => {
     mockAchievementsApi([makeAchievement({id:'duel-sniper-jeweler',title:'Ювелир',category:'duel',rewardStars:10,rewardExperience:10,
       description:'Два точных броска за одну дуэль.',stage:{current:1,total:1,requirement:'Дважды забить гол стоимостью 2 очка за одну игру.',progressValue:1,targetValue:2,history:[]}})]);

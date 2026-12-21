@@ -166,6 +166,7 @@ export function OnboardingGate({
 
   function acceptCompletion(result: OnboardingRequiredResponse): void {
     queryClient.setQueryData(onboardingQueryKeys.required(), result);
+    void queryClient.invalidateQueries({ queryKey: ['achievements'] });
     void queryClient.invalidateQueries({ queryKey: ['inventory'] });
     void queryClient.invalidateQueries({ queryKey: ['profile'], refetchType: 'none' });
     setRun(null);

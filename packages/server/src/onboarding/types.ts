@@ -57,6 +57,7 @@ export interface OnboardingRequiredDTO {
   required: null | {
     chain: OnboardingChainKey;
     versionId: string;
+    starterSet?: boolean;
     steps: OnboardingStepDTO[];
   };
 }

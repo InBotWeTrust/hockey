@@ -47,7 +47,18 @@ interface InventoryItemRow {
   charges_reserved: number;
 }
 
+interface GoalieInventoryItem {
+  id: string;
+  itemId: string;
+  kind: 'goalie_skates' | 'goalie_protection';
+  title: string;
+  resourceUnit: 'distance' | 'shot';
+  chargesAvailable: number;
+  chargesReserved: number;
+}
+
 interface InventoryState {
+  goalieItems?: GoalieInventoryItem[];
   visitorCard: VisitorState['card'];
   balances: {
     tokens: number;
@@ -447,11 +458,13 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
   const { rows: accountRows } = await client.query<{
     balance: number;
     stars: number;
+    has_goalie: boolean;
     equipped_stick_id: string | null;
     equipped_skates_id: string | null;
     equipped_nutrition_id: string | null;
   }>(
-    `select coalesce(c.balance, 0)::int as balance,
+    `select exists(select 1 from amateur_career where user_id=u.id and goalie_id is not null) as has_goalie,
+            coalesce(c.balance, 0)::int as balance,
             coalesce(u.xp, 0)::int as stars,
             coalesce(e.equipped_stick_instance_id, e.equipped_stick_item_id) as equipped_stick_id,
             coalesce(e.equipped_skates_instance_id, e.equipped_skates_item_id) as equipped_skates_id,
@@ -547,8 +560,15 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
     return active?.id ?? null;
   };
 
+  const goalieItems = account.has_goalie ? (await client.query<GoalieInventoryItem>(
+    `select a.id,i.id as "itemId",i.item_kind as kind,i.title,i.resource_unit as "resourceUnit",
+            a.charges_available as "chargesAvailable",a.charges_reserved as "chargesReserved"
+       from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
+      where a.user_id=$1 and i.item_kind in ('goalie_skates','goalie_protection')
+      order by i.item_kind,a.created_at,a.id`, [userId])).rows : undefined;
   const card = (await client.query<{ purchased: boolean; active: boolean; expires_at: Date | null }>("select purchased_at is not null as purchased,coalesce(expires_at>clock_timestamp(),false) as active,expires_at from bar_visitor_accounts where user_id=$1", [userId])).rows[0];
   return {
+    ...(goalieItems ? {goalieItems} : {}),
     visitorCard: { purchased: card?.purchased ?? false, active: card?.active ?? false, expiresAt: card?.expires_at?.toISOString() ?? null },
     balances: {
       tokens: Number(account.balance),

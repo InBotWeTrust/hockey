@@ -94,6 +94,12 @@ export const achievementRoutes: FastifyPluginAsync = async (app) => {
           req.user.id,
         ]);
         if (lockedUser.rowCount === 0) throw new AppError('not_found', 'user not found', 404);
+        if (
+          params.data.achievementId === 'amateur-ticket' &&
+          (await client.query('select 1 from amateur_career where user_id = $1', [req.user.id])).rowCount
+        ) {
+          throw new AppError('conflict', 'Комплекты выдаёт Арсенич при переходе в Любители.', 409);
+        }
         await assertAmateurAchievementAccess(client,req.user.id,params.data.achievementId);
         const { rows } = await client.query<ClaimableAchievementRow>(
           `select ua.achievement_id, ua.claimed_at, a.title,

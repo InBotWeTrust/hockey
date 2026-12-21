@@ -1,3 +1,4 @@
+import { recordCareerActivity } from '../../progression/career.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
@@ -538,6 +539,11 @@ export const initialTrainingCourseRoutes: FastifyPluginAsync<{
             if (user.rows[0] === undefined) {
               throw new AppError('not_found', 'user not found', 404);
             }
+            await recordCareerActivity(client, req.user.id, exerciseKey, {
+              kind: 'lesson',
+              lesson: INITIAL_TRAINING_EXERCISE_KEYS.indexOf(exerciseKey) + 1,
+              firstCompletion: true,
+            }, { occurredAt: now });
             if (config.rewardExperience > 0) {
               await observeCareerExperience(client, req.user.id, {
                 eventKey: `initial-training:${exerciseKey}:reward`,

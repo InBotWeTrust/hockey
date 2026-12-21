@@ -1,3 +1,7 @@
+import type { AmateurActivity } from '@hockey/game-core';
+import { recordCareerActivity } from '../../src/progression/career.js';
+import { grantStatAchievements } from '../../src/achievements/service.js';
+import { assertFullAmateurAccess } from '../../src/profile/amateurAccess.js';
 import {DEFAULT_INITIAL_TRAINING_CONFIG} from '../../src/duel/training/initialCourse.js';
 import { createHmac, randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -13,7 +17,7 @@ import {
 } from '@hockey/game-core';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createJwt } from '../../src/auth/jwt.js';
 import { buildApp } from '../../src/app.js';
 import { applyMigrations } from '../../src/db/migrations.js';
@@ -738,6 +742,332 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
     expect((await inject('GET','/me')).json().amateurTransitionStatus).toBe('complete');
     expect((await pool.query('select id from user_inventory_instance where user_id=$1',[user.userId])).rows).toHaveLength(3);
     expect((await inject('GET','/bar/layout')).json().novice).toBe(false);
+  });
+
+  describe('career v1', () => {
+    beforeEach(async () => {
+      await pool.query(
+        "insert into game_settings(key,value,label,description) values('amateur.unlock_goals_required','100','Threshold','Career fixture') on conflict(key) do update set value=excluded.value",
+      );
+      await pool.query('update amateur_career_rules set enabled = true');
+    });
+    afterEach(async () => {
+      await pool.query('update amateur_career_rules set enabled = false');
+    });
+
+    async function prepare() {
+      const published = await publishChain('amateur');
+      const user = await createUser();
+      await pool.query(
+        'update users set beginner_onboarding_completed=true, daily_goals_total=99, lifetime_goals_total=300, xp=47, experience=55 where id=$1',
+        [user.userId],
+      );
+      const request = (url: string, method: 'GET' | 'POST' = 'GET') =>
+        app.inject({ method, url, headers: { authorization: user.authorization } });
+      const ticket = async () =>
+        (await request('/achievements'))
+          .json()
+          .achievements.find((x: { id: string }) => x.id === 'amateur-ticket');
+      return { ...user, request, ticket, step: published.stepIds[0]! };
+    }
+
+    it('qualifies only on confirmed daily goals, resumes the story and settles exactly once', async () => {
+      const u = await prepare();
+      await grantStatAchievements(pool, u.userId, {
+        lifetimeGoals: 300,
+        lifetimeShots: 480,
+        level: 1,
+      });
+      expect(await u.ticket()).toMatchObject({
+        status: 'locked',
+        isClaimable: false,
+        rewardStars: 0,
+        rewardExperience: 0,
+        rewardCurrency: 0,
+      });
+      expect((await u.request('/onboarding/required')).json().required).toBeNull();
+      expect((await u.request('/duel/daily/period/start', 'POST')).statusCode).toBe(200);
+      const day = (await pool.query('select id from day_pool where user_id=$1', [u.userId]))
+        .rows[0];
+      await pool.query(
+        "insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version) values($1,'daily',$2,1,1,'confirmed','{}','goal',141)",
+        [u.userId, day.id],
+      );
+      expect((await u.request('/me')).json().amateurTransitionStatus).toBe('onboarding_pending');
+      expect((await u.ticket()).starterSet.pending).toBe(true);
+      await expect(assertFullAmateurAccess(pool, u.userId)).rejects.toMatchObject({
+        statusCode: 403,
+      });
+      const run = await start(u.authorization, randomUUID());
+      expect(run.json().required.starterSet).toBe(true);
+      const runId = run.json().runId;
+      expect((await complete(u.authorization, runId)).statusCode).toBe(409);
+      expect((await u.request('/onboarding/required')).json().required.chain).toBe('amateur');
+      expect((await u.request('/achievements/amateur-ticket/claim', 'POST')).statusCode).toBe(409);
+      const other = await createUser();
+      expect((await complete(other.authorization, runId)).statusCode).toBe(404);
+      await view(u.authorization, runId, u.step);
+      const settled = await Promise.all([
+        complete(u.authorization, runId),
+        complete(u.authorization, runId),
+        u.request('/achievements/amateur-ticket/claim', 'POST'),
+      ]);
+      expect(settled.map((x) => x.statusCode)).toEqual([200, 200, 409]);
+      const ticket = await u.ticket();
+      expect(ticket).toMatchObject({
+        status: 'claimed',
+        isClaimable: false,
+        rewardStars: 0,
+        rewardCurrency: 0,
+        rewardExperience: 0,
+        rewardTokens: 0,
+      });
+      expect(ticket.starterSet.items).toHaveLength(5);
+      const state = (await u.request('/inventory/me')).json();
+      expect(Object.values(state.equipped).every((x) => x === null)).toBe(true);
+      expect(state.goalieItems.map((x: { kind: string }) => x.kind).sort()).toEqual([
+        'goalie_protection',
+        'goalie_skates',
+      ]);
+      const items = await pool.query(
+        `select i.item_kind, i.rarity, a.charges_available as amount, a.charges_available=b.charges_available as synced
+        from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
+        join user_inventory_item b using(user_id,inventory_item_id) where a.user_id=$1 order by i.item_kind`,
+        [u.userId],
+      );
+      expect(items.rows.map((r) => [r.item_kind, r.amount, r.rarity, r.synced])).toEqual([
+        ['goalie_protection', 2400, 'common', true],
+        ['goalie_skates', 6000, 'common', true],
+        ['nutrition', 7200000, 'common', true],
+        ['skates', 7200, 'common', true],
+        ['stick', 1800, 'common', true],
+      ]);
+      expect(
+        (await pool.query('select xp,experience from users where id=$1', [u.userId])).rows[0],
+      ).toEqual({ xp: 47, experience: 55 });
+      expect(
+        (
+          await pool.query('select count(*)::int as n from currency_ledger where user_id=$1', [
+            u.userId,
+          ])
+        ).rows[0].n,
+      ).toBe(0);
+      expect((await assertFullAmateurAccess(pool, u.userId)).hasFullAccess).toBe(true);
+      const career = (await u.request('/me/career')).json();
+      expect(career.goalie.id).toBeTruthy();
+      const replay = (await u.request('/me?summary=true&countersOnly=true')).json();
+      expect(replay).toMatchObject({ amateurOnboardingCompleted: true, amateurStarterSet: true });
+      expect(career.goalie.skills).toHaveLength(3);
+      expect((await u.request('/me/career?userId=' + other.userId)).statusCode).toBe(400);
+      expect((await app.inject({ method: 'GET', url: '/me/career' })).statusCode).toBe(401);
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: '/me/career',
+            headers: { authorization: other.authorization },
+          })
+        ).json().goalie,
+      ).toBeNull();
+      await pool.query(
+        'update users set amateur_onboarding_completed=false, amateur_onboarding_reset_at=now() where id=$1',
+        [u.userId],
+      );
+      const repeated = (await start(u.authorization, randomUUID())).json().runId;
+      await view(u.authorization, repeated, u.step);
+      expect((await complete(u.authorization, repeated)).statusCode).toBe(200);
+      expect((await u.request('/me/career')).json().goalie.id).toBe(career.goalie.id);
+      expect(
+        (await pool.query('select id from user_inventory_instance where user_id=$1', [u.userId]))
+          .rows,
+      ).toHaveLength(5);
+    });
+
+    it('saves daily work from confirmed shots even when the period times out', async () => {
+      const u = await prepare();
+      expect((await u.request('/duel/daily/period/start', 'POST')).statusCode).toBe(200);
+      const poolId = (
+        await pool.query(
+          "update day_pool set current_period=3,period_started_at=now()-interval '21 minutes' where user_id=$1 returning id",
+          [u.userId],
+        )
+      ).rows[0].id;
+      await pool.query(
+        `insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version)
+        select $1,'daily',$2,3,n,'shot-'||n,'{}','miss',141 from generate_series(1,9) n`,
+        [u.userId, poolId],
+      );
+      for (let i = 0; i < 2; i++)
+        expect((await u.request('/duel/daily/state')).statusCode).toBe(200);
+      const state = (await u.request('/me/career')).json();
+      expect(state.player.skills.map((s: { units: number }) => s.units)).toEqual([120, 60, 120]);
+      expect(state.goalie).toBeNull();
+      expect(
+        (
+          await pool.query('select attempt_id from amateur_career_event where user_id=$1', [
+            u.userId,
+          ])
+        ).rows,
+      ).toEqual([{ attempt_id: poolId }]);
+    });
+
+    it('serializes competing events, ages skills at Moscow midnight and preserves the player on promotion', async () => {
+      const u = await prepare();
+      const lesson = { kind: 'lesson', lesson: 1, firstCompletion: true } as const;
+      async function settle(id: string, event: AmateurActivity, time: string) {
+        const c = await pool.connect();
+        try {
+          await c.query('begin');
+          const result = await recordCareerActivity(c, u.userId, id, event, {
+            occurredAt: new Date(time),
+          });
+          await c.query('commit');
+          return result;
+        } catch (e) {
+          await c.query('rollback');
+          throw e;
+        } finally {
+          c.release();
+        }
+      }
+      const date = '2026-03-01T20:59:59Z';
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () => settle('lesson-1', lesson, date)),
+      );
+      expect(results.every((x) => x?.skills[0].units === 600)).toBe(true);
+      await settle('daily-1', { kind: 'daily', shots: 90, activeMs: 180000 }, date);
+      const read = async () =>
+        (await pool.query('select player from amateur_career where user_id=$1', [u.userId])).rows[0]
+          .player;
+      expect((await read()).skills[0].form.percent).toBe(80);
+      await settle('lesson-2', { ...lesson, lesson: 2 }, '2026-03-01T21:00:00Z');
+      const first = await read();
+      expect(first.skills[0]).toMatchObject({ units: 2400, form: { percent: 81 }, load: 0 });
+      expect(first.fatigue.total).toBeGreaterThan(9);
+      await settle('lesson-3', { ...lesson, lesson: 3 }, '2026-03-09T21:00:00Z');
+      expect((await read()).skills[0].form.percent).toBe(80.5);
+      await expect(
+        settle(
+          'duel-1',
+          { kind: 'duel', format: 'classic', shots: 2, faced: 2, activeMs: 1000 },
+          date,
+        ),
+      ).rejects.toMatchObject({ code: 'amateur_goalie_required' });
+      expect(
+        (await pool.query('select * from amateur_career_event where user_id=$1', [u.userId]))
+          .rowCount,
+      ).toBe(4);
+      const before = await read();
+      await pool.query('update users set daily_goals_total=100 where id=$1', [u.userId]);
+      const runId = (await start(u.authorization, randomUUID())).json().runId;
+      await view(u.authorization, runId, u.step);
+      expect((await complete(u.authorization, runId)).statusCode).toBe(200);
+      expect(await read()).toEqual(before);
+    });
+
+    it('keeps the assigned rules when registration switches on and off', async () => {
+      await pool.query('update amateur_career_rules set enabled=false');
+      const existing = await createUser();
+      await pool.query('update amateur_career_rules set enabled=true');
+      const enrolled = await prepare();
+      await pool.query('update amateur_career_rules set enabled=false');
+      const later = await createUser();
+      for (const legacy of [existing, later]) {
+        const headers = { authorization: legacy.authorization };
+        expect((await app.inject({ method: 'GET', url: '/me/career', headers })).statusCode).toBe(
+          404,
+        );
+        const catalogue = (
+          await app.inject({ method: 'GET', url: '/achievements', headers })
+        ).json();
+        const ticket = catalogue.achievements.find(
+          (a: { id: string }) => a.id === 'amateur-ticket',
+        );
+        expect(ticket).not.toHaveProperty('starterSet');
+        expect(ticket.rewardStars).toBe(250);
+      }
+      expect((await enrolled.request('/me/career')).json().version).toBe(1);
+      expect((await enrolled.ticket()).starterSet.items).toHaveLength(5);
+    });
+
+    it('rolls back the entire promotion if the final item fails and permits a retry', async () => {
+      const u = await prepare();
+      await pool.query('update users set daily_goals_total=100 where id=$1', [u.userId]);
+      const runId = (await start(u.authorization, randomUUID())).json().runId;
+      await view(u.authorization, runId, u.step);
+      // The grant inserts the stick last, after creating the goalie, ticket and other items.
+      const stick = (
+        await pool.query(
+          "select id from admin_inventory_items where item_kind='stick' and rarity='common' and deleted_at is null",
+        )
+      ).rows[0].id;
+      await pool.query(`alter table user_inventory_instance add constraint fail_last_starter_item
+        check (user_id <> '${u.userId}'::uuid or inventory_item_id <> '${stick}'::uuid) not valid`);
+      try {
+        expect((await complete(u.authorization, runId)).statusCode).toBe(500);
+      } finally {
+        await pool.query(
+          'alter table user_inventory_instance drop constraint fail_last_starter_item',
+        );
+      }
+      expect((await u.request('/me/career')).json().goalie).toBeNull();
+      expect((await u.request('/onboarding/required')).json().required.chain).toBe('amateur');
+      expect((await u.ticket()).starterSet.pending).toBe(true);
+      expect(
+        (
+          await pool.query(
+            "select 1 from user_achievements where user_id=$1 and achievement_id='amateur-ticket'",
+            [u.userId],
+          )
+        ).rowCount,
+      ).toBe(0);
+      for (const table of [
+        'amateur_onboarding_starter_grant',
+        'user_inventory_instance',
+        'user_inventory_item',
+      ]) {
+        expect(
+          (await pool.query('select user_id from ' + table + ' where user_id=$1', [u.userId]))
+            .rowCount,
+        ).toBe(0);
+      }
+      expect((await complete(u.authorization, runId)).statusCode).toBe(200);
+      expect((await u.ticket()).status).toBe('claimed');
+      expect(
+        (await pool.query('select 1 from user_inventory_instance where user_id=$1', [u.userId]))
+          .rowCount,
+      ).toBe(5);
+    });
+
+    it('rolls back the receipt, ticket and goalie when the catalogue is incomplete', async () => {
+      const u = await prepare();
+      await pool.query('update users set daily_goals_total=102 where id=$1', [u.userId]);
+      const runId = (await start(u.authorization, randomUUID())).json().runId;
+      await view(u.authorization, runId, u.step);
+      const deleted = await pool.query(
+        "update admin_inventory_items set deleted_at=now() where item_kind='goalie_protection' and deleted_at is null returning id",
+      );
+      try {
+        expect((await complete(u.authorization, runId)).statusCode).toBe(409);
+        expect((await u.request('/me/career')).json().goalie).toBeNull();
+        expect((await u.ticket()).isClaimable).toBe(false);
+        for (const table of [
+          'amateur_onboarding_starter_grant',
+          'user_inventory_instance',
+          'user_inventory_item',
+        ]) {
+          expect(
+            (await pool.query('select user_id from ' + table + ' where user_id=$1', [u.userId]))
+              .rows,
+          ).toHaveLength(0);
+        }
+      } finally {
+        await pool.query('update admin_inventory_items set deleted_at=null where id=$1', [
+          deleted.rows[0].id,
+        ]);
+      }
+      expect((await complete(u.authorization, runId)).statusCode).toBe(200);
+    });
   });
 
   it('grants one medium-tier starter set atomically and never repeats it after retries or reset', async () => {

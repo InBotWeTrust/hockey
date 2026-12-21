@@ -5914,6 +5914,11 @@
   position: relative;
 }
 
+.achievement-details-modal__artwork--starter {
+  width: min(100%, clamp(90px, calc(100dvh - 510px), 250px));
+  justify-self: center;
+}
+
 .achievement-details-modal__level {
   position: absolute;
   left: 50%;

@@ -9,6 +9,7 @@ import { StoryReplayNavigation, StoryForwardNavigation } from './StoryReplayNavi
 interface Props {
   mode: 'required' | 'replay';
   unlockGoalsRequired?: number;
+  starterSet?: boolean;
   onCompleted: () => void;
   onClose?: () => void;
   completing?: boolean;
@@ -20,8 +21,8 @@ const images = (scene: AmateurStoryScene) =>
 
 export function AmateurStoryFlow(props: Props): JSX.Element {
   const scenes = useMemo(
-    () => getAmateurStoryScenes(props.unlockGoalsRequired ?? 300),
-    [props.unlockGoalsRequired],
+    () => getAmateurStoryScenes(props.unlockGoalsRequired ?? 300, props.starterSet),
+    [props.unlockGoalsRequired, props.starterSet],
   );
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(false);

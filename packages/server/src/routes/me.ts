@@ -1,3 +1,4 @@
+import { readCareer } from '../progression/career.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { getFanSummary } from '../social/service.js';
 import { z } from 'zod';
@@ -32,6 +33,7 @@ interface MeRow {
   lifetime_goals_total: number;
   daily_goals_total: number;
   amateur_access_preserved: boolean;
+  career?: boolean;
   display_source: DisplaySource;
   custom_display_name: string | null;
   custom_first_name: string | null;
@@ -76,6 +78,7 @@ async function getMe(app: Parameters<FastifyPluginAsync>[0], userId: string, opt
     `select u.id, u.bio, u.created_at, u.display_name, u.avatar_url, u.role, u.grip, u.level, u.timezone,
             u.lifetime_shots_total, u.lifetime_goals_total, u.daily_goals_total, u.amateur_access_preserved, u.display_source,
             u.beginner_onboarding_completed, u.amateur_onboarding_completed,
+            exists(select 1 from amateur_career where user_id=u.id) as career,
             u.custom_display_name, u.custom_first_name, u.custom_last_name, u.custom_avatar_url,
             tg.provider_uid as tg_id,
             u.tg_first_name, u.tg_last_name, u.tg_avatar_url, u.tg_username,
@@ -111,6 +114,7 @@ async function getMe(app: Parameters<FastifyPluginAsync>[0], userId: string, opt
   }
   const row = rows[0]!;
   const settings = await getGameSettings(app.pg);
+  if (row.career) settings.amateur.unlockGoalsRequired = 100;
   const profileProgress = options.countersOnly
     ? await readPublicProfileProgress(app.pg, row, settings)
     : await buildProfileProgress(app.pg, row, { claimedOnly: false, settings });
@@ -141,6 +145,7 @@ async function getMe(app: Parameters<FastifyPluginAsync>[0], userId: string, opt
     grip: row.grip as 'right' | 'left',
     competitionLevel: profileProgress.competitionLevel,
     ...buildStoryProfileFields(row, settings),
+    ...(row.career ? { amateurStarterSet: true } : {}),
     stats: profileProgress.stats,
     achievements: profileProgress.achievements,
     trophySummary,
@@ -207,6 +212,13 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   app.get('/me/tournament-congratulations', { preHandler: [app.authenticate] }, async (req) => ({
     pendingTournamentCongratulations: await listPendingRegularSeasonPodiumCongratulations(app.pg, req.user.id),
   }));
+
+  app.get('/me/career', { preHandler: [app.authenticate] }, async (req) => {
+    z.object({}).strict().parse(req.query);
+    const career = await readCareer(app.pg, req.user.id);
+    if (!career) throw new AppError('not_found', 'Карьера недоступна', 404);
+    return career;
+  });
 
   app.get('/me', { preHandler: [app.authenticate] }, async (req) => {
     const query = z

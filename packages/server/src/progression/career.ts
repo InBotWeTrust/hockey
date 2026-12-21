@@ -1,0 +1,203 @@
+import type { Pool, PoolClient } from 'pg';
+import {
+  amateurActivity,
+  amateurSkillLevel,
+  applyAmateurLoad,
+  closeAmateurFormDay,
+  effectiveAmateurSkill,
+  initialAmateurFatigue,
+  initialAmateurForm,
+  restAmateur,
+  type AmateurActivity,
+  type AmateurLoad,
+  type AmateurSkillGain,
+} from '@hockey/game-core';
+import { AppError } from '../plugins/errors.js';
+
+const DAY_MS = 86400000;
+const MOSCOW_OFFSET = 3 * 3600000;
+const day = (ms: number) => Math.floor((ms + MOSCOW_OFFSET) / DAY_MS);
+
+function newAthlete(now: number) {
+  return {
+    updatedMs: now,
+    fatigue: initialAmateurFatigue(),
+    skills: Array.from({ length: 3 }, () => ({
+      units: 0,
+      form: initialAmateurForm(),
+      load: 0,
+      workoutQuality: 0,
+    })),
+  };
+}
+type Athlete = ReturnType<typeof newAthlete>;
+interface Career {
+  version: number;
+  player: Athlete | null;
+  goalie: Athlete | null;
+  goalie_id: string | null;
+  replacement_rules: Record<string, string>;
+  nutrition_for: string;
+}
+
+function endurance(athlete: Athlete) {
+  const skill = athlete.skills[2]!;
+  return Math.round(
+    20 + 0.8 * effectiveAmateurSkill(amateurSkillLevel(skill.units), skill.form.percent),
+  );
+}
+
+// Mutate only a local snapshot read under the career lock or projected for a read.
+function advance(athlete: Athlete, now: number, resting = true) {
+  while (athlete.updatedMs < now) {
+    const midnight = (day(athlete.updatedMs) + 1) * DAY_MS - MOSCOW_OFFSET;
+    const until = Math.min(now, midnight);
+    if (resting)
+      athlete.fatigue = restAmateur(athlete.fatigue, endurance(athlete), until - athlete.updatedMs);
+    athlete.updatedMs = until;
+    if (until === midnight) {
+      athlete.fatigue.barBonus = 0;
+      for (const skill of athlete.skills) {
+        skill.form = closeAmateurFormDay(skill.form, skill.load, skill.workoutQuality);
+        skill.load = 0;
+        skill.workoutQuality = 0;
+      }
+    }
+  }
+  return athlete;
+}
+
+function apply(
+  athlete: Athlete,
+  now: number,
+  activeMs: number,
+  load: AmateurLoad,
+  gains: AmateurSkillGain[],
+  reduction: number,
+) {
+  // Do not recover during active play. Close crossed days before settling the result.
+  if (load.total > 0) {
+    const start = Math.max(athlete.updatedMs, now - activeMs);
+    advance(athlete, start);
+    advance(athlete, now, false);
+  } else advance(athlete, now);
+  athlete.fatigue = applyAmateurLoad(athlete.fatigue, load, endurance(athlete), reduction);
+  athlete.skills.forEach((skill, index) => {
+    const gain = gains[index]!;
+    skill.units = Math.min(624000, skill.units + gain.units);
+    skill.load += gain.load;
+    skill.workoutQuality += gain.workoutQuality;
+  });
+}
+
+export async function readCareer(db: Pool | PoolClient, userId: string) {
+  const row = (await db.query<Career>('select * from amateur_career where user_id=$1', [userId]))
+    .rows[0];
+  if (!row) return null;
+  const now = Date.now();
+  return {
+    version: row.version,
+    player: advance(row.player ?? newAthlete(now), now),
+    goalie: row.goalie ? { id: row.goalie_id, ...advance(row.goalie, now) } : null,
+    replacementRules: row.replacement_rules,
+    nutritionFor: row.nutrition_for,
+  };
+}
+
+export async function createCareerGoalie(client: PoolClient, userId: string) {
+  const result = await client.query(
+    'update amateur_career set goalie_id=gen_random_uuid(),goalie=$2 where user_id=$1 and goalie_id is null',
+    [userId, newAthlete(Date.now())],
+  );
+  if (result.rowCount !== 1) throw new AppError('conflict', 'Вратарь уже получен', 409);
+}
+
+/** Only trusted result handlers may call this, inside their settlement transaction.
+ * One receipt atomically covers both roles. Never take event details from a client.
+ */
+export async function recordCareerActivity(
+  client: PoolClient,
+  userId: string,
+  attemptId: string,
+  activity: AmateurActivity,
+  options: { occurredAt?: Date; playerReduction?: number; goalieReduction?: number } = {},
+) {
+  const row = (
+    await client.query<Career>('select * from amateur_career where user_id=$1 for update', [userId])
+  ).rows[0];
+  if (!row) return null;
+  const key = [userId, activity.kind, attemptId];
+  const previous = await client.query<{ result: ReturnType<typeof amateurActivity> }>(
+    'select result from amateur_career_event where user_id=$1 and source=$2 and attempt_id=$3',
+    key,
+  );
+  if (previous.rows[0]) return previous.rows[0].result;
+  const result = amateurActivity(activity);
+  if (
+    !row.goalie &&
+    (activity.kind === 'duel' ||
+      activity.kind === 'goalie' ||
+      (activity.kind === 'open' && activity.ownGoalie))
+  ) {
+    throw new AppError('amateur_goalie_required', 'Сначала получи вратаря у Арсенича', 409);
+  }
+  const occurredAt = options.occurredAt ?? new Date();
+  const now = Math.max(
+    occurredAt.getTime(),
+    row.player?.updatedMs ?? 0,
+    row.goalie?.updatedMs ?? 0,
+  );
+  const duration = 'activeMs' in activity ? activity.activeMs : 0;
+  const player = row.player ?? newAthlete(now);
+  apply(
+    player,
+    now,
+    duration,
+    result.player,
+    result.skills.slice(0, 3),
+    options.playerReduction ?? 0,
+  );
+  if (row.goalie)
+    apply(
+      row.goalie,
+      now,
+      duration,
+      result.goalie,
+      result.skills.slice(3),
+      options.goalieReduction ?? 0,
+    );
+  await client.query('update amateur_career set player=$2,goalie=$3 where user_id=$1', [
+    userId,
+    player,
+    row.goalie,
+  ]);
+  await client.query(
+    `insert into amateur_career_event(user_id,source,attempt_id,version,occurred_at,activity,result)
+    values ($1,$2,$3,$4,$5,$6,$7)`,
+    [...key, row.version, occurredAt, activity, result],
+  );
+  return result;
+}
+
+/** All closing paths, including quota, timeout and early day end, use server period logs. */
+export async function recordCareerDaily(client: PoolClient, userId: string, poolId: string) {
+  const { rows } = await client.query<{ shots: number; duration: number; ended_at: Date }>(
+    `select sum(p.shots_taken)::int as shots,
+      greatest(1,round(sum(extract(epoch from (p.ended_at-p.started_at))*1000)))::int as duration,
+      max(p.ended_at) as ended_at
+     from amateur_career c join day_pool d on d.user_id=c.user_id
+     join period_log p on p.day_pool_id=d.id
+     where c.user_id=$1 and d.id=$2 and d.state='closed'
+     having sum(p.shots_taken)>0`,
+    [userId, poolId],
+  );
+  const summary = rows[0];
+  if (!summary) return;
+  await recordCareerActivity(
+    client,
+    userId,
+    poolId,
+    { kind: 'daily', shots: summary.shots, activeMs: summary.duration },
+    { occurredAt: new Date(summary.ended_at.getTime() - 1) },
+  );
+}
