@@ -116,6 +116,7 @@ export async function closeBonusPeriod(
       );
       await spendCareerPeriod(client, attempt.user_id, {
         kind: 'bonus',
+        equipment: attempt.rules_snapshot.careerGear,
         id: attempt.id,
         period: attempt.current_period,
         shots: aggregate.shotsTaken,

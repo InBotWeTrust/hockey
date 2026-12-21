@@ -1,6 +1,7 @@
 import { assertShotVersion } from '../progression/coreVersion.js';
 import { readCareer } from '../progression/career.js';
-import { spendCareerPeriod } from '../progression/wear.js';
+import { equipmentSnapshot } from '../progression/economy.js';
+import { spendCareerPeriod, type EquipmentSnapshot } from '../progression/wear.js';
 import type { Pool, PoolClient } from 'pg';
 import {
   GAME_CORE_VERSION,
@@ -65,7 +66,7 @@ interface ClassicSessionRow {
   tournament_day: number;
   state: ClassicSessionState;
   current_period: number;
-  rules_snapshot: TournamentClassicRules;
+  rules_snapshot: TournamentClassicRules & { careerGear?: EquipmentSnapshot };
   game_core_version: number;
   session_seed: string;
   period_started_at: Date | null;
@@ -457,36 +458,39 @@ async function getOrCreateSession(
   userId: string,
   seedSecret: string,
 ): Promise<ClassicSessionRow> {
+  const loadSession = async () => (await client.query<ClassicSessionRow>(
+    `select * from tournament_classic_session
+      where tournament_id = $1 and participant_id = $2 and tournament_day = $3
+      for update`,
+    [context.tournamentId, context.participantId, context.tournamentDay],
+  )).rows[0];
+  const existing = await loadSession();
+  if (existing) return existing;
   const seed = deriveClassicTournamentSeed(
     context.tournamentId,
     userId,
     context.tournamentDay,
     seedSecret,
   );
-  await client.query(
+  const inserted = await client.query<ClassicSessionRow>(
     `insert into tournament_classic_session
        (tournament_id, participant_id, matchday_id, tournament_day, rules_snapshot,
         game_core_version, session_seed, closes_at)
      values ($1, $2, $3, $4, $5, $6, $7, $8)
-     on conflict (tournament_id, participant_id, tournament_day) do nothing`,
+     on conflict (tournament_id, participant_id, tournament_day) do nothing returning *`,
     [
       context.tournamentId,
       context.participantId,
       context.matchdayId,
       context.tournamentDay,
-      JSON.stringify(context.config.classicRules),
+      JSON.stringify({ ...context.config.classicRules, careerGear: await equipmentSnapshot(client) }),
       GAME_CORE_VERSION,
       seed,
       context.endsAt,
     ],
   );
-  const { rows } = await client.query<ClassicSessionRow>(
-    `select * from tournament_classic_session
-      where tournament_id = $1 and participant_id = $2 and tournament_day = $3
-      for update`,
-    [context.tournamentId, context.participantId, context.tournamentDay],
-  );
-  const session = rows[0];
+  // A concurrent first visit may have inserted the session while we were waiting.
+  const session = inserted.rows[0] ?? await loadSession();
   if (!session) throw new AppError('internal_error', 'classic session was not created', 500);
   return session;
 }
@@ -986,6 +990,7 @@ async function closePeriod(
         loadout.snapshot.items.reduce((sum, item) => sum + item.effectShooterFrequencyDelta, 0);
       await spendCareerPeriod(client, context.userId, {
         kind: 'tournament',
+        equipment: session.rules_snapshot.careerGear,
         id: session.id,
         period: session.current_period,
         shots: aggregate.shots,

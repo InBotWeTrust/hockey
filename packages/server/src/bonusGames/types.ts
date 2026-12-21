@@ -8,6 +8,7 @@ import type {
 } from '@hockey/game-core';
 import { z } from 'zod';
 import type { BonusQualificationRules } from './qualification.js';
+import type { EquipmentSnapshot } from '../progression/wear.js';
 import type { PeriodLoadoutSnapshot } from '../inventory/periodLoadout.js';
 
 export type BonusGameStatus = 'draft' | 'active' | 'archived';
@@ -243,7 +244,7 @@ export interface BonusGameAttemptRow {
   attempt_seed: string;
   game_core_version: number;
   definition_revision: number;
-  rules_snapshot: BonusRulesSnapshot;
+  rules_snapshot: BonusRulesSnapshot & { careerGear?: EquipmentSnapshot };
   reward_snapshot: BonusRewardSnapshot;
   arena_theme_id_snapshot: string;
   arena_snapshot: BonusArenaSnapshot;

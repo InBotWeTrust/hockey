@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { publishTestEquipment } from '../helpers/equipmentRevision.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Pool, PoolClient } from 'pg';
@@ -306,18 +307,11 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
   });
 
   it('creates one resumable session and exposes it on the active-games board', async () => {
-    const first = await getClassicGameState(pool, {
-      userId: PLAYER_ID,
-      tournamentId: TOURNAMENT_ID,
-      now: NOW,
-      seedSecret: SEED_SECRET,
-    });
-    const second = await getClassicGameState(pool, {
-      userId: PLAYER_ID,
-      tournamentId: TOURNAMENT_ID,
-      now: NOW,
-      seedSecret: SEED_SECRET,
-    });
+    const opts = { userId: PLAYER_ID, tournamentId: TOURNAMENT_ID, now: NOW, seedSecret: SEED_SECRET };
+    const [first, second] = await Promise.all([
+      getClassicGameState(pool, opts),
+      getClassicGameState(pool, opts),
+    ]);
     const active = await listActiveClassicGames(pool, { userId: PLAYER_ID, now: NOW });
 
     expect(second.session_id).toBe(first.session_id);
@@ -488,6 +482,28 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       [started.session_id],
     );
     expect(stored.rows[0]!.puck_speed).toBeCloseTo(1.3, 8);
+  });
+
+  it('pins stick replacement eligibility before a catalog update for a classic tournament', async () => {
+    await pool.query('insert into amateur_career(user_id,version,replacement_rules) values ($1,1,$2)',
+      [PLAYER_ID, { stick: 'same' }]);
+    const { rows } = await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+       select $1,id,1 from admin_inventory_items cross join generate_series(1,2)
+       where item_kind='stick' and rarity='common' and deleted_at is null limit 2 returning id`,
+      [PLAYER_ID],
+    );
+    const opts = { userId: PLAYER_ID, tournamentId: TOURNAMENT_ID, now: NOW, seedSecret: SEED_SECRET };
+    const cleanup = await publishTestEquipment(pool);
+    try {
+      await getClassicGameState(pool, opts);
+    } finally {
+      await cleanup();
+    }
+    await startClassicGamePeriod(pool, { ...opts, loadout: { stick: rows[0].id } });
+    await submitMiss(pool, 1, NOW);
+    const career = await pool.query('select last_wear from amateur_career where user_id=$1', [PLAYER_ID]);
+    expect(career.rows[0].last_wear.changes).toMatchObject([{ slot: 'stick', from: rows[0].id, to: null }]);
   });
 
   it('settles career wear once for an independent classic tournament period', async () => {

@@ -1,3 +1,4 @@
+import { equipmentSnapshot } from '../progression/economy.js';
 import {BONUS_RHYTHM_SETTLEMENT_GRACE_MS} from './rhythm.js';
 import { countRhythmBoardContacts, projectRhythm } from '@hockey/game-core';
 import { bonusLocationPrerequisiteSql } from './challengeLevels.js';
@@ -210,6 +211,8 @@ export function toBonusAttemptDto(
   attempt: BonusGameAttemptRow,
   derived: BonusAttemptDerivedState,
 ): BonusGameAttemptDTO {
+  const rules = { ...attempt.rules_snapshot };
+  delete rules.careerGear;
   return {
     id: attempt.id,
     gameId: attempt.bonus_game_id,
@@ -233,7 +236,7 @@ export function toBonusAttemptDto(
     rewardGranted: derived.rewardGranted,
     attemptSeed: attempt.attempt_seed,
     gameCoreVersion: Number(attempt.game_core_version),
-    rules: attempt.rules_snapshot,
+    rules,
     reward: attempt.reward_snapshot,
   };
 }
@@ -673,6 +676,7 @@ export async function startOrResumeBonusAttempt(
         thumbnailUrl: game.arena_thumbnail_url,
       };
       const rulesSnapshot = {
+        ...(game.use_inventory ? { careerGear: await equipmentSnapshot(client) } : {}),
         ...(challengeLevel === null ? {} : { challengeLevel }),
         gameId: game.id,
         slug: game.slug,

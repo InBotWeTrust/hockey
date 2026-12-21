@@ -10,16 +10,17 @@ import {
   type AmateurMovement,
   type AmateurWearEvent,
 } from '@hockey/game-core';
-import {equipmentSnapshot} from './economy.js';
 import type { Preferences } from './preferences.js';
 
 const slots = ['stick', 'skates', 'nutrition', 'goalie_skates', 'goalie_protection'] as const;
 type Slot = (typeof slots)[number];
 type Choice = Partial<Record<Slot, string | null>>;
 type Change = { slot: Slot; from: string; to: string | null; title: string | null };
-export type WearPlan = Preferences & {
-  bonuses?:CareerBonuses;
-  replacements?:Record<Slot,boolean[]>;
+export type EquipmentSnapshot = {
+  bonuses?: CareerBonuses;
+  replacements?: Record<Slot, boolean[]>;
+};
+export type WearPlan = Preferences & EquipmentSnapshot & {
   selected: Choice;
   classic?: ClassicTeam;
   team?: ClassicTeam | null;
@@ -259,6 +260,7 @@ export async function spendCareerPeriod(
   userId: string,
   input: {
     kind: 'bonus' | 'tournament';
+    equipment: EquipmentSnapshot | undefined;
     id: string;
     period: number;
     shots: number;
@@ -291,7 +293,8 @@ export async function spendCareerPeriod(
       : { ...time, kind: 'bonus' };
   const wear = await spendCareerWear(client, userId, event, row, {
     movement: movementFor(input.ms, input.hz),
-    plan: { ...row, selected,...await equipmentSnapshot(client) },
+    // Attempts without a snapshot keep the original engine defaults.
+    plan: { ...row, selected, ...input.equipment },
     goalieMs: 0,
   });
   await client.query(

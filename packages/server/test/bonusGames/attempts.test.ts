@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { publishTestEquipment } from '../helpers/equipmentRevision.js';
 import {createCareerGoalie} from '../../src/progression/career.js';
 import { fileURLToPath } from 'node:url';
 import { GAME_CORE_VERSION } from '@hockey/game-core';
@@ -428,6 +429,40 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
     expect(bonusOutcome('completed',false,null)).toBe('repeat');
     expect(bonusOutcome('failed',true,both)).toBe('failed');
     expect(bonusOutcome('abandoned',true,both)).toBe('abandoned');
+  });
+
+  it.each([false, true])('pins nutrition until the attempt ends with a published catalog at start=%s', async published => {
+    const userId = await createUser();
+    const game = await createGame({ sortOrder: 1, useInventory: true });
+    const nutrition = await createInventoryInstance(userId, await createInventoryItem('nutrition'), 5000);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    let cleanup = published ? await publishTestEquipment(pool) : undefined;
+    try {
+      const { attempt } = await startOrResumeBonusAttempt(pool, {
+        userId, gameId: game.id, now: NOW, seedSecret: SEED_SECRET,
+      });
+      const attemptId = attempt.id;
+      expect(attempt.rules).not.toHaveProperty('careerGear');
+      if (cleanup) {
+        await cleanup();
+        cleanup = undefined;
+      } else {
+        cleanup = await publishTestEquipment(pool);
+      }
+      await acknowledgeBonusPreview(pool, { userId, attemptId, dismissFuture: false, now: NOW });
+      await startBonusPeriod(pool, { userId, attemptId, loadout: { nutrition }, now: NOW });
+      await insertShot(pool, {
+        userId, attemptId, periodNumber: 1, shotIndex: 1, result: 'save', createdAt: NOW,
+      });
+      await abandonBonusAttempt(pool, { userId, attemptId, now: new Date(NOW.getTime() + 2000) });
+      const events = await pool.query(
+        "select result from amateur_career_event where user_id=$1 and source='bonus_period'", [userId],
+      );
+      expect(events.rows).toHaveLength(1);
+      expect(events.rows[0].result.wear.playerReduction).toBeCloseTo(published ? 0.07 : 0.09);
+    } finally {
+      await cleanup?.();
+    }
   });
 
   it('applies career wear only to confirmed bonus shots on abandonment', async () => {
