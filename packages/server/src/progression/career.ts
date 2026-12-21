@@ -126,6 +126,7 @@ export async function recordCareerActivity(
   options: WearOptions & {
     occurredAt?: Date;
     settledBonusReduction?: number;
+    halfway?: boolean;
     workout?: { activeMs: number; volume: number; targetVolume: number; completed: boolean };
   } = {},
 ) {
@@ -210,6 +211,7 @@ export async function recordCareerActivity(
     ...result,
     ...(wear ? { wear } : {}),
     ...(options.workout ? { workout: options.workout } : {}),
+    ...(options.halfway ? { halfway: true } : {}),
     ...(['daily', 'bonus', 'open', 'goalie', 'duel', 'gym'].includes(activity.kind)
       ? { gainedUnits: tracked.map((s, i) => s.units - before[i]!) }
       : {}),

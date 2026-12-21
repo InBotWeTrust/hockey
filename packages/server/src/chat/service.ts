@@ -1,3 +1,4 @@
+import { readDiscipline } from '../progression/discipline.js';
 import { projectTeam } from '../progression/classic.js';
 import { duelTotals } from '../progression/comparison.js';
 import type { Pool, PoolClient } from 'pg';
@@ -460,6 +461,7 @@ export async function getUserPublicProfile(
     duelTotals(pool,row.id),
   ]);
 
+  const discipline = classic && !options.countersOnly ? await readDiscipline(pool, row.id) : null;
   return {
     id: row.id,
     displayName: row.display_name,
@@ -468,6 +470,7 @@ export async function getUserPublicProfile(
     competitionLevel: profileProgress.competitionLevel,
     stats: profileProgress.stats,
     ...(classic ? {classic}:{}),
+    ...(discipline ? {discipline: discipline.value} : {}),
     duelStats,
     achievements: profileProgress.achievements,
     ...(profileProgress.achievementSummary ? { achievementSummary: profileProgress.achievementSummary } : {}),

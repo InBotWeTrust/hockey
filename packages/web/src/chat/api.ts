@@ -468,6 +468,7 @@ export interface ChatInfoDTO {
 export interface UserPublicProfileDTO {
   classic?: ClassicTeam;
   duelStats?: DuelTotals;
+  discipline?: number;
   social?: {followersCount:number;followingCount:number;following:boolean;canFollow:boolean};
   id: string;
   displayName: string;

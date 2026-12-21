@@ -1,3 +1,4 @@
+import { reachedHalf } from '../progression/discipline.js';
 import type { PoolClient } from 'pg';
 import type { BonusGameAttemptRow } from './types.js';
 import { readCareer, recordCareerActivity } from '../progression/career.js';
@@ -50,7 +51,23 @@ export async function settleBonusCareer(client: PoolClient, attempt: BonusGameAt
     attempt.user_id,
     attempt.id,
     { kind: 'bonus', challenge, outcome, shots, activeMs: Math.max(1, activeMs) },
-    { occurredAt: attempt.closed_at, settledBonusReduction: reduction },
+    {
+      occurredAt: attempt.closed_at,
+      settledBonusReduction: reduction,
+      halfway:
+        outcome === 'failed' &&
+        shots > 0 &&
+        reachedHalf(
+          attempt.rules_snapshot.qualificationRules ?? {
+            type: 'goals_from_shots',
+            targetGoals: attempt.rules_snapshot.targetGoals,
+            shotsLimit: shots,
+          },
+          Number(attempt.goals),
+          Number(attempt.total_points),
+          activeMs,
+        ),
+    },
   );
 }
 

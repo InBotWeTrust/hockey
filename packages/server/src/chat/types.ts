@@ -230,6 +230,7 @@ export interface ChannelPostReactionUserDTO {
 export interface UserPublicProfileDTO {
   classic?: ClassicTeam;
   duelStats?: DuelTotals;
+  discipline?: number;
   bio?: string;
   id: string;
   displayName: string;

@@ -1,3 +1,4 @@
+import { getUserPublicProfile } from '../../src/chat/service.js';
 import { settleVerifiedGym } from '../../src/progression/gym.js';
 import type { AmateurActivity } from '@hockey/game-core';
 import { recordCareerActivity } from '../../src/progression/career.js';
@@ -902,6 +903,46 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(await read()).toEqual(before);
     });
 
+    it('rolls discipline across local midnight and drops older receipts at day 29', async()=>{
+      const {u}=await wearSetup();
+      const get=async()=>(await u.request('/me/career')).json().discipline;
+      await pool.query("update users set timezone='Asia/Tokyo' where id=$1",[u.userId]);
+      await pool.query("update amateur_onboarding_starter_grant set granted_at=now()-interval '35 days' where user_id=$1",[u.userId]);
+      await pool.query(`insert into amateur_career_event(user_id,source,attempt_id,version,occurred_at,activity,result)
+        select $1,'bonus',n::text,1,
+          (date_trunc('day',now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo')-delta,
+          jsonb_build_object('outcome',outcome),jsonb_build_object('halfway',true)
+        from (values (1,interval '0 seconds','failed'),(2,interval '1 second','repeat'),
+          (3,interval '27 days','repeat'),(4,interval '27 days 1 second','repeat'),
+          (5,interval '0 seconds','abandoned')) v(n,delta,outcome)`,[u.userId]);
+      expect(await get()).toMatchObject({days:28,points:2.5,target:48,today:0.5,activeDays:3});
+    });
+
+    it('calculates discipline from local promotion day, closing periods and best daily progress', async () => {
+      const {u,settle}=await wearSetup();
+      const get=async()=>(await u.request('/me/career')).json().discipline;
+      expect(await get()).toMatchObject({days:1,points:0,activeDays:0});
+      await pool.query("update amateur_onboarding_starter_grant set granted_at=now()-interval '6 days' where user_id=$1",[u.userId]);
+      const day=(await pool.query(`insert into day_pool(user_id,day_date,state,current_period,game_core_version,daily_seed)
+        select id,(now() at time zone timezone)::date,'closed',3,1,'discipline' from users where id=$1 returning id`,[u.userId])).rows[0].id;
+      const periods=(start:number,end:number)=>pool.query(`insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+        select $1,n,now()-interval '1 minute',now(),30,1,'quota' from generate_series($2::int,$3::int) n`,[day,start,end]);
+      await periods(1,2);
+      expect(await get()).toMatchObject({days:7,points:0.5,target:12,activeDays:1});
+      await periods(3,3);
+      await settle('half-open',{kind:'open',ownGoalie:false,shots:50,activeMs:2000});
+      expect(await get()).toMatchObject({points:1.5});
+      await settle('full-open',{kind:'open',ownGoalie:false,priorShots:50,shots:50,activeMs:2000});
+      await settle('bonus-a',{kind:'bonus',challenge:'speed',outcome:'firstClear',shots:5,activeMs:2000});
+      await settle('bonus-b',{kind:'bonus',challenge:'speed',outcome:'repeat',shots:5,activeMs:2000});
+      expect(await get()).toMatchObject({points:3,value:25,today:3});
+      expect((await getUserPublicProfile(pool,u.userId))?.discipline).toBe(25);
+      await pool.query("update amateur_career_event set occurred_at=now()-interval '1 day' where user_id=$1 and source='bonus'",[u.userId]);
+      expect(await get()).toMatchObject({points:3,today:2,activeDays:2});
+      await pool.query("update amateur_career_event set occurred_at=now()-interval '8 days' where user_id=$1 and source='bonus'",[u.userId]);
+      expect(await get()).toMatchObject({points:2,today:2,activeDays:1});
+    });
+
     it('settles verified gym volume and quality separately and ignores repeat attempts', async () => {
       const {u,read}=await wearSetup();
       const before=(await u.request('/me/career')).json();
@@ -929,6 +970,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const run=await submit({...part,attemptId:'run-1',exercise:'run',volume:10,quality:1,completed:true});
       expect(run?.gainedUnits).toEqual([0,0,3900]);
       const after=(await u.request('/me/career')).json();
+      expect(after.discipline.today).toBe(1.5);
       expect(after.gym.strength).toBeGreaterThan(0);
       expect(after.gym.endurance).toBeGreaterThan(0);
       expect(after.gym.fatigue).toBeGreaterThan(10);
