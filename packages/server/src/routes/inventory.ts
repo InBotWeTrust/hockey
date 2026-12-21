@@ -1,3 +1,4 @@
+import { careerCatalog } from '../progression/catalog.js';
 import { preferenceSchema, savePreferences, type Preferences } from '../progression/preferences.js';
 import type { VisitorState } from '@hockey/game-core';
 import type { FastifyPluginAsync } from 'fastify';
@@ -63,6 +64,7 @@ interface GoalieInventoryItem {
 
 interface InventoryState {
   preferences?: Preferences;
+  careerCatalog?: Awaited<ReturnType<typeof careerCatalog>>;
   goalieItems?: GoalieInventoryItem[];
   visitorCard: VisitorState['card'];
   balances: {
@@ -593,6 +595,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
   const card = (await client.query<{ purchased: boolean; active: boolean; expires_at: Date | null }>("select purchased_at is not null as purchased,coalesce(expires_at>clock_timestamp(),false) as active,expires_at from bar_visitor_accounts where user_id=$1", [userId])).rows[0];
   return {
     ...(account.replacement_rules ? {
+      careerCatalog: await careerCatalog(client),
       preferences: {replacementRules:account.replacement_rules, nutritionFor:account.nutrition_for},
     } : {}),
     ...(goalieItems ? {goalieItems} : {}),
@@ -739,6 +742,8 @@ async function purchaseInventoryItem(
   purchase: {
     currency: 'coins' | 'stars';
     expectedPriceStars?: number;
+    expectedPriceCoins?: number;
+    catalogVersion?: number;
     idempotencyKey?: string;
   } = { currency: 'coins' },
 ): Promise<InventoryState> {
@@ -758,10 +763,17 @@ async function purchaseInventoryItem(
     }
   }
 
+  const career = (await client.query('select 1 from amateur_career where user_id=$1 and version=1',[userId])).rowCount;
+  const offer = career ? (await careerCatalog(client)).find(item=>item.id===itemId) : undefined;
+  if (career && (!offer || !purchase.idempotencyKey || purchase.catalogVersion !== offer.catalogVersion ||
+      (purchase.currency === 'coins' ? purchase.expectedPriceCoins !== offer.currencyPrice : purchase.expectedPriceStars !== offer.starPrice)))
+    throw new AppError('catalog_changed', 'Условия покупки изменились. Проверь новую цену.', 409);
+  if (!career && purchase.catalogVersion !== undefined)
+    throw new AppError('conflict','Каталог недоступен.',409);
   const { rows: itemRows } = await client.query<{
     id: string;
     title: string;
-    item_kind: InventoryKind;
+    item_kind: InventoryKind | 'goalie_skates' | 'goalie_protection';
     currency_price: number;
     charges_per_purchase: number;
   }>(
@@ -769,16 +781,16 @@ async function purchaseInventoryItem(
        from admin_inventory_items
       where id = $1
         and deleted_at is null
-        and item_kind in ('stick', 'skates', 'nutrition', 'recovery')`,
-    [itemId],
+        and (item_kind in ('stick', 'skates', 'nutrition', 'recovery') or ($2 and item_kind in ('goalie_skates','goalie_protection')))
+      for share`,
+    [itemId, Boolean(offer)],
   );
   const item = itemRows[0];
   if (!item) throw new AppError('not_found', 'inventory item not found', 404);
 
-  const price = Number(item.currency_price);
-  const starDivisor = (await getGameSettings(client)).amateur.starInventoryPriceDivisor;
-  const starPrice = Math.ceil(price / starDivisor);
-  const charges = Number(item.charges_per_purchase);
+  const price = offer?.currencyPrice ?? Number(item.currency_price);
+  const starPrice = offer?.starPrice ?? Math.ceil(price / (await getGameSettings(client)).amateur.starInventoryPriceDivisor);
+  const charges = offer?.chargesPerPurchase ?? Number(item.charges_per_purchase);
   if (charges <= 0) {
     throw new AppError('conflict', 'inventory item is not purchasable', 409);
   }
@@ -1019,6 +1031,8 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
     if (!params.success) throw new AppError('bad_request', 'invalid inventory item id', 400);
     const body = z.object({
       currency: z.enum(['coins', 'stars']).default('coins'),
+      catalog_version: z.number().int().positive().optional(),
+      expected_price_coins: z.number().int().nonnegative().optional(),
       expected_price_stars: z.number().int().min(0).optional(),
       idempotency_key: z.string().uuid().optional(),
     }).safeParse(req.body ?? {});
@@ -1031,6 +1045,8 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
       await client.query('begin');
       const state = await purchaseInventoryItem(client, req.user.id, params.data.itemId, {
         currency: body.data.currency,
+        ...(body.data.catalog_version === undefined ? {} : { catalogVersion: body.data.catalog_version }),
+        ...(body.data.expected_price_coins === undefined ? {} : { expectedPriceCoins: body.data.expected_price_coins }),
         ...(body.data.expected_price_stars === undefined ? {} : { expectedPriceStars: body.data.expected_price_stars }),
         ...(body.data.idempotency_key === undefined ? {} : { idempotencyKey: body.data.idempotency_key }),
       });

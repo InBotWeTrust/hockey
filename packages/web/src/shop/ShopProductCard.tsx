@@ -4,6 +4,7 @@ const numberText = (value: number) => new Intl.NumberFormat('ru-RU').format(valu
 export function ShopProductCard({
   title,
   artworkUrl,
+  gradeColor,
   description,
   singleLineDescription = false,
   coinPrice,
@@ -18,6 +19,7 @@ export function ShopProductCard({
 }: {
   title: string;
   artworkUrl: string;
+  gradeColor?: string;
   description: string;
   singleLineDescription?: boolean;
   coinPrice: number;
@@ -55,7 +57,8 @@ export function ShopProductCard({
           border: '1px solid rgba(255,255,255,0.78)',
           padding: 0,
           overflow: 'hidden',
-          background: 'var(--liquid-inset-bg)',
+          background: gradeColor ?? 'var(--liquid-inset-bg)',
+          ...(gradeColor ? {padding:5,borderRadius:18} : {}),
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.78), 0 8px 14px rgba(15,23,42,0.08)',
           cursor: 'pointer',
         }}
@@ -67,7 +70,7 @@ export function ShopProductCard({
           decoding="async"
           width={94}
           height={94}
-          style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
+          style={{ width: '100%', height: '100%', display: 'block', objectFit: gradeColor ? 'contain' : 'cover', borderRadius:gradeColor ? 14 : 0 }}
         />
       </button>
       <button

@@ -79,7 +79,14 @@ export interface CareerPreferences {
   replacementRules: Partial<Record<'stick'|'skates'|'nutrition'|'goalie_skates'|'goalie_protection', AmateurReplacement>>;
   nutritionFor: AmateurNutritionFor;
 }
+export interface CareerOffer extends Pick<InventoryItem,'id'|'title'|'rarity'|'currencyPrice'|'description'|'imageUrl'|'chargesPerPurchase'> {
+  kind: InventoryKind | 'goalie_skates' | 'goalie_protection';
+  catalogVersion: number;
+  resourceUnit: DuelInventoryResourceUnit;
+  starPrice: number;
+}
 export interface InventoryState {
+  careerCatalog?: CareerOffer[];
   preferences?: CareerPreferences;
   goalieItems?: Array<{
     id: string;
@@ -142,7 +149,7 @@ export function patchEquipment(patch: EquipmentPatch): Promise<InventoryState> {
 
 export function purchaseInventoryItem(
   itemId: string,
-  purchase?: { currency: 'coins' | 'stars'; expectedPriceStars?: number; idempotencyKey: string },
+  purchase?: { currency: 'coins' | 'stars'; expectedPriceStars?: number; expectedPriceCoins?: number; catalogVersion?: number; idempotencyKey: string },
 ): Promise<InventoryState> {
   return apiFetch<InventoryState>(`/inventory/items/${itemId}/purchase`, {
     method: 'POST',
@@ -150,6 +157,8 @@ export function purchaseInventoryItem(
       body: JSON.stringify({
         currency: purchase.currency,
         idempotency_key: purchase.idempotencyKey,
+        ...(purchase.catalogVersion === undefined ? {} : { catalog_version: purchase.catalogVersion }),
+        ...(purchase.expectedPriceCoins === undefined ? {} : { expected_price_coins: purchase.expectedPriceCoins }),
         ...(purchase.expectedPriceStars === undefined ? {} : { expected_price_stars: purchase.expectedPriceStars }),
       }),
     }),

@@ -209,7 +209,7 @@ it('opens one protection slot from three zones and keeps the selected item on th
   expect(screen.getByRole('button', { name: /Вратарь.*Усталость 12%.*форма 80%/ })).toBeVisible();
   for (const zone of [/Ловушка/, /Клюшка вратаря/]) {
     fireEvent.click(screen.getByRole('button', { name: zone }));
-    expect(await screen.findByRole('dialog', { name: 'Защита вратаря' })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Защита вратаря' })).toBeVisible());
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }

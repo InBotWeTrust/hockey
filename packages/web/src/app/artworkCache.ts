@@ -87,12 +87,12 @@ export function shopArtworkUrls(
       : [
           ...(selectedCategory === 'bar'
             ? ['/shop/products/bar-card-v1.webp', '/shop/products/bar-pool-cue-carbon-blue-v1.webp', '/shop/products/bar-messages-10-v1.webp', '/shop/products/bar-messages-30-v1.webp', '/shop/products/bar-messages-100-v1.webp']
-            : selectedCategory === 'uniform' || selectedCategory === 'arena' ? [SHOP_CATEGORY_META[selectedCategory].artworkUrl] : inventory.items[selectedCategory].map(artworkForInventoryItem)),
+            : selectedCategory === 'goalie' || selectedCategory === 'uniform' || selectedCategory === 'arena' ? [SHOP_CATEGORY_META[selectedCategory].artworkUrl] : inventory.items[selectedCategory].map(artworkForInventoryItem)),
         ];
   return [
     ...new Set([
       '/section-panoramas/shop-v1.webp',
-      ...SHOP_CATEGORY_ORDER.map((category,index) => index<5?`/section-panoramas/shop-${index}.webp`:SHOP_CATEGORY_META[category].artworkUrl),
+      ...SHOP_CATEGORY_ORDER.filter(category => category !== 'goalie' || inventory.careerCatalog).map((category,index) => index<5?`/section-panoramas/shop-${index}.webp`:SHOP_CATEGORY_META[category].artworkUrl),
       ...categoryArtwork,
     ]),
   ];

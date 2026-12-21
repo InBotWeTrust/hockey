@@ -38,7 +38,7 @@ export function remaining(item: LockerItem | undefined, slot: Slot): string {
   return value < 1 ? '<1%' : Math.min(100, Math.floor(value)) + '%';
 }
 
-export function goalieSkates(item?: LockerItem) {
+export function goalieSkates(item?: Pick<LockerItem,'rarity'>) {
   const tier = !item
     ? ''
     : item.rarity === 'common'

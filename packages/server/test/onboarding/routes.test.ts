@@ -780,6 +780,93 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       return u;
     }
 
+    it('checks both currencies and versions and awards one career shop item under concurrent retries', async () => {
+      const u = await promoteCareer();
+      const read = async () => (await u.request('/inventory/me')).json();
+      const before = await read();
+      expect(before.careerCatalog).toHaveLength(16);
+      const offer = (kind: string, rarity: string) =>
+        before.careerCatalog.find(
+          (item: { kind: string; rarity: string }) => item.kind === kind && item.rarity === rarity,
+        );
+      const pads = offer('goalie_protection', 'common');
+      const nutrition = offer('nutrition', 'legendary');
+      expect(nutrition).toMatchObject({
+        starPrice: 135,
+        currencyPrice: 11990,
+        chargesPerPurchase: 24000000,
+      });
+      expect(offer('recovery', 'common')).toMatchObject({
+        starPrice: 40,
+        currencyPrice: 4990,
+        chargesPerPurchase: 1,
+      });
+      const buy = (id: string, data: object) =>
+        app.inject({
+          method: 'POST',
+          url: `/inventory/items/${id}/purchase`,
+          headers: { authorization: u.authorization },
+          payload: data,
+        });
+      const key = randomUUID();
+      const request = {
+        currency: 'stars',
+        expected_price_stars: 8,
+        catalog_version: 1,
+        idempotency_key: key,
+      };
+      for (const payload of [
+        { ...request, catalog_version: 2 },
+        { ...request, expected_price_stars: 7 },
+        { currency: 'coins', idempotency_key: key, catalog_version: 1, expected_price_coins: 6000 },
+        {},
+      ]) {
+        expect((await buy(pads.id, payload)).statusCode).toBe(409);
+      }
+      expect(await read()).toEqual(before);
+      await pool.query('alter table user_inventory_instance add constraint fail_shop_grant check (charges_available <> 2400) not valid');
+      try {
+        expect((await buy(pads.id, request)).statusCode).toBe(500);
+        expect(await read()).toEqual(before);
+      } finally {
+        await pool.query('alter table user_inventory_instance drop constraint fail_shop_grant');
+      }
+      const pair = await Promise.all([buy(pads.id, request), buy(pads.id, request)]);
+      expect(pair.map((r) => r.statusCode)).toEqual([200, 200]);
+      const after = await read();
+      expect(after.balances).toEqual({ ...before.balances, stars: before.balances.stars - 8 });
+      expect(after.goalieItems).toHaveLength(3);
+      expect(after.equipped).toEqual(before.equipped);
+      expect((await buy(nutrition.id, request)).statusCode).toBe(409);
+      expect(
+        (
+          await buy(nutrition.id, {
+            ...request,
+            idempotency_key: randomUUID(),
+            expected_price_stars: 135,
+          })
+        ).statusCode,
+      ).toBe(409);
+      await pool.query('update user_currency_account set balance=11990 where user_id=$1', [
+        u.userId,
+      ]);
+      const coins = {
+        currency: 'coins',
+        catalog_version: 1,
+        idempotency_key: randomUUID(),
+        expected_price_coins: 11990,
+      };
+      expect((await buy(nutrition.id, { ...coins, expected_price_coins: 11989 })).statusCode).toBe(
+        409,
+      );
+      for (let i = 0; i < 2; i++) expect((await buy(nutrition.id, coins)).statusCode).toBe(200);
+      const last = await read();
+      expect(last.balances).toEqual({ tokens: 0, stars: after.balances.stars });
+      expect(last.items.nutrition).toContainEqual(
+        expect.objectContaining({ resourceCapacity: 24000000, chargesAvailable: 24000000 }),
+      );
+    });
+
     it('persists career preferences independently without buying or changing gear', async () => {
       const patch = (authorization: string, payload: object) =>
         app.inject({
