@@ -1,3 +1,4 @@
+import { careerBarCatalog } from '../../src/achievements/careerBarCatalog.js';
 import { durakTable } from '@hockey/game-core';
 import { commandCardRoom, readCardRoom, joinCardRoom } from '../../src/bar/durakRooms.js';
 import { assertNewGamesFree } from '../../src/bar/games/admission.js';
@@ -74,6 +75,27 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
   }
   const card = async (id: string, achievementId: string) =>
     (await fetchAchievementCatalogueForUser(pool, id)).find((a) => a.id === achievementId)!;
+  it('checks the candidate catalog without changing pending rewards',()=>{
+    const draft=careerBarCatalog();
+    expect(new Set(draft.map(d=>d.id)).size).toBe(38);
+    expect(draft.filter(d=>d.mode==='online')).toHaveLength(37);
+    const levels=draft.flatMap(d=>d.levels);
+    expect(levels).toHaveLength(127);
+    expect(levels.reduce((sum,l)=>sum+l.stars,0)).toBe(3247);
+  });
+  it('keeps online streaks and revenge independent from character games and counts one visit',async()=>{
+    const id=await user(),opponentId=await user();
+    const play=(won:boolean)=>transaction(c=>recordBarGameResult(c,{eventId:randomUUID(),game:'darts',occurredAt:at,startedAt:at,mode:'online',participants:[{userId:id,opponentId,won,qualifiers:{}}]}));
+    await play(false);
+    await result(id);
+    await play(true);
+    await result(id,randomUUID(),false);
+    await play(true);
+    await transaction(c=>recordBarMessage(c,id,randomUUID(),'daria',at,false));
+    expect((await card(id,'bar-5-online')).isClaimable).toBe(true);
+    expect((await card(id,'bar-2-online')).isClaimable).toBe(true);
+    expect((await pool.query('select day from bar_achievement_days where user_id=$1',[id])).rows).toHaveLength(1);
+  });
   it('seeds every approved task/stage without historical progress', async () => {
     const id = await user();
     const list = await fetchAchievementCatalogueForUser(pool, id);

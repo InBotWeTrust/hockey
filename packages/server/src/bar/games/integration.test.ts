@@ -260,7 +260,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
   });
   it('refunds a legacy hidden-NPC stake exactly once and preserves the audit history',async()=>{
     const offer=await proposeOchkoStake(pool,a);
-    const match=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars:20});
+    const match=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars: 2});
     await pool.query("update bar_game_matches set character='arsenich' where id=$1",[match.id]);
     await pool.query('update users set amateur_onboarding_completed=false where id=$1',[a]);
     await gameLobby(pool,a);await gameLobby(pool,a);
@@ -279,7 +279,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
   it('creates a new Grigory stake with five deals using the real deck constructor',async()=>{
     vi.mocked(ochkoDeck.createPrivateOchko).mockRestore();
     const offer=await proposeOchkoStake(pool,a);
-    const match=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars:20});
+    const match=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars: 2});
     expect(match.runtime.engineVersion).toBeGreaterThanOrEqual(20);
     expect(match.runtime.game).toHaveProperty('series.totalRounds',5);
   });
@@ -450,7 +450,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     const paid = await startOchkoStake(pool, a, {
       requestId: randomUUID(),
       offerId: offer.offerId,
-      stars: 20,
+      stars: 2,
     });
     const arm = await startComputer(pool, b, 'oleg', randomUUID());
     const deadlines = await pool.query(
@@ -476,7 +476,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       const balance = Number(
         (await pool.query('select xp from users where id=$1', [a])).rows[0].xp,
       );
-      expect(balance).toBe(80 + Number(stake.payout));
+      expect(balance).toBe(98 + Number(stake.payout));
       await tickGames(pool);
       expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(
         balance,
@@ -485,11 +485,17 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       clock.mockRestore();
     }
   });
+  it.each([4,1.5,0])('rejects new stakes of %s before touching the wallet or game allowance',async stars=>{
+    const offer=await proposeOchkoStake(pool,a);
+    await expect(startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars})).rejects.toMatchObject({code:'bar_invalid_stake'});
+    expect((await pool.query('select xp from users where id=$1',[a])).rows[0].xp).toBe(100);
+    expect((await pool.query('select * from bar_visitor_receipts')).rows).toHaveLength(0);
+  });
   it('creates a paid game once under concurrent retries and never pays twice', async () => {
     const offer = await proposeOchkoStake(pool, a),
       requestId = randomUUID();
-    expect(offer.stars).toBeLessThanOrEqual(30);
-    const input = { requestId, offerId: offer.offerId, stars: 50 };
+    expect(offer.stars).toBeLessThanOrEqual(3);
+    const input = { requestId, offerId: offer.offerId, stars: 3 };
     const [one, two] = await Promise.all([
       startOchkoStake(pool, a, input),
       startOchkoStake(pool, a, input),
@@ -497,9 +503,9 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     expect(one.id).toBe(two.id);
     const debits = await pool.query("select reason,metadata from currency_ledger where metadata->>'bar_game_match_id'=$1",[one.id]);
     expect(debits.rows).toHaveLength(1);
-    expect(debits.rows[0]).toMatchObject({reason:'bar_ochko_stake',metadata:{stars:-50}});
+    expect(debits.rows[0]).toMatchObject({reason:'bar_ochko_stake',metadata:{stars:-3}});
 
-    expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(50);
+    expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(97);
     expect('deck' in one.runtime.game).toBe(false);
     expect(one.runtime.seed).toBe(0);
     // Force an unfinished fair test hand without changing balances or marking the row ended.
@@ -535,9 +541,9 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       (await pool.query('select * from bar_game_stakes where match_id=$1', [one.id])).rows,
     ).toHaveLength(1);
   });
-  it.each([[0,40,'bar_ochko_payout'],['draw',20,'bar_ochko_refund'],[1,0,null]] as const)('records settlement %s in the bank exactly once', async(winner,payout,reason)=>{
+  it.each([[0,4,'bar_ochko_payout'],['draw',2,'bar_ochko_refund'],[1,0,null]] as const)('records settlement %s in the bank exactly once', async(winner,payout,reason)=>{
     const offer=await proposeOchkoStake(pool,a);
-    const match=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars:20});
+    const match=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars: 2});
     const row=(await pool.query('select * from bar_game_matches where id=$1',[match.id])).rows[0];
     row.data.runtime.game.winner=winner;
     const client=await pool.connect();
@@ -549,19 +555,19 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     }catch(e){await client.query('rollback');throw e;}finally{client.release();}
     const entries=(await pool.query("select reason,metadata from currency_ledger where metadata->>'bar_game_match_id'=$1 order by id",[match.id])).rows;
     expect(entries).toHaveLength(payout?2:1);
-    expect(entries[0]).toMatchObject({reason:'bar_ochko_stake',metadata:{stars:-20}});
+    expect(entries[0]).toMatchObject({reason:'bar_ochko_stake',metadata:{stars:-2}});
     if(payout)expect(entries[1]).toMatchObject({reason,metadata:{stars:payout}});
   });
   it('rolls back match creation if a wager exceeds the new balance', async () => {
     const offer = await proposeOchkoStake(pool, a);
-    await pool.query('update users set xp=5 where id=$1', [a]);
+    await pool.query('update users set xp=1 where id=$1', [a]);
     await expect(
-      startOchkoStake(pool, a, { requestId: randomUUID(), offerId: offer.offerId, stars: 20 }),
+      startOchkoStake(pool, a, { requestId: randomUUID(), offerId: offer.offerId, stars: 2 }),
     ).rejects.toMatchObject({ statusCode: 409 });
     expect(
       (await pool.query('select id from bar_game_matches where player_a=$1', [a])).rows,
     ).toHaveLength(0);
-    expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(5);
+    expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(1);
   });
 
   it('starts both new online games through the existing ready countdown and preserves independent actions', async () => {
@@ -626,7 +632,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       const v = await startOchkoStake(pool, a, {
         requestId: randomUUID(),
         offerId: offer.offerId,
-        stars: 20,
+        stars: 2,
       });
       const row = (await pool.query('select * from bar_game_matches where id=$1', [v.id])).rows[0];
       row.data.runtime.game.winner = outcome === 'technical' ? 'draw' : outcome;
@@ -641,7 +647,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
         client.release();
       }
       expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(
-        outcome === 0 ? 120 : outcome === 1 ? 80 : 100,
+        outcome === 0 ? 102 : outcome === 1 ? 98 : 100,
       );
     }
   });
@@ -650,7 +656,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     const v = await startOchkoStake(pool, a, {
       requestId: randomUUID(),
       offerId: offer.offerId,
-      stars: 20,
+      stars: 2,
     });
     const data = (await pool.query('select data from bar_game_matches where id=$1', [v.id])).rows[0]
       .data;
@@ -659,7 +665,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     const ended = await readGame(pool, a, v.id);
     await readGame(pool, a, v.id);
     expect(ended.runtime.reason).toBe('technical');
-    expect(ended.stake?.payout).toBe(20);
+    expect(ended.stake?.payout).toBe(2);
     expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(
       100,
     );
@@ -672,13 +678,13 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
         offerId: offer.offerId,
         stars: Number.MAX_SAFE_INTEGER,
       }),
-    ).rejects.toMatchObject({ statusCode: 409 });
-    await pool.query('update users set xp=2000000000 where id=$1', [a]);
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await pool.query('update users set xp=2147483646 where id=$1', [a]);
     await expect(
       startOchkoStake(pool, a, {
         requestId: randomUUID(),
         offerId: offer.offerId,
-        stars: 1000000000,
+        stars: 2,
       }),
     ).rejects.toMatchObject({ code: 'bar_star_capacity' });
     expect((await pool.query('select id from bar_game_matches')).rows).toHaveLength(0);
@@ -686,21 +692,21 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
   it('keeps two initial aces inside the series without settling the match',async()=>{
     const cards=Array.from({length:36},(_,i)=>i).filter(c=>c!==32&&c!==33).concat([33,32]);
     vi.mocked(ochkoDeck.createPrivateOchko).mockImplementation(now=>barOchkoSeries.create(cards,now,true,0));
-    const offer=await proposeOchkoStake(pool,a);const input={requestId:randomUUID(),offerId:offer.offerId,stars:20};
+    const offer=await proposeOchkoStake(pool,a);const input={requestId:randomUUID(),offerId:offer.offerId,stars: 2};
     const first=await startOchkoStake(pool,a,input);await startOchkoStake(pool,a,input);
     expect(first.runtime.game.winner).toBeNull();expect(first.stake?.payout).toBeNull();
-    expect(Number((await pool.query('select xp from users where id=$1',[a])).rows[0].xp)).toBe(80);
+    expect(Number((await pool.query('select xp from users where id=$1',[a])).rows[0].xp)).toBe(98);
   });
   it('rechecks funds under a competing purchase transaction and never leaves a negative balance', async () => {
     const offer = await proposeOchkoStake(pool, a),
       client = await pool.connect();
     try {
       await client.query('begin');
-      await client.query('update users set xp=xp-80 where id=$1 and xp>=80', [a]);
+      await client.query('update users set xp=xp-98 where id=$1 and xp>=98', [a]);
       const start = startOchkoStake(pool, a, {
         requestId: randomUUID(),
         offerId: offer.offerId,
-        stars: 50,
+        stars: 3,
       });
       const outcome = start.then(
         () => null,
@@ -709,7 +715,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       await client.query('commit');
       expect(await outcome).toMatchObject({ code: 'bar_insufficient_stars' });
       expect(Number((await pool.query('select xp from users where id=$1', [a])).rows[0].xp)).toBe(
-        20,
+        2,
       );
       expect((await pool.query('select id from bar_game_matches')).rows).toHaveLength(0);
     } finally {
@@ -718,13 +724,13 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
   });
   it('rejects foreign, expired and changed stake requests without another debit',async()=>{
     const foreign=await proposeOchkoStake(pool,a);
-    await expect(startOchkoStake(pool,b,{requestId:randomUUID(),offerId:foreign.offerId,stars:20})).rejects.toMatchObject({code:'bar_offer_expired'});
+    await expect(startOchkoStake(pool,b,{requestId:randomUUID(),offerId:foreign.offerId,stars: 2})).rejects.toMatchObject({code:'bar_offer_expired'});
     await pool.query('update bar_ochko_offers set expires_at=$2 where id=$1',[foreign.offerId,new Date(Date.now()-1)]);
-    await expect(startOchkoStake(pool,a,{requestId:randomUUID(),offerId:foreign.offerId,stars:20})).rejects.toMatchObject({code:'bar_offer_expired'});
-    const offer=await proposeOchkoStake(pool,a),input={requestId:randomUUID(),offerId:offer.offerId,stars:20};
+    await expect(startOchkoStake(pool,a,{requestId:randomUUID(),offerId:foreign.offerId,stars: 2})).rejects.toMatchObject({code:'bar_offer_expired'});
+    const offer=await proposeOchkoStake(pool,a),input={requestId:randomUUID(),offerId:offer.offerId,stars: 2};
     await startOchkoStake(pool,a,input);
-    await expect(startOchkoStake(pool,a,{...input,stars:21})).rejects.toMatchObject({code:'bar_game_changed'});
-    expect(Number((await pool.query('select xp from users where id=$1',[a])).rows[0].xp)).toBe(80);
+    await expect(startOchkoStake(pool,a,{...input,stars:1})).rejects.toMatchObject({code:'bar_game_changed'});
+    expect(Number((await pool.query('select xp from users where id=$1',[a])).rows[0].xp)).toBe(98);
   });
   it('processes independent ochko hands once despite a stale shared revision',async()=>{
     await queueGame(pool,a,'ochko');await queueGame(pool,b,'ochko');const id=(await gameLobby(pool,a)).matchId!;
@@ -759,7 +765,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     vi.mocked(ochkoDeck.createPrivateOchko).mockImplementation((now,version=12,character=true)=>version>=12?barOchkoSeries.create(Array.from({length:36},(_,i)=>35-i),now,character,seed):barOchko.createOchko(1,now));
     let now=Date.now();const clock=vi.spyOn(Date,'now').mockImplementation(()=>now);
     try{
-      const offer=await proposeOchkoStake(pool,a);let v=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars:20});
+      const offer=await proposeOchkoStake(pool,a);let v=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars: 2});
       for(let round=1;round<=4;round++){
         if(v.runtime.game.kind!=='ochko')throw Error('Expected ochko');
         now=Math.max(...v.runtime.game.dealUntil);
