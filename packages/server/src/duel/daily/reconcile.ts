@@ -1,3 +1,4 @@
+import type { WearPlan } from '../../progression/wear.js';
 import { recordCareerDaily } from '../../progression/career.js';
 import { grantCompletionReward } from '../completionRewards.js';
 import type { PoolClient } from 'pg';
@@ -29,6 +30,7 @@ export const DEFAULT_DAILY_RULES: DailyRules = {
 export type DayPoolState = 'idle' | 'period_active' | 'break_active' | 'closed';
 
 export interface DayPoolRow {
+  career_plan?: WearPlan | null;
   id: string;
   user_id: string;
   day_date: string; // 'YYYY-MM-DD' (parsed by pg DATE type-parser override)

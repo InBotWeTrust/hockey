@@ -2,7 +2,8 @@ import type { CompletionComparisonData } from '../components/CompletionCompariso
 import { apiFetch } from './apiFetch.js';
 import type { GameplayLockDTO } from './gameplayLock.js';
 import type { GameRequestOptions } from './requestTimeout.js';
-import type { DailyPeriodSpeedPreset } from '@hockey/game-core';
+import type { EquipmentPatch } from './inventory.js';
+import type { ClassicSkater, DailyPeriodSpeedPreset } from '@hockey/game-core';
 
 export type DailyState = 'idle' | 'period_active' | 'break_active' | 'closed';
 
@@ -43,6 +44,7 @@ export interface DailyHistoryResponse {
 }
 
 export interface DailyStateResponse {
+  career?: ClassicSkater & { amateur: boolean; sceneMs:number; skaterMs:number; pauseStart?:string; pauseEnd?:string; gainedUnits?: number[]; stick?: {remaining:number; capacity:number} | null };
   completion_comparison?: CompletionComparisonData | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: DailyState;
@@ -113,9 +115,10 @@ export function fetchDailyHistory(limit = 20, offset = 0): Promise<DailyHistoryR
   return apiFetch<DailyHistoryResponse>(`/duel/daily/history?limit=${limit}&offset=${offset}`);
 }
 
-export function startDailyPeriod(options?: GameRequestOptions): Promise<DailyStateResponse> {
+export function startDailyPeriod(options?: GameRequestOptions & {gear?: EquipmentPatch}): Promise<DailyStateResponse> {
   return apiFetch<DailyStateResponse>('/duel/daily/period/start', {
     method: 'POST',
+    ...(options?.gear ? {body:JSON.stringify({gear:options.gear})} : {}),
     ...(options?.signal === undefined ? {} : { signal: options.signal }),
   }).then(stampDailyState);
 }

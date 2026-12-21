@@ -1279,10 +1279,60 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       ).toHaveLength(5);
     });
 
+    it('debits only moving distance, excluding flight and fatigue stops',async()=>{
+      const {u,read,id}=await wearSetup();
+      const started=(await u.request('/duel/daily/period/start','POST')).json();
+      expect(started.career.stick).toMatchObject({remaining:1800,capacity:1800});
+      const poolId=(await pool.query("update day_pool set state='closed',current_period=3,period_started_at=null,closed_at=now() where user_id=$1 returning id",[u.userId])).rows[0].id;
+      await pool.query("insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason) values($1,3,now()-interval '22 seconds',now(),1,0,'timeout')",[poolId]);
+      await pool.query(`insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version)
+        values($1,'daily',$2,3,1,'test','{"shooterFrequency":0.502,"flightMs":1000,"stickPaid":true}','miss',142)`,[u.userId,poolId]);
+      const {recordCareerDaily}=await import('../../src/progression/career.js');
+      const c=await pool.connect();
+      try{
+        await c.query('begin');
+        await recordCareerDaily(c,u.userId,poolId);
+        await recordCareerDaily(c,u.userId,poolId);
+        await c.query('commit');
+      }finally{c.release()}
+      const after=await read();
+      expect(after.items.skates.find((item:{id:string})=>item.id===id('skates')).chargesAvailable).toBeCloseTo(7200-2*14.9*0.502,5);
+    });
+
+    it('locks solo equipment for the day and replaces a worn stick after its final shot', async () => {
+      const {u, id, read} = await wearSetup();
+      const post = (url:string, payload:object) => app.inject({method:'POST',url:'/duel/daily/'+url,
+        headers:{authorization:u.authorization},payload});
+      const start = (gear:object) => post('period/start',{gear});
+      expect((await start({stickItemId:id('skates')})).statusCode).toBe(409);
+      expect((await start({goalieSkatesItemId:id('goalie_skates')})).statusCode).toBe(400);
+      await pool.query('update user_inventory_instance set charges_available=1 where id=$1',[id('stick')]);
+      const first = await start({skatesItemId:null,replacementRules:{stick:'off'}});
+      expect(first.statusCode).toBe(200);
+      expect(first.json().career.amateur).toBe(true);
+      expect(first.json().period_speed_presets[0]).toMatchObject({goalFrequency:0.5,goalieFrequency:0.6,
+        shooterFrequency:0.45,puckSpeedPerMs:0.812});
+      const shoot = (n:number) => post('shot',{shot_index:n,input:{tapTime:500+n*50},claimed_result:'miss'});
+      const shot = await shoot(1);
+      expect(shot.statusCode).toBe(200);
+      expect(shot.json().state.period_speed_presets[0].puckSpeedPerMs).toBe(0.7);
+      expect((await shoot(1)).statusCode).toBe(409);
+      expect((await shoot(2)).statusCode).toBe(200);
+      const shots = await pool.query('select input_payload from shot_session where user_id=$1 order by shot_index',[u.userId]);
+      expect(shots.rows.map(r=>r.input_payload.puckSpeedPerMs)).toEqual([0.812,0.7]);
+      expect((await read()).equipped.skatesItemId).toBe(id('skates'));
+    });
+
     it('locks career wear to the daily starter selection across changes and repeated closes', async () => {
       const { u, patch, read, id } = await wearSetup();
       expect((await u.request('/duel/daily/period/start', 'POST')).statusCode).toBe(200);
+      const shot=await app.inject({method:'POST',url:'/duel/daily/shot',headers:{authorization:u.authorization},
+        payload:{shot_index:1,input:{tapTime:100},claimed_result:'goal'}});
+      expect(shot.statusCode).toBe(200);
+      expect((await read()).items.stick.find((item:{id:string})=>item.id===id('stick')).chargesAvailable).toBe(1799);
       expect((await patch({ stickItemId: null })).statusCode).toBe(200);
+      expect((await u.request('/duel/daily/state')).json().period_speed_presets[0].puckSpeedPerMs).toBe(0.812);
+      await pool.query("insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason) select id,1,period_started_at,now(),1,0,'timeout' from day_pool where user_id=$1",[u.userId]);
       const poolId = (
         await pool.query(
           "update day_pool set current_period=3,period_started_at=now()-interval '21 minutes' where user_id=$1 returning id",
@@ -1299,7 +1349,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const after = await read();
       expect(after.equipped.stickItemId).toBeNull();
       expect(after.items.stick).toContainEqual(
-        expect.objectContaining({ id: id('stick'), chargesAvailable: 1791 }),
+        expect.objectContaining({ id: id('stick'), chargesAvailable: 1790 }),
       );
       expect(after.goalieItems).toContainEqual(
         expect.objectContaining({ kind: 'goalie_protection', chargesAvailable: 2400 }),

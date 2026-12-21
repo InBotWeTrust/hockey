@@ -45,7 +45,9 @@ export function CareerLockerModal({
   slot,
   close,
   onMatchChange,
+  solo = false,
 }: {
+  solo?: boolean;
   onMatchChange?: (patch: EquipmentPatch) => void;
   state: InventoryState;
   slot: Slot;
@@ -73,7 +75,7 @@ export function CareerLockerModal({
   const prefs = state.preferences;
   const rule = prefs?.replacementRules[slot] ?? 'off';
   const next = nextItem(state, slot);
-  const hasGoalie = state.goalieItems !== undefined;
+  const hasGoalie = !solo && state.goalieItems !== undefined;
   return (
     <AccessibleModal
       cardClassName="career-equipment"
@@ -99,7 +101,11 @@ export function CareerLockerModal({
             {changes.map((change) => change.title ?? meta.base).join(' → ')}
           </p>
         )}
-        {onMatchChange && <p className="modal-copy">Только на эту дуэль</p>}
+        {onMatchChange && (
+          <p className="modal-copy">
+            {solo ? 'На все периоды ежедневной игры' : 'Только на эту дуэль'}
+          </p>
+        )}
         {slot === 'goalie_protection' && (
           <p className="modal-copy">Щитки, ловушка и клюшка меняются вместе. У них общий ресурс.</p>
         )}

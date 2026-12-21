@@ -4,6 +4,7 @@ import {
   spendAmateurNutrition,
   spendAmateurSlot,
   type ClassicTeam,
+  type ClassicSkater,
   type AmateurItem,
   type AmateurMovement,
   type AmateurWearEvent,
@@ -17,6 +18,8 @@ type Change = { slot: Slot; from: string; to: string | null; title: string | nul
 export type WearPlan = Preferences & {
   selected: Choice;
   classic?: ClassicTeam;
+  skater?: ClassicSkater;
+  amateur?: boolean;
   lastShot?: {tapTime:number;shooterTapTime:number;periodTapTime:number;resultPauseMs:number;flightMs:number};
   defaultRules?: Preferences['replacementRules'];
   changes?: Change[];
@@ -26,6 +29,7 @@ export type WearOptions = {
   movement?: AmateurMovement;
   plan?: WearPlan;
   stickPaid?: boolean;
+  paidShots?: number;
   goalieMs?: number;
   nutritionMs?: number;
 };
@@ -167,6 +171,7 @@ export async function spendCareerWear(
   const movement = options.movement ?? movementFor(0, 0);
   const demand = { ...amateurWear(event, movement, plan.nutritionFor) };
   if (options.stickPaid) demand.stick = 0;
+  if (options.paidShots) demand.stick = Math.max(0,demand.stick-options.paidShots);
   if (options.goalieMs !== undefined && demand.goalieNutritionMs)
     demand.goalieNutritionMs = options.goalieMs;
   if (options.nutritionMs !== undefined && demand.playerNutritionMs)

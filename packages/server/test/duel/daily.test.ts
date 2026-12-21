@@ -755,6 +755,47 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     expect(rows[0].closed_reason).toBe('timeout');
   });
 
+  it('uses the same novice physics for preview, play and server resolution', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const preview = await getState();
+    expect(preview.career).toMatchObject({ amateur: false, player: { fatigue: 0 } });
+    const first = (await startPeriod()).json();
+    expect(first.period_speed_presets).toEqual(preview.period_speed_presets);
+    for (const periodNumber of [1,2,3]) {
+      expect(first.period_speed_presets).toContainEqual({periodNumber, goalFrequency:0.35,
+        goalieFrequency:0.52, shooterFrequency:0.45, puckSpeedPerMs:0.7});
+    }
+    expect((await submitShot(1)).statusCode).toBe(200);
+    const shot = (await pool.query("select input_payload from shot_session where user_id=$1", [userId])).rows[0].input_payload;
+    expect(shot).toMatchObject({goalFrequency:0.35,goalieFrequency:0.52, shooterFrequency:0.45,
+      puckSpeedPerMs:0.7,shooterMotionTime:1050});
+  });
+
+  it('checks fatigue stops and derives motion without trusting client speed or motion',async()=>{
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    await startPeriod();
+    await pool.query("update day_pool set period_started_at=now()-interval '30 seconds' where user_id=$1",[userId]);
+    const shoot=(shooterTapTime:number)=>app.inject({method:'POST',url:'/duel/daily/shot',headers:authHeader(),
+      payload:{shot_index:1,input:{tapTime:20500,shooterTapTime,shooterMotionTime:123,shooterFrequency:9},claimed_result:'miss'}});
+    expect((await shoot(25000)).statusCode).toBe(400);
+    expect((await shoot(17001)).statusCode).toBe(409);
+    expect((await shoot(20000)).statusCode).toBe(200);
+    expect((await pool.query('select input_payload from shot_session where user_id=$1',[userId])).rows[0].input_payload)
+      .toMatchObject({shooterFrequency:0.45,shooterMotionTime:14900});
+  });
+
+  it('restores daily skater time without replaying flights and result pauses',async()=>{
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    await startPeriod();
+    expect((await submitShot(1)).statusCode).toBe(200);
+    await pool.query("update day_pool set period_started_at=now()-interval '10 seconds' where user_id=$1",[userId]);
+    const state=await getState();
+    const flight=(await pool.query('select input_payload from shot_session where user_id=$1',[userId])).rows[0].input_payload.flightMs;
+    const elapsed=Date.parse(state.server_now)-Date.parse(state.period_started_at);
+    expect(state.career.sceneMs).toBeCloseTo(elapsed-1000,0);
+    expect(state.career.skaterMs).toBeCloseTo(elapsed-1000-flight,0);
+  });
+
   it('day boundary: pool dated yesterday gets closed and state returns idle/period=0', async () => {
     await pool.query('insert into amateur_career(user_id, version) values ($1, 1)', [userId]);
     await startPeriod();
@@ -847,6 +888,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     const s = await getState();
     expect(s.state).toBe('closed');
     expect(s.completion_reward).toEqual({ stars: 2, experience: 2 });
+    expect(s.career.gainedUnits).toEqual([1200,600,1200]);
     expect(s.completion_comparison).toMatchObject({kind: 'daily', current: {shots:90,limit:90}, previous:null});
     const afterReward = await pool.query('select xp, experience from users where id=$1', [userId]);
     expect(Number(afterReward.rows[0].xp)).toBe(Number(beforeReward.rows[0].xp) + 2);

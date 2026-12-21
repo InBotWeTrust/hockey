@@ -310,6 +310,29 @@ describe('daily character visuals', () => {
 });
 
 describe('daily and training appearance routing', () => {
+  it('lets an amateur pick only skater gear for this daily game', async () => {
+    const daily = {...baseState,career:{amateur:true,player:{fatigue:24,forms:[80,80,80],levels:[0,0,0]}}};
+    const inventory = {equipped:{stickItemId:'a'},items:{stick:[{id:'a',kind:'stick',rarity:'common',
+      title:'Лёд',chargesAvailable:10,chargesPerPurchase:20,resourceUnit:'shot'}],skates:[],nutrition:[]},
+      preferences:{replacementRules:{},nutritionFor:'both'},goalieItems:[]};
+    let body:unknown;
+    vi.mocked(fetch).mockImplementation(async (input,init) => {
+      const url=String(input);
+      if(url.includes('period/start')) body=JSON.parse(String(init?.body??'{}'));
+      return new Response(JSON.stringify(url.includes('inventory/me')?inventory:url.includes('/duel/training/state')?trainingIdleState:daily),
+        {status:200,headers:{'content-type':'application/json'}});
+    });
+    renderWith(['/?view=daily&play=1']);
+    fireEvent.click(await screen.findByRole('button',{name:'Клюшка · 50%'}));
+    expect(screen.getByText('На все периоды ежедневной игры')).toBeInTheDocument();
+    expect(screen.queryByText(/на эту дуэль/i)).toBeNull();
+    fireEvent.click(screen.getByText('Клубная клюшка'));
+    expect(screen.queryByRole('button',{name:/Защита вратаря/})).toBeNull();
+    expect(screen.getByText('24%')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));
+    await waitFor(()=>expect(body).toMatchObject({gear:{stickItemId:null}}),{timeout:3000});
+  });
+
   it.each([
     { amateur: true, day: '2026-12-08', period: 1 },
     { amateur: true, day: '2026-12-08', period: 3 },

@@ -1,5 +1,6 @@
 import { CareerComparison } from '../components/duel/CareerComparison.js';
 import { userKeys } from '../lib/queryKeys.js';
+import { CareerGains, CareerSoloPanel, IceIndicator } from './CareerSoloPanel.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import type { EquipmentPatch as CareerPatch } from '../api/inventory.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
@@ -6746,6 +6747,12 @@ function DailyPlayView({
   const data = useDailyStore((s) => s.data)!;
   const deferredState = useDailyStore((s) => s.deferredState);
   const startPeriod = useDailyStore((s) => s.startPeriod);
+  const skater = data.career;
+  const preparing = !!skater && data.current_period === 0 && data.state === 'idle';
+  const inventory = useQuery({queryKey:['inventory','me'],queryFn:fetchMyInventory,
+    enabled: preparing && !!skater?.amateur});
+  const [choice, setChoice] = useState<{day:string|null; gear:CareerPatch} | null>(null);
+  const gear = choice?.day === data.day_date ? choice.gear : undefined;
   const pending = useDailyStore((s) => s.inFlight);
   const needsReconcile = useDailyStore((s) => s.needsReconcile);
   const optimisticAddShot = useDailyStore((s) => s.optimisticAddShot);
@@ -6839,10 +6846,10 @@ function DailyPlayView({
     0,
     data.amateur_unlock_goals_required ?? DEFAULT_AMATEUR_UNLOCK_GOALS_REQUIRED,
   );
-  const usesAmateurCourt =
+  const usesAmateurCourt = skater?.amateur ?? (
     profileQuery.data?.competitionLevel === 'amateur' ||
     profileQuery.data?.competitionLevel === 'professional' ||
-    (data.amateur_qualifying_goals ?? profileQuery.data?.amateurQualifyingGoals ?? data.lifetime_total_goals) >= amateurUnlockGoalsRequired;
+    (data.amateur_qualifying_goals ?? profileQuery.data?.amateurQualifyingGoals ?? data.lifetime_total_goals) >= amateurUnlockGoalsRequired);
   const dailyCourtBackground = usesAmateurCourt ? AMATEUR_DAILY_COURT_BACKGROUND : undefined;
   const caretaker=useCaretakerBreak(data,hasStatsModal,refresh,userId,usesAmateurCourt?"stadium":"yard");
   const trainingCooldownEndsAt = data.gameplay_lock?.ends_at
@@ -6864,8 +6871,8 @@ function DailyPlayView({
     isBreak || isClosed || hasStatsModal || isDailyLockedByTraining || isActiveDailyLocked;
   const handleStartPeriod = useCallback(async (): Promise<DailyStateResponse | null> => {
     if (!canStartPeriod || pending) return null;
-    return startPeriod();
-  }, [canStartPeriod, pending, startPeriod]);
+    return startPeriod(preparing && skater?.amateur ? gear : undefined);
+  }, [canStartPeriod, pending, startPeriod, preparing, skater, gear]);
 
   useEffect(() => {
     if ((!isBreak || !breakEndsAt) && !isClosed && !isDailyLockedByTraining) return undefined;
@@ -6921,7 +6928,29 @@ function DailyPlayView({
         showIceCar={shouldShowIceCar || caretaker.active}
         caretakerPlaying={caretaker.active || caretaker.completed}
         onCaretakerTap={caretaker.onTap}
-        rinkCover={caretaker.overlay}
+        rinkCover={preparing && canStartPeriod && skater ? (
+          <CareerSoloPanel skater={skater}>
+            {skater.amateur && inventory.data?.preferences && <CareerMatchGear
+              solo inventory={inventory.data} selection={{}} overrides={gear ?? {}} disabled={pending}
+              change={patch=>setChoice({day:data.day_date,gear:{...gear,...patch,
+                replacementRules:{...gear?.replacementRules,...patch.replacementRules}}})}
+            />}
+          </CareerSoloPanel>
+        ) : caretaker.overlay}
+        hudAddon={skater && !shouldSuppressRink && (
+          <IceIndicator value={skater.player.fatigue} label={'Усталость · '+Math.round(skater.player.fatigue)+'%'}/>
+        )}
+        rightHudAddon={skater && !shouldSuppressRink && (
+          <IceIndicator gear value={skater.stick ? 100*skater.stick.remaining/skater.stick.capacity : 100}
+            label={skater.stick ? 'Клюшка · '+Math.ceil(skater.stick.remaining)+' бр.' : 'Клюшка · без ограничений'}/>
+        )}
+        initialSceneElapsedMs={skater?.sceneMs}
+        initialShooterElapsedMs={skater?.skaterMs}
+        resultPauseStartsAt={skater?.pauseStart}
+        resultPauseEndsAt={skater?.pauseEnd}
+        freezeShooterInFlight={!!skater}
+        shooterMotionTime={skater ? (_scene,_pauses,ms)=>classicMotion(skater,ms).motion : undefined}
+        duelCondition={skater ? (elapsed,_speeds,_reusable,ms)=>classicCondition(skater,ms??elapsed) : undefined}
         statusNotice={caretaker.invitation}
         statusNoticeClassName="caretaker-invitation-notice"
         statusNoticeUnderScoreboard
@@ -7016,7 +7045,7 @@ function DailyPlayView({
           title={statsModal.state === 'closed' ? 'Игра завершена' : 'Итоги ежедневной игры'}
           ariaLabel={statsModal.state === 'closed' ? 'Игра завершена' : 'Итоги ежедневной игры'}
           closeLabel={statsModal.state === 'closed' ? 'Ок, вернусь завтра' : 'Продолжить'}
-          supplemental={<DailyResultFollowUp
+          supplemental={<><CareerGains units={statsModal.snapshot.career?.gainedUnits}/><DailyResultFollowUp
             state={statsModal.snapshot}
             userId={userId}
             novice={profileQuery.data?.amateurTransitionStatus !== 'complete' &&
@@ -7030,7 +7059,7 @@ function DailyPlayView({
               handleStatsModalClose();
               navigate(`/?view=training&section=course&exercise=${encodeURIComponent(key)}&play=1`);
             }}
-          />}
+          /></>}
           onClose={handleStatsModalClose}
         />
       )}

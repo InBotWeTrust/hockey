@@ -5,7 +5,7 @@ import { readCareer } from './career.js';
 import type { WearPlan } from './wear.js';
 
 type Athlete = NonNullable<Awaited<ReturnType<typeof readCareer>>>['player'];
-function publicAthlete(a: Athlete): ClassicAthlete {
+export function publicAthlete(a: Athlete): ClassicAthlete {
   return {
     levels: a.skills.map((s) => amateurSkillLevel(s.units)),
     forms: a.skills.map((s) => s.form.percent),
@@ -20,6 +20,16 @@ export function equipmentTier(rarity?: string) {
 export async function projectTeam(client: Pool | PoolClient, userId: string, plan?: WearPlan) {
   const career = await readCareer(client, userId);
   if (!career?.goalie?.skills) return null;
+  const kit = await projectKit(client, userId, plan);
+  return classicTeam(publicAthlete(career.player), publicAthlete(career.goalie), kit);
+}
+
+export async function projectKit(
+  client: Pool | PoolClient,
+  userId: string,
+  plan?: WearPlan,
+  preview = false,
+) {
   const kit: Record<string, number> = {};
   if (plan) {
     const ids = Object.values(plan.selected).filter(Boolean);
@@ -32,7 +42,7 @@ export async function projectTeam(client: Pool | PoolClient, userId: string, pla
         `select a.id,i.item_kind,i.rarity from user_inventory_instance a
       join admin_inventory_items i on i.id=a.inventory_item_id
       where a.user_id=$1 and a.id=any($2::uuid[]) and a.charges_available>0 and i.deleted_at is null
-      order by a.id for update of a`,
+      order by a.id ${preview ? '' : 'for update of a'}`,
         [userId, ids],
       );
       if (rows.rows.length !== ids.length)
@@ -44,5 +54,5 @@ export async function projectTeam(client: Pool | PoolClient, userId: string, pla
       }
     }
   }
-  return classicTeam(publicAthlete(career.player), publicAthlete(career.goalie), kit);
+  return kit;
 }

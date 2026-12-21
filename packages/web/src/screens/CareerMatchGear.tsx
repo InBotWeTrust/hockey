@@ -11,7 +11,9 @@ export function CareerMatchGear({
   overrides,
   change,
   disabled,
+  solo = false,
 }: {
+  solo?: boolean;
   inventory: InventoryState;
   selection: AmateurDuelLoadoutSelection;
   overrides: EquipmentPatch;
@@ -29,13 +31,22 @@ export function CareerMatchGear({
       nutritionFor: nutritionFor ?? inventory.preferences.nutritionFor,
     },
   };
-  for (const kind of ['stick', 'skates', 'nutrition'] as const) {
+  const playerSlots = ['stick', 'skates', 'nutrition'] as const;
+  if (solo && state.preferences) {
+    state.preferences.nutritionFor = ['player', 'both'].includes(state.preferences.nutritionFor)
+      ? 'player'
+      : 'none';
+  }
+  for (const kind of playerSlots) {
     const id = selection[kind];
     if (id !== undefined) state.equipped[slots[kind].key] = id;
   }
   return (
-    <div className="career-match-gear" aria-label="Инвентарь на дуэль">
-      {(Object.keys(slots) as Slot[]).map((key) => {
+    <div
+      className="career-match-gear"
+      aria-label={solo ? 'Инвентарь хоккеиста' : 'Инвентарь на дуэль'}
+    >
+      {(solo ? playerSlots : (Object.keys(slots) as Slot[])).map((key) => {
         const item = equipped(state, key);
         const label =
           key === 'nutrition' && state.preferences?.nutritionFor === 'none'
@@ -60,6 +71,7 @@ export function CareerMatchGear({
           slot={slot}
           state={state}
           close={() => setSlot(null)}
+          solo={solo}
           onMatchChange={change}
         />
       )}

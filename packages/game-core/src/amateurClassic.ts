@@ -50,34 +50,41 @@ export function classicStick(player: ClassicAthlete, tier = 0) {
     postCut: 0.25 * grade(tier),
   };
 }
-export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit) {
+export function classicSkater(player: ClassicAthlete, kit: Kit) {
   const speed = amateurDuelSpeed(player.levels[1]!, player.forms[1]!);
+  const endurance = Math.round(20 + 0.8 * skill(player, 2));
+  return {
+    player,
+    ...classicStick(player, kit.stick),
+    resultMs: speed.resultMs,
+    shooterHz: kit.skates ? speed.equippedHz : speed.clubHz,
+    edge: grade(kit.skates),
+    first: delay(endurance, player.fatigue),
+    stop: Math.round(3000 - 20 * endurance + 40 * Math.max(0, player.fatigue - 40)),
+  };
+}
+export type ClassicSkater = ReturnType<typeof classicSkater>;
+
+export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit) {
   const g = skill(goalie, 0),
     w = skill(goalie, 1);
-  const endurance = Math.round(20 + 0.8 * skill(player, 2));
   const goalieEndurance = Math.round(20 + 0.8 * skill(goalie, 2));
   const protection = kit.goalie_protection
     ? 6 + 21 * ramp(w) + (4 - Math.max(0, (w - 75) / 25)) * grade(kit.goalie_protection)
     : 0;
   return {
-    player,
+    ...classicSkater(player, kit),
     goalie,
-    ...classicStick(player, kit.stick),
-    resultMs: speed.resultMs,
-    shooterHz: kit.skates ? speed.equippedHz : speed.clubHz,
-    edge: grade(kit.skates),
     keeperHz: round(0.52 + 0.0012 * g + (kit.goalie_skates ? 0.021 + 0.089 * ramp(g) : 0)),
     width: round((64 + 0.26 * w + protection) * amateurGoalieWidthFactor(goalie.fatigue)),
     slowLoss: 1 - grade(kit.goalie_skates),
-    first: delay(endurance, player.fatigue),
     goalieFirst: delay(goalieEndurance, 0),
-    stop: Math.round(3000 - 20 * endurance + 40 * Math.max(0, player.fatigue - 40)),
   };
 }
 export type ClassicTeam = ReturnType<typeof classicTeam>;
 
 // Integrate each speed segment so changing speed never jumps to a new phase.
-export function classicMotion(team: ClassicTeam, ms: number) {
+export function classicMotion(team: ClassicSkater, ms: number) {
   const cycle = team.first + 10000 + team.stop;
   const t = ms % cycle;
   const motion =
@@ -89,7 +96,7 @@ export function classicMotion(team: ClassicTeam, ms: number) {
     t < team.first ? 1 : t < team.first + 5000 ? 0.85 : t < team.first + 10000 ? 0.65 : 0;
   return { motion, speed, canShoot: speed > 0 };
 }
-export function classicCondition(team: ClassicTeam, ms: number): DuelPlayerCondition {
+export function classicCondition(team: ClassicSkater, ms: number): DuelPlayerCondition {
   const { speed, canShoot, motion } = classicMotion(team, ms);
   return {
     canShoot,

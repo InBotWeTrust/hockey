@@ -3,6 +3,7 @@ import type { Preferences } from './preferences.js';
 import type { Pool, PoolClient } from 'pg';
 import {
   amateurActivity,
+  classicMotion,
   amateurSkillLevel,
   applyAmateurLoad,
   closeAmateurFormDay,
@@ -165,6 +166,7 @@ export async function recordCareerActivity(
   );
   const duration = 'activeMs' in activity ? activity.activeMs : 0;
   const player = row.player ?? newAthlete(now);
+  const before = player.skills.map((s) => s.units);
   apply(
     player,
     now,
@@ -187,12 +189,19 @@ export async function recordCareerActivity(
     player,
     row.goalie,
   ]);
+  const receipt = {
+    ...result,
+    ...(wear ? { wear } : {}),
+    ...(['daily', 'bonus', 'open', 'goalie'].includes(activity.kind)
+      ? { gainedUnits: player.skills.map((s, i) => s.units - before[i]!) }
+      : {}),
+  };
   await client.query(
     `insert into amateur_career_event(user_id,source,attempt_id,version,occurred_at,activity,result)
     values ($1,$2,$3,$4,$5,$6,$7)`,
-    [...key, row.version, occurredAt, activity, { ...result, wear }],
+    [...key, row.version, occurredAt, activity, receipt],
   );
-  return wear ? { ...result, wear } : result;
+  return receipt;
 }
 
 /** All closing paths, including quota, timeout and early day end, use server period logs. */
@@ -209,9 +218,18 @@ export async function recordCareerDaily(client: PoolClient, userId: string, pool
   );
   const summary = rows[0];
   if (!summary) return;
-  const periods = await client.query<{ ms: number; hz: number; plan: WearPlan | null }>(
+  const periods = await client.query<{
+    ms: number;
+    hz: number;
+    flight: number;
+    paid: number;
+    plan: WearPlan | null;
+  }>(
     `select
     (select career_plan from day_pool where id=$1) as plan,
+    count(*) filter (where s.input_payload->>'stickPaid'='true')::int as paid,
+    coalesce(sum((s.input_payload->>'flightMs')::float8)
+      filter (where p.closed_reason<>'quota' or s.shot_index<p.shots_taken),0)::float8 as flight,
     greatest(0,extract(epoch from (p.ended_at-p.started_at))*1000 -
       1000*greatest(0,p.shots_taken - case when p.closed_reason='quota' then 1 else 0 end))::float8 as ms,
     coalesce(avg((s.input_payload->>'shooterFrequency')::float8),0)::float8 as hz
@@ -222,8 +240,9 @@ export async function recordCareerDaily(client: PoolClient, userId: string, pool
   const plan = periods.rows[0]?.plan;
   let distance = 0;
   let nutritionMs = 0;
-  for (const { ms, hz } of periods.rows) {
-    distance += movementFor(ms, hz).playerDistance;
+  for (const { ms, hz, flight } of periods.rows) {
+    const skating = plan?.skater ? classicMotion(plan.skater, Math.max(0, ms - flight)).motion : ms;
+    distance += movementFor(skating, hz).playerDistance;
     nutritionMs += ms * Math.max(1, hz / 0.75);
   }
   await recordCareerActivity(
@@ -233,6 +252,7 @@ export async function recordCareerDaily(client: PoolClient, userId: string, pool
     { kind: 'daily', shots: summary.shots, activeMs: summary.duration },
     {
       ...(plan ? { plan } : {}),
+      paidShots: periods.rows.reduce((sum, p) => sum + p.paid, 0),
       occurredAt: new Date(summary.ended_at.getTime() - 1),
       movement: { playerDistance: distance, playerHz: 0, goalieDistance: 0 },
       nutritionMs,
