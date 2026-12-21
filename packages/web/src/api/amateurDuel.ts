@@ -362,7 +362,13 @@ export interface AmateurDuelHistoryResponse {
   matches: AmateurDuelMatch[];
 }
 
+export type FundReward = { coins:number;stars:number;tokens:number;experience:number };
 export interface AmateurDuelRatingResponse {
+  fund?: {
+    enabled:boolean;closed:boolean;matches:number;target:number;total:FundReward;
+    personal:{scope:string;place:number;value:FundReward}[];
+    awards:{place:number;current:FundReward}[];maxima:FundReward[];
+  };
   season_key: string;
   scope?: 'overall' | AmateurDuelKind;
   reward_rules?: {

@@ -1,4 +1,5 @@
 import {classicCondition,classicKeeperTime,classicMotion,classicShot,classicStick} from '@hockey/game-core';
+import { announcedFunds, forecast, fundStandings } from './funds.js';
 import { duelPair } from '../../progression/comparison.js';
 import { equipmentTier, projectTeam } from '../../progression/classic.js';
 import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
@@ -7640,10 +7641,13 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
       'select settings_snapshot from monthly_duel_rating_season where season_key = $1',
       [seasonKey],
     );
+    const fund=await announcedFunds(app.pg,seasonKey);
+    const closed=snapshot.rows.length>0;
+    const tables=fund?await fundStandings(app.pg,seasonKey,closed):undefined;
     const closedSettings = snapshot.rows[0]?.settings_snapshot as
       | typeof settings.amateur.monthlyRating
       | undefined;
-    const { rows } = await app.pg.query<RatingRow>(
+    const { rows } = tables?{rows:tables.get(query.scope)!}:await app.pg.query<RatingRow>(
       `with entries as (
          select entry.* from amateur_duel_rating_match entry
            join amateur_duel_match match on match.id = entry.match_id
@@ -7690,7 +7694,8 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
     return {
       season_key: seasonKey,
       scope: query.scope,
-      reward_rules: closedSettings?.[query.scope]?.first
+      ...(tables && fund?{fund:forecast(tables,fund.rules,query.scope,req.user.id,closed)}:{}),
+      reward_rules: fund?undefined:closedSettings?.[query.scope]?.first
         ? closedSettings[query.scope]
         : settings.amateur.monthlyRating[query.scope],
       rating_visible: settings.amateur.ratingVisibility === 'enabled',

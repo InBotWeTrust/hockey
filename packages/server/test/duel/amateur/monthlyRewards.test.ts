@@ -1,3 +1,4 @@
+import { defaultFunds, awardAt } from '../../../src/duel/amateur/funds.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -23,6 +24,16 @@ const migrations = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../db/migrations',
 );
+it('caps and rounds league and format awards independently',()=>{
+  const funds=defaultFunds();
+  const counts=[0,1,49,50,51,399,400,401];
+  expect(counts.map(n=>awardAt(funds.overall,1,n).coins)).toEqual([0,400,21700,22100,22600,176600,177000,177000]);
+  expect(counts.map(n=>awardAt(funds.classic,1,n).stars)).toEqual([0,1,29,30,30,30,30,30]);
+  expect(awardAt(funds.overall,1,200)).toEqual({coins:88500,stars:130,experience:0,tokens:10});
+  expect(awardAt(funds.overall,1,0).tokens).toBe(0);
+  expect(awardAt(funds.overall,50,400).stars).toBe(5);
+  expect(awardAt(funds.classic,3,50).stars).toBe(5);
+});
 const september = new Date('2026-08-31T21:00:00Z');
 
 describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
@@ -52,7 +63,7 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
     });
   });
   beforeEach(async () => {
-    await pool.query('truncate monthly_duel_rating_season, users cascade');
+    await pool.query('truncate duel_fund_version, monthly_duel_rating_season, users cascade');
     await pool.query("delete from game_settings where key like 'amateur.monthly_rating.%'");
   });
   afterAll(async () => {
@@ -88,6 +99,33 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
     );
     return users;
   }
+
+  it('uses the announced fund once per valid match and freezes all final results', async () => {
+    const users = await seedSeason('2026-08', 2);
+    await pool.query(`insert into amateur_duel_participant(match_id,user_id,side,state,shots_taken)
+      select id,challenger_user_id,'challenger','completed',1 from amateur_duel_match
+      union all select id,opponent_user_id,'opponent','completed',1 from amateur_duel_match`);
+    await pool.query(`update amateur_duel_participant set shots_taken=0 where match_id in
+      (select id from amateur_duel_match order by id limit 2)`);
+    await pool.query(`update amateur_duel_participant set state='forfeit' where user_id=$1 and match_id in
+      (select id from amateur_duel_match order by id offset 2 limit 2)`,[users[1]]);
+    await pool.query(`update amateur_duel_match set status='cancelled' where id in
+      (select id from amateur_duel_match order by id offset 4 limit 1)`);
+    const jwt = createJwt({accessSecret:jwtSecret,refreshSecret:'monthly-test-refresh-at-least-16'});
+    const headers={authorization:'Bearer '+await jwt.issueAccessToken({sub:users[0]!})};
+    const read=async(scope:string)=>(await app.inject({method:'GET',headers,
+      url:'/duel/amateur/rating?season_key=2026-08&scope='+scope})).json();
+    await pool.query("insert into duel_fund_version(effective_month,rules) values ('2026-08',$1)",[defaultFunds()]);
+    expect((await read('classic')).fund).toMatchObject({matches:25,target:50,closed:false,
+      awards:[{current:{stars:15,experience:15}},{current:{stars:8,experience:0}}],
+      total:{stars:31,coins:11100,tokens:10,experience:15}});
+    await pool.query("insert into duel_fund_version(effective_month,rules) values ('2026-09',$1)",[defaultFunds()]);
+    await Promise.all([reconcileCompletedMonthlyRating(pool,september),reconcileCompletedMonthlyRating(pool,september)]);
+    expect((await placements()).map(r=>r.stars)).toEqual([16,8]);
+    expect((await pool.query('select xp from users where id=$1',[users[0]])).rows[0].xp).toBe(31);
+    await pool.query('update amateur_duel_rating_match set points=999 where user_id=$1',[users[1]]);
+    expect(await read('overall')).toMatchObject({me_rank:1,fund:{closed:true,matches:25,total:{stars:31}}});
+  });
 
   async function placements(season = '2026-08') {
     return (

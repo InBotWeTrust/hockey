@@ -15,6 +15,19 @@ beforeEach(() => {
   } as never);
 });
 
+it('distinguishes the live podium, maximum and personal total',async()=>{
+ const prize={coins:0,stars:15,tokens:0,experience:15};
+ vi.mocked(fetchAmateurRating).mockResolvedValue({season_key:'2026-09',scope:'overall',rating_visible:true,available_seasons:[],rating:[],me_rank:1,
+ fund:{enabled:true,closed:false,matches:200,target:400,total:{...prize,stars:145},personal:[{scope:'classic',place:1,value:prize}],awards:[{place:1,current:prize}],maxima:[{...prize,stars:260}]}});
+ render(<QueryClientProvider client={new QueryClient()}><AmateurDuelRatingTab currentUserId="p" initialSeasonKey="2026-09" onOpenProfile={()=>undefined}/></QueryClientProvider>);
+ fireEvent.click(await screen.findByText('Сейчас 1-е место'));
+ fireEvent.click(screen.getByText('Максимум'));
+ await waitFor(()=>expect(screen.getByLabelText('Звёзды 260')).toBeVisible());
+ fireEvent.click(screen.getByText('Мои призы'));
+ expect(screen.getByLabelText('Звёзды 145')).toBeVisible();
+ expect(screen.getByText('Классика · 1-е')).toBeVisible();
+});
+
 it('switches between six duel rating scopes while retaining the selected month', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
