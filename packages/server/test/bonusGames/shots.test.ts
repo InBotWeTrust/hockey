@@ -1054,6 +1054,7 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
     const client=await pool.connect();
     try { await createCareerGoalie(client,userId); } finally { client.release(); }
     const attemptId = await createActiveAttempt(userId, game.id);
+    await pool.query('update bonus_game_attempt set game_core_version=142 where id=$1', [attemptId]);
     const input = {
       userId,
       attemptId,
@@ -1068,6 +1069,8 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
       submitBonusShot(pool, input),
     ]);
 
+    expect((await pool.query('select game_core_version from shot_session where bonus_game_attempt_id=$1',
+      [attemptId])).rows).toEqual([{ game_core_version: 142 }]);
     expect(responses.map(r=>r.attempt.career?.gainedUnits)).toEqual([[900,900,0],[900,900,0]]);
     expect(responses).toEqual([
       expect.objectContaining({ awardedPoints: 155, totalPoints: 155 }),

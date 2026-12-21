@@ -1,3 +1,4 @@
+import { assertShotVersion } from '../progression/coreVersion.js';
 import { readCareer } from '../progression/career.js';
 import { spendCareerPeriod } from '../progression/wear.js';
 import type { Pool, PoolClient } from 'pg';
@@ -1495,6 +1496,7 @@ export async function startClassicGamePeriod(
         409,
       );
     }
+    assertShotVersion(session.game_core_version);
     if (session.current_period >= 3) {
       throw new AppError('conflict', 'all classic periods are completed', 409);
     }
@@ -1557,6 +1559,7 @@ export async function submitClassicGameShot(
     if (session.state !== 'period_active' || session.period_started_at === null) {
       throw new AppError('conflict', `cannot submit classic shot in state '${session.state}'`, 409);
     }
+    assertShotVersion(session.game_core_version);
     if (!(await hasAcceptedClassicShot(client, session.id))) {
       await assertGameplayActionAllowed(client, {
         userId: input.userId,

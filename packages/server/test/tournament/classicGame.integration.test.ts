@@ -507,6 +507,14 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
     const preview=await getClassicGameState(pool,opts);
     expect(preview.careerFatigue).toBe(0);
     await startClassicGamePeriod(pool, { ...opts, loadout: { stick } });
+    const version = (v: number) => pool.query(
+      'update tournament_classic_session set game_core_version=$2 where tournament_id=$1', [TOURNAMENT_ID, v],
+    );
+    await version(999);
+    await expect(submitClassicGameShot(pool, {
+      ...opts, shotIndex: 1, input: { tapTime: 0 }, claimedResult: 'miss',
+    })).rejects.toMatchObject({ statusCode: 409 });
+    await version(142);
     await submitClassicGameShot(pool, {
       ...opts,
       shotIndex: 1,
@@ -517,6 +525,8 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
     await getClassicGameState(pool, next);
     const repeated=await getClassicGameState(pool,next);
     expect(repeated.inventory_consumption).toContainEqual(expect.objectContaining({id:stick,charges:1}));
+    expect((await pool.query("select game_core_version from shot_session where user_id=$1 and mode='tournament_classic'",
+      [PLAYER_ID])).rows).toEqual([{ game_core_version: 142 }]);
     expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='tournament_period'",[PLAYER_ID])).rows[0].n).toBe(1);
     expect(
       (

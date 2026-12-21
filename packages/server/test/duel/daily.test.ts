@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { getDailyPeriodSpeedPreset } from '@hockey/game-core';
+import { GAME_CORE_VERSION, getDailyPeriodSpeedPreset } from '@hockey/game-core';
 import { buildApp } from '../../src/app.js';
 import { applyMigrations } from '../../src/db/migrations.js';
 import { findOrCreateTelegramUser } from '../../src/auth/users.js';
@@ -753,6 +753,27 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     expect(rows.length).toBe(1);
     expect(rows[0].shots_taken).toBe(2);
     expect(rows[0].closed_reason).toBe('timeout');
+  });
+
+  it('pins the daily version across reloads, rejects incompatible shots and starts fresh tomorrow', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const start = (await startPeriod()).json();
+    const version = (v: number) => pool.query('update day_pool set game_core_version=$2 where user_id=$1', [userId, v]);
+    await version(999);
+    expect((await submitShot(1)).statusCode).toBe(409);
+    await version(142);
+    expect((await getState()).period_speed_presets).toEqual(start.period_speed_presets);
+    expect((await submitShot(1)).statusCode).toBe(200);
+    expect((await submitShot(1)).statusCode).toBe(409);
+    await pool.query('update day_pool set day_date=day_date-1 where user_id=$1', [userId]);
+    expect((await getState()).state).toBe('idle');
+    expect((await startPeriod()).statusCode).toBe(200);
+    expect((await submitShot(1)).statusCode).toBe(200);
+    const shots = await pool.query(
+      'select game_core_version from shot_session where user_id=$1 order by created_at', [userId],
+    );
+    expect(shots.rows.map(row => row.game_core_version)).toEqual([142, GAME_CORE_VERSION]);
+    expect((await pool.query("select 1 from amateur_career_event where user_id=$1 and source='daily'", [userId])).rowCount).toBe(1);
   });
 
   it('uses the same novice physics for preview, play and server resolution', async () => {

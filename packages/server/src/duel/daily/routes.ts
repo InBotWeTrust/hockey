@@ -1,3 +1,4 @@
+import { assertShotVersion } from '../../progression/coreVersion.js';
 import { dailyCareerState, debitDailyStick, soloPlan, soloSpeeds, soloStart, type SoloPlan } from '../../progression/solo.js';
 import { rememberResultContext, readResultComparison, type ResultComparison } from '../resultComparison.js';
 import { grantCompletionReward, readCompletionReward } from '../completionRewards.js';
@@ -682,6 +683,7 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
       const parsed = soloStart.safeParse(req.body ?? {});
       if (!parsed.success) throw new AppError('bad_request','Проверь инвентарь хоккеиста.',400);
       if (pool !== null) {
+        assertShotVersion(pool.game_core_version, !!pool.career_plan);
         if (parsed.data.gear) throw new AppError('conflict','Выбор сохранён до конца игры.',409);
         if (pool.state !== 'idle') {
           throw new AppError('conflict', `cannot start period in state '${pool.state}'`, 409);
@@ -766,6 +768,7 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
           new AppError('conflict', `cannot submit shot in state '${pool.state}'`, 409),
         );
       }
+      assertShotVersion(pool.game_core_version, !!pool.career_plan);
       await assertDailyShotGameplayAllowed(client, req.user.id, now);
 
       const cur = await aggregateCurrentPeriod(client, pool.id, pool.current_period);
