@@ -1,3 +1,4 @@
+import type { CareerPreferences } from './inventory.js';
 import type { FightState } from '@hockey/game-core';
 import type {
   DailyPeriodSpeedPreset,
@@ -464,6 +465,10 @@ export interface SubmitAmateurDuelShotResponse {
 }
 
 export interface AmateurDuelLoadoutSelection {
+  preferences?: Partial<CareerPreferences> & {
+    goalie_skates?: string | null;
+    goalie_protection?: string | null;
+  };
   stick?: string | null;
   skates?: string | null;
   nutrition?: string | null;

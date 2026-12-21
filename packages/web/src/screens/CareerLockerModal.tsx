@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { patchEquipment, type InventoryState } from '../api/inventory.js';
+import { spendAmateurSlot, type AmateurItem } from '@hockey/game-core';
+import { patchEquipment, type EquipmentPatch, type InventoryState } from '../api/inventory.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import { DuelEquipmentSelectionRadio } from '../components/duel/DuelLockerTab.js';
 import {
@@ -13,11 +14,39 @@ import {
 } from './careerLockerItems.js';
 import { formatInventoryResourceAmount } from './inventoryResourceLabels.js';
 
+const rules = {
+  off: 'Выключена',
+  same: 'Тот же класс',
+  sameOrLower: 'Тот же или ниже',
+  best: 'Лучший доступный',
+};
+const recipients = { both: 'Обоим', player: 'Хоккеисту', goalie: 'Вратарю', none: 'Никому' };
+
+export function nextItem(state: InventoryState, slot: Slot) {
+  const active = equipped(state, slot);
+  if (!active) return;
+  const items = available(state, slot);
+  const toItem = (item: typeof active): AmateurItem => ({
+    id: item.id,
+    tier: item.rarity === 'common' ? 1 : item.rarity === 'rare' ? 2 : 3,
+    remaining: item.chargesAvailable,
+  });
+  const result = spendAmateurSlot(
+    toItem(active),
+    items.filter((i) => i.id !== active.id).map(toItem),
+    active.chargesAvailable,
+    state.preferences?.replacementRules[slot],
+  );
+  return items.find((i) => i.id === result.equipped?.id);
+}
+
 export function CareerLockerModal({
   state,
   slot,
   close,
+  onMatchChange,
 }: {
+  onMatchChange?: (patch: EquipmentPatch) => void;
   state: InventoryState;
   slot: Slot;
   close: () => void;
@@ -26,14 +55,24 @@ export function CareerLockerModal({
   const meta = slots[slot];
   const current = equipped(state, slot);
   const save = useMutation({
-    mutationFn: (id: string | null) => patchEquipment({ [meta.key]: id }),
-    onSuccess: async (data) => {
+    mutationFn: (patch: EquipmentPatch) => patchEquipment(patch),
+    onSuccess: async (data, patch) => {
       await client.cancelQueries({ queryKey: ['inventory', 'me'] });
       client.setQueryData(['inventory', 'me'], data);
-      close();
+      void client.invalidateQueries({ queryKey: ['career'] });
+      if (meta.key in patch) close();
     },
     onError: () => void client.invalidateQueries({ queryKey: ['inventory', 'me'] }),
   });
+  const change = (patch: EquipmentPatch) => {
+    if (!onMatchChange) return save.mutate(patch);
+    onMatchChange(patch);
+    if (meta.key in patch) close();
+  };
+  const prefs = state.preferences;
+  const rule = prefs?.replacementRules[slot] ?? 'off';
+  const next = nextItem(state, slot);
+  const hasGoalie = state.goalieItems !== undefined;
   return (
     <AccessibleModal
       cardClassName="career-equipment"
@@ -52,56 +91,113 @@ export function CareerLockerModal({
         </button>
       }
     >
-      {slot === 'goalie_protection' && (
-        <p className="modal-copy">Щитки, ловушка и клюшка меняются вместе. У них общий ресурс.</p>
-      )}
-      {slot === 'nutrition' && <p className="modal-copy">Общий запас для хоккеиста и вратаря.</p>}
-      <div className="career-options" data-slot={slot}>
-        {[undefined, ...available(state, slot)].map((item) => {
-          const selected = current?.id === item?.id;
-          return (
-            <button
-              key={item?.id ?? 'base'}
-              type="button"
-              className="glass duel-equipment-option career-option"
-              data-grade={item?.rarity ?? 'club'}
-              aria-pressed={selected}
-              disabled={save.isPending}
-              onClick={() => {
-                if (!selected) save.mutate(item?.id ?? null);
-              }}
-            >
-              <img alt="" src={slotArtwork(slot, item)} />
-              <span>
-                <strong>{item?.title ?? meta.base}</strong>
-                <small>
-                  {item
-                    ? formatInventoryResourceAmount(
-                        slot === 'goalie_protection'
-                          ? 'stick'
-                          : slot === 'goalie_skates'
-                            ? 'skates'
-                            : slot,
-                        item.chargesAvailable,
-                        item.resourceUnit,
-                      ) +
-                      ' · ' +
-                      remaining(item, slot)
-                    : slot === 'nutrition'
-                      ? 'Не расходуется'
-                      : 'Без ограничения'}
-                </small>
-              </span>
-              <DuelEquipmentSelectionRadio selected={selected} />
-            </button>
-          );
-        })}
+      <div className="career-equipment-body">
+        {onMatchChange && <p className="modal-copy">Только на эту дуэль</p>}
+        {slot === 'goalie_protection' && (
+          <p className="modal-copy">Щитки, ловушка и клюшка меняются вместе. У них общий ресурс.</p>
+        )}
+        {slot === 'nutrition' && hasGoalie && (
+          <p className="modal-copy">Общий запас для хоккеиста и вратаря.</p>
+        )}
+        <div className="career-options" data-slot={slot}>
+          {[undefined, ...available(state, slot)].map((item) => {
+            const selected = current?.id === item?.id;
+            return (
+              <button
+                key={item?.id ?? 'base'}
+                type="button"
+                className="glass duel-equipment-option career-option"
+                data-grade={item?.rarity ?? 'club'}
+                aria-pressed={selected}
+                disabled={save.isPending}
+                onClick={() => {
+                  if (!selected) change({ [meta.key]: item?.id ?? null });
+                }}
+              >
+                <img alt="" src={slotArtwork(slot, item)} />
+                <span>
+                  <strong>{item?.title ?? meta.base}</strong>
+                  <small>
+                    {item
+                      ? formatInventoryResourceAmount(
+                          slot === 'goalie_protection'
+                            ? 'stick'
+                            : slot === 'goalie_skates'
+                              ? 'skates'
+                              : slot,
+                          item.chargesAvailable,
+                          item.resourceUnit,
+                        ) +
+                        ' · ' +
+                        remaining(item, slot)
+                      : slot === 'nutrition'
+                        ? 'Не расходуется'
+                        : 'Без ограничения'}
+                  </small>
+                </span>
+                <DuelEquipmentSelectionRadio selected={selected} />
+              </button>
+            );
+          })}
+        </div>
+        {prefs && (
+          <>
+            {slot === 'nutrition' && (
+              <fieldset className="career-rules">
+                <legend>Кому давать питание</legend>
+                {(Object.keys(recipients) as (keyof typeof recipients)[])
+                  .filter((key) => hasGoalie || key === 'player' || key === 'none')
+                  .map((key) => (
+                    <button
+                      type="button"
+                      className="glass"
+                      key={key}
+                      disabled={save.isPending}
+                      aria-pressed={
+                        (hasGoalie
+                          ? prefs.nutritionFor
+                          : prefs.nutritionFor === 'none'
+                            ? 'none'
+                            : 'player') === key
+                      }
+                      onClick={() => change({ nutritionFor: key })}
+                    >
+                      {recipients[key]}
+                    </button>
+                  ))}
+              </fieldset>
+            )}
+            <fieldset className="career-rules">
+              <legend>Автозамена из запаса</legend>
+              {(Object.keys(rules) as (keyof typeof rules)[]).map((key) => (
+                <button
+                  type="button"
+                  className="glass"
+                  key={key}
+                  disabled={save.isPending}
+                  aria-pressed={key === rule}
+                  onClick={() => change({ replacementRules: { [slot]: key } })}
+                >
+                  {rules[key]}
+                </button>
+              ))}
+            </fieldset>
+            <p className="modal-copy" aria-live="polite">
+              {!current || (slot === 'nutrition' && prefs.nutritionFor === 'none')
+                ? 'Запас не расходуется.'
+                : 'Дальше — ' +
+                  (next ? next.title + ' · ' + remaining(next, slot) : meta.base.toLowerCase()) +
+                  '.'}{' '}
+              {rule === 'best' ? 'Включая элитные вещи. ' : ''}Без покупок.
+            </p>
+          </>
+        )}
+        {save.isError && (
+          <p role="alert" className="modal-copy">
+            Не удалось сохранить выбор. Проверь запас и попробуй ещё раз.
+          </p>
+        )}
       </div>
-      {save.isError && (
-        <p role="alert" className="modal-copy">
-          Не удалось сохранить выбор. Проверь запас и попробуй ещё раз.
-        </p>
-      )}
     </AccessibleModal>
   );
 }

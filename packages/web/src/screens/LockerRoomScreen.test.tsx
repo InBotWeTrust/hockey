@@ -148,6 +148,7 @@ function setupCareer(goalie = true) {
       : { competitionLevel: goalie ? 'amateur' : 'beginner', amateurStarterSet: true },
   );
   const inventory = {
+    preferences: {replacementRules:{},nutritionFor:'both' as const},
     balances: { tokens: 0, stars: 0 },
     equipped: {
       stickItemId: null,
@@ -176,6 +177,25 @@ function setupCareer(goalie = true) {
   vi.mocked(fetchMyInventory).mockResolvedValue(inventory);
   return inventory;
 }
+
+it('saves career preferences without closing the slot or equipping an item', async () => {
+  const data = setupCareer();
+  vi.mocked(patchEquipment).mockResolvedValue({
+    ...data,
+    preferences: { replacementRules: {}, nutritionFor: 'goalie' },
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Выбрать питание' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Вратарю' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Вратарю' })).toHaveAttribute('aria-pressed', 'true'),
+  );
+  expect(patchEquipment).toHaveBeenCalledWith({ nutritionFor: 'goalie' });
+  fireEvent.click(screen.getByRole('button', { name: 'Тот же или ниже' }));
+  await waitFor(() =>
+    expect(patchEquipment).toHaveBeenCalledWith({ replacementRules: { nutrition: 'sameOrLower' } }),
+  );
+});
 
 it('opens one protection slot from three zones and keeps the selected item on the goalie', async () => {
   const inventory = setupCareer();
@@ -258,7 +278,7 @@ it('opens the same team uniform and recovery stock from the goalie cabinet', asy
     [/Восстановление/, 'Наборы для восстановления'],
   ] as const) {
     fireEvent.click(screen.getByRole('button', { name: button }));
-    expect(await screen.findByRole('dialog', { name: dialog })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('dialog', { name: dialog })).toBeVisible());
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }

@@ -221,8 +221,45 @@
 .career-options[data-slot='goalie_protection'] [data-grade='club'] img {
   filter: grayscale(1) brightness(.8);
 }
+.modal-card.career-equipment { max-height: 90dvh; display:flex; flex-direction:column; overflow:hidden; }
+.career-equipment-body { overflow-y:auto; min-height:0; }
+@media (max-height: 700px) {
+  .career-equipment.modal-card { padding:14px; }
+  .career-equipment .career-rules { margin:7px 0; gap:4px; }
+  .career-equipment .career-rules button { padding:4px; min-height:36px; }
+  .career-equipment .career-equipment-body .modal-copy { font-size:13px; margin-bottom:5px; }
+  .career-equipment .career-option.duel-equipment-option { padding:6px; }
+}
+.career-rules {
+  display:grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  border:0;
+  gap:6px;
+  padding:0;
+  margin:12px 0;
+  min-width:0;
+}
+.career-rules legend { padding:0 0 7px; font-size:14px; font-weight:700; }
+.career-rules button {
+  border-radius:14px;
+  min-height:40px;
+  padding:6px;
+  color:inherit;
+  font:inherit;
+  font-size:13px;
+  border:1px solid var(--liquid-border);
+}
+.career-rules button[aria-pressed='true'] {
+  border-color:#429cff;
+  background:rgba(66,156,255,.2);
+  font-weight:700;
+}
+.career-match-gear { display:flex; gap:6px; pointer-events:auto; }
+.career-match-gear button { width:32px; height:32px; position:relative; border-radius:50%; padding:2px; }
+.career-match-gear img { height:100%; width:100%; object-fit:contain; }
+.career-match-gear small { position:absolute; bottom:-9px; left:50%; transform:translateX(-50%); color:white; background:#152338cc; border-radius:8px; padding:1px 3px; font-size:10px; }
 .career-options {
-  max-height: 52dvh;
+  max-height: 30dvh;
   overflow-y: auto;
   padding: 3px;
 }

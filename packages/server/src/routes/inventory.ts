@@ -1,3 +1,4 @@
+import { preferenceSchema, savePreferences, type Preferences } from '../progression/preferences.js';
 import type { VisitorState } from '@hockey/game-core';
 import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
@@ -61,6 +62,7 @@ interface GoalieInventoryItem {
 }
 
 interface InventoryState {
+  preferences?: Preferences;
   goalieItems?: GoalieInventoryItem[];
   visitorCard: VisitorState['card'];
   balances: {
@@ -139,8 +141,8 @@ interface InventoryTransactionDto {
   createdAt: string;
 }
 
-const equipmentPatchSchema = z
-  .object({
+const equipmentPatchSchema = preferenceSchema
+  .extend({
     stickItemId: z.string().uuid().nullable().optional(),
     skatesItemId: z.string().uuid().nullable().optional(),
     nutritionItemId: z.string().uuid().nullable().optional(),
@@ -149,6 +151,8 @@ const equipmentPatchSchema = z
   })
   .refine(
     (value) =>
+      value.nutritionFor !== undefined ||
+      Object.keys(value.replacementRules ?? {}).length > 0 ||
       value.stickItemId !== undefined ||
       value.skatesItemId !== undefined ||
       value.nutritionItemId !== undefined ||
@@ -469,13 +473,15 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
     balance: number;
     stars: number;
     has_goalie: boolean;
+    replacement_rules: Preferences['replacementRules'] | null;
+    nutrition_for: Preferences['nutritionFor'];
     equipped_goalie_skates_instance_id: string | null;
     equipped_goalie_protection_instance_id: string | null;
     equipped_stick_id: string | null;
     equipped_skates_id: string | null;
     equipped_nutrition_id: string | null;
   }>(
-    `select exists(select 1 from amateur_career where user_id=u.id and goalie_id is not null) as has_goalie,
+    `select ac.goalie_id is not null as has_goalie, ac.replacement_rules, ac.nutrition_for,
             e.equipped_goalie_skates_instance_id, e.equipped_goalie_protection_instance_id,
             coalesce(c.balance, 0)::int as balance,
             coalesce(u.xp, 0)::int as stars,
@@ -485,6 +491,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
        from users u
        left join user_currency_account c on c.user_id = u.id
        left join user_equipment e on e.user_id = u.id
+       left join amateur_career ac on ac.user_id = u.id and ac.version=1
       where u.id = $1`,
     [userId],
   );
@@ -585,6 +592,9 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
     goalieItems?.find(item => item.kind === kind && item.id === id && item.chargesAvailable > 0)?.id ?? null;
   const card = (await client.query<{ purchased: boolean; active: boolean; expires_at: Date | null }>("select purchased_at is not null as purchased,coalesce(expires_at>clock_timestamp(),false) as active,expires_at from bar_visitor_accounts where user_id=$1", [userId])).rows[0];
   return {
+    ...(account.replacement_rules ? {
+      preferences: {replacementRules:account.replacement_rules, nutritionFor:account.nutrition_for},
+    } : {}),
     ...(goalieItems ? {goalieItems} : {}),
     visitorCard: { purchased: card?.purchased ?? false, active: card?.active ?? false, expiresAt: card?.expires_at?.toISOString() ?? null },
     balances: {
@@ -1064,6 +1074,8 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
       await client.query('begin');
       await ensureInventoryRows(client, req.user.id);
 
+      if (parsed.data.replacementRules || parsed.data.nutritionFor)
+        await savePreferences(client, req.user.id, parsed.data);
       const assignments: string[] = [];
       const values: unknown[] = [req.user.id];
       const addAssignment = (column: string, value: string | null): void => {
@@ -1136,7 +1148,7 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
         addAssignment('equipped_nutrition_item_id', resolved?.itemId ?? null);
       }
 
-      await client.query(
+      if (assignments.length) await client.query(
         `update user_equipment
             set ${assignments.join(', ')}
           where user_id = $1`,

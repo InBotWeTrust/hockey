@@ -1,3 +1,5 @@
+import { CareerMatchGear } from './CareerMatchGear.js';
+import type { EquipmentPatch as CareerPatch } from '../api/inventory.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
 import { CompletionComparison, completionButtonLabel, type CompletionComparisonData } from '../components/CompletionComparison.js';
 import {useCaretakerBreak} from '../game/useCaretakerBreak.js';
@@ -3451,6 +3453,7 @@ export function AmateurDuelPlayView({
   const [now, setNow] = useState(Date.now());
   const [dismissedResultMatchId, setDismissedResultMatchId] = useState<string | null>(null);
   const [selectedLoadout, setSelectedLoadout] = useState<AmateurDuelLoadoutSelection>({});
+  const [matchGear, setMatchGear] = useState<CareerPatch>({});
   const pendingLoadoutChangesRef = useRef<AmateurDuelLoadoutSelection>({});
   const [selectedLoadoutKind, setSelectedLoadoutKind] = useState<InventoryEquipmentKind | null>(
     null,
@@ -3498,6 +3501,7 @@ export function AmateurDuelPlayView({
   useEffect(() => {
     setDismissedResultMatchId(null);
     setSelectedLoadout({});
+    setMatchGear({});
     pendingLoadoutChangesRef.current = {};
     setShowTournamentReadinessExplanation(true);
     setDisableTournamentReadinessExplanation(false);
@@ -3720,7 +3724,17 @@ export function AmateurDuelPlayView({
     const matchNow = duelMatchNowMs(match, now);
     if (match.status === 'ready_check' && match.me.state !== 'ready') {
       if (usesTournamentPeriodLoadout) preserveSelectedLoadoutAfterReadyRef.current = true;
-      const readyMatch = await ready(usesTournamentPeriodLoadout ? {} : selectedLoadout);
+      const { goalieSkatesItemId, goalieProtectionItemId, nutritionFor, replacementRules } = matchGear;
+      const readyMatch = await ready(usesTournamentPeriodLoadout ? {} :
+        match?.source !== 'tournament' && inventoryQuery.data?.preferences ? {
+          ...selectedLoadout,
+          preferences: {
+            ...(goalieSkatesItemId !== undefined ? { goalie_skates: goalieSkatesItemId } : {}),
+            ...(goalieProtectionItemId !== undefined ? { goalie_protection: goalieProtectionItemId } : {}),
+            ...(nutritionFor ? { nutritionFor } : {}),
+            ...(replacementRules ? { replacementRules } : {}),
+          },
+        } : selectedLoadout);
       if (readyMatch === null) preserveSelectedLoadoutAfterReadyRef.current = false;
       else if (!usesTournamentPeriodLoadout) pendingLoadoutChangesRef.current = {};
       return;
@@ -3890,7 +3904,22 @@ export function AmateurDuelPlayView({
           opponentUniformSprites={match.opponent.uniform_sprites ?? null}
           opponentArenaBackground={match.opponent.home_arena_artwork_url ?? null}
           hudAddon={
-            <DuelRinkLoadoutHud
+            match.status === 'ready_check' && match.source !== 'tournament' && inventoryQuery.data?.preferences ?
+            <CareerMatchGear
+              inventory={inventoryQuery.data}
+              selection={selectedLoadout}
+              overrides={matchGear}
+              disabled={meReady || inFlight}
+              change={(patch) => {
+                setMatchGear((current) => ({...current, ...patch, replacementRules: {...current.replacementRules,...patch.replacementRules}}));
+                setSelectedLoadout((current) => ({
+                  ...current,
+                  ...(patch.stickItemId !== undefined ? {stick:patch.stickItemId} : {}),
+                  ...(patch.skatesItemId !== undefined ? {skates:patch.skatesItemId} : {}),
+                  ...(patch.nutritionItemId !== undefined ? {nutrition:patch.nutritionItemId} : {}),
+                }));
+              }}
+            /> : <DuelRinkLoadoutHud
               match={match}
               selectedLoadout={selectedLoadout}
               locked={(match.status === 'ready_check' && meReady) || inFlight}

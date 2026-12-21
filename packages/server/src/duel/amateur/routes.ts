@@ -1,3 +1,4 @@
+import { matchOptions, matchPlan } from '../../progression/preferences.js';
 import { createGameplayRequestTiming, type GameplayRequestTiming } from '../requestTiming.js';
 import { randomInt } from 'node:crypto';
 import { selectedHomeArenaArtwork, selectedUniformSprites } from '../../cosmetics/appearance.js';
@@ -469,7 +470,7 @@ const loadoutSchema = z
   .default({});
 
 const readyBodySchema = z.object({
-  loadout: loadoutSchema,
+  loadout: loadoutSchema.removeDefault().extend({preferences: matchOptions.optional()}).default({}),
 });
 
 const startPeriodBodySchema = z
@@ -6183,16 +6184,19 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           loadout.profileSelection = await profileEquipmentSelection(client, req.user.id);
           loadout.reservationStartPeriod = 1;
         }
+        const plan = match.source === 'tournament' ? null :
+          await matchPlan(client, req.user.id, parsed.data.loadout.preferences, loadout.items);
         await client.query(
           `update amateur_duel_participant
               set state = 'ready',
+                  career_plan = $5,
                   ready_at = $3,
                   loadout_snapshot = $4,
                   updated_at = now()
             where match_id = $1
               and user_id = $2
               and state in ('loadout_pending', 'ready')`,
-          [match.id, req.user.id, now, JSON.stringify(loadout)],
+          [match.id, req.user.id, now, JSON.stringify(loadout), plan],
         );
         const tournamentAttemptReady = await mirrorTournamentAttemptReady(client, {
           duelMatchId: match.id,

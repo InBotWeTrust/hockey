@@ -439,6 +439,43 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     return { skates, nutrition };
   }
 
+  it('keeps private match preferences separate from the locker and opponent', async () => {
+    const id = (await challenge(await createTemplate())).json().match.id;
+    await pool.query(
+      "insert into amateur_career(user_id,version,goalie_id,goalie) values ($1,1,gen_random_uuid(),'{}')",
+      [userA],
+    );
+    await pool.query(
+      'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',
+      [userA],
+    );
+    const call = (action: string, token: string, loadout = {}) =>
+      app.inject({
+        method: 'POST',
+        url: `/duel/amateur/matches/${id}/${action}`,
+        headers: auth(token),
+        payload: { loadout },
+      });
+    expect((await call('accept', tokenB)).statusCode).toBe(200);
+    const preferences = { nutritionFor: 'goalie', replacementRules: { stick: 'best' } };
+    expect((await call('ready', tokenA, { preferences })).statusCode).toBe(200);
+    const b = await call('ready', tokenB);
+    expect(b.statusCode).toBe(200);
+    expect(b.body).not.toContain('replacementRules');
+    expect(
+      (
+        await pool.query(
+          'select career_plan from amateur_duel_participant where match_id=$1 and user_id=$2',
+          [id, userA],
+        )
+      ).rows[0].career_plan,
+    ).toMatchObject(preferences);
+    expect(
+      (await pool.query('select replacement_rules from amateur_career where user_id=$1', [userA]))
+        .rows[0].replacement_rules,
+    ).toEqual({});
+  });
+
   async function acceptReadyAndStart(
     matchId: string,
     opts: { token?: string; loadout?: Record<string, string | null> } = {},

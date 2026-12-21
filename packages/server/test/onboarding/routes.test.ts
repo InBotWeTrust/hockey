@@ -771,6 +771,59 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       return { ...user, request, ticket, step: published.stepIds[0]! };
     }
 
+    async function promoteCareer() {
+      const u = await prepare();
+      await pool.query('update users set daily_goals_total=100 where id=$1', [u.userId]);
+      const run = (await start(u.authorization, randomUUID())).json().runId;
+      await view(u.authorization, run, u.step);
+      expect((await complete(u.authorization, run)).statusCode).toBe(200);
+      return u;
+    }
+
+    it('persists career preferences independently without buying or changing gear', async () => {
+      const patch = (authorization: string, payload: object) =>
+        app.inject({
+          method: 'PATCH',
+          url: '/inventory/equipment',
+          headers: { authorization },
+          payload,
+        });
+      const u = await promoteCareer();
+      const before = (await u.request('/inventory/me')).json();
+      expect(before.preferences).toEqual({ replacementRules: {}, nutritionFor: 'both' });
+      for (const payload of [
+        { replacementRules: { helmet: 'best' } },
+        { replacementRules: { stick: 'buy' } },
+        { nutritionFor: 'all' },
+      ]) {
+        expect((await patch(u.authorization, payload)).statusCode).toBe(400);
+      }
+      const rules = {
+        stick: 'sameOrLower',
+        goalie_skates: 'same',
+        nutrition: 'off',
+        goalie_protection: 'best',
+      };
+      await Promise.all(
+        [{ replacementRules: rules }, { nutritionFor: 'goalie' }].map(async (payload) => {
+          expect((await patch(u.authorization, payload)).statusCode).toBe(200);
+        }),
+      );
+      const after = (await u.request('/inventory/me')).json();
+      expect(after).toEqual({
+        ...before,
+        preferences: { replacementRules: rules, nutritionFor: 'goalie' },
+      });
+      const beginner = await createUser();
+      expect((await patch(beginner.authorization, { nutritionFor: 'goalie' })).statusCode).toBe(
+        403,
+      );
+      expect(
+        (await patch(beginner.authorization, { replacementRules: { goalie_skates: 'best' } }))
+          .statusCode,
+      ).toBe(403);
+    });
+
     it('saves only owned, compatible goalie instances and never charges for switching', async () => {
       const u = await prepare();
       const equip = (payload: Record<string, string | null>, authorization = u.authorization) =>

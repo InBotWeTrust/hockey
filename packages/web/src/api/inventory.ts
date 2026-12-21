@@ -1,4 +1,4 @@
-import type { VisitorState } from '@hockey/game-core';
+import type { AmateurReplacement, AmateurNutritionFor, VisitorState } from '@hockey/game-core';
 import { apiFetch } from './apiFetch.js';
 import { showAmateurLevelRequiredError } from '../amateur/amateurAccess.js';
 import type { DuelInventoryResourceUnit, DuelInventoryTiming } from '@hockey/game-core';
@@ -75,7 +75,12 @@ export interface InventoryTransactionPage {
   nextCursor: string | null;
 }
 
+export interface CareerPreferences {
+  replacementRules: Partial<Record<'stick'|'skates'|'nutrition'|'goalie_skates'|'goalie_protection', AmateurReplacement>>;
+  nutritionFor: AmateurNutritionFor;
+}
 export interface InventoryState {
+  preferences?: CareerPreferences;
   goalieItems?: Array<{
     id: string;
     itemId: string;
@@ -106,7 +111,7 @@ export interface InventoryState {
   transactionHistory?: InventoryTransaction[];
 }
 
-export interface EquipmentPatch {
+export interface EquipmentPatch extends Partial<CareerPreferences> {
   stickItemId?: string | null;
   skatesItemId?: string | null;
   nutritionItemId?: string | null;
