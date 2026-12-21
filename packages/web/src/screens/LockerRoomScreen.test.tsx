@@ -8,10 +8,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LockerRoomScreen } from './LockerRoomScreen.js';
 import { apiFetch } from '../api/apiFetch.js';
-import { fetchMyInventory, patchEquipment, type InventoryState } from '../api/inventory.js';
+import { fetchMyInventory, recoverAthlete, patchEquipment, type InventoryState } from '../api/inventory.js';
 vi.mock('../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
 vi.mock('../api/cosmetics.js',()=>({fetchCosmetics:vi.fn(),selectCosmetic:vi.fn()}));
-vi.mock('../api/inventory.js', () => ({ fetchMyInventory: vi.fn(), patchEquipment: vi.fn() }));
+vi.mock('../api/inventory.js', () => ({ fetchMyInventory: vi.fn(), recoverAthlete: vi.fn(), patchEquipment: vi.fn() }));
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -286,6 +286,108 @@ it('keeps the previous selection on failure and retries without purchasing', asy
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('button', { name: /Щитки/ })).toHaveTextContent('25%');
   expect(patchEquipment).toHaveBeenCalledTimes(2);
+});
+
+function stockRecovery() {
+  const inventory: InventoryState = setupCareer();
+  const offer = {
+    id: 'kit',
+    kind: 'recovery' as const,
+    title: 'Набор',
+    rarity: 'common' as const,
+    description: '',
+    imageUrl: null,
+    currencyPrice: 4990,
+    starPrice: 40,
+    chargesPerPurchase: 1,
+    resourceUnit: 'period' as const,
+    catalogVersion: 1,
+  };
+  inventory.careerCatalog = [offer];
+  inventory.items.recovery = [
+    {
+      ...offer,
+      id: 'instance',
+      itemId: offer.id,
+      chargesAvailable: 1,
+      chargesReserved: 0,
+      powerScore: 0,
+      duelPeriodCost: 0,
+    },
+  ];
+  return inventory;
+}
+
+it('uses shared career recovery for the selected goalie once and refreshes the cabinet', async () => {
+  const inventory = stockRecovery();
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: /Открыть восстановление/ }));
+  const goalie = await screen.findByRole('button', { name: /Вратарь.*12%/ });
+  fireEvent.click(goalie);
+  expect(goalie).toHaveAttribute('aria-pressed', 'true');
+  const use = screen.getByRole('button', { name: 'Использовать набор' });
+  const result = { ...inventory, items: { ...inventory.items, recovery: [] } };
+  vi.mocked(recoverAthlete).mockResolvedValueOnce({
+    role: 'goalie',
+    appliedPoints: 12,
+    inventory: result,
+  });
+  vi.mocked(apiFetch).mockResolvedValueOnce({
+    player: { fatigue: { total: 23.6 }, skills: [] },
+    goalie: { fatigue: { total: 0 }, skills: [] },
+  });
+  fireEvent.click(use);
+  fireEvent.click(use);
+  await waitFor(() => expect(recoverAthlete).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(recoverAthlete).mock.calls[0]?.[0]).toMatchObject({
+    itemId: 'kit',
+    role: 'goalie',
+    idempotencyKey: expect.any(String),
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByRole('tab', { name: 'Вратарь' }));
+  expect(await screen.findByRole('button', { name: /Вратарь\. Усталость 0%/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Восстановление/ }));
+  await waitFor(() => expect(screen.getByText('В запасе — 0')).toBeVisible());
+  expect(screen.getByRole('button', { name: 'В магазин' })).toBeEnabled();
+});
+
+it('does not redirect a kit to the other athlete when the active goalie is rested', async () => {
+  stockRecovery();
+  const skills = [75, 80, 85].map((percent) => ({ form: { percent } }));
+  vi.mocked(apiFetch).mockImplementation(async (url) =>
+    url === '/me/career'
+      ? { player: { fatigue: { total: 24 }, skills }, goalie: { fatigue: { total: 0 }, skills } }
+      : { competitionLevel: 'amateur', amateurStarterSet: true },
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  fireEvent.click(screen.getByRole('button', { name: /Восстановление/ }));
+  const apply = await screen.findByRole('button', { name: 'Использовать набор' });
+  expect(apply).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: /Хоккеист Усталость/ }));
+  expect(apply).toBeEnabled();
+});
+
+it('keeps the recovery key on a network retry and reports a stock conflict', async () => {
+  stockRecovery();
+  vi.mocked(recoverAthlete)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(
+      Object.assign(new Error('Наборы закончились.'), { status: 409, code: 'recovery_empty' }),
+    );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: /Открыть восстановление/ }));
+  const apply = await screen.findByRole('button', { name: 'Использовать набор' });
+  fireEvent.click(apply);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Попробуй ещё раз');
+  fireEvent.click(apply);
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Наборы закончились.'));
+  await waitFor(() => expect(screen.getByText('В запасе — 0')).toBeVisible());
+  expect(screen.getByRole('button', { name: 'В магазин' })).toBeVisible();
+  const calls = vi.mocked(recoverAthlete).mock.calls;
+  expect(calls[0]?.[0].role).toBe('player');
+  expect(calls[0]?.[0]).toEqual(calls[1]?.[0]);
 });
 
 it('opens the same team uniform and recovery stock from the goalie cabinet', async () => {

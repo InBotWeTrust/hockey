@@ -5,6 +5,9 @@ import { getApiBaseUrl } from '../platform/runtime.js';
 const GENERIC_SERVER_ERROR_MESSAGE = 'Не удалось выполнить запрос. Попробуйте ещё раз.';
 
 const SERVER_ERROR_MESSAGES: Record<string, string> = {
+  recovery_not_needed: 'Спортсмен уже отдохнул.',
+  recovery_empty: 'Наборы закончились.',
+  recovery_unavailable: 'Этот набор недоступен. Обнови запасы.',
   cosmetic_price_changed: 'Цена изменилась. Обновите магазин.',
   cosmetic_insufficient_coins: 'Недостаточно монет для покупки.',
   cosmetic_insufficient_stars: 'Недостаточно звёзд для покупки.',

@@ -118,6 +118,7 @@ function mockProfileRequest(
     recordStreakDays?: number;
   } = profile.stats,
   experienceRating = { value: profile.experienceBalance },
+  career = false,
 ): void {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input.toString();
@@ -193,6 +194,7 @@ function mockProfileRequest(
             ],
             recovery,
           },
+          ...(career ? { careerCatalog: [{ id: 'kit', kind: 'recovery' }] } : {}),
           equipped,
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -920,6 +922,32 @@ describe('ProfileScreen', () => {
       'src',
       '/inventory/recovery-30.webp',
     );
+  });
+
+  it('shows career recovery as kits and fatigue points', async () => {
+    mockProfileRequest(
+      200,
+      profile,
+      undefined,
+      [
+        {
+          id: 'kit',
+          kind: 'recovery',
+          title: 'Набор',
+          imageUrl: '/inventory/recovery-15.webp',
+          resourceUnit: 'charge',
+          chargesAvailable: 2,
+          effectRecoveryMinutes: 15,
+        },
+      ],
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    renderProfile();
+    fireEvent.click(await screen.findByRole('button', { name: 'Восстановление: 2 набора' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('до 20 пунктов усталости');
   });
 
   it('opens recovery stock details instead of the generic equipment page', async () => {

@@ -169,6 +169,15 @@ export function purchaseInventoryItem(
   });
 }
 
+export type RecoveryRole = 'player' | 'goalie';
+
+export function recoverAthlete(input: { itemId: string; role: RecoveryRole; idempotencyKey: string }) {
+  return apiFetch<{ inventory: InventoryState; role: RecoveryRole; appliedPoints: number }>(
+    '/inventory/recovery/use',
+    { method: 'POST', body: JSON.stringify({ ...input, action: 'recover' }) },
+  );
+}
+
 export interface UseRecoveryKitInput {
   itemId: string;
   action: 'start_daily_period' | 'start_classic';

@@ -10,7 +10,7 @@ import { AccessibleModal } from '../components/AccessibleModal.js';
 import { LocalLockerCabinet, type LockerCategory } from '../components/LocalLockerCabinet.js';
 import { GoalieLockerCabinet } from '../components/GoalieLockerCabinet.js';
 import { LockerCosmetics, type LockerCosmeticsControls } from '../components/LockerCosmetics.js';
-import { RecoveryStockModal } from '../components/duel/DuelLockerTab.js';
+import { CareerRecoveryModal } from './CareerRecoveryModal.js';
 import { equipped, remaining, type Slot } from './careerLockerItems.js';
 import { CareerLockerModal } from './CareerLockerModal.js';
 import './career-locker-room.css';
@@ -279,10 +279,13 @@ export function CareerLockerRoom({
             </div>
             <LockerCosmetics controlsRef={cosmetics} hideControls />
             {recoveryOpen && (
-              <RecoveryStockModal
-                recoveryItems={state.items.recovery}
-                onClose={() => setRecoveryOpen(false)}
-                onOpenInventory={() => navigate('/inventory')}
+              <CareerRecoveryModal
+                owner={owner}
+                state={state}
+                fatigue={{ player: team.player.fatigue.total, goalie: hasGoalie && team.goalie ? team.goalie.fatigue.total : null }}
+                initial={active === 1 ? 'goalie' : 'player'}
+                close={() => setRecoveryOpen(false)}
+                shop={() => navigate('/inventory?category=recovery')}
               />
             )}
             {slot && <CareerLockerModal slot={slot} state={state} close={() => setSlot(null)} />}

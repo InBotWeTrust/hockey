@@ -441,10 +441,11 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
   expect(purchased.xp).toBe(end.xp - 40);
   expect(purchased.stock.recovery).toBe(1);
   expect(purchased.fatigue).toEqual(end.fatigue);
-  const use = { itemId: offer.id, action: 'start_classic', idempotencyKey: randomUUID() };
+  const use = { itemId: offer.id, action: 'recover', role: 'player', idempotencyKey: randomUUID() };
   const response = await send('/inventory/recovery/use', use);
   const replay = await send('/inventory/recovery/use', use);
-  expect(replay.appliedMinutes).toBe(response.appliedMinutes);
+  expect(response).toMatchObject({ role: 'player', appliedPoints: 20 });
+  expect(replay.appliedPoints).toBe(response.appliedPoints);
   const used = await snapshot('used');
   expect(used.stock.recovery).toBe(0);
   const ledger = await pool.query(
@@ -457,21 +458,17 @@ export async function playCareerDay({ app, pool, user, id, token, opponent }: Da
     experience: used.experience - before.experience,
     uses: 1,
   });
-  // Observe the legacy timer separately from the fatigue contract in game-core.
-  console.log(
-    'DAYTEST recovery',
-    response.appliedMinutes,
-    response.gameplayLock?.ends_at,
-    purchased.fatigue,
-    used.fatigue,
-  );
+  expect(used.fatigue).toEqual([purchased.fatigue[0] - 20, purchased.fatigue[1]]);
+  expect(used.skills).toEqual(purchased.skills);
+  expect(used.forms).toEqual(purchased.forms);
   advance(2 * 3600000);
   const two = await snapshot('2h');
   advance(6 * 3600000);
   const eight = await snapshot('8h');
   for (let i = 0; i < 2; i++) {
     expect(two.fatigue[i]).toBeGreaterThanOrEqual(used.floor[i]);
-    expect(two.fatigue[i]).toBeLessThan(used.fatigue[i]);
+    if (used.fatigue[i] > used.floor[i]) expect(two.fatigue[i]).toBeLessThan(used.fatigue[i]);
+    else expect(two.fatigue[i]).toBe(used.floor[i]);
     expect(eight.floor[i]).toBe(0);
   }
   // The goalie has already rested for four minutes while the player was in the gym.

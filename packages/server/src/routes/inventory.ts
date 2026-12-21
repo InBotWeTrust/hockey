@@ -1,3 +1,4 @@
+import { recoverCareerFatigue } from '../progression/career.js';
 import { careerCatalog } from '../progression/catalog.js';
 import { preferenceSchema, savePreferences, type Preferences } from '../progression/preferences.js';
 import type { VisitorState } from '@hockey/game-core';
@@ -175,6 +176,14 @@ const useRecoveryKitSchema = z.object({
   idempotencyKey: z.string().uuid(),
 });
 
+const recoverAthleteSchema = z.object({
+  action: z.literal('recover'),
+  role: z.enum(['player', 'goalie']),
+  itemId: z.string().uuid(),
+  idempotencyKey: z.string().uuid(),
+}).strict();
+const recoveryRequest = z.union([recoverAthleteSchema, useRecoveryKitSchema]);
+
 const transactionHistoryQuerySchema = z.object({
   filter: z.enum(['all', 'credit', 'debit', 'ruble']).default('all'),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -320,6 +329,8 @@ function transactionSubtitle(
     }
   } else if (reason === 'recovery_kit_use') {
     parts.push('восстановление');
+    const points = Number(metadata.fatigue_reduction);
+    if (points > 0) parts.push(points < 0.1 ? 'Усталость снизилась менее чем на 0,1' : `Усталость −${points.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`);
     const recoveryMinutes = numberMetadata(metadata, 'recovery_minutes');
     if (recoveryMinutes > 0) parts.push(`−${recoveryMinutes} минут`);
   } else if (
@@ -869,6 +880,82 @@ async function purchaseInventoryItem(
   return fetchInventoryState(client, userId);
 }
 
+async function recoverAthlete(
+  client: PoolClient,
+  userId: string,
+  input: z.infer<typeof recoverAthleteSchema>,
+) {
+  const { itemId, role, idempotencyKey } = input;
+  await assertFullAmateurAccess(client, userId);
+  await lockUserGameplay(client, userId);
+  // Serialize with purchases before changing the aggregate, then with match settlement.
+  await client.query('select id from users where id=$1 for update', [userId]);
+  const previous = await client.query<{
+    activity: { role: string; itemId: string };
+    result: { appliedPoints: number };
+  }>(
+    "select activity, result from amateur_career_event where user_id=$1 and source='recovery' and attempt_id=$2",
+    [userId, idempotencyKey],
+  );
+  const receipt = previous.rows[0];
+  if (receipt) {
+    if (receipt.activity.role !== role || receipt.activity.itemId !== itemId)
+      throw new AppError(
+        'conflict',
+        'Запрос уже использован для другого набора или спортсмена.',
+        409,
+      );
+    return { role, ...receipt.result, inventory: await fetchInventoryState(client, userId) };
+  }
+
+  const offer = (await careerCatalog(client)).find((item) => item.kind === 'recovery');
+  if (offer?.id !== itemId)
+    throw new AppError('recovery_unavailable', 'Этот набор недоступен.', 409);
+  const appliedPoints = await recoverCareerFatigue(client, userId, role);
+  const consumed = await client.query<{ id: string }>(
+    `update user_inventory_instance set charges_available=charges_available-1, updated_at=now()
+      where id=(
+        select id from user_inventory_instance
+         where user_id=$1 and inventory_item_id=$2 and charges_available-career_debt>=1
+         order by created_at,id limit 1 for update
+      ) returning id`,
+    [userId, itemId],
+  );
+  const instance = consumed.rows[0];
+  if (!instance) throw new AppError('recovery_empty', 'Наборы закончились.', 409);
+  await ensureInventoryRows(client, userId);
+  await syncLegacyInventoryAggregate(client, userId, itemId);
+  await client.query(
+    `insert into amateur_career_event(user_id,source,attempt_id,version,occurred_at,activity,result)
+     values ($1,'recovery',$2,1,$3,$4,$5)`,
+    [
+      userId,
+      idempotencyKey,
+      new Date(),
+      { role, itemId, instanceId: instance.id },
+      { appliedPoints },
+    ],
+  );
+  await client.query(
+    `insert into currency_ledger
+       (user_id, reason, available_delta, reserved_delta, balance_after, reserved_after, metadata)
+     select user_id, 'recovery_kit_use', 0, 0, balance, reserved_balance, $2
+     from user_currency_account where user_id=$1`,
+    [
+      userId,
+      {
+        title: role === 'player' ? 'Восстановление хоккеиста' : 'Восстановление вратаря',
+        item_kind: 'recovery',
+        inventory_item_id: itemId,
+        inventory_instance_id: instance.id,
+        role,
+        fatigue_reduction: appliedPoints,
+      },
+    ],
+  );
+  return { role, appliedPoints, inventory: await fetchInventoryState(client, userId) };
+}
+
 async function useRecoveryKit(
   client: PoolClient,
   userId: string,
@@ -1064,7 +1151,7 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/inventory/recovery/use', { preHandler: [app.authenticate] }, async (req) => {
-    const body = useRecoveryKitSchema.safeParse(req.body);
+    const body = recoveryRequest.safeParse(req.body);
     if (!body.success) throw new AppError('bad_request', 'invalid recovery kit payload', 400);
 
     const client = await app.pg.connect();
@@ -1073,7 +1160,9 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
       if (body.data.action === 'start_classic') {
         await assertFullAmateurAccess(client, req.user.id);
       }
-      const result = await useRecoveryKit(client, req.user.id, body.data);
+      const result = body.data.action === 'recover'
+        ? await recoverAthlete(client, req.user.id, body.data)
+        : await useRecoveryKit(client, req.user.id, body.data);
       await client.query('commit');
       return result;
     } catch (err) {

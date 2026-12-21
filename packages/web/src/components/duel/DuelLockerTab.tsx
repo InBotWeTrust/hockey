@@ -14,8 +14,7 @@ import { artworkForInventoryItem, placeholderArtworkForKind } from '../../screen
 import {
   formatInventoryBadgeAmount,
   formatInventoryStockLabel,
-  formatRecoveryMinutesTotal,
-  recoveryMinutesAvailable,
+  recoveryStock,
 } from '../../screens/inventoryResourceLabels.js';
 import { triggerHaptic } from '../../feedback/haptics.js';
 
@@ -198,8 +197,8 @@ export function DuelLockerTab({
       queryClient.setQueryData(['inventory', 'me'], inventory);
     },
   });
-  const recoveryItems = inventoryQuery.data?.items.recovery ?? [];
-  const recoveryMinutes = recoveryMinutesAvailable(recoveryItems);
+  const recovery = recoveryStock(inventoryQuery.data);
+  const recoveryItems = recovery.items;
   const recoveryArtwork =
     recoveryItems.find((item) => item.chargesAvailable > 0)?.imageUrl ??
     '/inventory/recovery-30.webp';
@@ -251,7 +250,7 @@ export function DuelLockerTab({
               type="button"
               className="glass duel-locker-slot"
               onClick={onOpenInventory}
-              aria-label={`Восстановление: ${formatRecoveryMinutesTotal(recoveryMinutes)}`}
+              aria-label={`Восстановление: ${recovery.label}`}
             >
               <span className="duel-locker-slot__artwork" aria-hidden="true">
                 <img
@@ -263,8 +262,8 @@ export function DuelLockerTab({
               <span className="duel-locker-slot__copy amateur-hub-card__copy">
                 <strong className="duel-locker-slot__title">Наборы для восстановления</strong>
                 <span className="duel-locker-slot__status">
-                  {recoveryMinutes > 0
-                    ? `В запасе: ${formatRecoveryMinutesTotal(recoveryMinutes)}`
+                  {recovery.count > 0
+                    ? `В запасе: ${recovery.label}`
                     : 'Нет в запасе'}
                 </span>
               </span>

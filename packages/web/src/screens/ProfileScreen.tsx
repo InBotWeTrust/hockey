@@ -43,8 +43,7 @@ import { artworkForInventoryItem, placeholderArtworkForKind } from './inventoryA
 import {
   formatProfileInventoryBadgeAmount,
   formatInventoryResourceAmount,
-  formatRecoveryMinutesTotal,
-  recoveryMinutesAvailable,
+  recoveryStock,
 } from './inventoryResourceLabels.js';
 import {
   AchievementDetailsSheet,
@@ -178,8 +177,8 @@ function EquipmentPanel({
     ['skatesItemId', 'Коньки', 'коньки', 'Базовые коньки', 'skates'],
     ['nutritionItemId', 'Питание', 'питание', 'Базовое питание', 'nutrition'],
   ] as const;
-  const recoveryItems = inventory?.items.recovery ?? [];
-  const recoveryMinutes = recoveryMinutesAvailable(recoveryItems);
+  const recovery = recoveryStock(inventory);
+  const recoveryItems = recovery.items;
   const recoveryItem = recoveryItems.find((item) => item.chargesAvailable > 0) ?? null;
   const recoveryArtwork = recoveryItem?.imageUrl ?? '/inventory/recovery-30.webp';
   return (
@@ -232,15 +231,15 @@ function EquipmentPanel({
           })}
           <button
             type="button"
-            className={`profile-loadout-slot${recoveryMinutes === 0 ? ' profile-loadout-slot--empty' : ''}`}
-            aria-label={`Восстановление: ${formatRecoveryMinutesTotal(recoveryMinutes)}`}
+            className={`profile-loadout-slot${recovery.count === 0 ? ' profile-loadout-slot--empty' : ''}`}
+            aria-label={`Восстановление: ${recovery.label}`}
             onClick={onOpenRecovery}
           >
             <span className="profile-loadout-slot__image">
               <img src={recoveryArtwork} alt={recoveryItem?.title ?? 'Наборы для восстановления'} />
               <strong>
                 <FittedOneLineText maxFontSize={9} minFontSize={5}>
-                  {formatProfileNumber(recoveryMinutes)} мин
+                  {recovery.badge}
                 </FittedOneLineText>
               </strong>
             </span>
@@ -328,7 +327,8 @@ function RecoveryStockModal({
   onClose: () => void;
   onOpenShop: () => void;
 }): JSX.Element {
-  const items = (inventory?.items.recovery ?? []).filter((item) => item.chargesAvailable > 0);
+  const recovery = recoveryStock(inventory);
+  const items = recovery.items.filter((item) => item.chargesAvailable > 0);
   return (
     <AccessibleModal
       title="Наборы для восстановления"
@@ -347,7 +347,9 @@ function RecoveryStockModal({
               <img src={item.imageUrl ?? '/inventory/recovery-30.webp'} alt="" />
               <span>
                 <strong>{item.title}</strong>
-                <small>Снимает {formatRecoveryDuration(item.effectRecoveryMinutes ?? 0)}</small>
+                <small>{recovery.offer
+                  ? 'Снимает до 20 пунктов усталости. Используй в раздевалке.'
+                  : 'Снимает ' + formatRecoveryDuration(item.effectRecoveryMinutes ?? 0)}</small>
                 <small>В запасе: {formatProfileNumber(item.chargesAvailable)}</small>
               </span>
             </article>

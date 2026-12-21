@@ -1,3 +1,4 @@
+import { getGameplayLockState } from '../../src/duel/gameplayLocks.js';
 import { playCareerDay } from './gameDay.js';
 import { getUserPublicProfile } from '../../src/chat/service.js';
 import { settleVerifiedGym } from '../../src/progression/gym.js';
@@ -1133,6 +1134,164 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       };
       return { u, settle, read, id, patch };
     }
+
+    async function recoverySetup() {
+      const { u, read, settle } = await wearSetup();
+      const offer = (await read()).careerCatalog.find(
+        (i: { kind: string }) => i.kind === 'recovery',
+      );
+      const headers = { authorization: u.authorization };
+      const purchase = await app.inject({
+        method: 'POST',
+        url: '/inventory/items/' + offer.id + '/purchase',
+        headers,
+        payload: {
+          currency: 'stars',
+          expected_price_stars: 40,
+          catalog_version: offer.catalogVersion,
+          idempotency_key: randomUUID(),
+        },
+      });
+      expect(purchase.statusCode).toBe(200);
+      const use = (role: string, key = randomUUID(), itemId = offer.id) =>
+        app.inject({
+          method: 'POST',
+          url: '/inventory/recovery/use',
+          headers,
+          payload: { action: 'recover', role, itemId, idempotencyKey: key },
+        });
+      const load = () =>
+        settle(randomUUID(), {
+          kind: 'duel',
+          format: 'classic',
+          shots: 90,
+          faced: 90,
+          activeMs: 120000,
+        });
+      const state = async () => (await u.request('/me/career')).json();
+      return { u, read, use, load, state, offer };
+    }
+
+    it('applies career recovery once under concurrent retries and binds the recipient', async () => {
+      const { u, use, load, state, read, offer } = await recoverySetup();
+      await load();
+      await load();
+      const before = await state();
+      const key = randomUUID();
+      const requests = await Promise.all([use('player', key), use('player', key)]);
+      for (const response of requests) {
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toMatchObject({ role: 'player', appliedPoints: 20 });
+      }
+      const after = await state();
+      expect(after.player.fatigue.total).toBeCloseTo(before.player.fatigue.total - 20, 2);
+      expect(after.player.fatigue.floor).toBeLessThanOrEqual(after.player.fatigue.total);
+      expect(after.goalie.fatigue.total).toBeCloseTo(before.goalie.fatigue.total, 2);
+      expect(after.player.skills).toEqual(before.player.skills);
+      expect((await use('goalie', key)).statusCode).toBe(409);
+      expect((await use('player', key, randomUUID())).statusCode).toBe(409);
+      expect((await use('goalie')).statusCode).toBe(409);
+      expect((await read()).balances.stars).toBe(7);
+      const check = await pool.query(
+        `select charges_available, (select count(*)::int from currency_ledger
+           where user_id=$1 and reason='recovery_kit_use') as uses
+         from user_inventory_item where user_id=$1 and inventory_item_id=$2`,
+        [u.userId, offer.id],
+      );
+      expect(check.rows).toEqual([{ charges_available: 0, uses: 1 }]);
+    });
+
+    it('limits career recovery to actual goalie fatigue and preserves stock on rejection', async () => {
+      const { u, use, load, state, offer } = await recoverySetup();
+      expect((await use('goalie')).statusCode).toBe(409);
+      expect((await use('both')).statusCode).toBe(400);
+      await load();
+      const before = await state();
+      expect((await use('player', randomUUID(), randomUUID())).statusCode).toBe(409);
+      const payload = {
+        action: 'recover',
+        role: 'goalie',
+        itemId: offer.id,
+        idempotencyKey: randomUUID(),
+      };
+      const url = '/inventory/recovery/use';
+      expect((await app.inject({ method: 'POST', url, payload })).statusCode).toBe(401);
+      const stranger = await createUser();
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url,
+            payload,
+            headers: { authorization: stranger.authorization },
+          })
+        ).statusCode,
+      ).toBe(403);
+      const response = await use('goalie');
+      expect(response.statusCode).toBe(200);
+      expect(response.json().appliedPoints).toBeCloseTo(before.goalie.fatigue.total, 2);
+      const after = await state();
+      expect(after.goalie.fatigue).toMatchObject({ total: 0, floor: 0, initial: 0 });
+      expect(after.player.fatigue.total).toBeCloseTo(before.player.fatigue.total, 2);
+      expect(after.goalie.skills).toEqual(before.goalie.skills);
+      expect(
+        (await pool.query('select 1 from recovery_kit_application where user_id=$1', [u.userId]))
+          .rowCount,
+      ).toBe(0);
+    });
+
+    it('serializes competing career recovery requests for the last shared kit', async () => {
+      const { use, load, state } = await recoverySetup();
+      await load();
+      const results = await Promise.all([use('player'), use('goalie')]);
+      expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      const after = await state();
+      const totals = [after.player.fatigue.total, after.goalie.fatigue.total];
+      expect(totals.filter((n) => n === 0)).toHaveLength(1);
+      expect(totals.filter((n) => n > 0)).toHaveLength(1);
+    });
+
+    it('skips legacy timers after training for career recovery without spending the kit', async () => {
+      const { u, read, offer } = await recoverySetup();
+      const session = await pool.query(
+        `insert into training_session
+           (user_id, day_date, selected_period, state, game_core_version, training_seed)
+         values ($1, (now() at time zone 'Europe/Moscow')::date, 1, 'closed', 1, 'career-rest')
+         returning id`,
+        [u.userId],
+      );
+      await pool.query(
+        `insert into shot_session
+           (user_id, mode, training_session_id, period_number, shot_index, seed,
+            input_payload, server_result, game_core_version)
+         values ($1, 'training', $2, 1, 1, 'career-rest', '{}', 'save', 1)`,
+        [u.userId, session.rows[0].id],
+      );
+      const client = await pool.connect();
+      try {
+        for (const action of ['start_daily_period', 'start_classic'] as const) {
+          const lock = await getGameplayLockState(client, {
+            userId: u.userId,
+            action,
+            now: new Date(),
+          });
+          expect(lock.blocked).toBe(false);
+          const oldClient = await app.inject({
+            method: 'POST',
+            url: '/inventory/recovery/use',
+            headers: { authorization: u.authorization },
+            payload: { itemId: offer.id, action, idempotencyKey: randomUUID() },
+          });
+          expect(oldClient.statusCode).toBe(409);
+        }
+      } finally {
+        client.release();
+      }
+      expect((await read()).items.recovery).toContainEqual(
+        expect.objectContaining({ itemId: offer.id, chargesAvailable: 1 }),
+      );
+      expect((await u.request('/duel/daily/period/start', 'POST')).statusCode).toBe(200);
+    });
 
     it('settles career wear once with a spare, shared shortage and a partial skate distance', async () => {
       const { u, settle, read, id } = await wearSetup();

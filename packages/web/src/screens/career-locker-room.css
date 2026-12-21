@@ -282,6 +282,22 @@
   border-radius: 16px;
   border: 1px solid var(--liquid-border);
 }
+.career-recovery {
+  padding: 3px;
+  margin: 12px 0;
+}
+@media (max-width: 360px) {
+  .career-recovery-values { display: block; }
+}
+.career-recovery-values {
+  white-space: nowrap;
+}
+.career-recovery .career-option {
+  grid-template-columns: 24px minmax(0, 1fr) 22px;
+}
+.career-recovery .career-option:disabled {
+  opacity: 0.75;
+}
 .career-option[aria-pressed='true'] {
   border-color: #429cff;
   box-shadow: 0 0 0 1px #429cff;

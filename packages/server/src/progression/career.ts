@@ -11,6 +11,7 @@ import {
   initialAmateurFatigue,
   initialAmateurForm,
   restAmateur,
+  useAmateurRecovery,
   type AmateurActivity,
   type AmateurLoad,
   type AmateurSkillGain,
@@ -105,6 +106,38 @@ export async function readCareer(db: Pool | PoolClient, userId: string) {
     replacementRules: row.replacement_rules,
     nutritionFor: row.nutrition_for,
   };
+}
+
+// The caller must consume one kit in this transaction or roll back the fatigue change.
+export async function recoverCareerFatigue(
+  client: PoolClient,
+  userId: string,
+  role: 'player' | 'goalie',
+) {
+  const career = (
+    await client.query<Career>(
+      'select * from amateur_career where user_id=$1 and version=1 for update',
+      [userId],
+    )
+  ).rows[0];
+  if (!career?.goalie) throw new AppError('career_required', 'Карьера недоступна.', 403);
+  const now = Date.now();
+  const player = career.player ?? newAthlete(now);
+  const goalie = career.goalie;
+  const target = advance(role === 'player' ? player : goalie, now);
+  const next = useAmateurRecovery(
+    { player: player.fatigue, goalie: goalie.fatigue, recoveries: 1 },
+    role,
+  );
+  if (next.recoveries) throw new AppError('recovery_not_needed', 'Спортсмен уже отдохнул.', 409);
+  const appliedPoints = target.fatigue.total - next[role].total;
+  target.fatigue = next[role];
+  await client.query('update amateur_career set player=$2,goalie=$3 where user_id=$1', [
+    userId,
+    player,
+    goalie,
+  ]);
+  return appliedPoints;
 }
 
 export async function createCareerGoalie(client: PoolClient, userId: string) {
