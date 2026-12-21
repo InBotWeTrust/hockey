@@ -1,3 +1,4 @@
+import { playCareerDay } from './gameDay.js';
 import { getUserPublicProfile } from '../../src/chat/service.js';
 import { settleVerifiedGym } from '../../src/progression/gym.js';
 import type { AmateurActivity } from '@hockey/game-core';
@@ -1056,6 +1057,37 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       }
     });
 
+    it.runIf(process.env.CAREER_DAY_DUELS)(
+      'plays a connected career day across modes',
+      async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+          const date = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+          vi.setSystemTime(new Date(date + 'T18:00:00+03:00'));
+          const { u, id, patch } = await wearSetup();
+          expect((await patch({ nutritionFor: 'both' })).statusCode).toBe(200);
+          const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+          const opponent = async () => {
+            const rival = await createUser();
+            await pool.query(
+              'update users set beginner_onboarding_completed=true,daily_goals_total=100 where id=$1',
+              [rival.userId],
+            );
+            const run = (await start(rival.authorization, randomUUID())).json().runId;
+            await view(rival.authorization, run, u.step);
+            expect((await complete(rival.authorization, run)).statusCode).toBe(200);
+            return rival.userId;
+          };
+          await playCareerDay({
+            app, pool, user: u.userId, id, opponent,
+            token: (sub) => jwt.issueAccessToken({ sub }),
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+      180_000,
+    );
     async function wearSetup() {
       const u = await promoteCareer();
       const read = async () => (await u.request('/inventory/me')).json();
