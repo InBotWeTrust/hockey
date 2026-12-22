@@ -1,4 +1,4 @@
-import { defaultFunds, awardAt, fundStandings } from '../../../src/duel/amateur/funds.js';
+import { defaultFunds, awardAt, fundStandings, scopes, announcedFunds } from '../../../src/duel/amateur/funds.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -34,6 +34,18 @@ it('caps and rounds league and format awards independently',()=>{
   expect(awardAt(funds.overall,1,0).tokens).toBe(0);
   expect(awardAt(funds.overall,50,400).stars).toBe(5);
   expect(awardAt(funds.classic,3,50).stars).toBe(5);
+});
+it('scales the winner experience in every dynamic format without changing other places', () => {
+  const funds = defaultFunds();
+  for (const scope of scopes.slice(1)) {
+    const scale = funds[scope];
+    expect([0, 1, 25, 50, 100].map((n) => awardAt(scale, 1, n).experience)).toEqual([0, 0, 5, 10, 10]);
+    expect([1, 2, 3].map((place) => awardAt(scale, place, 50))).toEqual([
+      { stars: 30, experience: 10, coins: 0, tokens: 0 },
+      { stars: 15, experience: 0, coins: 0, tokens: 0 },
+      { stars: 5, experience: 0, coins: 0, tokens: 0 },
+    ]);
+  }
 });
 const september = new Date('2026-08-31T21:00:00Z');
 
@@ -101,6 +113,18 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
     return users;
   }
 
+  it('keeps the previous experience on an announced month and uses the new version next month', async () => {
+    const old = defaultFunds();
+    old.classic.awards[0]!.experience = 30;
+    await pool.query("insert into duel_fund_version(effective_month,rules) values ('2025-01',$1)", [old]);
+    await announcedFunds(pool, '2025-01');
+    await pool.query("insert into duel_fund_version(effective_month,rules) values ('2025-02',$1)", [defaultFunds()]);
+    const january = await announcedFunds(pool, '2025-01');
+    const february = await announcedFunds(pool, '2025-02');
+    expect(awardAt(january!.rules.classic, 1, 50).experience).toBe(30);
+    expect(awardAt(february!.rules.classic, 1, 50).experience).toBe(10);
+  });
+
   it('archives an announced month with zero games without paying anyone',async()=>{
     await pool.query("insert into duel_fund_version(effective_month,rules) values ('2026-08',$1)",[defaultFunds()]);
     await reconcileCompletedMonthlyRating(pool,new Date('2026-08-03T00:00:00Z'));
@@ -140,12 +164,12 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
       url:'/duel/amateur/rating?season_key=2026-08&scope='+scope})).json();
     await pool.query("insert into duel_fund_version(effective_month,rules) values ('2026-08',$1)",[defaultFunds()]);
     expect((await read('classic')).fund).toMatchObject({matches:25,target:50,closed:false,
-      awards:[{current:{stars:15,experience:15}},{current:{stars:8,experience:0}}],
-      total:{stars:31,coins:11100,tokens:10,experience:15}});
+      awards:[{current:{stars:15,experience:5}},{current:{stars:8,experience:0}}],
+      total:{stars:31,coins:11100,tokens:10,experience:5}});
     await pool.query("insert into duel_fund_version(effective_month,rules) values ('2026-09',$1)",[defaultFunds()]);
     await Promise.all([reconcileCompletedMonthlyRating(pool,september),reconcileCompletedMonthlyRating(pool,september)]);
     expect((await placements()).map(r=>r.stars)).toEqual([16,8]);
-    expect((await pool.query('select xp from users where id=$1',[users[0]])).rows[0].xp).toBe(31);
+    expect((await pool.query('select xp,experience from users where id=$1',[users[0]])).rows[0]).toEqual({xp:31,experience:5});
     await pool.query('update amateur_duel_rating_match set points=999 where user_id=$1',[users[1]]);
     expect(await read('overall')).toMatchObject({me_rank:1,fund:{closed:true,matches:25,total:{stars:31}}});
   });

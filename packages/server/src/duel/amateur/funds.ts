@@ -18,7 +18,7 @@ export function defaultFunds(): Funds {
   const format = () => ({
     enabled: true,
     target: 50,
-    awards: [30, 15, 5].map((stars, i) => ({ ...empty(), stars, experience: i === 0 ? 30 : 0 })),
+    awards: [30, 15, 5].map((stars, i) => ({ ...empty(), stars, experience: i === 0 ? 10 : 0 })),
   });
   const awards = Array.from({ length: 50 }, (_, i) => ({
     coins: [177000, 98000, 54000][i] ?? 0,

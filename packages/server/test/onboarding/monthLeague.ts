@@ -10,6 +10,10 @@ import {
   scopes,
 } from '../../src/duel/amateur/funds.js';
 import { reconcileCompletedMonthlyRating } from '../../src/duel/amateur/monthlyRewards.js';
+import {
+  DEFAULT_ORDINARY_REWARD_SETTINGS,
+  ordinaryDuelReward,
+} from '../../src/duel/amateur/ordinaryReward.js';
 import { getGameSettings } from '../../src/duel/gameSettings.js';
 
 export const formats = [
@@ -135,6 +139,7 @@ export async function checkLeague(
     expect(full.map((p) => p.total.coins)).toEqual(
       count === 250 ? [33800, 61300, 110600] : [0, 98000, 177000],
     );
+    expect(full[2]!.total.experience).toBe(count === 250 ? 48 : 60);
     const balances = async () =>
       Promise.all(
         players.map(async (user) => {
@@ -159,6 +164,12 @@ export async function checkLeague(
         expect(after[i]![field] - before[i]![field]).toBe(result.total[field]);
       }
     }
+    // Use the winner's actual credited difference to replay the next matchup.
+    const delta = after[2]!.experience - before[2]!.experience;
+    const next = (bonus: number) =>
+      ordinaryDuelReward(DEFAULT_ORDINARY_REWARD_SETTINGS, 'win', 2200 + bonus, 2100, true);
+    expect(next(delta)).toEqual({ category: 'equal', stars: 3, experience: 3 });
+    expect(next(180)).toEqual({ category: 'weaker', stars: 2, experience: 2 });
     return full;
   } finally {
     await pool.query('delete from duel_fund_month where version=$1', [version.rows[0].version]);

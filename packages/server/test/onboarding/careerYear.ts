@@ -266,13 +266,28 @@ export function checkYear(input: Input, recovery: Input['items'][number], count:
       );
     }
     if (variant === 'leader')
-      expect(full.rub).toBe((count === 250 ? [0, 1146, 12112] : [0, 1146, 3288])[tier]);
+      expect(full.rub).toBe((count === 250 ? [0, 1146, 12159] : [0, 1146, 3288])[tier]);
+    if (tier === 2 && (variant === 'leader' || variant === 'quarterly' || variant === 'mixed')) {
+      // Only the format experience changes between these otherwise identical calendars.
+      const legacyPlans = plans.map((plan) => {
+        if (plan.prize?.rank !== 1) return plan;
+        const total = { ...plan.prize.total, experience: count === 250 ? 150 : 180 };
+        return { ...plan, prize: { rank: 1, total } };
+      });
+      const legacy = totals(projectBudget(input, rules.packs, 'draft', legacyPlans, 55));
+      const prior = { leader: count === 250 ? 12112 : 3288, quarterly: 26734, mixed: 26835 };
+      expect(legacy.rub).toBe(prior[variant]);
+      expect(full.cost).toBe(legacy.cost);
+      expect(full.prizes).toBe(legacy.prizes);
+      expect(full.coinIncome).toBe(legacy.coinIncome);
+      console.log('FORMATXP', JSON.stringify({ count, variant, legacy, full }));
+    }
     if (variant === 'quarterly') {
       expect(full.prizes).toBe(4 * input.prize.total.stars);
       expect(full.coinIncome).toBe([0, 409250, 753000][tier]);
     }
     if (variant === 'mixed') {
-      expect(full.rub).toBe([894, 11499, 26835][tier]);
+      expect(full.rub).toBe([894, 11499, 26985][tier]);
       expect(full.fee).toBe(40000);
       expect(full.prizes).toBe(4 * input.prize.total.stars + 240);
       expect(ledger.flatMap((r) => r.receipts['playoff-semifinal'] ?? [])).toEqual([50, 55]);
@@ -326,7 +341,7 @@ export function checkYear(input: Input, recovery: Input['items'][number], count:
           const full = totals(control);
           expect(full.coinIncome).toBe(frequency === 12 ? totals(ledger).coinIncome : 753000);
           expect(full.prizes).toBe(frequency * (260 + 30 * formats));
-          expect(full.rub).toBe(frequency === 12 ? 3288 : [27340, 26938, 26734][formats / 3]);
+          expect(full.rub).toBe(frequency === 12 ? 3288 : [27340, 26938, 26835][formats / 3]);
           if (frequency === 12) expect(totals(control.slice(6)).rub).toBe(0);
           console.log(
             'SPLITFUND',
