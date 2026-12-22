@@ -197,7 +197,7 @@ export function InitialTrainingCatalog({
     catalog.total_count > 0 ? (catalog.completed_count / catalog.total_count) * 100 : 0;
 
   const renderExercise = (exercise: InitialTrainingExercise) => {
-    const locked = exercise.state === 'locked';
+    const locked = !catalog.enabled || exercise.state === 'locked';
     const completed = exercise.state === 'completed';
     const statusClass = completed
       ? 'training-exercise-card__stage--complete'
@@ -273,6 +273,11 @@ export function InitialTrainingCatalog({
 
   return (
     <div className="initial-training-catalog">
+      {!catalog.enabled && (
+        <div role="status" className="section-card-surface initial-training-notice">
+          Начальное обучение временно недоступно
+        </div>
+      )}
       <section className="initial-training-course-summary" aria-labelledby="initial-training-progress-title">
         <h2 id="initial-training-progress-title" className="section-label section-label--page">
           Прогресс

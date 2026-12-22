@@ -1484,6 +1484,7 @@ function TrainingPlaceholder({
     const exercise = courseCatalog.exercises.find((item) => item.key === exerciseParam);
     if (
       trainingExercisesEnabled && section === 'course' &&
+      courseCatalog.enabled &&
       exercise &&
       exercise.state !== 'locked' &&
       !initialCourseLock?.blocked

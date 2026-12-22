@@ -5740,6 +5740,27 @@ describe('DailyScreen', () => {
     });
   });
 
+  it.each(['', '&exercise=first-shot&play=1'])(
+    'blocks a disabled initial course from the catalog and direct link %s',
+    async (suffix) => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const body = url.includes('/duel/training/course')
+          ? { ...initialTrainingCatalog, enabled: false }
+          : trainingIdleState;
+        return Response.json(body);
+      });
+
+      renderWith([`/?view=training&section=course${suffix}`]);
+
+      expect(await screen.findByRole('button', { name: /Первый бросок/ })).toBeDisabled();
+      expect(screen.getByText('Начальное обучение временно недоступно')).toBeInTheDocument();
+      expect(fetchSpy.mock.calls.some(([input]) =>
+        String(input instanceof Request ? input.url : input).includes('/first-shot/start'),
+      )).toBe(false);
+    },
+  );
+
   it('keeps the course cards visible while the course start flag is disabled', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = input instanceof Request ? input.url : String(input);
