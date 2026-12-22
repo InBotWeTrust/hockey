@@ -1392,12 +1392,8 @@ export function makeRulesSnapshot(
     difficulty: template.difficulty,
     duelKind: template.duel_kind,
     ...(['sniper', 'marathon', 'rhythm'].includes(template.duel_kind) ? { shotResultPauseMs: 1000 as const, scoredClockVersion: 2 as const } : {}),
-    ...(template.duel_kind === 'marathon'
-      ? { marathonWindowMs: template.marathon_window_ms ?? 7000,
-          ...(template.marathon_speed_stages == null ? {} : {
-            marathonSpeedStages: timedPlayerSpeedStagesSchema.parse(template.marathon_speed_stages),
-          }) }
-      : {}),
+    // New Marathons use fatigue alone. Existing snapshots still parse their timed stages.
+    ...(template.duel_kind === 'marathon' ? { marathonWindowMs: template.marathon_window_ms ?? 7000 } : {}),
     ...(template.duel_kind === 'sniper'
       ? {
           sniperScoring: parseMarksmanshipScoringRules(
@@ -8415,9 +8411,6 @@ function mapAdminTemplate(template: DuelTemplateRow) {
     difficulty: template.difficulty,
     duelKind: template.duel_kind,
     marathonWindowMs: template.marathon_window_ms ?? 7000,
-    ...(template.marathon_speed_stages == null ? {} : {
-      marathonSpeedStages: timedPlayerSpeedStagesSchema.parse(template.marathon_speed_stages),
-    }),
     sniperScoring: template.sniper_scoring_rules,
     duelVariant: template.duel_variant,
     rankedEnabled: template.ranked_enabled,
