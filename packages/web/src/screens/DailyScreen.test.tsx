@@ -312,6 +312,24 @@ describe('daily character visuals', () => {
 });
 
 describe('daily and training appearance routing', () => {
+  it.each([true, false])('opens the separate goalie drill from the yard only for amateurs (%s)', async (amateur) => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('training/course')) return Response.json(initialTrainingCatalog);
+      if (url.includes('training/state')) return Response.json({ ...trainingIdleState, career: { amateur } });
+      if (url.includes('training/goalie')) return new Response(null, { status: 409 });
+      return Response.json(baseState);
+    });
+    renderWith(['/?view=training&section=open&from=sections']);
+    await screen.findByRole('button', { name: 'На лёд' });
+    if (!amateur) {
+      expect(screen.queryByRole('button', { name: 'Тренировка вратаря' })).toBeNull();
+      return;
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Тренировка вратаря' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent('section=keeper&play=1');
+  });
+
   it('shows independent keeper targets and the completed daily receipt', async () => {
     const rules={
       speed:{goal:18,shots:40,rounds:1,limit:40000},

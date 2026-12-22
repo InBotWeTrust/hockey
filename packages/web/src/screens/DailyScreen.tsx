@@ -1442,7 +1442,7 @@ function TrainingPlaceholder({
   }
 
   if (trainingSection === 'keeper') {
-    return <GoalieDrill onBack={() => navigate('/?view=training', {replace:true})}/>;
+    return <GoalieDrill onBack={() => navigate('/?view=training&section=open&from=sections', { replace: true })} />;
   }
 
   if (!trainingExercisesEnabled && (trainingSection === 'course' || trainingSection === 'advanced')) {
@@ -1752,6 +1752,19 @@ function TrainingPlaceholder({
           </section>
         </div>
       )}
+      {data?.career?.amateur && (
+        <section className="mode-setup-card training-config-card">
+          <button
+            type="button"
+            className="btn btn--ghost"
+            disabled={inFlight}
+            onClick={() => openTrainingExercise('/?view=training&section=keeper&play=1')}
+          >
+            Тренировка вратаря
+          </button>
+        </section>
+      )}
+      {trainingLockModal}
       </>}
       {overviewTab === 'history' && <TrainingHistorySection currentDayDate={data?.day_date ?? null} />}
     </ModeShell>
