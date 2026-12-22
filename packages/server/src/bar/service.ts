@@ -210,7 +210,7 @@ async function playersFor(
           await pool.query<{
             amateur_duel_match_id: string;
             user_id: string;
-            input_payload: { tapTime: number; periodTapTime?: number; rhythmTravel?: number; rhythmBoardContacts?:number; puckSpeedPerMs: number };
+            input_payload: { tapTime: number; periodTapTime?: number; marathonFlightMs?: number; resultPauseMs?: number; rhythmTravel?: number; rhythmBoardContacts?:number; puckSpeedPerMs: number };
             server_result: string;
             awarded_points: number;
           }>(
@@ -266,7 +266,8 @@ async function playersFor(
           : Math.max(0, (delayedAt ?? now).getTime() - p.period_started_at.getTime());
       const projectedShots = shots.map((shot) => ({
         startedMs: shot.input_payload.periodTapTime ?? shot.input_payload.tapTime,
-        flightMs: (PUCK_START.y - GOAL_OPENING.y) / shot.input_payload.puckSpeedPerMs,
+        flightMs: shot.input_payload.marathonFlightMs ?? (PUCK_START.y - GOAL_OPENING.y) / shot.input_payload.puckSpeedPerMs,
+        ...(shot.input_payload.marathonFlightMs === undefined ? {} : { resultPauseMs: shot.input_payload.resultPauseMs ?? 1000 }),
         goal: shot.server_result === 'goal',
       }));
       const elapsed = row.rules_snapshot?.shotResultPauseMs && p.state === 'completed' && p.period_started_at === null
@@ -293,11 +294,7 @@ async function playersFor(
                 windowMs: row.rules_snapshot?.marathonWindowMs ?? 7000,
                 ...(row.rules_snapshot?.scoredClockVersion === 2 ? { resetAfterShotPauseMs: 1000 } : {}),
                 elapsedMs: elapsed,
-                shots: shots.map((shot) => ({
-                  startedMs: shot.input_payload.periodTapTime ?? shot.input_payload.tapTime,
-                  flightMs: (PUCK_START.y - GOAL_OPENING.y) / shot.input_payload.puckSpeedPerMs,
-                  goal: shot.server_result === 'goal',
-                })),
+                shots: projectedShots,
               }).score,
       };
     };

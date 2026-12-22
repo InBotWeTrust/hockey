@@ -865,7 +865,7 @@ describe('DailyScreen', () => {
     expect(sample!() - before).toBe(750);
   });
 
-  it.each(['classic', 'express', 'express_plus', 'sniper'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
+  it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
     const a = classicTeam(
       { levels: duelKind === 'sniper' ? [0, 100, 0] : [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
       { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 },
@@ -891,6 +891,7 @@ describe('DailyScreen', () => {
         ...settledDuelMatch.rules,
         duelKind,
         ...(duelKind === 'sniper' ? { sniperScoring: DEFAULT_MARKSMANSHIP_V6_SCORING_RULES } : {}),
+        ...(duelKind === 'marathon' ? { marathonWindowMs: 4000 as const } : {}),
         scoredClockVersion: 2,
         shotResultPauseMs: 700,
       },

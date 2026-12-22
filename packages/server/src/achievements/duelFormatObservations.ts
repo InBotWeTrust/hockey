@@ -1,7 +1,8 @@
 import { projectRhythm, compareRhythmSeries } from '@hockey/game-core';
-import { projectMarathon } from '../duel/amateur/scoredFormats.js';
+import { projectMarathon, type MarathonShot } from '../duel/amateur/scoredFormats.js';
 import type { DuelFormatKey } from './duelFormatCatalog.js';
 export interface DuelFormatShot {
+  resultPauseMs?: number;
   result: 'goal' | 'save' | 'miss';
   points: number;
   technique: string;
@@ -80,7 +81,7 @@ export function deriveDuelFormatFeats(
         windowMs: input.format === 'marathon-4' ? (4000 as const) : (7000 as const),
         ...(input.scoredClockVersion === 2 ? { resetAfterShotPauseMs: 1000 } : {}),
       };
-      const history: Array<{ startedMs: number; flightMs: number; goal: boolean }> = [];
+      const history: MarathonShot[] = [];
       let run = 0,
         best = 0,
         penalties = 0;
@@ -89,6 +90,7 @@ export function deriveDuelFormatFeats(
         history.push({
           startedMs: shot.startedMs,
           flightMs: shot.flightMs,
+          ...(shot.resultPauseMs === undefined ? {} : { resultPauseMs: shot.resultPauseMs }),
           goal: shot.result === 'goal',
         });
         const projection = projectMarathon({

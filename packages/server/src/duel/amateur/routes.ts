@@ -13,7 +13,7 @@ import { randomInt } from 'node:crypto';
 import { selectedHomeArenaArtwork, selectedUniformSprites } from '../../cosmetics/appearance.js';
 import { sniperBreakdown, type SniperCategory } from './sniperBreakdown.js';
 import { createRhythmMovementSampler, projectRhythm, compareRhythmSeries } from '@hockey/game-core';
-import { projectMarathon, restoreScoredSceneClocks, compareScoredDuel, type MarathonWindowMs } from './scoredFormats.js';
+import { projectMarathon, restoreScoredSceneClocks, compareScoredDuel, type MarathonProjection, type MarathonWindowMs } from './scoredFormats.js';
 import type { PersistedFight } from './fight/service.js';
 import { getParticipantClock, getEffectivePeriodStart, elapsedResultPauseMs } from './clock.js';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
@@ -230,7 +230,7 @@ function isExpressOrMix(kind: DuelKind) {
 }
 
 function usesCareerShot(rules: DuelRulesSnapshot) {
-  return rules.duelKind === 'classic' || isExpressOrMix(rules.duelKind) ||
+  return rules.duelKind === 'classic' || isExpressOrMix(rules.duelKind) || rules.duelKind === 'marathon' ||
     (rules.duelKind === 'sniper' && rules.sniperScoring?.version === 6);
 }
 
@@ -613,7 +613,7 @@ interface DuelPeriodRule {
 
 interface DuelParticipantRow {
   sniper_points: number;
-  career_plan?: WearPlan | null;
+  career_plan?: (WearPlan & { marathon?: MarathonProjection }) | null;
   tournament_keeper?: WearPlan | null;
   result_pause_stops_period: boolean;
   result_paused_ms: number;
@@ -3059,7 +3059,8 @@ async function settleCareerDuel(
     // Older matches retain the settlement rules in effect when they were activated.
     const templateKeeper = !p.career_plan.classic && (
       (match.game_core_version >= 145 && isExpressOrMix(rules.duelKind)) ||
-      (match.game_core_version >= 146 && rules.duelKind === 'sniper')
+      (match.game_core_version >= 146 && rules.duelKind === 'sniper') ||
+      (match.game_core_version >= 147 && rules.duelKind === 'marathon')
     );
     let playerMs = 0,
       goalieMs = 0,
@@ -4052,6 +4053,16 @@ function rhythmMovementForParticipant(match: DuelMatchRow, participant: DuelPart
   return sampler;
 }
 
+function marathonFields(projection: MarathonProjection, durationMs: number, start: Date | null) {
+  return {
+    format_score: projection.score,
+    marathon_penalties: projection.penalties,
+    average_goal_ms: projection.goals > 0 ? durationMs / projection.goals : null,
+    marathon_window_started_at: start ? new Date(start.getTime() + projection.windowStartsMs).toISOString() : null,
+    marathon_window_ends_at: start ? new Date(start.getTime() + projection.windowEndsMs).toISOString() : null,
+  };
+}
+
 async function scoredParticipantFields(
   client: PoolClient, match: DuelMatchRow, participant: DuelParticipantRow,
   rules: DuelRulesSnapshot, now: Date,
@@ -4062,9 +4073,23 @@ async function scoredParticipantFields(
     const last=plan.lastShot;
     // Live Sniper points are updated in the same transaction as the unique shot.
     // Read the full technique breakdown only for a completed participant.
-    const score = rules.duelKind !== 'sniper' ? {} : participant.state === 'completed'
-      ? await computeScoredParticipantFields(client, match, participant, rules, now)
-      : { sniper_points: participant.sniper_points, format_score: participant.sniper_points / 10 };
+    let score: Partial<DuelParticipantDTO> = {};
+    if (rules.duelKind === 'sniper') {
+      score = participant.state === 'completed'
+        ? await computeScoredParticipantFields(client, match, participant, rules, now)
+        : { sniper_points: participant.sniper_points, format_score: participant.sniper_points / 10 };
+    } else if (rules.duelKind === 'marathon') {
+      const durationMs = rules.periodRules[0]!.durationMs;
+      const projection = projectMarathon({
+        durationMs,
+        windowMs: rules.marathonWindowMs ?? 7000,
+        resetAfterShotPauseMs: plan.classic.resultMs,
+        previous: participant.career_plan?.marathon,
+        elapsedMs: clock.totalActiveMs,
+        shots: [],
+      });
+      score = marathonFields(projection, durationMs, getEffectivePeriodStart(participant, now.getTime()));
+    }
     return {...score,classic:plan.classic,clock,
       ...(rules.duelKind === 'sniper' ? { last_shot_ends_ms: last ? last.tapTime + last.flightMs : 0 } : {}),
       ...restoreScoredSceneClocks(clock.periodElapsedMs,last,last?.flightMs??0),
@@ -4178,17 +4203,8 @@ async function computeScoredParticipantFields(
   });
   return {
     ...clockFields,
-    format_score: projection.score,
-    marathon_penalties: projection.penalties,
-    average_goal_ms: projection.goals > 0 ? durationMs / projection.goals : null,
-    marathon_window_started_at:
-      participant.period_started_at === null
-        ? null
-        : new Date((rules.shotResultPauseMs ? getEffectivePeriodStart(participant, now.getTime())! : participant.period_started_at).getTime() + projection.windowStartsMs).toISOString(),
-    marathon_window_ends_at:
-      participant.period_started_at === null
-        ? null
-        : new Date((rules.shotResultPauseMs ? getEffectivePeriodStart(participant, now.getTime())! : participant.period_started_at).getTime() + projection.windowEndsMs).toISOString(),
+    ...marathonFields(projection, durationMs,
+      rules.shotResultPauseMs ? getEffectivePeriodStart(participant, now.getTime()) : participant.period_started_at),
   };
 }
 
@@ -7395,7 +7411,9 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             participant.current_period,
             body.shot_index,
             shotSeed,
-            JSON.stringify({...shotInput,...(careerShot?.v6Score ? {sniperTechnique:careerShot.v6Score.technique} : {}),
+            JSON.stringify({...shotInput,
+              ...(careerShot && rules.duelKind === 'marathon' ? { marathonFlightMs: careerShot.flightMs } : {}),
+              ...(careerShot?.v6Score ? {sniperTechnique:careerShot.v6Score.technique} : {}),
               ...(classification ? {sniperTechnique:classification.v6Score?.technique ?? classification.v5Score?.technique ?? classification.v4Score?.technique ?? (classification.category ? `category_${classification.category}` : classification.difficultyCode)} : {})}),
             serverResult,
             match.game_core_version,
@@ -7404,12 +7422,22 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           ],
         );
         if (rules.shotResultPauseMs) {
-          // Reserve the fixed pause atomically with the unique accepted shot.
+          // Reserve the participant's pause atomically with the unique accepted shot.
           const pauseStartsAt = new Date(participant.period_started_at!.getTime() +
             Number(participant.period_paused_ms ?? 0) + (rules.scoredClockVersion === 2 ? 0 : Number(participant.result_paused_ms ?? 0)) +
             periodTapTime + (careerShot?.flightMs ?? (PUCK_START.y - GOAL_OPENING.y) / shotInput.puckSpeedPerMs));
           if (careerShot && plan) {
             plan.lastShot={tapTime:shotInput.tapTime,shooterTapTime:body.input.shooterTapTime!,periodTapTime,resultPauseMs:rules.shotResultPauseMs,flightMs:careerShot.flightMs};
+            if (rules.duelKind === 'marathon' && participant.career_plan) {
+              participant.career_plan.marathon = projectMarathon({
+                durationMs: periodRule.durationMs,
+                windowMs: rules.marathonWindowMs ?? 7000,
+                resetAfterShotPauseMs: rules.shotResultPauseMs,
+                previous: participant.career_plan.marathon,
+                elapsedMs: periodTapTime,
+                shots: [{ startedMs: periodTapTime, flightMs: careerShot.flightMs, goal: serverResult === 'goal' }],
+              });
+            }
           }
           await client.query(
             `update amateur_duel_participant set result_paused_ms=result_paused_ms+$3,

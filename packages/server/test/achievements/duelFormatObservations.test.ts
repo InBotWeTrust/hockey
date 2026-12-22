@@ -109,6 +109,17 @@ describe('trusted duel feat observations', () => {
     expect(result.a?.['duel-sniper-arsenal']).toBe(3);
   });
 
+  it.each([4000, 7000] as const)('uses the participant pause for %i ms Marathon achievements', windowMs => {
+    const format = windowMs === 4000 ? 'marathon-4' : 'marathon-7';
+    const players = [700, 1000].map((resultPauseMs, index) => player(index ? 'b' : 'a', [
+      shot({ startedMs: 0, resultPauseMs }), shot({ startedMs: windowMs + 900, resultPauseMs }),
+    ]));
+    const feats = deriveDuelFormatFeats(input({ format, durationMs: windowMs + 1500, participants: players }));
+    expect(feats.a?.[`duel-${format}-tempo`]).toBe(1);
+    expect(feats.a?.[`duel-${format}-clean`]).toBeUndefined();
+    expect(feats.b?.[`duel-${format}-tempo`]).toBe(2);
+  });
+
   it('keeps Marathon goal runs across misses but resets them on actual timer penalties', () => {
     const shots = [
       shot({ startedMs: 0 }),

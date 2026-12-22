@@ -28,6 +28,16 @@ describe.each([4000, 7000])('Marathon %i ms window', (windowMs) => {
     expect(marathonWindowRemainingMs({ ...base, shot, nowMs: 3600 })).toBe(windowMs - 2600);
     expect(marathonWindowRemainingMs({ ...base, shot: { ...shot, pending: false }, startsAtMs: 3500, endsAtMs: windowMs + 1000, nowMs: 3600 })).toBe(windowMs - 2600);
   });
+  it('resumes a 700 ms career pause with the same remaining time as a pending save', () => {
+    const shot = { contactAtMs: 1102, resumeAtMs: 1802, previousEndsAtMs: windowMs, pending: true, goal: false };
+    const resumed = { ...base, startsAtMs: 1802, endsAtMs: windowMs + 700 };
+    for (const nowMs of [1200, 1802, 1900]) {
+      const expected = windowMs - 1102 - Math.max(0, nowMs - 1802);
+      expect(marathonWindowRemainingMs({ ...base, shot, nowMs })).toBe(expected);
+      expect(marathonWindowRemainingMs({ ...resumed, nowMs })).toBe(expected);
+    }
+    expect(marathonWindowRemainingMs({ ...base, shot: { ...shot, goal: true }, nowMs: 1802 })).toBe(windowMs);
+  });
   it('does not count a future start or a malformed frozen value as extra seconds', () => {
     expect(marathonWindowRemainingMs({ ...base, startsAtMs: 3500, endsAtMs: 3500 + windowMs, nowMs: 2300 })).toBe(windowMs);
     expect(marathonWindowRemainingMs({ ...base, frozenRemainingMs: 5200 })).toBe(Math.min(windowMs, 5200));
