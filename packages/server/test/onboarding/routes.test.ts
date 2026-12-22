@@ -1963,6 +1963,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const {initialEconomy}=await import('../../src/progression/economy.js');
       const config=initialEconomy();
       config.gear.stick[0]!.available=false;
+      config.gear.goalie_protection[2]!.replacement=false;
       Object.assign(config.gear.nutrition[0]!,{resource:125,stars:5});
       const {rows}=await pool.query(`insert into duel_fund_version(effective_month,rules) values('2000-01',$1) returning version`,[config.funds]);
       try{
@@ -1970,6 +1971,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
         const before=(await u.request('/inventory/me')).json();
         const common=(kind:string)=>before.careerCatalog.find((r:{kind:string;rarity:string})=>r.kind===kind&&r.rarity==='common');
         expect(common('stick')).toBeUndefined();
+        expect(before.replacementAllowed.goalie_protection).toEqual([true,true,false]);
         const food=common('nutrition');
         expect(food).toMatchObject({catalogVersion:revision+1,starPrice:5,chargesPerPurchase:7500000});
         const key=randomUUID();

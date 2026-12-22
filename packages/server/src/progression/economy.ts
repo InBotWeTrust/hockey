@@ -179,6 +179,10 @@ export async function activeGear(db: Pick<PoolClient, 'query'>) {
 }
 export async function equipmentSnapshot(db: Pick<PoolClient, 'query'>) {
   const current = await activeGear(db);
+  return gearEffects(current);
+}
+
+export function gearEffects(current: Awaited<ReturnType<typeof activeGear>>) {
   if (!current) return {};
   const bonuses = {} as CareerBonuses,
     replacements = {} as Record<keyof Gear, boolean[]>;

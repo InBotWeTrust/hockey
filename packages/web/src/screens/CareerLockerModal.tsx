@@ -33,7 +33,8 @@ export function nextItem(state: InventoryState, slot: Slot) {
   });
   const result = spendAmateurSlot(
     toItem(active),
-    items.filter((i) => i.id !== active.id).map(toItem),
+    items.filter((i) => i.id !== active.id).map(toItem)
+      .filter((i) => state.replacementAllowed?.[slot]?.[i.tier - 1] !== false),
     active.chargesAvailable,
     state.preferences?.replacementRules[slot],
   );
@@ -216,7 +217,7 @@ export function CareerLockerModal({
                 : 'Дальше — ' +
                   (next ? next.title + ' · ' + remaining(next, slot) : meta.base.toLowerCase()) +
                   '.'}{' '}
-              {rule === 'best' ? 'Включая элитные вещи. ' : ''}Без покупок.
+              {rule === 'best' && state.replacementAllowed?.[slot]?.[2] !== false ? 'Включая элитные вещи. ' : ''}Без покупок.
             </p>
           </>
         )}

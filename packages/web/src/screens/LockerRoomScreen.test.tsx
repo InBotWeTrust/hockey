@@ -478,3 +478,21 @@ it('uses the starter pack capacity on both sides and disables nutrition with one
     'nutrition-empty',
   );
 });
+
+it('skips a class disabled for automatic replacement but keeps it selectable', async () => {
+  const data = setupCareer();
+  const pads = data.goalieItems[0]!;
+  vi.mocked(fetchMyInventory).mockResolvedValue({
+    ...data,
+    equipped: { ...data.equipped, goalieProtectionItemId: pads.id },
+    goalieItems: [pads, { ...pads, id: 'b', rarity: 'rare', title: 'Средняя' },
+      { ...pads, id: 'c', rarity: 'legendary', title: 'Элитная' }],
+    preferences: { replacementRules: { goalie_protection: 'best' }, nutritionFor: 'both' },
+    replacementAllowed: { goalie_protection: [true, true, false] },
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  fireEvent.click(screen.getByRole('button', { name: /Щитки/ }));
+  expect(await screen.findByText(/Дальше —/)).toHaveTextContent('Дальше — Средняя');
+  expect(screen.getByText('Элитная')).toBeInTheDocument();
+});

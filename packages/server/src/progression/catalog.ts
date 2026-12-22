@@ -38,6 +38,10 @@ const descriptions: Record<Kind, string[]> = {
 };
 
 export async function careerCatalog(db: Pick<PoolClient, 'query'>) {
+  return catalogForRevision(db, await activeGear(db));
+}
+
+export async function catalogForRevision(db: Pick<PoolClient, 'query'>, current: Awaited<ReturnType<typeof activeGear>>) {
   const { rows } = await db.query<Product>(
     `select distinct on (item_kind,rarity)
  id,item_kind as kind,title,rarity,resource_unit as "resourceUnit",photo_url as "imageUrl"
@@ -46,7 +50,7 @@ export async function careerCatalog(db: Pick<PoolClient, 'query'>) {
  order by item_kind,rarity,created_at,id`,
     [Object.keys(prices)],
   );
-  const current = await activeGear(db);
+
   return rows
     .flatMap((row) => {
       const index = ({ common: 0, rare: 1, legendary: 2 } as const)[row.rarity];
