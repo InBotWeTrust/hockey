@@ -531,6 +531,20 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
         'update amateur_duel_match set game_core_version=$2 where id=$1', [id, v],
       );
       await version(142);
+      if (kind === 'express' || kind === 'express_plus') {
+        // Already active before 145. The old pair had comparison snapshots only.
+        await pool.query(
+          "update amateur_duel_participant set career_plan=(career_plan-'classic') || jsonb_build_object('team',career_plan->'classic') where match_id=$1",
+          [id],
+        );
+        await pool.query(
+          "update amateur_duel_match set rules_snapshot=rules_snapshot-'scoredClockVersion' where id=$1", [id],
+        );
+        const old = (await call(tokenA)).json().match;
+        expect(old.me.team.player.levels[1]).toBe(100);
+        expect(old.me.classic).toBeUndefined();
+        expect(old.rules.shotResultPauseMs).toBeUndefined();
+      }
       for (const token of tokens) expect((await call(token, 'period/start')).statusCode).toBe(200);
       vi.setSystemTime(Date.now() + 1000);
       const shot = {
@@ -560,7 +574,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     },
   );
 
-  it.each(['express','express_plus','sniper','marathon','rhythm'] as const)(
+  it.each(['sniper','marathon','rhythm'] as const)(
     'career comparison in %s keeps its own rules and hides private choices',async kind=>{
       const {call}=await careerClassic(kind);
       const initial=(await call(tokenA)).json().match;
@@ -578,6 +592,115 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       expect((await call(tokenB)).json().match.opponent.team.player.levels[1]).toBe(100);
     });
 
+  it.each(['express', 'express_plus'] as const)(
+    'career %s uses both teams, continuous time and independent pauses in every period',
+    async kind => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const { id, call } = await careerClassic(kind);
+      await pool.query(
+        "update amateur_career set goalie=player where user_id=$1", [userA],
+      );
+      const protection = (await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+         select $1,id,10,10 from admin_inventory_items where item_kind='goalie_protection'
+           and rarity='common' and deleted_at is null limit 1 returning id`, [userA],
+      )).rows[0].id;
+      await pool.query(
+        `insert into user_equipment(user_id,equipped_goalie_protection_instance_id) values ($1,$2)
+         on conflict(user_id) do update set equipped_goalie_protection_instance_id=$2`, [userA,protection],
+      );
+      const preview = (await call(tokenB)).json().match;
+      expect(preview.head_to_head.me.played).toBe(0);
+      expect(preview.opponent.classic.player.levels[1]).toBe(100);
+      expect(preview.opponent.classic.width).toBe(90);
+      const tokens = [tokenA, tokenB];
+      for (const token of tokens)
+        expect((await call(token, 'ready', { loadout: {} })).statusCode).toBe(200);
+      const locked = (await call(tokenB)).json().match;
+      expect(locked.opponent.classic.width).toBe(117);
+      expect(locked.opponent.loadout.items).toEqual([]);
+      expect(JSON.stringify(locked.opponent)).not.toContain(protection);
+      const periods = kind === 'express' ? 1 : 2;
+      for (let period = 1; period <= periods; period++) {
+        if (period > 1) vi.setSystemTime(Date.now() + 121000);
+        for (const token of tokens) {
+          const start = (await call(token, 'period/start')).json().match;
+          expect(start.rules.scoredClockVersion).toBe(2);
+          expect(start.me.current_period).toBe(period);
+          expect(start.me.scene_elapsed_ms).toBe(0);
+          expect(start.me.shooter_elapsed_ms).toBe(0);
+        }
+        vi.setSystemTime(Date.now() + 1000);
+        for (const token of tokens) {
+          const m = (await call(token)).json().match;
+          const attack = m.me.classic, defense = m.opponent.classic;
+          const pause = token === tokenA ? 700 : 1000;
+          expect(m.rules.shotResultPauseMs).toBe(pause);
+          expect(defense.width).toBe(token === tokenA ? 64 : 117);
+          const input = { tapTime: 1000, shooterTapTime: 1000, periodTapTime: 1000 };
+          const expected = classicShot({ attack, defense, sceneMs: 1000, shooterMs: 1000,
+            seed: deriveShotSeed(m.match_seed, period, 1), index: 1, offsets: getSessionPhaseOffsets(m.match_seed) });
+          const payload = { shot_index: 1, input, claimed_result: expected.result.type };
+          const shot = await call(token, 'shot', payload);
+          expect(shot.statusCode).toBe(200);
+          expect(shot.json().server_result).toBe(expected.result.type);
+          expect((await call(token, 'shot', payload)).statusCode).toBe(409);
+          const saved = (await pool.query(
+            'select input_payload from shot_session where amateur_duel_match_id=$1 and user_id=$2 and period_number=$3',
+            [id, token === tokenA ? userA : userB, period],
+          )).rows;
+          expect(saved).toEqual([{ input_payload: expect.objectContaining({
+            shooterFrequency: attack.shooterHz, goalieFrequency: defense.keeperHz,
+            puckSpeedPerMs: attack.puck, resultPauseMs: pause, goalFrequency: 0.5,
+          }) }]);
+        }
+      }
+      vi.setSystemTime(Date.now() + 900);
+      for (const token of tokens) {
+        const m = (await call(token)).json().match;
+        expect(m.me.clock).toMatchObject({ running: true, periodElapsedMs: 1900 });
+        expect(m.me.scene_elapsed_ms).toBeLessThan(1900);
+        expect(m.me.shooter_elapsed_ms).toBeCloseTo(1000);
+      }
+      vi.setSystemTime(Date.now() + 193000);
+      for (const token of tokens) expect((await call(token)).json().match.status).toBe('settled');
+      expect((await pool.query('select charges_available from user_inventory_instance where id=$1',
+        [protection])).rows[0].charges_available).toBe(10 - periods);
+    },
+  );
+
+  it.each(['express', 'express_plus'] as const)(
+    'mixed career %s keeps template shots without charging an inactive personal keeper',
+    async kind => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const { id, call } = await careerClassic(kind);
+      await pool.query('delete from amateur_career where user_id=$1', [userB]);
+      for (const token of [tokenA, tokenB])
+        expect((await call(token, 'ready', { loadout: {} })).statusCode).toBe(200);
+      for (let period = 1; period <= (kind === 'express' ? 1 : 2); period++) {
+        if (period > 1) vi.setSystemTime(Date.now() + 121000);
+        for (const token of [tokenA, tokenB]) {
+          const m = (await call(token, 'period/start')).json().match;
+          expect(m.me.classic).toBeUndefined();
+          expect(m.period_speed_presets[0]).toEqual(SPEEDS[0]);
+        }
+        vi.setSystemTime(Date.now() + 1000);
+        for (const token of [tokenA, tokenB])
+          expect((await call(token, 'shot', {
+            shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss',
+          })).statusCode).toBe(200);
+      }
+      vi.setSystemTime(Date.now() + 193000);
+      expect((await call(tokenA)).json().match.status).toBe('settled');
+      const events = await pool.query(
+        "select activity from amateur_career_event where source='duel' and attempt_id=$1", [id],
+      );
+      expect(events.rows).toEqual([{ activity: expect.objectContaining({
+        shots: kind === 'express' ? 1 : 2, faced: 0,
+      }) }]);
+    },
+  );
+
   it.each(['express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)(
     'settles career %s once across timeout, readback and both perspectives',
     async (kind) => {
@@ -587,7 +710,6 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       for (const token of tokens)
         expect((await call(token, 'ready', { loadout: {} })).statusCode).toBe(200);
 
-      await pool.query('update amateur_duel_match set game_core_version=142 where id=$1', [id]);
       const mix = kind === 'express_plus';
       const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
       const playPeriod = async () => {

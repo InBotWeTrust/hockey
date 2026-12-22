@@ -3048,9 +3048,12 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
     { kind: 'classic', stage: 'regular' },
     { kind: 'express', stage: 'regular' },
     { kind: 'express_plus', stage: 'regular' },
-  ] as const).flatMap(entry => [142, GAME_CORE_VERSION].map(core => ({ ...entry, core }))))(
-    'settles a played $kind $stage duel on core $core once without ordinary rating or career rewards',
-    async ({ kind, stage, core }) => {
+  ] as const).flatMap(entry => [
+    ...[142, GAME_CORE_VERSION].map(core => ({ ...entry, core, mixed: false })),
+    ...(entry.kind === 'classic' ? [] : [{ ...entry, core: GAME_CORE_VERSION, mixed: true }]),
+  ]))(
+    'settles a played $kind $stage duel on core $core once without ordinary rating or career rewards (mixed=$mixed)',
+    async ({ kind, stage, core, mixed }) => {
       const quota = { mode: 'quota', durationMs: 60_000, shotsLimit: 1 };
       const timed = { mode: 'time_attack', durationMs: 60_000, shotsLimit: null };
       const periods = kind === 'express_plus' ? [quota, timed] : [kind === 'classic' ? quota : timed];
@@ -3082,6 +3085,35 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
       } finally {
         client.release();
       }
+      if (mixed) await pool.query('delete from amateur_career where user_id=$1', [users[1]]);
+      const personal = !mixed && kind !== 'classic' && core === GAME_CORE_VERSION;
+      const home = users[0]!;
+      const gear = async (slot: string, units: number) => (await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+         select $1,id,$3,$3 from admin_inventory_items where item_kind=$2 and rarity='common'
+          and deleted_at is null limit 1 returning id`, [home, slot, units],
+      )).rows[0].id;
+      const protection = await gear('goalie_protection', 10);
+      await pool.query(
+        `insert into user_equipment(user_id,equipped_goalie_protection_instance_id) values ($1,$2)
+         on conflict(user_id) do update set equipped_goalie_protection_instance_id=$2`, [home, protection],
+      );
+      const food = personal && stage === 'regular' ? await gear('nutrition', 1) : null;
+      if (food) {
+        // An empty player-only food item cannot affect the keeper's shot physics.
+        await pool.query('update user_inventory_instance set charges_available=0 where id=$1', [food]);
+        await pool.query('update user_equipment set equipped_nutrition_instance_id=$2 where user_id=$1', [home, food]);
+        await pool.query("update amateur_career set nutrition_for='player' where user_id=$1", [home]);
+      }
+      const stickStock = kind === 'express' ? 1 : 2;
+      const keepStick = stage === 'playoff';
+      const stick = await gear('stick', stickStock);
+      await pool.query(
+        `update amateur_career set
+         player=jsonb_set(jsonb_set(goalie,'{skills,1,units}','624000'),'{skills,1,form,percent}','100'),
+         goalie=jsonb_set(jsonb_set(goalie,'{skills,0,units}','624000'),'{skills,0,form,percent}','100')
+         where user_id=$1`, [home],
+      );
       const headers = await Promise.all(users.map(async sub => ({
         authorization: 'Bearer ' + await jwt.issueAccessToken({ sub }),
       })));
@@ -3098,13 +3130,42 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
         const version = (v: number) => pool.query(
           'update amateur_duel_match set game_core_version=$2 where id=$1', [opened.duelMatchId, v],
         );
-        if (core !== GAME_CORE_VERSION) await version(core);
+        if (core !== GAME_CORE_VERSION) {
+          await version(core);
+          // A match started before 145 has only the billing snapshot.
+          await pool.query("update amateur_duel_participant set tournament_keeper=tournament_keeper-'classic' where match_id=$1", [opened.duelMatchId]);
+          await pool.query("update amateur_duel_match set rules_snapshot=rules_snapshot-'scoredClockVersion' where id=$1", [opened.duelMatchId]);
+        }
+        await pool.query('update user_equipment set equipped_goalie_protection_instance_id=null where user_id=$1', [home]);
+        await pool.query('update amateur_career set player=null where user_id=$1', [home]);
         // Both players still have to confirm equipment and enter the rink.
         vi.setSystemTime(Date.now() + 3000);
         for (const [index, rule] of periods.entries()) {
           if (index) vi.setSystemTime(Date.now() + 31_000);
-          await postBoth('/tournament-loadout', { loadout: {} });
-          await postBoth('/period/start');
+          for (const [side, auth] of headers.entries()) {
+            if (food && side === 0 && !index) {
+              const invalid = await app.inject({ method: 'POST', url: url + '/tournament-loadout',
+                headers: auth, payload: { loadout: { nutrition: food } } });
+              expect(invalid.statusCode).toBe(409);
+            }
+            const loadout = personal && side === 0 ? { stick: index && !keepStick ? null : stick } : {};
+            const confirmed = await app.inject({ method: 'POST', url: url + '/tournament-loadout', headers: auth, payload: { loadout } });
+            expect(confirmed.statusCode).toBe(200);
+            const start = await app.inject({ method: 'POST', url: url + '/period/start', headers: auth, payload: {} });
+            expect(start.statusCode).toBe(200);
+            const m = start.json().match;
+            if (personal) {
+              expect(m.rules.shotResultPauseMs).toBe(side ? 1000 : 700);
+              expect(m.me.scene_elapsed_ms).toBe(0);
+              expect(m.me.classic.puck).toBe(side || (index && !keepStick) ? 0.7 : 0.812);
+              expect(m.opponent.classic.width).toBe(side ? 70 : 64);
+              expect(m.period_speed_presets[index].goalieFrequency).toBe(side ? 0.64 : 0.52);
+              expect(m.period_speed_presets[index].shooterFrequency).toBe(side ? 0.45 : 0.65);
+              expect(m.rules.scoredClockVersion).toBe(2);
+            } else {
+              expect(m.me.classic).toBeUndefined();
+            }
+          }
           vi.setSystemTime(Date.now() + 1000);
           const payload = { shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss' };
           if (!index && core === 142) {
@@ -3116,7 +3177,34 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
             await version(142);
           }
           await postBoth('/shot', payload);
-          if (rule.mode === 'time_attack') vi.setSystemTime(Date.now() + rule.durationMs);
+          if (personal) {
+            const logs = (await pool.query(
+              'select user_id, input_payload from shot_session where amateur_duel_match_id=$1 and period_number=$2',
+              [opened.duelMatchId, index + 1],
+            )).rows;
+            expect(logs).toHaveLength(2);
+            for (const log of logs) {
+              const isHome = log.user_id === home;
+              expect(log.input_payload).toMatchObject({
+                shooterFrequency: isHome ? 0.65 : 0.45, goalieFrequency: isHome ? 0.52 : 0.64,
+                puckSpeedPerMs: isHome && (!index || keepStick) ? 0.812 : 0.7, resultPauseMs: isHome ? 700 : 1000,
+              });
+            }
+          }
+          if (rule.mode === 'time_attack') {
+            if (personal) {
+              vi.setSystemTime(Date.now() + 900);
+              const restored = await app.inject({ method: 'GET', url, headers: headers[0]! });
+              const state = restored.json().match;
+              expect(state.me.clock.periodElapsedMs).toBe(1900);
+              expect(state.me.shooter_elapsed_ms).toBeCloseTo(1000);
+              expect(state.me.classic.puck).toBe(0.7);
+              expect(state.me.loadout.items.some((i: { kind: string }) => i.kind === 'stick')).toBe(false);
+              expect(state.period_speed_presets[index].puckSpeedPerMs).toBe(0.7);
+            }
+            vi.setSystemTime(Date.now() + rule.durationMs);
+            if (personal) await postBoth('/period/finish');
+          }
         }
         for (const auth of headers) {
           const result = await app.inject({ method: 'GET', url, headers: auth });
@@ -3133,6 +3221,11 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
         'select user_id, game_core_version from shot_session where amateur_duel_match_id=$1', [opened.duelMatchId],
       );
       expect(shots.rows).toHaveLength(periods.length * 2);
+      const remaining = async (id: string) => (await pool.query(
+        'select charges_available from user_inventory_instance where id=$1', [id],
+      )).rows[0].charges_available;
+      expect(await remaining(protection)).toBe(mixed ? 10 : 10 - periods.length);
+      expect(await remaining(stick)).toBe(stickStock - (personal ? (keepStick ? periods.length : 1) : 0));
       for (const user of users)
         expect(shots.rows.filter(row => row.user_id === user).map(row => row.game_core_version))
           .toEqual(periods.map(() => core));
@@ -3140,7 +3233,7 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
         'select user_id, source, activity from amateur_career_event where attempt_id=$1',
         [opened.duelMatchId],
       );
-      expect(receipts.rows.map(row => row.user_id).sort()).toEqual(users.sort());
+      expect(receipts.rows.map(row => row.user_id).sort()).toEqual(mixed ? [] : users.sort());
       for (const row of receipts.rows)
         expect(row).toMatchObject({ source: 'tournament_keeper', activity: { faced: periods.length } });
       const ratings = await pool.query('select 1 from amateur_duel_rating_match where match_id=$1', [

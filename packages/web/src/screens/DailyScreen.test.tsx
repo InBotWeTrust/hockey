@@ -865,7 +865,7 @@ describe('DailyScreen', () => {
     expect(sample!() - before).toBe(750);
   });
 
-  it('career classic runs the same clock, keeper and shot as the server', async () => {
+  it.each(['classic', 'express', 'express_plus'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
     const a = classicTeam(
       { levels: [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
       { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 },
@@ -889,7 +889,7 @@ describe('DailyScreen', () => {
       ends_at: new Date(now + 600000).toISOString(),
       rules: {
         ...settledDuelMatch.rules,
-        duelKind: 'classic',
+        duelKind,
         scoredClockVersion: 2,
         shotResultPauseMs: 700,
       },
@@ -2948,6 +2948,19 @@ describe('DailyScreen', () => {
       ...activeMatch,
       me: { ...activeMatch.me, classic, shooter_elapsed_ms: 2000, inventory_report: [] },
     };
+    const second: AmateurDuelMatchState = {
+      ...resumed, source: 'tournament',
+      me: { ...resumed.me, current_period: 2, tournament_loadout_period: 2,
+        inventory_report: [{ periodNumber: 1, consumed: [
+          { id: 'skates-1', kind: 'skates', title: 'Коньки', charges: 9, remainingReserved: 50 },
+          { id: 'stick-1', kind: 'stick', title: 'Клюшка', charges: 1, remainingReserved: 1 },
+        ] }],
+      },
+    };
+    expect(duelInventoryItemRemaining(second, second.me.loadout.items[0]!, liveCondition)).toBe(39);
+    expect(duelInventoryItemRemaining(second, {
+      ...second.me.loadout.items[0]!, id: 'stick-1', kind: 'stick', resourceUnit: 'shot', resourceAvailable: 1,
+    })).toBe(1);
     // Two seconds of skating, even if the period clock includes flights and result pauses.
     const hud = render(<DuelInventoryMiniHud match={resumed} liveCondition={liveCondition} />);
     const badge = () => within(hud.container).getByRole('button', { name: /^Коньки/ });
@@ -9064,6 +9077,10 @@ describe('DailyScreen', () => {
           match_seed: 'tournament-seed',
           me: {
             ...duelState.me,
+            classic: classicTeam(
+              { levels: [0, 100, 0], forms: [100, 100, 100], fatigue: 0 },
+              { levels: [0, 0, 0], forms: [100, 100, 100], fatigue: 0 }, {},
+            ),
             state: 'accepted',
             loadout: {
               items: [

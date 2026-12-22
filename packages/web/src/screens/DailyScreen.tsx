@@ -3735,7 +3735,8 @@ export function AmateurDuelPlayView({
     match.me.current_period < match.rules.totalPeriods;
   const usesTournamentPeriodLoadout =
     match.source === 'tournament' && match.rules.tournamentLoadoutLifecycleVersion === 1;
-  const careerTeam = match.me.classic ?? match.me.team;
+  // Tournament skaters can change equipment at each period boundary even with a personal keeper.
+  const careerTeam = usesTournamentPeriodLoadout ? undefined : match.me.classic ?? match.me.team;
   const loadoutEditable = !careerTeam && isDuelLoadoutEditable(match.source, match.me.state);
   const canCompare = careerTeam && (match.opponent.classic ?? match.opponent.team) && match.head_to_head &&
     (match.status === 'ready_check' || (match.status === 'active' && match.me.state === 'accepted'));

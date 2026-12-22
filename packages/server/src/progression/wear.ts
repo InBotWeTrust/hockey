@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import {
   amateurWear,
+  classicKeeperTime,
   spendAmateurNutrition,
   spendAmateurSlot,
   type CareerBonuses,
@@ -233,8 +234,11 @@ export async function spendTournamentKeeper(
   const faced = periods.reduce((n, p) => n + p.shots, 0);
   if (!faced) return;
   const activeMs = Math.max(1, periods.reduce((n, p) => n + p.ms, 0));
+  const keeper = plan.classic;
   const goalieDistance = periods.reduce(
-    (n, p) => n + movementFor(p.ms, 0, p.goalie_hz).goalieDistance, 0,
+    (n, p) => n + movementFor(
+      keeper ? classicKeeperTime(keeper, p.ms) : p.ms, 0, keeper?.keeperHz ?? p.goalie_hz,
+    ).goalieDistance, 0,
   );
   const event = { kind: 'tournament', shots: 0, faced, activeMs, reusedDaily: false } as const;
   const inserted = await client.query(

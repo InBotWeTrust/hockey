@@ -2670,6 +2670,9 @@ export function duelConsumedBeforePeriodItem(
   periodNumber: number,
   itemId: string,
 ): number {
+  // A tournament loadout starts at the remaining stock, including all earlier debits.
+  if (match.source === 'tournament' && match.me.classic && match.me.tournament_loadout_period === periodNumber)
+    return 0;
   return match.me.inventory_report
     .filter((report) => report.periodNumber < periodNumber)
     .flatMap((report) => report.consumed)
@@ -2678,6 +2681,8 @@ export function duelConsumedBeforePeriodItem(
 }
 
 export function duelConsumedForItem(match: AmateurDuelMatch, itemId: string): number {
+  if (match.source === 'tournament' && match.me.classic && match.me.tournament_loadout_period)
+    return duelConsumedForPeriodItem(match, match.me.tournament_loadout_period, itemId);
   return match.me.inventory_report
     .flatMap((report) => report.consumed)
     .filter((item) => item.id === itemId)
