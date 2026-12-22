@@ -761,13 +761,18 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     const clock=vi.spyOn(Date,'now').mockReturnValue(v.ready!.startsAt!);
     try{v=await readGame(pool,a,v.id);expect(v.ready).toBeNull();if(v.runtime.game.kind!=='battleship')throw Error('Expected naval');expect(v.runtime.game.ownShips).toEqual(fleet);expect(v.runtime.game.phase).toBe('battle');}finally{clock.mockRestore();}
   });
-  it.each([0,40])('charges once for all four rounds and keeps challenge and next retries idempotent (seed %i)',async(seed)=>{
-    vi.mocked(ochkoDeck.createPrivateOchko).mockImplementation((now,version=12,character=true)=>version>=12?barOchkoSeries.create(Array.from({length:36},(_,i)=>35-i),now,character,seed):barOchko.createOchko(1,now));
+  it.each([[4,0],[4,40],[5,0],[5,40]] as const)('charges once for %i rounds and keeps challenge and next retries idempotent (seed %i)',async(rounds,seed)=>{
+    vi.mocked(ochkoDeck.createPrivateOchko).mockImplementation((now,version=12,character=true)=>version>=12?barOchkoSeries.create(Array.from({length:36},(_,i)=>35-i),now,character,seed,rounds === 5 ? 3000 : undefined,rounds):barOchko.createOchko(1,now));
     let now=Date.now();const clock=vi.spyOn(Date,'now').mockImplementation(()=>now);
     try{
       const offer=await proposeOchkoStake(pool,a);let v=await startOchkoStake(pool,a,{requestId:randomUUID(),offerId:offer.offerId,stars: 2});
-      for(let round=1;round<=4;round++){
+      for(let round=1;round<=rounds;round++){
         if(v.runtime.game.kind!=='ochko')throw Error('Expected ochko');
+        if(v.runtime.game.series?.phase==='countdown'){
+          now=v.runtime.game.series.nextAt;
+          v=await readGame(pool,a,v.id);
+          if(v.runtime.game.kind!=='ochko')throw Error('Expected ochko');
+        }
         now=Math.max(...v.runtime.game.dealUntil);
         v=await readGame(pool,a,v.id);
         if(v.runtime.game.kind!=='ochko')throw Error('Expected ochko');
@@ -789,11 +794,13 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
         }
         const next={requestId:randomUUID(),revision:v.runtime.revision,action:{type:'ochko-next' as const,round}};
         v=await actGame(pool,a,v.id,next);await actGame(pool,a,v.id,next);
-        if(round<4)await expect(actGame(pool,a,v.id,{requestId:randomUUID(),revision:v.runtime.revision,action:{type:'ochko-next',round}})).rejects.toMatchObject({statusCode:409});
+        if(round<rounds)await expect(actGame(pool,a,v.id,{requestId:randomUUID(),revision:v.runtime.revision,action:{type:'ochko-next',round}})).rejects.toMatchObject({statusCode:409});
       }
       expect(v.runtime.game.winner).not.toBeNull();
       if(v.runtime.game.kind!=='ochko')throw Error('Expected ochko');
-      expect(v.runtime.game.series?.history).toHaveLength(4);
+      expect(v.runtime.game.series?.history).toHaveLength(rounds);
+      expect((await pool.query("select id from bar_visitor_receipts where user_id=$1 and id=$2 and kind='game'",[a,v.id])).rows).toHaveLength(1);
+      expect(v.stake?.payout).toBe(v.runtime.game.winner === 0 ? 4 : v.runtime.game.winner === 1 ? 0 : 2);
       const before=Number((await pool.query('select xp from users where id=$1',[a])).rows[0].xp);
       await readGame(pool,a,v.id);await tickGames(pool);
       expect(Number((await pool.query('select xp from users where id=$1',[a])).rows[0].xp)).toBe(before);
