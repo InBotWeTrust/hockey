@@ -1,4 +1,5 @@
 import { budgetRules, checkBudget, verifyPlacement, type MonthDay } from './monthBudget.js';
+import { checkTournament } from './tournamentBudget.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { expect, vi } from 'vitest';
@@ -276,25 +277,22 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
       ][i],
     );
     const nextCost = orders.reduce((sum, item) => sum + item.starPrice, 0);
-    checkBudget(
-      {
-        tier: i,
-        starter: slots.map(
-          (slot) => catalog.find((item) => item.kind === slot && item.rarity === 'common')!,
-        ),
-        days: results[i]!.days,
-        items: slots.map(
-          (slot) =>
-            catalog.find((item) => item.kind === slot && item.rarity === profiles[i]!.rarity)!,
-        ),
-        duel: settings.duelRewards,
-        prize: awards[i]!,
-        rules,
-      },
-      cost,
-      nextCost,
-      count,
-    );
+    const budgetInput = {
+      tier: i,
+      starter: slots.map(
+        (slot) => catalog.find((item) => item.kind === slot && item.rarity === 'common')!,
+      ),
+      days: results[i]!.days,
+      items: slots.map(
+        (slot) =>
+          catalog.find((item) => item.kind === slot && item.rarity === profiles[i]!.rarity)!,
+      ),
+      duel: settings.duelRewards,
+      prize: awards[i]!,
+      rules,
+    };
+    checkBudget(budgetInput, cost, nextCost, count);
+    if (count === 400) checkTournament(budgetInput);
     expect(nextCost).toBe([55, 787, 3277][i]);
     expect(saved).toBe((count === 250 ? [42, 459, 1662] : [0, 699, 2542])[i]);
     const wallet = async () =>

@@ -101,7 +101,7 @@ export async function budgetRules(pool: Pool) {
 }
 
 type Rules = Awaited<ReturnType<typeof budgetRules>>;
-type Input = {
+export type Input = {
   starter: Item[];
   tier: number;
   days: MonthDay[];
@@ -111,10 +111,11 @@ type Input = {
   rules: Rules;
 };
 
-function projectBudget(
+export function projectBudget(
   { tier, days, items, prize, duel, rules, starter }: Input,
   packs: Pack[],
   bar: 'draft' | 'current' | 'none' | 'exhausted',
+  tournament?: { fee: number; extra: number[][] },
 ) {
   const profile = profiles[tier]!;
   const catalog = new Map(rules.stages);
@@ -153,7 +154,8 @@ function projectBudget(
   const stock = items.map((item, i) => (item.id === starter[i]!.id ? item.chargesPerPurchase : 0));
   const accuracy = [0.45, 0.6, 2 / 3][tier]!;
   const periods = [];
-  for (let month = 0; month < 2; month++) {
+  const calendar = new Map(days.map((d) => [d.day, d]));
+  for (let month = 0; month < (tournament ? 1 : 2); month++) {
     const start = { stars, coins };
     const receipts: Record<string, number> = {};
     const orders = [];
@@ -174,16 +176,25 @@ function projectBudget(
       receipts[id] = (receipts[id] ?? 0) + stage.stars;
       return true;
     };
-    for (const { day, spent, games } of days) {
+    for (let day = 0; day < 30; day++) {
+      const session = calendar.get(day);
+      const additional = tournament?.extra[day];
+      if (!session && !additional) continue;
       const before = earned;
       const needed: Item[] = [];
       for (const [index, item] of items.entries()) {
-        stock[index] = stock[index]! - spent[index]!;
+        stock[index] = stock[index]! - (session?.spent[index] ?? 0) - (additional?.[index] ?? 0);
         while (stock[index]! < -1e-6) {
           needed.push(item);
           stock[index] = stock[index]! + item.chargesPerPurchase;
         }
       }
+      // Isolate tournament costs without inventing shot outcomes or bonus milestones.
+      if (!session) {
+        orders.push({ items: needed, income: 0 });
+        continue;
+      }
+      const { games } = session;
       const date = month * 30 + day;
       if (date !== previous + 1) {
         streak = 0;
@@ -245,7 +256,8 @@ function projectBudget(
     const beforeClose = earned;
     const cost = orders.flatMap((d) => d.items).reduce((sum, i) => sum + i.starPrice, 0);
     const paid = payment(orders, stars);
-    const bought = topUp(paid.coins - coins, packs);
+    const fee = tournament?.fee ?? 0;
+    const bought = topUp(paid.coins + fee - coins, packs);
     const place = prize.rank;
     if (place <= 3)
       claim(place === 1 ? 'monthly-top-1' : 'monthly-top-3', { placements: month + 1 });
@@ -253,7 +265,7 @@ function projectBudget(
     claim('career-experience', { total: experience });
     const income = earned + prize.total.stars;
     stars += income - paid.stars;
-    coins += awardCoins + prize.total.coins + bought.coins - paid.coins;
+    coins += awardCoins + prize.total.coins + bought.coins - paid.coins - fee;
     expect(Math.min(stars, coins)).toBeGreaterThanOrEqual(0);
     expect(paid.stars).toBeLessThanOrEqual(start.stars + beforeClose);
     const milestones = Object.values(receipts).reduce((a, b) => a + b, 0);
