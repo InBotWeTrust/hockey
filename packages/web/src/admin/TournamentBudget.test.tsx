@@ -5,12 +5,72 @@ import { it, expect } from 'vitest';
 import {
   coverage,
   FundBalance,
+  FundingSummary,
   TournamentBreakdown,
   TournamentReceipts,
   type Tour,
 } from './TournamentBudget.js';
+import { CareerEconomy } from './CareerEconomy.js';
 import * as api from '../api/apiFetch.js';
 import { replaceAmounts } from '../tournament/TournamentPrizeImport.js';
+
+it('shows full-path funding and handles free entry', () => {
+  const plan = { length: 5, coins: 112900, stars: 273, stages: [] };
+  const { container, rerender } = render(<FundingSummary limit={16} fee={10000} {...plan} />);
+  const text = () => container.textContent?.replace(/\s/g, '');
+  expect(text()).toContain('Взносыприполномнаборе(16чел.)·160000монет');
+  expect(text()).toContain('Дляпокрытияфонда·13взносов');
+  expect(text()).toContain('Остатоксучётомзвёзд33450');
+  rerender(<FundingSummary limit={12} fee={10000} {...plan} />);
+  expect(text()).toContain('Дефицитсучётомзвёзд6550');
+  rerender(<FundingSummary limit={16} fee={0} {...plan} />);
+  expect(text()).toContain('Бесплатныйвход');
+  expect(text()).not.toContain('Infinity');
+});
+it('offers a new full-path draft from a legacy config without changing saved amounts', async () => {
+  const legacy = {
+    title: 'Кубок',
+    fee: 10000,
+    rounds: 3,
+    wins: 3,
+    days: 13,
+    shots: 90,
+    playShots: 78,
+    daily: false,
+    bronze: true,
+    cover: [150, 80, 50],
+    regular: [40, 30, 25, 20, 15, 10, 5, 3],
+    playoff: [50, 35, 25, 15],
+  };
+  const data = {
+    config: {
+      tour: legacy,
+      gear: { stick: [], skates: [], nutrition: [], goalie_skates: [], goalie_protection: [] },
+      funds: {},
+    },
+    id: 41,
+    history: [],
+    approvals: [],
+    report: null,
+  };
+  const request = vi.spyOn(api, 'apiFetch').mockResolvedValue(data);
+  try {
+    render(<CareerEconomy back={() => {}} />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Турнир' }));
+    fireEvent.click(screen.getByText('Рассчитать за весь турнир'));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/последнего проходного места/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Сохранить черновик'));
+    expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body))).toMatchObject({
+      base: 41,
+      config: { tour: { ...legacy, fullPath: true, cover: [100, 55, 30] } },
+    });
+    expect(legacy.cover).toEqual([150, 80, 50]);
+    await screen.findByText('Рассчитать за весь турнир');
+  } finally {
+    request.mockRestore();
+  }
+});
 
 it('selects a regular place, includes both stages and leaves historical snapshots usable', () => {
   const tour = { participantLimit: 4, rounds: 1, fee: 100 } as Tour;

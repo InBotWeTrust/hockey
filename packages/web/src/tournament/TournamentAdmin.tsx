@@ -19,6 +19,7 @@ import {
 } from './adminApi.js';
 import { tournamentTimezoneLabel, tournamentTimezoneOptionLabel } from './timezoneLabel.js';
 import { playoffSeriesLabel } from './playoffSeriesLabels.js';
+import { FundingSummary } from '../admin/TournamentBudget.js';
 import { TournamentPrizeImport, replaceAmounts } from './TournamentPrizeImport.js';
 import { TournamentOperations } from './TournamentOperations.js';
 import { participantsCountLabel, tournamentStatusLabel } from './labels.js';
@@ -1338,6 +1339,33 @@ function DailyPlacePointsEditor({
   );
 }
 
+function DraftFund({ draft }: { draft: TournamentDraft }) {
+  const { participantLimit, entryFeeCoins, regularRewards, playoffRewards } = draft;
+  if (
+    participantLimit === '' ||
+    entryFeeCoins === '' ||
+    !Number.isInteger(participantLimit) ||
+    !Number.isInteger(entryFeeCoins) ||
+    participantLimit < 2 ||
+    entryFeeCoins < 0 ||
+    rewardValidationError(regularRewards) ||
+    rewardValidationError(playoffRewards)
+  )
+    return null;
+  const rewards = [...parseRewards(regularRewards), ...parseRewards(playoffRewards)];
+  const coins = rewards.reduce((sum, reward) => sum + reward.coins, 0);
+  const stars = rewards.reduce((sum, reward) => sum + reward.stars, 0);
+  return (
+    <div className="tournament-admin-note tour-import">
+      <strong>Фонд черновика</strong>
+      <span>
+        {coins.toLocaleString('ru-RU')} монет и {stars.toLocaleString('ru-RU')} ★
+      </span>
+      <FundingSummary limit={participantLimit} fee={entryFeeCoins} coins={coins} stars={stars} />
+    </div>
+  );
+}
+
 function RewardsEditor({
   label,
   value,
@@ -1878,7 +1906,7 @@ export function TournamentAdmin(): JSX.Element {
         ) {
           setEconomyPresetState('error');
           setValidationNotice(
-            'Не удалось подобрать рекомендуемые значения. Проверьте лимит участников и попробуйте ещё раз.',
+            'Не удалось загрузить стандартные награды и взнос. Проверьте лимит участников и попробуйте ещё раз.',
           );
         }
       });
@@ -3292,9 +3320,9 @@ export function TournamentAdmin(): JSX.Element {
                   <>
                     <div className="tournament-admin-note">
                       {economyPresetState === 'loading'
-                        ? 'Подбираем рекомендуемые значения экономики…'
+                        ? 'Загружаем стандартные награды и взнос…'
                         : economyPresetState === 'error'
-                          ? 'Не удалось подобрать рекомендуемые значения. Проверьте лимит участников и попробуйте ещё раз.'
+                          ? 'Не удалось загрузить стандартные награды и взнос. Проверьте лимит участников и попробуйте ещё раз.'
                           : economyPresetState === 'custom'
                             ? 'Заданы свои награды. Кнопка ниже вернёт стандартные награды и взнос.'
                             : 'Стандартный взнос зависит от лимита участников.'}
@@ -3304,9 +3332,12 @@ export function TournamentAdmin(): JSX.Element {
                         disabled={finishing || economyPresetState === 'loading'}
                         onClick={() => requestEconomyPreset(draft.participantLimit, true)}
                       >
-                        Применить рекомендуемые значения
+                        Применить стандартные награды и взнос
                       </button>
                     </div>
+                    {editingTournament?.status === 'draft' && !playoffScheduleOnly && (
+                      <DraftFund draft={draft} />
+                    )}
                     {editingTournament?.status === 'draft' && !playoffScheduleOnly && (
                       <TournamentPrizeImport
                         limit={draftNumber(draft.participantLimit)}

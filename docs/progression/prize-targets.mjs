@@ -224,9 +224,27 @@ for (const [participantLimit, fee, headToHead] of [
   [32, 12500, false],
 ]) {
   const input = initialEconomy();
-  const tour = { ...input.tour, participantLimit, fee, headToHead, days: headToHead ? 15 : 13 };
+  const tour = {
+    ...input.tour,
+    fullPath: false,
+    cover: [150, 80, 50],
+    participantLimit,
+    fee,
+    headToHead,
+    days: headToHead ? 15 : 13,
+  };
   const cfg = { tour, plans: tournamentEstimate({ ...input, tour }) };
+  const current = tournamentEstimate({
+    ...input,
+    tour: { ...tour, fullPath: true, cover: [100, 55, 30] },
+  });
   for (const len of [3, 4, 5]) {
+    const proposed = scenario(cfg, len, choices[1]);
+    const actual = current[len - 3];
+    assert.deepEqual(
+      actual.stages.map((stage) => stage.prizes.map(({ coins, stars }) => ({ coins, stars }))),
+      [proposed.regular, proposed.playoff],
+    );
     const rows = choices.map((k) => {
       const s = scenario(cfg, len, k);
       if (k) assert.equal(s.results[0].gap, 0);

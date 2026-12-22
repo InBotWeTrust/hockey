@@ -85,6 +85,10 @@ export function tournamentEstimate({ gear, tour: t }: Economy) {
   const regular = [0, 1, 2].map((tier) => unitCost(gear, t.shots, t.headToHead, tier)),
     playoff = [0, 1, 2].map((tier) => unitCost(gear, t.playShots, true, tier));
   return [t.wins, Math.round((3 * t.wins - 1) / 2), 2 * t.wins - 1].map((length) => {
+    // A single published payout must also work for the last qualifying seed.
+    const qualifyingRank = 2 ** t.rounds;
+    let prior = { coins: 0, stars: 0 };
+    const pathWear = { coins: 0, stars: 0 };
     const stages = (['regular', 'playoff'] as const).map((key) => {
       const first = key === 'regular';
       const games = first ? t.days : length * t.rounds;
@@ -96,9 +100,24 @@ export function tournamentEstimate({ gear, tour: t }: Economy) {
         stars: stars * charged,
       }));
       const wear = tiers[2]!.coins;
+      pathWear.coins += wear;
+      pathWear.stars += tiers[2]!.stars;
       const cost = wear + (first ? t.fee : 0);
       const places = first ? t.participantLimit : t.rounds === 1 ? 2 : t.bronze ? 4 : 3;
       const prizes = t[key].slice(0, places).map((stars, i) => {
+        if (t.fullPath) {
+          const total = t.fee + pathWear.coins;
+          const target = ((t.cover[i] ?? 0) * total) / 100;
+          // Even surplus stars cannot replace the entry fee.
+          const value = pathWear.stars
+            ? pathWear.coins * Math.min(1, (stars + prior.stars) / pathWear.stars)
+            : 0;
+          const gap = target - value - prior.coins;
+          const coins = Math.max(0, Math.ceil(gap / 100 - 1e-8) * 100);
+          const coverage = total ? Math.round(((coins + prior.coins + value) * 100) / total) : null;
+          return { stars, coins, coverage };
+        }
+        // Unchecked drafts saved before full-path budgeting retain the original arithmetic.
         const gap = ((t.cover[i] ?? 0) * cost) / 100 - stars * price.rate;
         const coins = Math.max(0, Math.round(gap / 100) * 100);
         return {
@@ -107,6 +126,7 @@ export function tournamentEstimate({ gear, tour: t }: Economy) {
           coverage: cost ? Math.round(((coins + stars * price.rate) * 100) / cost) : null,
         };
       });
+      if (first) prior = prizes[qualifyingRank - 1] ?? prior;
       return { key, games, tiers, wear: Math.round(wear), cost: Math.round(cost), prizes };
     });
     const all = stages.flatMap((stage) => stage.prizes);

@@ -107,7 +107,7 @@ export function checkTournament(input: Input) {
   const eighth = regular!.prizes[7]!;
   const winner = playoff!.prizes[0]!;
   const lastQualifier = coverage(eighth.stars + winner.stars, eighth.coins + winner.coins);
-  if (tier === 2) expect(lastQualifier.gap).toBe(11620);
+  if (tier === 2) expect(lastQualifier.gap).toBe(-1080);
   expect(base.rub).toBe([0, 1297, 3587][tier]);
   expect(rows.map((r) => r.extraRub)).toEqual(
     [

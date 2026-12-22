@@ -44,3 +44,54 @@ describe('tournament finances', () => {
     }
   });
 });
+
+describe('full tournament path', () => {
+  it('covers the last qualifier with one fixed payout, rounded up for each series length', () => {
+    const cfg = initialEconomy();
+    cfg.tour.fee = 10000;
+    const plans = tournamentEstimate(cfg);
+    expect(plans.map((p) => [p.length, p.coins, p.stars])).toEqual([
+      [3, 95200, 273],
+      [4, 104100, 273],
+      [5, 112900, 273],
+    ]);
+    expect(cfg.tour.cover).toEqual([100, 55, 30]);
+    expect(cfg.tour.fullPath).toBe(true);
+    for (const plan of plans) {
+      const [r, p] = plan.stages;
+      expect(r!.prizes.slice(0, 3).map((a) => a.coins)).toEqual([19800, 10400, 5100]);
+      const coins = r!.tiers[2]!.coins + p!.tiers[2]!.coins;
+      const stars = r!.tiers[2]!.stars + p!.tiers[2]!.stars;
+      const prior = r!.prizes[7]!;
+      p!.prizes.slice(0, 3).forEach((a, i) => {
+        const covered = a.coins + prior.coins + ((a.stars + prior.stars) * coins) / stars;
+        const target = ((coins + 10000) * cfg.tour.cover[i]!) / 100;
+        expect(covered).toBeGreaterThanOrEqual(target);
+        expect(covered - target).toBeLessThan(100);
+      });
+    }
+    expect(plans[2]!.stages[1]!.prizes.map((a) => a.coins)).toEqual([42700, 22900, 12000, 0]);
+  });
+  it('credits the last seed even when it receives coins, or no regular prize at all', () => {
+    const cfg = initialEconomy();
+    Object.assign(cfg.tour, { rounds: 1, fee: 10000, daily: true, playoff: [100000, 35, 25, 15] });
+    const [regular, playoff] = tournamentEstimate(cfg)[2]!.stages;
+    expect(regular!.prizes.slice(0, 3).map((p) => p.coins)).toEqual([10000, 5500, 3000]);
+    expect(playoff!.prizes[0]).toMatchObject({ coins: 4500, coverage: 100 });
+    cfg.tour.rounds = 4;
+    expect(tournamentEstimate(cfg)[2]!.stages[1]!.prizes[0]!.coins).toBe(10000);
+    cfg.tour.fee = 0;
+    const free = tournamentEstimate(cfg)[2]!;
+    expect(free.stages[0]!.prizes[0]).toMatchObject({ coins: 0, coverage: null });
+    expect(free.stages[1]!.prizes[0]).toMatchObject({ coins: 0, coverage: 100 });
+  });
+  it('keeps existing stage-based drafts and rejects invalid calculation modes', () => {
+    const cfg = initialEconomy();
+    const tour = { ...cfg.tour, fee: 10000, cover: [150, 80, 50], fullPath: undefined };
+    const legacy = economySchema.parse({ ...cfg, tour });
+    expect(tournamentEstimate(legacy)[1]!.coins).toBe(102100);
+    expect(economySchema.safeParse({ ...cfg, tour: { ...tour, fullPath: 'true' } }).success).toBe(
+      false,
+    );
+  });
+});

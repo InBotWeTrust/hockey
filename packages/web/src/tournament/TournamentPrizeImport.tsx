@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../api/apiFetch.js';
 import { GlassSelect } from '../components/GlassSelect.js';
 import { SegmentedTabs } from '../components/SegmentedTabs.js';
-import { FundBalance, type Plan, type Tour, type Amount } from '../admin/TournamentBudget.js';
+import { FundingSummary, type Plan, type Tour, type Amount } from '../admin/TournamentBudget.js';
 
 type Approval = { revision: number; tour: Tour; plans: Plan[] };
 type Reward = Amount & { place: number; experience: number };
@@ -34,7 +34,7 @@ type Props = {
 export function TournamentPrizeImport(props: Props) {
   const [open, setOpen] = useState(false);
   const [revision, pick] = useState('');
-  const [series, select] = useState('1');
+  const [selection, select] = useState<string>();
   const query = useQuery({
     queryKey: ['admin', 'economy', 'tournament-approvals'],
     queryFn: () => apiFetch<{ approvals: Approval[] }>('/admin/economy/tournament-approvals'),
@@ -44,8 +44,9 @@ export function TournamentPrizeImport(props: Props) {
   });
   const list = query.data?.approvals ?? [];
   const approved = list.find((a) => String(a.revision) === revision) ?? list[0];
-  const plan = approved?.plans[Number(series)];
   const tour = approved?.tour;
+  const series = selection ?? (tour?.fullPath ? '2' : '1');
+  const plan = approved?.plans[Number(series)];
   const regular = plan?.stages.find((s) => s.key === 'regular')?.prizes;
   const playoff = plan?.stages.find((s) => s.key === 'playoff')?.prizes;
   if (!open)
@@ -78,7 +79,10 @@ export function TournamentPrizeImport(props: Props) {
           <GlassSelect
             ariaLabel="Утверждённый расчёт"
             value={String(approved.revision)}
-            onChange={pick}
+            onChange={(value) => {
+              pick(value);
+              select(undefined);
+            }}
             options={list.map((a) => ({
               value: String(a.revision),
               label: '№' + a.revision + ' · ' + a.tour.title,
@@ -94,7 +98,13 @@ export function TournamentPrizeImport(props: Props) {
             Игр в серии · {plan.length}. Фонд · {plan.coins.toLocaleString('ru-RU')} монет и{' '}
             {plan.stars.toLocaleString('ru-RU')} ★
           </span>
-          <FundBalance collected={props.limit * props.fee} {...plan} />
+          {tour.cover && (
+            <small>
+              {tour.fullPath ? 'Покрытие за весь турнир' : 'Покрытие по этапам'} ·{' '}
+              {tour.cover.join(' / ')}%
+            </small>
+          )}
+          <FundingSummary limit={props.limit} fee={props.fee} {...plan} />
           {tour.fee !== props.fee && (
             <span role="alert">
               Взнос в расчёте {tour.fee}, в черновике {props.fee} монет.

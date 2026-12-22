@@ -131,6 +131,12 @@ function TournamentResults({
                   </>
                 )}
               </p>
+              {stage.key === 'playoff' && tour.fullPath && (
+                <p>
+                  Проценты ниже учитывают весь турнир и приз за {2 ** tour.rounds}-е место в
+                  регулярке.
+                </p>
+              )}
               {stage.prizes.map((prize, index) => (
                 <p key={index}>
                   {index + 1}-е · {format(prize.coins)} монет и {format(prize.stars)} ★
@@ -432,8 +438,35 @@ export function CareerEconomy({ back }: { back: () => void }) {
                   {Number.isInteger(cfg.tour.rounds) && cfg.tour.rounds > 0 && cfg.tour.rounds <= 12
                     ? 2 ** cfg.tour.rounds
                     : '—'}{' '}
-                  мест. Проценты ниже задают покрытие каждого этапа отдельно.
+                  мест.
                 </p>
+                {cfg.tour.fullPath ? (
+                  <p>
+                    В регулярке учитываем взнос и износ за этот этап. В плей-офф считаем весь турнир
+                    с одним взносом и вычитаем приз последнего проходного места. Звёзды покрывают
+                    только износ. Сумму в монетах округляем вверх до сотни.
+                  </p>
+                ) : (
+                  <>
+                    <p>В этой версии покрытие рассчитано отдельно для каждого этапа.</p>
+                    <button
+                      className="btn btn--ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        change((c) => {
+                          c.tour.fullPath = true;
+                          c.tour.cover = [100, 55, 30];
+                        })
+                      }
+                    >
+                      Рассчитать за весь турнир
+                    </button>
+                    <p>
+                      В новом черновике цели составят 100 / 55 / 30%. Сохранённая версия останется
+                      прежней.
+                    </p>
+                  </>
+                )}
                 {(['cover', 'regular', 'playoff'] as const).map((key, i) => (
                   <fieldset key={key} disabled={busy}>
                     <legend>{['Покрытие, %', 'Регулярный этап, ★', 'Плей-офф, ★'][i]}</legend>
@@ -535,7 +568,8 @@ export function CareerEconomy({ back }: { back: () => void }) {
                   </summary>
                   <p>
                     Взнос · {format(a.snapshot.tour.fee)} монет. Покрытие ·{' '}
-                    {a.snapshot.tour.cover.join(' / ')}%
+                    {a.snapshot.tour.cover.join(' / ')}% ·{' '}
+                    {a.snapshot.tour.fullPath ? 'весь путь в плей-офф' : 'по этапам'}
                   </p>
                   <TournamentResults results={a.snapshot.tournament} tour={a.snapshot.tour} />
                 </details>

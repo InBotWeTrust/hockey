@@ -35,8 +35,10 @@ describe('tournament budget', () => {
     },
   );
 
-  it('charges one entry fee across both stages for all three series lengths', () => {
+  it('preserves the historical estimate with one entry fee across both stages for all three series lengths', () => {
     const model = initialEconomy();
+    model.tour.fullPath = false;
+    model.tour.cover = [150, 80, 50];
     model.tour.fee = buildTournamentEconomyPreset(16).entryFeeCoins;
     const plans = tournamentEstimate(model);
     expect(plans.map((p) => [p.length, p.coins, p.stars])).toEqual([

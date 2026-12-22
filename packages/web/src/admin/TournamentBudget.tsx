@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../api/apiFetch.js';
+import { formatRussianCount } from '../lib/russianPlural.js';
 import { GlassSelect } from '../components/GlassSelect.js';
 import './tournamentBudget.css';
 
@@ -26,6 +27,7 @@ export type Tour = {
   playShots: number;
   daily: boolean;
   bronze: boolean;
+  fullPath?: boolean;
   cover: number[];
   regular: number[];
   playoff: number[];
@@ -38,6 +40,7 @@ export type Receipt = {
   coins: number;
 };
 const number = (n: number) => n.toLocaleString('ru-RU');
+const fundValue = (coins: number, stars: number) => coins + stars * 50;
 const none = { coins: 0, stars: 0 };
 const add = (a: Amount, b: Amount) => ({ coins: a.coins + b.coins, stars: a.stars + b.stars });
 
@@ -54,7 +57,7 @@ export function coverage(fee: number, wear: Amount, prize: Amount) {
 
 export function FundBalance({ collected, coins, stars }: Amount & { collected: number }) {
   const remaining = collected - coins;
-  const net = remaining - stars * 50;
+  const net = collected - fundValue(coins, stars);
   return (
     <div className="tour-balance">
       <div data-deficit={remaining < 0}>
@@ -67,6 +70,32 @@ export function FundBalance({ collected, coins, stars }: Amount & { collected: n
       </div>
       <small>Для оценки фонда 1 ★ = 50 монет</small>
     </div>
+  );
+}
+
+export function FundingSummary({
+  limit,
+  fee,
+  coins,
+  stars,
+}: Amount & { limit: number; fee: number }) {
+  const collected = limit * fee;
+  const total = fundValue(coins, stars);
+  const required = fee > 0 ? Math.ceil(total / fee) : null;
+  return (
+    <>
+      <span>
+        Взносы при полном наборе ({number(limit)} чел.) · {number(collected)} монет
+      </span>
+      <FundBalance collected={collected} coins={coins} stars={stars} />
+      {total > 0 && (
+        <small>
+          {required === null
+            ? 'Бесплатный вход · весь фонд за счёт организатора'
+            : 'Для покрытия фонда · ' + formatRussianCount(required, 'взнос', 'взноса', 'взносов')}
+        </small>
+      )}
+    </>
   );
 }
 
@@ -149,7 +178,6 @@ export function TournamentBreakdown({
     return <p>Архивный расчёт. Сохрани новую версию для сравнения классов.</p>;
   const limit = tour.participantLimit,
     bracket = 2 ** tour.rounds;
-  const collected = limit * tour.fee;
   const rank = Number(seed) || bracket;
   const prior = regular.prizes[rank - 1] ?? none;
   const options = Array.from({ length: Math.min(regular.prizes.length, bracket) }, (_, i) => ({
@@ -161,9 +189,7 @@ export function TournamentBreakdown({
   const costs = regular.tiers.map((r, i) => add(r, playoff.tiers![i]!));
   return (
     <div className="tour-breakdown">
-      <strong>Полный набор · {number(limit)} чел.</strong>
-      <span>Взносы · {number(collected)} монет</span>
-      <FundBalance collected={collected} {...plan} />
+      <FundingSummary limit={limit} fee={tour.fee} {...plan} />
       {receipt && (
         <>
           <strong>{receipt.title} · фактические взносы</strong>
