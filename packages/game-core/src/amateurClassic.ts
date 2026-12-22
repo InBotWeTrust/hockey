@@ -1,3 +1,4 @@
+import { countRhythmBoardContacts } from './rhythm.js';
 import { amateurDuelSpeed, effectiveAmateurSkill } from './amateurProgression.js';
 import { amateurGoalieWidthFactor } from './amateurFatigue.js';
 import { getGoalie } from './balance/goalies.js';
@@ -101,6 +102,15 @@ export function classicMotion(team: ClassicSkater, ms: number) {
     t < team.first ? 1 : t < team.first + 5000 ? 0.85 : t < team.first + 10000 ? 0.65 : 0;
   return { motion, speed, canShoot: speed > 0 };
 }
+/** The shooter clock already excludes flights and result pauses. */
+export function classicRhythmPosition(team: ClassicSkater, shooterMs: number, phaseOffsetMs: number) {
+  const motion = classicMotion(team, shooterMs).motion;
+  return {
+    travel: (motion * team.shooterHz * 2) / 1000,
+    boardContacts: countRhythmBoardContacts(motion, team.shooterHz, phaseOffsetMs),
+  };
+}
+
 export function classicCondition(team: ClassicSkater, ms: number): DuelPlayerCondition {
   const { speed, canShoot, motion } = classicMotion(team, ms);
   return {

@@ -1,4 +1,4 @@
-import {classicCondition,classicKeeperTime,classicMotion,classicShot,classicSkater,classicStick} from '@hockey/game-core';
+import {classicCondition,classicKeeperTime,classicMotion,classicRhythmPosition,classicShot,classicSkater,classicStick} from '@hockey/game-core';
 import { assertShotVersion } from '../../progression/coreVersion.js';
 import {equipmentSnapshot} from '../../progression/economy.js';
 import { announcedFunds, forecast, previewTables } from './funds.js';
@@ -231,6 +231,7 @@ function isExpressOrMix(kind: DuelKind) {
 
 function usesCareerShot(rules: DuelRulesSnapshot) {
   return rules.duelKind === 'classic' || isExpressOrMix(rules.duelKind) || rules.duelKind === 'marathon' ||
+    (rules.duelKind === 'rhythm' && rules.rhythmVersion === 4) ||
     (rules.duelKind === 'sniper' && rules.sniperScoring?.version === 6);
 }
 
@@ -3060,7 +3061,8 @@ async function settleCareerDuel(
     const templateKeeper = !p.career_plan.classic && (
       (match.game_core_version >= 145 && isExpressOrMix(rules.duelKind)) ||
       (match.game_core_version >= 146 && rules.duelKind === 'sniper') ||
-      (match.game_core_version >= 147 && rules.duelKind === 'marathon')
+      (match.game_core_version >= 147 && rules.duelKind === 'marathon') ||
+      (match.game_core_version >= 148 && rules.duelKind === 'rhythm')
     );
     let playerMs = 0,
       goalieMs = 0,
@@ -4068,7 +4070,7 @@ async function scoredParticipantFields(
   rules: DuelRulesSnapshot, now: Date,
 ): Promise<Partial<DuelParticipantDTO>> {
   const plan = shotPlan(participant);
-  if (plan?.classic) {
+  if (plan?.classic && rules.duelKind !== 'rhythm') {
     const clock=getParticipantClock(participant,getDuelPeriodRule(rules,Math.max(1,participant.current_period)).durationMs,now.getTime());
     const last=plan.lastShot;
     // Live Sniper points are updated in the same transaction as the unique shot.
@@ -4131,7 +4133,7 @@ async function computeScoredParticipantFields(
 ): Promise<Partial<DuelParticipantDTO>> {
   if (rules.duelKind !== 'sniper' && rules.duelKind !== 'marathon' && rules.duelKind !== 'rhythm') return {};
   const shots = await client.query<{
-    input_payload: { tapTime: number; periodTapTime?: number; resultPauseMs?: number; shooterTapTime?: number; puckSpeedPerMs: number; rhythmTravel?: number; rhythmBoardContacts?:number; sniperTechnique?:string };
+    input_payload: { tapTime: number; periodTapTime?: number; resultPauseMs?: number; shooterTapTime?: number; puckSpeedPerMs: number; rhythmTravel?: number; rhythmBoardContacts?:number; rhythmFlightMs?: number; sniperTechnique?:string };
     server_result: DuelShotResult;
     awarded_points: number;
     seed: string;
@@ -4143,7 +4145,9 @@ async function computeScoredParticipantFields(
     [match.id, participant.user_id],
   );
   const lastInput=shots.rows.at(-1)?.input_payload;
-  const lastShotEndsMs=lastInput ? lastInput.tapTime+(PUCK_START.y-GOAL_OPENING.y)/lastInput.puckSpeedPerMs : 0;
+  const flightMs = (input: (typeof shots.rows)[number]['input_payload']) =>
+    input.rhythmFlightMs ?? (PUCK_START.y - GOAL_OPENING.y) / input.puckSpeedPerMs;
+  const lastShotEndsMs = lastInput ? lastInput.tapTime + flightMs(lastInput) : 0;
   const elapsedMs = participant.period_started_at === null
     ? Number(participant.active_duration_ms)
     : rules.shotResultPauseMs && participant.state !== 'period_active'
@@ -4151,7 +4155,7 @@ async function computeScoredParticipantFields(
       : rules.shotResultPauseMs
       ? getParticipantClock(participant, rules.periodRules[0]!.durationMs, now.getTime()).periodElapsedMs
       : Math.max(0, now.getTime() - participant.period_started_at.getTime());
-  const lastFlightMs = lastInput ? (PUCK_START.y - GOAL_OPENING.y) / lastInput.puckSpeedPerMs : 0;
+  const lastFlightMs = lastInput ? flightMs(lastInput) : 0;
   const clockFields = {
     ...restoreScoredSceneClocks(elapsedMs, rules.shotResultPauseMs && rules.scoredClockVersion !== 2 && lastInput ? { ...lastInput, resultPauseMs: 0 } : lastInput, lastFlightMs),
     ...(rules.shotResultPauseMs ? {
@@ -4161,15 +4165,26 @@ async function computeScoredParticipantFields(
     } : {}),
   };
   if (rules.duelKind === 'rhythm') {
-    const history=shots.rows.map(shot=>({tapTime:shot.input_payload.tapTime,
-      flightMs:(PUCK_START.y-GOAL_OPENING.y)/shot.input_payload.puckSpeedPerMs,
-      travel:shot.input_payload.rhythmTravel ?? 0,boardContacts:shot.input_payload.rhythmBoardContacts ?? 0,goal:shot.server_result==='goal'}));
-    const sampler=rhythmMovementForParticipant(match,participant,rules);
-    if (isTerminalMatchStatus(match.status))
-      await warmRhythmHistory(sampler, clockFields.scene_elapsed_ms, history);
-    const travel=sampler.travelAt(clockFields.scene_elapsed_ms,history);
-    const projection=projectRhythm({shots:history,travel,version:rules.rhythmVersion ?? 1,currentBoardContacts:sampler.boardContactsAt(clockFields.scene_elapsed_ms,history)});
-    return {...clockFields,format_score:projection.score,rhythm_series:projection.series,
+    const history = shots.rows.map(shot => ({
+      tapTime: shot.input_payload.tapTime, flightMs: flightMs(shot.input_payload),
+      travel: shot.input_payload.rhythmTravel ?? 0, boardContacts: shot.input_payload.rhythmBoardContacts ?? 0,
+      goal: shot.server_result === 'goal',
+    }));
+    const classic = participant.career_plan?.classic;
+    let travel: number, boardContacts: number;
+    if (classic) {
+      ({ travel, boardContacts } = classicRhythmPosition(
+        classic, clockFields.shooter_elapsed_ms, getSessionPhaseOffsets(match.match_seed).shooter,
+      ));
+    } else {
+      const sampler = rhythmMovementForParticipant(match, participant, rules);
+      if (isTerminalMatchStatus(match.status))
+        await warmRhythmHistory(sampler, clockFields.scene_elapsed_ms, history);
+      travel = sampler.travelAt(clockFields.scene_elapsed_ms, history);
+      boardContacts = sampler.boardContactsAt(clockFields.scene_elapsed_ms, history);
+    }
+    const projection = projectRhythm({ shots: history, travel, version: rules.rhythmVersion ?? 1, currentBoardContacts: boardContacts });
+    return {...clockFields,...(classic ? { classic } : {}),format_score:projection.score,rhythm_series:projection.series,
       rhythm_current_series:projection.currentSeries,rhythm_travel:travel,
       rhythm_last_goal_travel:projection.lastGoalTravel,rhythm_shots:history,last_shot_ends_ms:lastShotEndsMs};
   }
@@ -7222,10 +7237,11 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           const shooter=body.input.shooterTapTime??Math.max(0,scene-previousFlight);
           if(shooter<0||Math.abs(shooter-scene+previousFlight)>100)
             throw new AppError('conflict','Время движения хоккеиста не совпадает.',409);
-          body.input.shooterTapTime=shooter;
+          // The client clock is a consistency check. It cannot postpone a board contact.
+          body.input.shooterTapTime = rules.duelKind === 'rhythm' ? Math.max(0, scene - previousFlight) : shooter;
           body.input.periodTapTime=scene+participant.result_paused_ms;
         }
-        if (rules.duelKind === 'rhythm') {
+        if (!attack && rules.duelKind === 'rhythm') {
           const periodTap = body.input.periodTapTime ?? body.input.tapTime;
           const sceneTap = Math.max(0, periodTap - Number(participant.result_paused_ms ?? 0));
           if (Math.abs(body.input.tapTime - sceneTap) > 50)
@@ -7334,7 +7350,10 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             409,
           );
         }
-        const rhythmSampler = rules.duelKind === 'rhythm' ? rhythmMovementForParticipant(match, participant, rules) : null;
+        const careerRhythm = attack && rules.duelKind === 'rhythm'
+          ? classicRhythmPosition(attack, body.input.shooterTapTime!, getSessionPhaseOffsets(match.match_seed).shooter)
+          : null;
+        const rhythmSampler = !attack && rules.duelKind === 'rhythm' ? rhythmMovementForParticipant(match, participant, rules) : null;
         timing.phase('history_read');
         const rhythmHistory = rhythmSampler ? (await client.query<{input_payload:{tapTime:number;puckSpeedPerMs:number}}>(
           "select input_payload from shot_session where mode='amateur_duel' and amateur_duel_match_id=$1 and user_id=$2 order by period_number,shot_index",
@@ -7349,6 +7368,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         );
         const shotInput = {
           tapTime: body.input.tapTime,
+          ...(careerRhythm ? { rhythmTravel: careerRhythm.travel, rhythmBoardContacts: careerRhythm.boardContacts } : {}),
           ...(rhythmSampler ? {rhythmTravel:rhythmSampler.travelAt(body.input.tapTime,rhythmHistory),rhythmBoardContacts:rhythmSampler.boardContactsAt(body.input.tapTime,rhythmHistory),
             shooterMotionTime:rhythmSampler.motionAt(body.input.tapTime,rhythmHistory)} : {}),
           ...((attack || isScoredDuel) && body.input.periodTapTime !== undefined ? { periodTapTime, resultPauseMs: rules.shotResultPauseMs ?? body.input.resultPauseMs ?? 1000 } : {}),
@@ -7412,6 +7432,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             body.shot_index,
             shotSeed,
             JSON.stringify({...shotInput,
+              ...(careerShot && careerRhythm ? { rhythmFlightMs: careerShot.flightMs } : {}),
               ...(careerShot && rules.duelKind === 'marathon' ? { marathonFlightMs: careerShot.flightMs } : {}),
               ...(careerShot?.v6Score ? {sniperTechnique:careerShot.v6Score.technique} : {}),
               ...(classification ? {sniperTechnique:classification.v6Score?.technique ?? classification.v5Score?.technique ?? classification.v4Score?.technique ?? (classification.category ? `category_${classification.category}` : classification.difficultyCode)} : {})}),

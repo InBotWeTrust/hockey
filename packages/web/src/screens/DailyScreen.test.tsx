@@ -865,9 +865,9 @@ describe('DailyScreen', () => {
     expect(sample!() - before).toBe(750);
   });
 
-  it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
+  it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
     const a = classicTeam(
-      { levels: duelKind === 'sniper' ? [0, 100, 0] : [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
+      { levels: duelKind === 'sniper' || duelKind === 'rhythm' ? [0, 100, 0] : [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
       { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 },
       {},
     );
@@ -885,6 +885,7 @@ describe('DailyScreen', () => {
       settled_at: null,
       state_revision: 0,
       match_seed: 'ice',
+      ...(duelKind === 'rhythm' ? { current_period_shots: 5 } : {}),
       server_now: new Date(now).toISOString(),
       ends_at: new Date(now + 600000).toISOString(),
       rules: {
@@ -892,12 +893,20 @@ describe('DailyScreen', () => {
         duelKind,
         ...(duelKind === 'sniper' ? { sniperScoring: DEFAULT_MARKSMANSHIP_V6_SCORING_RULES } : {}),
         ...(duelKind === 'marathon' ? { marathonWindowMs: 4000 as const } : {}),
+        ...(duelKind === 'rhythm' ? { rhythmVersion: 4 as const } : {}),
         scoredClockVersion: 2,
         shotResultPauseMs: 700,
       },
       me: {
         ...settledDuelMatch.me,
         classic: a,
+        ...(duelKind === 'rhythm' ? { rhythm_shots: [
+          { tapTime: 385, flightMs: 502 / 0.7, goal: false, travel: 0.5005, boardContacts: 0 },
+          ...[1610, 2915, 4160, 5510].map((tapTime, i) => ({
+            tapTime, flightMs: 520 / 0.7, goal: true,
+            travel: (tapTime - (502 + i * 520) / 0.7) * 0.0013, boardContacts: [1, 2, 2, 3][i]!,
+          })),
+        ] } : {}),
         state: 'period_active',
         clock: { periodElapsedMs: 0, totalActiveMs: 0, remainingMs: 60000, running: true },
       },
@@ -966,6 +975,16 @@ describe('DailyScreen', () => {
           phaseOffsets: offsets,
         } as PlayViewModule.PlayShotContext),
       ).toEqual({ ...expected.result, post: expected.post, contactMs: expected.flightMs });
+    }
+    if (duelKind === 'rhythm') {
+      expect(screen.getByText('Серия 4')).toBeInTheDocument();
+      const elapsed = (ms: number) => act(() => {
+        props!.onSceneClock!(ms - 3500, ms - 3500 - (502 + 4 * 520) / 0.7);
+      });
+      elapsed(11613);
+      expect(screen.getByText('Серия 4')).toBeInTheDocument();
+      elapsed(11614);
+      expect(screen.queryByText('Серия 4')).toBeNull();
     }
     if (duelKind === 'sniper') {
       const notify = (scene: number, shooter: number, index: number) => act(() => {

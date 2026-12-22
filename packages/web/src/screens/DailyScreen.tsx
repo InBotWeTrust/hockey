@@ -14,7 +14,7 @@ import { SectionLoading } from "../components/SectionLoading.js";
 import { SniperBreakdown } from "../components/duel/SniperBreakdown.js";
 import { useVenueNavigation } from "../components/VenuePanorama.js";
 import { RhythmShotNotice } from "../components/duel/RhythmShotNotice.js";
-import { createRhythmMovementSampler } from "@hockey/game-core";
+import { createRhythmMovementSampler, classicRhythmPosition, getSessionPhaseOffsets } from "@hockey/game-core";
 import { classicShot, classicMotion, classicCondition, classicKeeperTime } from '@hockey/game-core';
 import { finishAmateurDuelPeriod } from "../api/amateurDuel.js";
 import { EnduranceTimer, enduranceTimerTone } from "../components/EnduranceTimer.js";
@@ -3688,7 +3688,7 @@ export function AmateurDuelPlayView({
     };
   }, [match?.id, match?.status, matchId, refresh]);
 
-  const rhythmMovementKey = match?.rules.duelKind === 'rhythm' ? JSON.stringify(rhythmMovementInputForMatch(match)) : null;
+  const rhythmMovementKey = match?.rules.duelKind === 'rhythm' && !match.me.classic ? JSON.stringify(rhythmMovementInputForMatch(match)) : null;
   const rhythmSampler = useMemo(() => rhythmMovementKey ? createRhythmMovementSampler(JSON.parse(rhythmMovementKey)) : null, [rhythmMovementKey]);
   const duelCondition = useMemo(
     () => (match ? createDuelConditionForMatch(match) : () => null),
@@ -4111,6 +4111,14 @@ export function AmateurDuelPlayView({
     const activePeriodRule = currentDuelPeriodRule(match);
     const attack = match.me.classic;
     const defense = match.opponent.classic;
+    const rhythmPhase = attack && match.rules.duelKind === 'rhythm' && match.match_seed
+      ? getSessionPhaseOffsets(match.match_seed).shooter : null;
+    const rhythmPosition = attack && rhythmPhase !== null
+      ? (_scene: number, shooterMs: number) => classicRhythmPosition(attack, shooterMs, rhythmPhase)
+      : rhythmSampler ? (scene: number) => ({
+          travel: rhythmSampler.travelAt(scene, rhythmPauses),
+          boardContacts: rhythmSampler.boardContactsAt(scene, rhythmPauses),
+        }) : null;
     const sceneHeld = () => {
       if (sharedPause) return true;
       if (!pauseStartsAt || !pauseEndsAt) return false;
@@ -4219,15 +4227,16 @@ export function AmateurDuelPlayView({
             shotResultPauseMs: match.rules.shotResultPauseMs,
           } : {})}
           separatePeriodClock={!!attack || match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'}
-          onSceneClock={attack ? (_scene, shooterMs) => {
-            skatingClock.current.matchId = match.id;
-            skatingClock.current.period = match.me.current_period;
-            skatingClock.current.ms = shooterMs;
-          } : rhythmSampler && (match.rules.rhythmVersion === 3 || match.rules.rhythmVersion === 4) ? (scene) => {
+          onSceneClock={attack || rhythmPosition ? (scene, shooterMs) => {
+            if (attack) {
+              skatingClock.current.matchId = match.id;
+              skatingClock.current.period = match.me.current_period;
+              skatingClock.current.ms = shooterMs;
+            }
+            if (!rhythmPosition || (match.rules.rhythmVersion !== 3 && match.rules.rhythmVersion !== 4)) return;
             const latest=rhythmNoticeShots.at(-1);
             if (!latest?.goal || (rhythmNoticeExpiry?.matchId===match.id && rhythmNoticeExpiry.index===rhythmNoticeShots.length && rhythmNoticeExpiry.goalTravel===latest.travel)) return;
-            const travel=rhythmSampler.travelAt(scene,rhythmPauses);
-            const boardContacts=rhythmSampler.boardContactsAt(scene,rhythmPauses);
+            const { travel, boardContacts } = rhythmPosition(scene, shooterMs);
             const expired=match.rules.rhythmVersion===4 ? boardContacts-(latest.boardContacts??0)>=3 : travel-latest.travel>2+1e-9;
             if (expired) setRhythmNoticeExpiry({matchId:match.id,index:rhythmNoticeShots.length,goalTravel:latest.travel,travel,boardContacts});
           } : undefined}
@@ -4256,14 +4265,12 @@ export function AmateurDuelPlayView({
               goal: context.result.type === 'goal',
               previousWindowEndsAt,
               frozenWindowMs: Math.min(windowMs, Math.max(0, frozenWindowEndsAt - startsAt))});
-            if (rhythmSampler) {
-              const local = {index:context.shotIndex,tapTime:context.input.tapTime,flightMs,
-                travel:rhythmSampler.travelAt(context.input.tapTime,rhythmPauses),
-                boardContacts:rhythmSampler.boardContactsAt(context.input.tapTime,rhythmPauses),goal:context.result.type==='goal'};
-              rhythmLocalShotsRef.current = [...rhythmLocalShots.filter(shot=>shot.index!==context.shotIndex),local];
-              rhythmPendingShotRef.current={index:context.shotIndex,
-                travel:rhythmSampler.travelAt(context.input.tapTime,rhythmPauses),boardContacts:rhythmSampler.boardContactsAt(context.input.tapTime,rhythmPauses),
-                goal:context.result.type==='goal'};
+            if (rhythmPosition) {
+              const { tapTime, shooterTapTime } = context.input;
+              const local = { index: context.shotIndex, tapTime, flightMs,
+                ...rhythmPosition(tapTime, shooterTapTime ?? tapTime), goal: context.result.type === 'goal' };
+              rhythmLocalShotsRef.current = [...rhythmLocalShots.filter(shot => shot.index !== context.shotIndex), local];
+              rhythmPendingShotRef.current = local;
               return {details:[]};
             }
             return null;

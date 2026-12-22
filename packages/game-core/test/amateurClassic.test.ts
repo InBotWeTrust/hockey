@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classicTeam,
   classicMotion,
+  classicRhythmPosition,
   classicShot,
   classicKeeperTime,
 } from '../src/amateurClassic.js';
@@ -17,6 +18,18 @@ describe('career classic', () => {
     goalie_skates: 3,
     goalie_protection: 3,
   });
+  it('counts contacts at the same board turns as the skater, including fatigue and stops', () => {
+    const team = { ...club, shooterHz: 1 };
+    const position = (ms: number) => classicRhythmPosition(team, ms, 125);
+    expect(position(374)).toEqual({ travel: 0.748, boardContacts: 0 });
+    expect(position(375)).toEqual({ travel: 0.75, boardContacts: 1 });
+    expect(position(1375).boardContacts).toBe(3);
+    expect(position(8000)).toEqual({ travel: 15.7, boardContacts: 15 });
+    expect(position(18000)).toEqual(position(17000));
+    expect(position(1375)).toEqual(position(1375));
+    expect(classicRhythmPosition({ ...team, shooterHz: 0.5 }, 1375, 125).boardContacts).toBe(1);
+  });
+
   it('applies explicit bonuses deterministically without changing old snapshots',()=>{
     const kit={stick:3,skates:3,goalie_skates:3,goalie_protection:3};
     const bonuses={stick:[16,24,25],skates:[0,0.5,0.75],goalie_skates:[1,0.5,0.25],goalie_protection:[0,2,3],nutrition:[3,6,9]};
