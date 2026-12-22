@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 
 import { prices } from './prices.js';
-import { activeGear } from './economy.js';
+import { activeGear, initialEconomy } from './economy.js';
 type Kind = keyof typeof prices;
 interface Product {
   id: string;
@@ -11,37 +11,72 @@ interface Product {
   resourceUnit: 'period' | 'shot' | 'distance' | 'energy_ms';
   imageUrl: string | null;
 }
-const descriptions: Record<Kind, string[]> = {
-  stick: [16, 24, 28].map(
-    (p) =>
-      'Шайба летит на ' + p + '% быстрее. На каждый бросок в матче уходит одна единица ресурса.',
-  ),
-  skates: [
-    'Ускоряют хоккеиста.',
-    'Ускоряют хоккеиста и дают небольшой допуск у края защиты.',
-    'Ускоряют хоккеиста и дают максимальный допуск у края защиты.',
-  ],
-  goalie_skates: [
-    'Вратарь двигается быстрее. После замедления зона защиты немного сужается.',
-    'Вратарь двигается быстрее. После замедления теряет вдвое меньше ширины защиты.',
-    'Вратарь двигается быстрее и сохраняет ширину защиты после замедления.',
-  ],
-  goalie_protection: ['Расширяет', 'Сильнее расширяет', 'Максимально расширяет'].map(
-    (t) =>
-      t + ' зону сейва. Щитки, ловушка и клюшка расходуют общий запас по одному броску за раз.',
-  ),
-  nutrition: [3, 6, 9].map(
-    (p) =>
-      'Усталость растёт на ' + p + '% медленнее. Запас общий. Выбери получателей в раздевалке.',
-  ),
-  recovery: ['Снимает до 20 пунктов усталости у одного спортсмена на выбор.'],
-};
+const defaults = initialEconomy().gear;
+
+function describe(kind: Kind, tier: number, bonus: number) {
+  const percent = bonus.toLocaleString('ru-RU') + '%';
+  switch (kind) {
+    case 'stick':
+      return (
+        (bonus ? 'Шайба летит на ' + percent + ' быстрее. ' : '') +
+        (tier === 2
+          ? 'Проще попасть вплотную к штанге. '
+          : tier === 1
+            ? 'Чуть проще попасть у штанги. '
+            : '') +
+        'Каждый бросок в матче расходует одну единицу запаса.'
+      );
+    case 'skates':
+      return (
+        'Хоккеист быстрее перемещается от борта до борта. ' +
+        (bonus === 0
+          ? 'Чаще открывается позиция для броска.'
+          : bonus < 1
+            ? 'Чуть легче провести шайбу рядом с вратарём.'
+            : 'Можно забить, даже если шайба почти задевает вратаря.') +
+        ' Ресурс расходуется при движении.'
+      );
+    case 'goalie_skates':
+      return (
+        'Вратарь быстрее перемещается между штангами. ' +
+        (bonus === 0
+          ? 'Когда устаёт, сохраняет всю зону сейва.'
+          : bonus === 1
+            ? 'Когда устаёт, прикрывает чуть меньше ворот.'
+            : 'При усталости зона сейва сокращается на ' +
+              ((1 - bonus) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) +
+              '% меньше, чем в клубных коньках.') +
+        ' Ресурс расходуется при движении.'
+      );
+    case 'goalie_protection':
+      return (
+        (bonus === 0
+          ? 'Вратарь перекрывает больше ворот.'
+          : bonus < 4
+            ? 'Вратарь перекрывает более широкую зону и чаще достаёт шайбы у края защиты.'
+            : 'Вратарь закрывает самую широкую зону и достаёт больше бросков по углам.') +
+        ' У щитков, ловушки и клюшки общий запас. Каждый бросок соперника в матче расходует одну единицу.'
+      );
+    case 'nutrition':
+      return (
+        (bonus
+          ? 'Усталость растёт на ' + percent + ' медленнее. '
+          : 'Сейчас питание не снижает нагрузку. ') +
+        'В раздевалке выбери, кого кормить. Если едят оба спортсмена, минуты списываются за каждого из общего запаса.'
+      );
+    case 'recovery':
+      return 'Снимает до 20 пунктов усталости за одно применение. В раздевалке выбери хоккеиста или вратаря.';
+  }
+}
 
 export async function careerCatalog(db: Pick<PoolClient, 'query'>) {
   return catalogForRevision(db, await activeGear(db));
 }
 
-export async function catalogForRevision(db: Pick<PoolClient, 'query'>, current: Awaited<ReturnType<typeof activeGear>>) {
+export async function catalogForRevision(
+  db: Pick<PoolClient, 'query'>,
+  current: Awaited<ReturnType<typeof activeGear>>,
+) {
   const { rows } = await db.query<Product>(
     `select distinct on (item_kind,rarity)
  id,item_kind as kind,title,rarity,resource_unit as "resourceUnit",photo_url as "imageUrl"
@@ -63,19 +98,8 @@ export async function catalogForRevision(db: Pick<PoolClient, 'query'>, current:
         : quote[0];
       const starPrice = item?.stars ?? quote[1],
         currencyPrice = item?.coins ?? quote[2];
-      const description = !item
-        ? descriptions[row.kind][index]!
-        : row.kind === 'stick'
-          ? 'Скорость шайбы увеличивается на ' +
-            item.bonus +
-            '%. Один бросок расходует единицу ресурса.'
-          : row.kind === 'nutrition'
-            ? 'Усталость растёт на ' + item.bonus + '% медленнее. Запас общий.'
-            : row.kind === 'skates'
-              ? 'Ускоряют хоккеиста. Допуск у края защиты — ' + item.bonus + '.'
-              : row.kind === 'goalie_skates'
-                ? 'Ускоряют вратаря. Потеря ширины при замедлении — ' + item.bonus + '.'
-                : 'Расширяет зону сейва. Дополнительная ширина до ' + item.bonus + '.';
+      const bonus = row.kind === 'recovery' ? 0 : (item ?? defaults[row.kind][index]!).bonus;
+      const description = describe(row.kind, index, bonus);
       return [
         {
           ...row,
