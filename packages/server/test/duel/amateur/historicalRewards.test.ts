@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../src/app.js';
+import { loadConfig } from '../../../src/config.js';
 import { createJwt } from '../../../src/auth/jwt.js';
 import { applyMigrations } from '../../../src/db/migrations.js';
 import { applyMigrationsThrough } from '../../helpers/migrations.js';
@@ -66,26 +67,30 @@ describe.skipIf(!hasIntegrationEnv)('historical duel reward API compatibility', 
       add column sniper_scoring_rules jsonb,
       add column marathon_speed_stages jsonb`);
     await pool.query(`alter table amateur_duel_participant
+      add column career_plan jsonb,
+      add column tournament_keeper jsonb,
       add column fight_aid_until timestamptz,
       add column result_paused_ms integer not null default 0,
       add column result_pause_starts_at timestamptz,
       add column result_pause_ends_at timestamptz`);
+    // Access checks only need an empty career lookup for these legacy players.
+    await pool.query('create table amateur_career (user_id uuid primary key, goalie_id uuid)');
     await pool.query('alter table users add column daily_goals_total integer not null default 0, add column amateur_access_preserved boolean not null default true');
     await pool.end();
     const { databaseUrl, redisUrl } = getTestUrls();
     app = await buildApp({
-      config: {
+      config: loadConfig({
+        DEPLOYMENT_ENV: 'dev',
         NODE_ENV: 'test',
         HOST: '127.0.0.1',
-        PORT: 3000,
-        LOG_LEVEL: 'silent',
+        LOG_LEVEL: 'fatal',
         DATABASE_URL: databaseUrl,
         REDIS_URL: redisUrl,
         JWT_SECRET: secret,
         REFRESH_SECRET: secret,
         TELEGRAM_BOT_TOKEN: 'test-token',
         DAILY_SEED_SECRET: secret,
-      },
+      }),
       pushSchedulerEnabled: false,
       pushWorkerEnabled: false,
     });

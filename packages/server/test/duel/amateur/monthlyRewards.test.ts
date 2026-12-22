@@ -1,4 +1,4 @@
-import { defaultFunds, awardAt } from '../../../src/duel/amateur/funds.js';
+import { defaultFunds, awardAt, fundStandings } from '../../../src/duel/amateur/funds.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -12,6 +12,7 @@ import {
 } from '../../../src/duel/amateur/monthlyRewards.js';
 import { applyMigrations } from '../../../src/db/migrations.js';
 import { buildApp } from '../../../src/app.js';
+import { loadConfig } from '../../../src/config.js';
 import { createJwt } from '../../../src/auth/jwt.js';
 import {
   createTestPool,
@@ -46,18 +47,18 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
     await applyMigrations(pool, migrations);
     const { databaseUrl, redisUrl } = getTestUrls();
     app = await buildApp({
-      config: {
+      config: loadConfig({
+        DEPLOYMENT_ENV: 'dev',
         NODE_ENV: 'test',
         HOST: '127.0.0.1',
-        PORT: 3000,
-        LOG_LEVEL: 'silent',
+        LOG_LEVEL: 'fatal',
         DATABASE_URL: databaseUrl,
         REDIS_URL: redisUrl,
         JWT_SECRET: jwtSecret,
         REFRESH_SECRET: 'monthly-test-refresh-at-least-16',
         TELEGRAM_BOT_TOKEN: 'test-bot',
         DAILY_SEED_SECRET: 'monthly-test-daily-seed-at-least-16',
-      },
+      }),
       pushSchedulerEnabled: false,
       pushWorkerEnabled: false,
     });
@@ -176,18 +177,18 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
     await seedSeason('2026-08', 10);
     const { databaseUrl, redisUrl } = getTestUrls();
     const lifecycleApp = await buildApp({
-      config: {
+      config: loadConfig({
+        DEPLOYMENT_ENV: 'dev',
         NODE_ENV: 'test',
         HOST: '127.0.0.1',
-        PORT: 3000,
-        LOG_LEVEL: 'silent',
+        LOG_LEVEL: 'fatal',
         DATABASE_URL: databaseUrl,
         REDIS_URL: redisUrl,
         JWT_SECRET: jwtSecret,
         REFRESH_SECRET: 'monthly-lifecycle-refresh-at-least-16',
         TELEGRAM_BOT_TOKEN: 'monthly-lifecycle-test-bot',
         DAILY_SEED_SECRET: 'monthly-lifecycle-daily-seed-at-least-16',
-      },
+      }),
       pushSchedulerEnabled: false,
       pushWorkerEnabled: false,
       monthlyRatingLifecycleEnabled: true,
@@ -455,6 +456,42 @@ describe.skipIf(!hasIntegrationEnv)('monthly rating settlement', () => {
       metadata: { season_key: '2026-08', stars: 600, tokens: 10 },
     });
   }, 60_000);
+
+  it('resolves ties independently for each format and the overall funded month', async () => {
+    const a = randomUUID();
+    const b = randomUUID();
+    const c = randomUUID();
+    const month = '2026-08';
+    await pool.query(
+      `insert into users (id, display_name, timezone)
+       values ($1, 'Zulu', 'UTC'), ($2, 'Alpha', 'UTC'), ($3, 'Third', 'UTC')`,
+      [a, b, c],
+    );
+    await pool.query('insert into duel_fund_version(effective_month,rules) values ($1,$2)', [
+      month,
+      defaultFunds(),
+    ]);
+    // A beats B in Classic. B beats A in Express. Both also beat C once.
+    await seedRatedMatch(pool, month, b, a, 3, 0);
+    await seedRatedMatch(pool, month, a, c, 3, 0);
+    await pool.query("update amateur_duel_match set duel_kind='express' where season_key=$1", [month]);
+    await seedRatedMatch(pool, month, a, b, 3, 0);
+    await seedRatedMatch(pool, month, b, c, 3, 0);
+    await pool.query(
+      `insert into amateur_duel_participant(match_id,user_id,side,state,shots_taken)
+       select id,challenger_user_id,'challenger','completed',1 from amateur_duel_match where season_key=$1
+       union all select id,opponent_user_id,'opponent','completed',1 from amateur_duel_match where season_key=$1`,
+      [month],
+    );
+
+    for (const closed of [false, true]) {
+      if (closed) await reconcileCompletedMonthlyRating(pool, september);
+      const tables = await fundStandings(pool, month, closed);
+      expect(tables.get('classic')!.map((row) => row.user_id)).toEqual([a, b, c]);
+      expect(tables.get('express')!.map((row) => row.user_id)).toEqual([b, a, c]);
+      expect(tables.get('overall')!.map((row) => row.user_id)).toEqual([b, a, c]);
+    }
+  });
 
   it('breaks equal monthly points by head-to-head results before total duels', async () => {
     const [headToHeadWinner, tiedOpponent, firstOpponent, secondOpponent] = Array.from(

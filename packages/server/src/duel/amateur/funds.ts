@@ -95,7 +95,10 @@ interface Row extends Reward {
 // The unique (match_id,user_id) keys ensure exactly two contributions per game per scope.
 export async function fundStandings(db: Pool | PoolClient, month: string, closed: boolean) {
   const live = `with entries as (
-    select e.*, s.scope from amateur_duel_match m
+    select e.match_id,e.user_id,s.scope,e.points,e.wins,e.draws,e.losses,
+      e.goals_for,e.goals_against,e.active_duration_seconds,
+      sum(e.points) over(partition by s.scope,e.user_id) as season_points
+    from amateur_duel_match m
     join amateur_duel_participant a on a.match_id=m.id and a.user_id=m.challenger_user_id
     join amateur_duel_participant b on b.match_id=m.id and b.user_id=m.opponent_user_id
     join amateur_duel_rating_match e on e.match_id=m.id and e.user_id in (a.user_id,b.user_id)
@@ -104,21 +107,22 @@ export async function fundStandings(db: Pool | PoolClient, month: string, closed
     where m.season_key=$1 and e.season_key=$1 and other.season_key=$1 and m.status='settled'
       and m.ranked and m.source<>'tournament' and a.state='completed' and b.state='completed'
       and a.shots_taken>0 and b.shots_taken>0
+  ), meetings as (
+    -- Compare the two players' totals within each match without self-joining the monthly ledger.
+    select entries.*, min(season_points) over duel = max(season_points) over duel as tied
+    from entries window duel as (partition by scope,match_id)
   ), totals as (
     select scope,user_id,sum(points)::int points,sum(wins)::int wins,sum(draws)::int draws,
       sum(losses)::int losses,sum(goals_for)::int goals_for,sum(goals_against)::int goals_against,
-      count(*)::int matches_played,sum(active_duration_seconds)::int active_duration_seconds
-    from entries group by scope,user_id
-  ), direct as (
-    select e.scope,e.user_id,sum(e.points) filter(where t.points=o.points) h2h
-    from entries e join entries opp on e.match_id=opp.match_id and e.scope=opp.scope and e.user_id<>opp.user_id
-    join totals t on t.user_id=e.user_id and t.scope=e.scope
-    join totals o on o.user_id=opp.user_id and o.scope=opp.scope group by e.scope,e.user_id
+      count(*)::int matches_played,sum(active_duration_seconds)::int active_duration_seconds,
+      sum(points) filter(where tied) h2h
+    from meetings group by scope,user_id
   )
-  select t.*,u.display_name,u.avatar_url,
-    (row_number() over(partition by t.scope order by t.points desc,coalesce(d.h2h,0) desc,
+  select t.scope,t.user_id,t.points,t.wins,t.draws,t.losses,t.goals_for,t.goals_against,
+    t.matches_played,t.active_duration_seconds,u.display_name,u.avatar_url,
+    (row_number() over(partition by t.scope order by t.points desc,coalesce(t.h2h,0) desc,
     t.matches_played desc,t.wins desc,u.display_name,t.user_id))::int place
-  from totals t join direct d using(scope,user_id) join users u on u.id=t.user_id order by scope,place`;
+  from totals t join users u on u.id=t.user_id order by scope,place`;
   const final = `select p.*,u.display_name,u.avatar_url from (
     select 'overall' scope,user_id,place,points,wins,draws,losses,goals_for,goals_against,matches_played,active_duration_seconds,coins,stars,tokens,experience
     from monthly_duel_rating_placement where season_key=$1 union all
