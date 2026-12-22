@@ -2,6 +2,7 @@ import { getGameplayLockState } from '../../src/duel/gameplayLocks.js';
 import { playCareerDay } from './gameDay.js';
 import { playCareerWeek } from './gameWeek.js';
 import { playCareerMonth } from './gameMonth.js';
+import { checkBusyDay, type BusySetup } from './busyDay.js';
 import { getUserPublicProfile } from '../../src/chat/service.js';
 import { settleVerifiedGym } from '../../src/progression/gym.js';
 import type { AmateurActivity } from '@hockey/game-core';
@@ -1108,38 +1109,72 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       async (count) => {
         vi.useFakeTimers({ toFake: ['Date'] });
         try {
-          const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
-          await playCareerMonth(pool, count, async () => {
-            const { u, patch } = await wearSetup();
-            return {
-              user: u.userId,
-              buy: async (item, currency) => {
-                const r = await app.inject({
-                  method: 'POST',
-                  url: '/inventory/items/' + item.id + '/purchase',
-                  headers: { authorization: 'Bearer ' + (await jwt.issueAccessToken({ sub: u.userId })) },
-                  payload: {
-                    currency,
-                    ...(currency === 'stars'
-                      ? { expected_price_stars: item.starPrice }
-                      : { expected_price_coins: item.currencyPrice }),
-                    catalog_version: item.catalogVersion,
-                    idempotency_key: randomUUID(),
-                  },
-                });
-                expect(r.statusCode, r.json().error?.message).toBe(200);
-              },
-              equip: async (fields) => {
-                expect((await patch(fields)).statusCode).toBe(200);
-              },
-            };
-          });
+          await playCareerMonth(pool, count, inventoryScenario);
         } finally {
           vi.useRealTimers();
         }
       },
       180_000,
     );
+
+    it.runIf(process.env.CAREER_BUSY_DAY === '1').each([0, 1, 2])(
+      'checks concentrated career load for tier %i',
+      async (tier) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+          await checkBusyDay(pool, tier, inventoryScenario);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+      60_000,
+    );
+
+    async function inventoryScenario(): Promise<BusySetup> {
+      const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+      const { u, patch } = await wearSetup();
+      const post = async (url: string, payload: object) => {
+        const response = await app.inject({
+          method: 'POST',
+          url,
+          headers: { authorization: 'Bearer ' + (await jwt.issueAccessToken({ sub: u.userId })) },
+          payload,
+        });
+        expect(response.statusCode, response.json().error?.message).toBe(200);
+        return response.json();
+      };
+      return {
+        user: u.userId,
+        buy: async (item, currency) => {
+          await post('/inventory/items/' + item.id + '/purchase', {
+            currency,
+            ...(currency === 'stars'
+              ? { expected_price_stars: item.starPrice }
+              : { expected_price_coins: item.currencyPrice }),
+            catalog_version: item.catalogVersion,
+            idempotency_key: randomUUID(),
+          });
+        },
+        equip: async (fields) => {
+          expect((await patch(fields)).statusCode).toBe(200);
+        },
+        fatigue: async () => {
+          const response = await app.inject({
+            method: 'GET',
+            url: '/me/career',
+            headers: { authorization: 'Bearer ' + (await jwt.issueAccessToken({ sub: u.userId })) },
+          });
+          expect(response.statusCode).toBe(200);
+          return response.json().player.fatigue;
+        },
+        recover: async (itemId, role) => {
+          const result = await post('/inventory/recovery/use', {
+            action: 'recover', itemId, role, idempotencyKey: randomUUID(),
+          });
+          expect(result).toMatchObject({ role, appliedPoints: 20 });
+        },
+      };
+    }
 
     async function wearSetup() {
       const u = await promoteCareer();

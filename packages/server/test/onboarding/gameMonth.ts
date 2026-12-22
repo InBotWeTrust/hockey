@@ -19,30 +19,10 @@ import { movementFor } from '../../src/progression/wear.js';
 import { getGameSettings } from '../../src/duel/gameSettings.js';
 import { ordinaryDuelReward } from '../../src/duel/amateur/ordinaryReward.js';
 import { checkLeague, formats, type Match } from './monthLeague.js';
-
-type Slot = (typeof slots)[number];
-type Product = { id: string; starPrice: number; currencyPrice: number; catalogVersion: number };
-type Setup = {
-  user: string;
-  buy: (offer: Product, currency: 'stars' | 'coins') => Promise<void>;
-  equip: (fields: object) => Promise<void>;
-};
-const profiles = [
-  { rarity: 'common', days: 20, matches: 30, wins: 12, units: 0, xp: 55 },
-  { rarity: 'rare', days: 30, matches: 90, wins: 45, units: 187200, xp: 1000 },
-  { rarity: 'legendary', days: 30, matches: 130, wins: 91, units: 624000, xp: 2200 },
-] as const;
+import { prepareProfile, profiles, budget, type Setup } from './careerProfile.js';
+type Product = Parameters<Setup['buy']>[0];
 const allocation = (i: number, n: number, total: number) =>
   Math.floor(((i + 1) * n) / total) - Math.floor((i * n) / total);
-const budget = 10000;
-const fields = [
-  'stickItemId',
-  'skatesItemId',
-  'nutritionItemId',
-  'goalieSkatesItemId',
-  'goalieProtectionItemId',
-];
-
 export async function playCareerMonth(pool: Pool, count: number, setup: () => Promise<Setup>) {
   const season = count === 250 ? '2026-06' : '2026-09';
   const monthStart = Date.parse(season + '-01T18:00:00+03:00');
@@ -61,52 +41,14 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
     vi.setSystemTime(monthStart);
     const { user, buy, equip } = await setup();
     players.push(user);
-    // A spending float keeps higher tiers purchasable. It is never counted as income.
-    await pool.query('update users set xp=$2, experience=$3, display_name=$4 where id=$1', [
-      user,
-      budget,
-      p.xp,
-      p.rarity,
-    ]);
-    const initial = (await readCareer(pool, user))!;
-    for (const athlete of [initial.player, initial.goalie!]) {
-      for (const skill of athlete.skills) {
-        skill.units = p.units;
-        skill.form = { ...skill.form, percent: tier === 0 ? 80 : 100 };
-      }
-    }
-    await pool.query('update amateur_career set player=$2,goalie=$3 where user_id=$1', [
-      user,
-      initial.player,
-      initial.goalie,
-    ]);
-    const offer = (slot: Slot) =>
-      catalog.find((item) => item.rarity === p.rarity && item.kind === slot)!;
+    const { purchase, offer, purchases, left } = await prepareProfile(
+      pool,
+      tier,
+      { user, buy, equip },
+      catalog,
+    );
+    const spent = slots.map(() => 0);
     const nextOrders: Product[] = [];
-    const purchases = [0, 0, 0, 0, 0];
-    const left = slots.map((s) => offer(s).chargesPerPurchase);
-    const gear: Record<string, string> = {};
-    const spent = [0, 0, 0, 0, 0];
-    const purchase = async (i: number) => {
-      const item = offer(slots[i]!);
-      await buy(item, 'stars');
-      purchases[i] = purchases[i]! + 1;
-    };
-    for (const [i, slot] of slots.entries()) {
-      if (tier) await purchase(i);
-      const row = (
-        await pool.query(
-          'select id from user_inventory_instance where user_id=$1 and inventory_item_id=$2',
-          [user, offer(slot).id],
-        )
-      ).rows[0];
-      gear[fields[i]!] = row.id;
-    }
-    await equip({
-      ...gear,
-      nutritionFor: 'both',
-      replacementRules: Object.fromEntries(slots.map((s) => [s, 'same'])),
-    });
     const kit = Object.fromEntries(slots.map((s) => [s, tier + 1]));
     let replacements = 0,
       duelIncome = 0,
