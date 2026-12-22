@@ -13,6 +13,7 @@ import {
   type AmateurActivity,
 } from '@hockey/game-core';
 import { expect } from 'vitest';
+import { awardAt, defaultFunds } from '../../src/duel/amateur/funds.js';
 import { slots } from '../../src/progression/economy.js';
 import { buildTournamentEconomyPreset } from '../../src/tournament/economyPreset.js';
 import { projectBudget, type BudgetMonth, type Input, type MonthDay } from './monthBudget.js';
@@ -302,6 +303,43 @@ export function checkYear(input: Input, recovery: Input['items'][number], count:
         expect(v).toBeLessThanOrEqual(item.chargesPerPurchase);
       });
       expect(cost).toBe(r.cost);
+    }
+    if (variant === 'leader' && tier === 2 && count === 400) {
+      // Hold the 91 wins and spending schedule fixed to isolate each source of prize income.
+      for (const frequency of [4, 12]) {
+        for (const formats of [0, 3, 6]) {
+          const general = awardAt(defaultFunds().overall, 1, count);
+          const format = awardAt(defaultFunds().classic, 1, 66);
+          const prize = {
+            rank: 1,
+            total: {
+              coins: general.coins + formats * format.coins,
+              stars: general.stars + formats * format.stars,
+              experience: general.experience + formats * format.experience,
+            },
+          };
+          const calendar = plans.map((p, m) => ({
+            ...p,
+            prize: frequency === 12 || (m + 1) % 3 === 0 ? prize : zero,
+          }));
+          const control = projectBudget(input, rules.packs, 'draft', calendar, 55);
+          const full = totals(control);
+          expect(full.coinIncome).toBe(frequency === 12 ? totals(ledger).coinIncome : 753000);
+          expect(full.prizes).toBe(frequency * (260 + 30 * formats));
+          expect(full.rub).toBe(frequency === 12 ? 3288 : [27340, 26938, 26734][formats / 3]);
+          if (frequency === 12) expect(totals(control.slice(6)).rub).toBe(0);
+          console.log(
+            'SPLITFUND',
+            JSON.stringify({
+              frequency,
+              formats,
+              full,
+              second: totals(control.slice(6)),
+              monthly: control.map((r) => r.bought.rub),
+            }),
+          );
+        }
+      }
     }
     const trajectory = year.months.map(({ levels, forms, peak, kits }, i) => {
       const r = ledger[i]!;
