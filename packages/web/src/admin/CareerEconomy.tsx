@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { formatRussianCount } from '../lib/russianPlural.js';
 import { apiFetch } from '../api/apiFetch.js';
 import { SegmentedTabs } from '../components/SegmentedTabs.js';
+import {
+  TournamentBreakdown,
+  TournamentReceipts,
+  type Plan,
+  type Tour,
+  type Receipt,
+} from './TournamentBudget.js';
 import './careerEconomy.css';
 
 const gearNames: Record<string, string> = {
@@ -30,32 +37,7 @@ const titles: Record<string, string> = {
 const tiers = ['Обычный', 'Улучшенный', 'Элитный'];
 const currencies = { coins: 'Монеты', stars: 'Звёзды', tokens: 'Жетоны', experience: 'Опыт' };
 type Award = Record<keyof typeof currencies, number>;
-type Tour = {
-  title: string;
-  fee: number;
-  days: number;
-  rounds: number;
-  wins: number;
-  shots: number;
-  playShots: number;
-  daily: boolean;
-  bronze: boolean;
-  cover: number[];
-  regular: number[];
-  playoff: number[];
-};
-type Results = {
-  length: number;
-  coins: number;
-  stars: number;
-  stages: {
-    key: string;
-    games: number;
-    cost: number;
-    wear: number;
-    prizes: { stars: number; coins: number; coverage: number | null }[];
-  }[];
-}[];
+type Results = Plan[];
 type Config = {
   tour: Tour;
   gear: Record<
@@ -105,11 +87,28 @@ function field(label: string, value: number, set: (n: number) => void) {
     </label>
   );
 }
-function TournamentResults({ results }: { results: Results }) {
+function TournamentResults({
+  results,
+  tour,
+  live = false,
+}: {
+  results: Results;
+  tour: Tour;
+  live?: boolean;
+}) {
+  const [receipt, choose] = useState<Receipt>();
+  const [opened, markOpened] = useState<Record<number, boolean>>({});
   return (
     <>
+      {live && <TournamentReceipts onSelect={choose} />}
       {results.map((r, i) => (
-        <details key={i} className="glass">
+        <details
+          key={i}
+          className="glass"
+          onToggle={(e) => {
+            if (e.currentTarget.open && !opened[i]) markOpened((prev) => ({ ...prev, [i]: true }));
+          }}
+        >
           <summary>
             {['Короткая', 'Обычная', 'Длинная'][i]} серия ·{' '}
             {formatRussianCount(r.length, 'игра', 'игры', 'игр')}
@@ -117,6 +116,7 @@ function TournamentResults({ results }: { results: Results }) {
           <p>
             Общий фонд · {format(r.coins)} монет и {format(r.stars)} ★
           </p>
+          {opened[i] && <TournamentBreakdown plan={r} tour={tour} receipt={receipt} />}
           {r.stages.map((stage) => (
             <div key={stage.key}>
               <strong>
@@ -124,8 +124,12 @@ function TournamentResults({ results }: { results: Results }) {
                 {formatRussianCount(stage.games, 'игра', 'игры', 'игр')}
               </strong>
               <p>
-                Износ · {format(stage.wear)} монет
-                <br />С учётом взноса · {format(stage.cost)} монет
+                Износ элитного инвентаря · {format(stage.wear)} монет
+                {stage.key === 'regular' && (
+                  <>
+                    <br />С учётом взноса · {format(stage.cost)} монет
+                  </>
+                )}
               </p>
               {stage.prizes.map((prize, index) => (
                 <p key={index}>
@@ -357,9 +361,8 @@ export function CareerEconomy({ back }: { back: () => void }) {
               <div className="glass">
                 <strong>Рекомендуемый призовой фонд</strong>
                 <p>
-                  Оценка по расходу элитного инвентаря. Взнос учитывается один раз в регулярном
-                  этапе. Зачёт ежедневки повторно вещи не расходует. Стоимость призовых звёзд
-                  вычитается из рекомендации в монетах.
+                  Рекомендации рассчитаны по элитному инвентарю. Сравнение за весь турнир учитывает
+                  оба этапа и один взнос для каждого класса.
                 </p>
                 <label>
                   Турнир
@@ -371,12 +374,21 @@ export function CareerEconomy({ back }: { back: () => void }) {
                   />
                 </label>
                 <fieldset disabled={busy}>
-                  {field('Взнос, монеты', cfg.tour.fee, (n) => change((c) => (c.tour.fee = n)))}
-                  {field('Дней', cfg.tour.days, (n) => change((c) => (c.tour.days = n)))}
-                  {field('Бросков в день', cfg.tour.shots, (n) =>
-                    change((c) => (c.tour.shots = n)),
+                  {field(
+                    'Лимит участников',
+                    cfg.tour.participantLimit ?? Math.max(16, 2 ** cfg.tour.rounds),
+                    (n) => change((c) => (c.tour.participantLimit = n)),
                   )}
-                  {field('Бросков в дуэли', cfg.tour.playShots, (n) =>
+                  {field('Взнос, монеты', cfg.tour.fee, (n) => change((c) => (c.tour.fee = n)))}
+                  {field(cfg.tour.headToHead ? 'Дуэлей в регулярке' : 'Дней', cfg.tour.days, (n) =>
+                    change((c) => (c.tour.days = n)),
+                  )}
+                  {field(
+                    cfg.tour.headToHead ? 'Бросков за встречу' : 'Бросков в день',
+                    cfg.tour.shots,
+                    (n) => change((c) => (c.tour.shots = n)),
+                  )}
+                  {field('Бросков в плей-офф за игру', cfg.tour.playShots, (n) =>
                     change((c) => (c.tour.playShots = n)),
                   )}
                   {field('Раундов плей-офф', cfg.tour.rounds, (n) =>
@@ -386,26 +398,49 @@ export function CareerEconomy({ back }: { back: () => void }) {
                   <label>
                     <input
                       type="checkbox"
-                      checked={cfg.tour.daily}
-                      onChange={() => change((c) => (c.tour.daily = !c.tour.daily))}
+                      checked={cfg.tour.headToHead ?? false}
+                      onChange={() =>
+                        change((c) => {
+                          c.tour.headToHead = !c.tour.headToHead;
+                          if (c.tour.headToHead) c.tour.daily = false;
+                        })
+                      }
                     />
-                    Зачёт ежедневки
+                    Очная регулярка
                   </label>
                   <label>
                     <input
                       type="checkbox"
-                      checked={cfg.tour.bronze}
+                      disabled={cfg.tour.headToHead ?? false}
+                      checked={cfg.tour.daily}
+                      onChange={() => change((c) => (c.tour.daily = !c.tour.daily))}
+                    />
+                    Зачёт ежедневки (модель)
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={cfg.tour.rounds === 1}
+                      checked={cfg.tour.rounds !== 1 && cfg.tour.bronze}
                       onChange={() => change((c) => (c.tour.bronze = !c.tour.bronze))}
                     />
                     Матч за бронзу
                   </label>
                 </fieldset>
-                <p>Проценты покрытия расходов пока обсуждаются. Их можно менять для расчёта.</p>
+                <p>
+                  В сетке{' '}
+                  {Number.isInteger(cfg.tour.rounds) && cfg.tour.rounds > 0 && cfg.tour.rounds <= 12
+                    ? 2 ** cfg.tour.rounds
+                    : '—'}{' '}
+                  мест. Проценты ниже задают покрытие каждого этапа отдельно.
+                </p>
                 {(['cover', 'regular', 'playoff'] as const).map((key, i) => (
                   <fieldset key={key} disabled={busy}>
                     <legend>{['Покрытие, %', 'Регулярный этап, ★', 'Плей-офф, ★'][i]}</legend>
                     {cfg.tour[key].map((value, j) =>
-                      key === 'playoff' && j === 3 && !cfg.tour.bronze
+                      (key === 'regular' && j >= (cfg.tour.participantLimit ?? 16)) ||
+                      (key === 'playoff' &&
+                        ((j === 3 && !cfg.tour.bronze) || (j >= 2 && cfg.tour.rounds === 1)))
                         ? null
                         : field(j + 1 + '-е место', value, (n) =>
                             change((c) => (c.tour[key][j] = n)),
@@ -418,7 +453,12 @@ export function CareerEconomy({ back }: { back: () => void }) {
                 <p>Сохрани и проверь черновик, чтобы сравнить длину серий.</p>
               ) : (
                 <>
-                  <TournamentResults results={report.tournament} />
+                  <TournamentResults
+                    key={state.id}
+                    results={report.tournament}
+                    tour={cfg.tour}
+                    live
+                  />
                   <div className="glass">
                     <p>Сохранение расчёта не меняет призы турнира и не публикует экономику.</p>
                     {state.approvals.some((r) => r.revision === state.id) ? (
@@ -497,7 +537,7 @@ export function CareerEconomy({ back }: { back: () => void }) {
                     Взнос · {format(a.snapshot.tour.fee)} монет. Покрытие ·{' '}
                     {a.snapshot.tour.cover.join(' / ')}%
                   </p>
-                  <TournamentResults results={a.snapshot.tournament} />
+                  <TournamentResults results={a.snapshot.tournament} tour={a.snapshot.tour} />
                 </details>
               ))}
               {!state.history.length && 'Изменений пока нет'}

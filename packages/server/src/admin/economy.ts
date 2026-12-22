@@ -11,6 +11,23 @@ const stale = () =>
   new AppError('conflict', 'Версия изменилась. Загрузи актуальные параметры.', 409);
 export function registerEconomy(app: FastifyInstance) {
   const auth = { preHandler: createAdminPreHandlers(app) };
+  // Compare saved recommendations with live receipts without changing an approved snapshot.
+  app.get('/admin/economy/tournament-fees', auth, async () => {
+    const { rows } = await app.pg.query(`
+      select t.id, t.title, count(*) filter(where p.state='approved')::int as participants,
+             count(*) filter(where p.entry_fee_state='paid')::int as paid,
+             coalesce(sum(p.entry_fee_coins) filter(where p.entry_fee_state='paid'),0)::float8 as coins
+        from tournament t left join tournament_participant p on p.tournament_id=t.id
+       where t.status not in ('draft','archived')
+       group by t.id order by t.created_at desc, t.id`);
+    return { tournaments: rows };
+  });
+  app.get('/admin/economy/tournament-approvals', auth, async () => {
+    const { rows } = await app.pg.query(`
+      select revision,snapshot->'tour' as tour,snapshot->'tournament' as plans
+      from tournament_cost_approval order by revision desc limit 30`);
+    return { approvals: rows };
+  });
   app.get('/admin/economy', auth, async () => {
     const { rows } = await app.pg
       .query(`select id,author,created_at,checked_at,checked_by,published_at,published_by,effective_month,

@@ -50,6 +50,8 @@ const tour = z
   .object({
     title: z.string().trim().min(1).max(90),
     fee: amount,
+    participantLimit: positive.min(2).max(10000).optional(),
+    headToHead: z.boolean().default(false),
     days: positive.max(365),
     rounds: positive.max(12),
     wins: positive.max(10),
@@ -61,7 +63,22 @@ const tour = z
     regular: z.array(amount).length(8),
     playoff: z.array(amount).length(4),
   })
-  .strict();
+  .strict()
+  .transform((t) => ({ ...t, participantLimit: t.participantLimit ?? Math.max(16, 2 ** t.rounds) }))
+  .superRefine((t, ctx) => {
+    if (t.participantLimit < 2 ** t.rounds || (t.headToHead && t.participantLimit > 64))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['participantLimit'],
+        message: 'Проверь лимит участников и размер сетки.',
+      });
+    if (t.headToHead && t.daily)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['daily'],
+        message: 'Зачёт ежедневки недоступен для встреч между игроками.',
+      });
+  });
 export const economySchema = z
   .object({ gear, funds, tour })
   .strict()
@@ -132,6 +149,8 @@ export function initialEconomy(): Economy {
     tour: {
       title: 'Турнир',
       fee: 0,
+      participantLimit: 16,
+      headToHead: false,
       days: 13,
       rounds: 3,
       wins: 3,

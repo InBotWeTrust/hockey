@@ -19,6 +19,7 @@ import {
 } from './adminApi.js';
 import { tournamentTimezoneLabel, tournamentTimezoneOptionLabel } from './timezoneLabel.js';
 import { playoffSeriesLabel } from './playoffSeriesLabels.js';
+import { TournamentPrizeImport, replaceAmounts } from './TournamentPrizeImport.js';
 import { TournamentOperations } from './TournamentOperations.js';
 import { participantsCountLabel, tournamentStatusLabel } from './labels.js';
 import type { TournamentRegularSource } from '../api/tournament.js';
@@ -3294,7 +3295,9 @@ export function TournamentAdmin(): JSX.Element {
                         ? 'Подбираем рекомендуемые значения экономики…'
                         : economyPresetState === 'error'
                           ? 'Не удалось подобрать рекомендуемые значения. Проверьте лимит участников и попробуйте ещё раз.'
-                          : 'Рекомендуемые значения учитывают текущий лимит участников.'}
+                          : economyPresetState === 'custom'
+                            ? 'Заданы свои награды. Кнопка ниже вернёт стандартные награды и взнос.'
+                            : 'Стандартный взнос зависит от лимита участников.'}
                       <button
                         type="button"
                         className="admin-compact-btn"
@@ -3304,6 +3307,41 @@ export function TournamentAdmin(): JSX.Element {
                         Применить рекомендуемые значения
                       </button>
                     </div>
+                    {editingTournament?.status === 'draft' && !playoffScheduleOnly && (
+                      <TournamentPrizeImport
+                        limit={draftNumber(draft.participantLimit)}
+                        fee={draftNumber(draft.entryFeeCoins)}
+                        size={draft.playoffSize}
+                        wins={draft.playoffRounds
+                          .slice(0, playoffRoundCount(draft.playoffSize))
+                          .map((r) => draftNumber(r.winsRequired))}
+                        headToHead={draft.regularSource === 'head_to_head'}
+                        games={
+                          draft.regularSource === 'classic'
+                            ? draftNumber(draft.dailyDays)
+                            : (draftNumber(draft.participantLimit) - 1) *
+                              draftNumber(draft.roundRobinCycles)
+                        }
+                        disabled={
+                          finishing ||
+                          economyPresetState === 'loading' ||
+                          !!rewardValidationError(draft.regularRewards) ||
+                          !!rewardValidationError(draft.playoffRewards)
+                        }
+                        onApply={(regular, playoff) => {
+                          markEconomyCustom();
+                          setDraft({
+                            ...draft,
+                            regularRewards: rewardsDraft(
+                              replaceAmounts(parseRewards(draft.regularRewards), regular),
+                            ),
+                            playoffRewards: rewardsDraft(
+                              replaceAmounts(parseRewards(draft.playoffRewards), playoff),
+                            ),
+                          });
+                        }}
+                      />
+                    )}
                     <RewardsEditor
                       label="регулярки"
                       value={draft.regularRewards}

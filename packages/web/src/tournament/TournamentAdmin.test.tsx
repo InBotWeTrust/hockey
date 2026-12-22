@@ -220,6 +220,54 @@ describe('TournamentAdmin', () => {
     expect(screen.getByRole('spinbutton', { name: 'Звёзды награды плей-офф 4' })).toHaveValue(80);
   });
 
+  it('previews approved prizes and saves them only on request, preserving experience and fee', async () => {
+    const fetch = vi.spyOn(await import('../api/apiFetch.js'), 'apiFetch');
+    const update = vi
+      .spyOn(api, 'updateAdminTournament')
+      .mockResolvedValue({ tournament: newDraftTournament() });
+    await openNewTournamentWizard();
+    await moveToRewardsStep();
+    fetch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+      approvals: [
+        {
+          revision: 42,
+          tour: {
+            title: 'Cup',
+            fee: 8000,
+            rounds: 3,
+            wins: 4,
+            participantLimit: 16,
+            headToHead: true,
+          },
+          plans: [4, 6, 7].map((length) => ({
+            length,
+            coins: 100 + length,
+            stars: 50,
+            stages: [
+              { key: 'regular', prizes: [{ coins: 100, stars: 10 }] },
+              { key: 'playoff', prizes: [{ coins: length, stars: 40 }] },
+            ],
+          })),
+        },
+      ],
+    });
+    fireEvent.click(screen.getByText('Из утверждённого расчёта'));
+    fireEvent.click(await screen.findByText('Повторить загрузку'));
+    expect(await screen.findByText(/Взнос в расчёте/)).toBeInTheDocument();
+    const coin = screen.getByRole('spinbutton', { name: 'Монеты награды плей-офф 1' });
+    expect(coin).toHaveValue(30400);
+    fireEvent.click(screen.getByRole('tab', { name: 'Длинная' }));
+    fireEvent.click(screen.getByText('Перенести в черновик'));
+    expect(coin).toHaveValue(7);
+    expect(screen.getByRole('spinbutton', { name: 'Опыт награды регулярки 1' })).toHaveValue(112);
+    expect(screen.getByRole('spinbutton', { name: 'Монеты награды регулярки 2' })).toHaveValue(0);
+    await waitFor(() => expect(update).toHaveBeenCalled(), { timeout: 2500 });
+    const body = JSON.stringify(update.mock.calls.at(-1));
+    expect(body).toContain('"entryFeeCoins":10000');
+    expect(body).toContain('"stars":40');
+    expect(api.publishAdminTournament).not.toHaveBeenCalled();
+  });
+
   it('waits for the initial preset before snapshotting a fast first create', async () => {
     let resolvePreset!: (preset: api.TournamentEconomyPreset) => void;
     vi.spyOn(api, 'fetchAdminTournaments').mockResolvedValue({ tournaments: [] });
