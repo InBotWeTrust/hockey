@@ -1259,6 +1259,127 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       return { u, read, use, load, state, offer };
     }
 
+    async function barRestSetup() {
+      const { u, load } = await recoverySetup();
+      const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+      const headers = async () => ({
+        authorization: 'Bearer ' + (await jwt.issueAccessToken({ sub: u.userId })),
+      });
+      const visit = async (visitId: string, step: number) => {
+        const response = await app.inject({
+          method: 'POST', url: '/bar/access', headers: await headers(), payload: { visitId, step },
+        });
+        expect(response.statusCode).toBe(200);
+        return response.json();
+      };
+      const state = async () =>
+        (await app.inject({ url: '/me/career', headers: await headers() })).json();
+      for (let i = 0; i < 7; i++) await load();
+      return { user: u.userId, visit, state, headers };
+    }
+
+    it('counts bar rest once across clients and limits the daily skater bonus', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+      try {
+        const { visit, state, headers } = await barRestSetup();
+        const a = randomUUID(), b = randomUUID();
+        const initial = await state();
+        // Read-only projections include the endurance earned during the seven matches.
+        const start = Date.now();
+        vi.setSystemTime(start + 300000);
+        const fiveMinutesAway = await state();
+        vi.setSystemTime(start + 3600000);
+        const hourAway = await state();
+        vi.setSystemTime(start);
+        expect((await app.inject({ method: 'POST', url: '/bar/access', payload: { visitId: a, step: 0 } })).statusCode).toBe(401);
+        expect((await app.inject({ method: 'POST', url: '/bar/access', headers: await headers(),
+          payload: { visitId: a, step: 0, elapsedMs: 300000 } })).statusCode).toBe(400);
+        await Promise.all([visit(a, 0), visit(b, 0)]);
+        for (let step = 1; step <= 10; step++) {
+          vi.setSystemTime(Date.now() + 30000);
+          await Promise.all([visit(a, step), visit(a, step), visit(b, step)]);
+        }
+        const after = await state();
+        expect(after.player.fatigue.barBonus).toBeCloseTo(1, 6);
+        expect(after.player.fatigue.total).toBeCloseTo(fiveMinutesAway.player.fatigue.total - 1, 6);
+        expect(after.goalie.fatigue.total).toBeCloseTo(fiveMinutesAway.goalie.fatigue.total, 6);
+        expect(after.goalie.fatigue.barBonus).toBe(0);
+        for (const role of ['player', 'goalie']) {
+          expect(after[role].fatigue.restMs).toBe(300000);
+          expect(after[role].skills).toEqual(initial[role].skills);
+        }
+        for (let step = 11; step <= 120; step++) {
+          vi.setSystemTime(Date.now() + 30000);
+          await visit(a, step);
+        }
+        const hour = await state();
+        expect(hour.player.fatigue.barBonus).toBe(10);
+        expect(hour.player.fatigue.total).toBeCloseTo(hourAway.player.fatigue.total - 10, 5);
+        vi.setSystemTime(Date.now() + 7 * 3600000);
+        const night = await state();
+        expect(night.player.fatigue.restMs).toBe(8 * 3600000);
+        expect(night.player.fatigue.total).toBeCloseTo((initial.player.fatigue.total - 70) * 0.2, 5);
+      } finally {
+        vi.useRealTimers();
+      }
+    }, 30000);
+
+    it('splits bar rest at Moscow midnight and ignores stale, offline and blocked visits', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T23:59:45+03:00') });
+      try {
+        const { user, visit, state, headers } = await barRestSetup();
+        const id = randomUUID();
+        await visit(id, 0);
+        vi.setSystemTime(Date.now() + 30000);
+        await visit(id, 1);
+        const midnight = await state();
+        expect(midnight.player.fatigue.barBonus).toBeCloseTo(0.05, 6);
+        expect(midnight.player.fatigue.restMs).toBe(30000);
+        vi.setSystemTime(Date.now() + 20000);
+        await visit(id, 1);
+        await visit(id, 0);
+        await app.inject({ url: '/bar/access', headers: await headers() });
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(0.05, 6);
+        vi.setSystemTime(Date.now() + 60000);
+        await visit(id, 2);
+        await pool.query("insert into bar_conflicts(user_id,day,blocked_until) values ($1,current_date,now()+interval '1 hour')", [user]);
+        vi.setSystemTime(Date.now() + 30000);
+        expect((await visit(id, 3)).blockedUntil).toBeTruthy();
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(0.05, 6);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not apply bar rest during a daily period or enroll a legacy player', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const { visit, state, headers } = await barRestSetup();
+        const id = randomUUID();
+        await visit(id, 0);
+        const start = await app.inject({
+          method: 'POST', url: '/duel/daily/period/start', headers: await headers(),
+        });
+        expect(start.statusCode).toBe(200);
+        vi.setSystemTime(Date.now() + 30000);
+        await visit(id, 1);
+        expect((await state()).player.fatigue.barBonus).toBe(0);
+        await pool.query('update amateur_career_rules set enabled=false');
+        const legacy = await createUser();
+        for (const step of [0, 1]) {
+          vi.setSystemTime(Date.now() + 30000);
+          const response = await app.inject({
+            method: 'POST', url: '/bar/access', headers: { authorization: legacy.authorization },
+            payload: { visitId: id, step },
+          });
+          expect(response.statusCode).toBe(200);
+        }
+        expect((await pool.query('select 1 from amateur_career where user_id=$1', [legacy.userId])).rowCount).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('applies career recovery once under concurrent retries and binds the recipient', async () => {
       const { u, use, load, state, read, offer } = await recoverySetup();
       await load();

@@ -1,7 +1,7 @@
 import {SectionLoading} from '../components/SectionLoading.js';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchBarAccess, type BarAccess } from './olegFightApi.js';
+import { fetchBarAccess, type BarAccess, type BarVisit } from './olegFightApi.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import { X } from 'lucide-react';
 import { BarReopeningCountdown } from './BarReopeningCountdown.js';
@@ -20,6 +20,17 @@ export function BarAccessGate({ children }: { children: ReactNode }) {
     let cancelled = false,
       pending = false,
       requested = false;
+    let visible = document.visibilityState === 'visible';
+    let allowed = true;
+    let supportsVisits = typeof globalThis.crypto?.randomUUID === 'function';
+    let visit: { id: string; step: number; last: number } | null = null;
+    const finish = () => {
+      const current = visit;
+      visit = null;
+      if (current && Date.now() > current.last) {
+        void fetchBarAccess({ visitId: current.id, step: current.step }).catch(() => {});
+      }
+    };
     const read = async () => {
       if (pending) {
         requested = true;
@@ -27,14 +38,33 @@ export function BarAccessGate({ children }: { children: ReactNode }) {
       }
       pending = true;
       try {
-        const next = await fetchBarAccess();
+        // Piggyback on the existing access checks. Only the server measures rest.
+        const now = Date.now();
+        if (supportsVisits && allowed && visible && !visit) {
+          visit = { id: crypto.randomUUID(), step: 0, last: now };
+        }
+        let pulse: BarVisit | undefined;
+        if (visit && (visit.step === 0 || now - visit.last >= 30000)) {
+          pulse = { visitId: visit.id, step: visit.step++ };
+          visit.last = now;
+        }
+        const next = await fetchBarAccess(pulse).catch((error: unknown) => {
+          const status = (error as { status?: number } | null)?.status;
+          if (!pulse || (status !== 404 && status !== 405)) throw error;
+          supportsVisits = false;
+          visit = null;
+          return fetchBarAccess();
+        });
         if (!cancelled) {
           const latest = next.fightId && acknowledged.current.has(next.fightId) ? {...next, fightId:null} : next;
+          allowed = !latest.blockedUntil && !latest.fightId;
+          if (!allowed) visit = null;
           setAccess(latest);
           if (latest.fightId) setFightId(latest.fightId);
           setError(false);
         }
       } catch {
+        visit = null;
         if (!cancelled) setError(true);
       } finally {
         pending = false;
@@ -47,10 +77,18 @@ export function BarAccessGate({ children }: { children: ReactNode }) {
     void read();
     const timer = setInterval(() => void read(), 5000);
     const changed = () => void read();
+    const visibility = () => {
+      visible = document.visibilityState === 'visible';
+      if (visible) void read();
+      else finish();
+    };
+    document.addEventListener('visibilitychange', visibility);
     window.addEventListener('bar-access-changed', changed);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', visibility);
+      finish();
       window.removeEventListener('bar-access-changed', changed);
     };
   }, [retry]);

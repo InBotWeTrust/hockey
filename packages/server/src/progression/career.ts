@@ -58,12 +58,12 @@ function endurance(athlete: Athlete) {
 }
 
 // Mutate only a local snapshot read under the career lock or projected for a read.
-function advance(athlete: Athlete, now: number, resting = true) {
+function advance(athlete: Athlete, now: number, resting = true, inBar = false) {
   while (athlete.updatedMs < now) {
     const midnight = (day(athlete.updatedMs) + 1) * DAY_MS - MOSCOW_OFFSET;
     const until = Math.min(now, midnight);
     if (resting)
-      athlete.fatigue = restAmateur(athlete.fatigue, endurance(athlete), until - athlete.updatedMs);
+      athlete.fatigue = restAmateur(athlete.fatigue, endurance(athlete), until - athlete.updatedMs, inBar);
     athlete.updatedMs = until;
     if (until === midnight) {
       athlete.fatigue.barBonus = 0;
@@ -113,6 +113,34 @@ export async function readCareer(db: Pool | PoolClient, userId: string) {
     replacementRules: row.replacement_rules,
     nutritionFor: row.nutrition_for,
   };
+}
+
+// Lock the same row as kit use and match settlement. Simultaneous tabs can
+// only advance the unprocessed part of their overlapping time intervals.
+export async function applyBarRest(client: PoolClient, userId: string, from: number, now: number) {
+  const { rows } = await client.query<Pick<Career, 'player'>>(
+    `select player from amateur_career
+      where user_id=$1 and version=1 and player is not null
+        and not exists (select 1 from day_pool where user_id=$1 and state='period_active'
+          and day_date=($2::timestamptz at time zone 'Europe/Moscow')::date)
+        and not exists (select 1 from bonus_game_attempt where user_id=$1 and status='active'
+          and state='period_active')
+        and not exists (select 1 from amateur_duel_match m
+          join amateur_duel_participant p on m.id=p.match_id
+          where p.user_id=$1 and p.state='period_active' and m.status='active' and m.ends_at>$2)
+        and not exists (select 1 from tournament_classic_session s
+          join tournament_participant p on p.id=s.participant_id
+          where p.user_id=$1 and s.state='period_active' and s.closes_at>$2)
+      for update`,
+    [userId, new Date(now)],
+  );
+  const player = rows[0]?.player;
+  if (!player || player.updatedMs >= now) return;
+  advance(player, from);
+  if (player.fatigue.total <= player.fatigue.floor) return;
+  if (player.fatigue.barBonus >= 10 && day(now) === day(from)) return;
+  advance(player, now, true, true);
+  await client.query('update amateur_career set player=$2 where user_id=$1', [userId, player]);
 }
 
 // The caller must consume one kit in this transaction or roll back the fatigue change.

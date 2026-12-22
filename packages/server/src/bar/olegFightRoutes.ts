@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
 import { z } from 'zod';
+import { observeBarVisit } from '../progression/barRest.js';
 import { OlegFightService, readBarAccess, assertBarAccess } from './olegFightService.js';
 export const olegFightRoutes: FastifyPluginAsync = fp(
   async (app) => {
@@ -28,6 +29,18 @@ export const olegFightRoutes: FastifyPluginAsync = fp(
     const auth = { preHandler: [app.authenticate] };
     const id = z.object({ id: z.string().uuid() });
     app.get('/bar/access', auth, (request) => readBarAccess(app.pg, request.user.id));
+    const visit = z.object({ visitId: z.string().uuid(), step: z.number().int().min(0).max(2147483647) }).strict();
+    app.post('/bar/access', auth, async (request) => {
+      const input = visit.parse(request.body);
+      const access = await readBarAccess(app.pg, request.user.id);
+      // A missed rest interval must never lock a player out of the bar.
+      try {
+        await observeBarVisit(app.pg, app.redis, request.user.id, input, !access.blockedUntil && !access.fightId);
+      } catch {
+        request.log.warn({ code: 'bar_rest_failed' }, 'Could not record bar rest');
+      }
+      return access;
+    });
     app.post('/bar/fights/oleg', auth, async (request) => {
       const fightId = await service.start(request.user.id);
       return service.read(request.user.id, fightId);
