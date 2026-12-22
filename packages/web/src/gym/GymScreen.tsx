@@ -1,3 +1,4 @@
+import { useGameMenu } from '../city/GameMenuContext.js';
 import { drawPreview } from './press.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -75,6 +76,7 @@ function Preview({ weight }: { weight: number }) {
 }
 export default function GymScreen() {
   const navigate = useNavigate();
+  const { setShortcutHost } = useGameMenu();
   const client = useQueryClient();
   const owner = useAuthStore((s) => s.user?.id);
   const [month, change] = useState('');
@@ -287,6 +289,7 @@ export default function GymScreen() {
             <X size={20} />
           </button>
           <b>{calendar ? 'История тренировок' : 'Спортзал'}</b>
+          <div className="shortcut-dock" ref={setShortcutHost} />
           <button
             aria-label="Календарь"
             disabled={busy || !!attempt || !!receipt}

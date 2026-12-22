@@ -1,3 +1,4 @@
+import { useGameMenu } from '../city/GameMenuContext.js';
 import { useRef, useState, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -110,6 +111,7 @@ export function CareerLockerRoom({
   level: 'beginner' | 'amateur' | 'professional';
 }) {
   const navigate = useNavigate();
+  const { setShortcutHost } = useGameMenu();
   const cosmetics = useRef<LockerCosmeticsControls>(null);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -174,6 +176,7 @@ export function CareerLockerRoom({
     >
       <section className="locker-room-content">
         <h1 className="bonus-games-catalog__title screen-title-on-arena">Раздевалка</h1>
+        <div className="shortcut-dock career-locker-shortcuts" ref={setShortcutHost} />
         {!team || !state ? (
           career.isError || inventory.isError ? (
             <div role="alert" className="career-retry">

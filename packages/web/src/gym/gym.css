@@ -29,6 +29,26 @@
   padding: 5px 7px;
   font-size: 17px;
 }
+.gym-shell header b {
+  flex: 1;
+  text-align: center;
+}
+[data-theme='light'] .gym-shell .glass {
+  color: var(--liquid-ink);
+}
+[data-theme='light'] .gym-card small {
+  color: var(--liquid-ink);
+}
+[data-theme='light'] .gym-shell button[aria-pressed='true'] {
+  background: var(--liquid-selected-bg);
+  border-color: var(--liquid-border);
+}
+[data-theme='light'] .gym-card :is(.gym-note, [role='alert']) {
+  color: var(--red-deep);
+}
+[data-theme='light'] .gym-calendar button:enabled {
+  color: var(--green-deep);
+}
 .gym-row,
 .gym-options {
   display: flex;
@@ -93,6 +113,7 @@
   margin-top: 6px;
 }
 .gym-card .gym-go {
+  color: #fff;
   background: linear-gradient(125deg, #258bfb, #3061dc);
   min-height: 48px;
   font-size: 16px;

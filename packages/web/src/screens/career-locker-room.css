@@ -1,3 +1,9 @@
+.career-locker-shortcuts {
+  position: absolute;
+  top: calc(5px + var(--app-safe-top, 0px));
+  right: 12px;
+  z-index: 3;
+}
 .career-locker .locker-room-content {
   container-type: size;
   overflow: hidden;

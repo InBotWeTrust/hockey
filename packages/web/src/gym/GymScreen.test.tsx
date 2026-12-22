@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiFetch } from '../api/apiFetch.js';
+import { GameMenuProvider } from '../city/GameMenuContext.js';
+import { FloatingShortcut } from '../components/FloatingShortcut.js';
 import GymScreen from './GymScreen.js';
 vi.mock('../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
 vi.mock('./press.js', () => ({ drawPreview: vi.fn() }));
@@ -62,4 +64,36 @@ it('reads the previous calendar month and filters by Moscow day', async () => {
   expect(screen.getByText('21')).toBeDisabled();
   fireEvent.click(screen.getByLabelText('Предыдущий месяц'));
   await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/gym?month=2026-11'));
+});
+
+it('keeps both shortcuts off the gym controls without changing their saved positions', async () => {
+  vi.mocked(apiFetch).mockReset().mockResolvedValue(state);
+  const open = vi.fn();
+  const saved = JSON.stringify({ x: 15, y: 210 });
+  localStorage.setItem('test-games:anonymous', saved);
+  const view = (gym: boolean) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <GameMenuProvider>
+          {gym && <GymScreen />}
+          {['games', 'chat'].map((name) => (
+            <FloatingShortcut key={name} storagePrefix={'test-' + name} label={name}
+              count={1} badgeLabel={name} icon={name} onOpen={open} />
+          ))}
+        </GameMenuProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(view(true));
+  await screen.findByText('Бег');
+  for (const name of ['games', 'chat']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.closest('header')).not.toBeNull();
+    fireEvent.click(button);
+  }
+  expect(open).toHaveBeenCalledTimes(2);
+  rerender(view(false));
+  expect(screen.getByRole('button', { name: 'games' })).toHaveStyle({ top: '210px' });
+  expect(localStorage.getItem('test-games:anonymous')).toBe(saved);
+  localStorage.removeItem('test-games:anonymous');
 });
