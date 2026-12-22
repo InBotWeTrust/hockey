@@ -10,7 +10,7 @@ export type TrainingState = 'idle' | 'active' | 'closed';
 
 export interface TrainingStateResponse {
   preparation?: { player: number; goalie: number | null };
-  career?:{amateur:boolean;skater:ClassicSkater;team:ClassicTeam|null;ownGoalie:boolean;activeMs:number;gainedUnits?:number[]};
+  career?:{gearVersion?:number;amateur:boolean;skater:ClassicSkater;team:ClassicTeam|null;ownGoalie:boolean;activeMs:number;gainedUnits?:number[]};
   completion_comparison?: CompletionComparisonData | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: TrainingState;

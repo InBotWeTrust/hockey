@@ -75,7 +75,12 @@ export async function soloPlan(
   return { ...plan, amateur, skater: classicSkater(publicAthlete(career.player), kit) };
 }
 
-export function soloSpeeds(plan: SoloPlan, periodNumber: number): DailyPeriodSpeedPreset {
+export function beginnerSpeeds(): DailyPeriodSpeedPreset {
+  const skater = classicSkater({ levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 }, {});
+  return soloSpeeds({ amateur: false, skater }, 1);
+}
+
+export function soloSpeeds(plan: Pick<SoloPlan, 'amateur' | 'skater'>, periodNumber: number): DailyPeriodSpeedPreset {
   return {
     periodNumber,
     goalFrequency: plan.amateur ? 0.5 : 0.35,
@@ -88,7 +93,7 @@ export function soloSpeeds(plan: SoloPlan, periodNumber: number): DailyPeriodSpe
 export async function dailyCareerState(
   client: PoolClient,
   userId: string,
-  pool: { id: string; state: string; career_plan?: WearPlan | null } | null,
+  pool: { id: string; state: string; game_core_version: number; career_plan?: WearPlan | null } | null,
   periods: number,
 ) {
   // A pre-upgrade day keeps its original presets until it closes.
@@ -116,6 +121,7 @@ export async function dailyCareerState(
       : null;
   return {
     career: {
+      ...(pool ? {gearVersion:pool.game_core_version} : {}),
       amateur: plan.amateur,
       ...plan.skater,
       gainedUnits,

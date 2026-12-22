@@ -485,6 +485,48 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
     expect(stored.rows[0]!.puck_speed).toBeCloseTo(1.3, 8);
   });
 
+  it.each([
+    ['common',0.812,0,0],['rare',0.868,0.5,0.125],['legendary',0.896,1,0.25],
+  ] as const)('uses the %s career kit in independent Classic, replacing the stick exactly once', async (rarity,puck,edge,postCut) => {
+    await configureIncompleteGamePolicy(pool,'all_shots');
+    await pool.query("insert into amateur_career(user_id,version,replacement_rules,nutrition_for) values ($1,1,$2,'player')",
+      [PLAYER_ID,{stick:'sameOrLower'}]);
+    const give = async (slot:string, grade:string, charges:number) => (await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+       select $1,id,$4 from admin_inventory_items where item_kind=$2 and rarity=$3 and deleted_at is null limit 1 returning id`,
+      [PLAYER_ID,slot,grade,charges])).rows[0].id;
+    const stick=await give('stick',rarity,1);
+    const spare=await give('stick','common',5);
+    const skates=await give('skates',rarity,200);
+    const nutrition=await give('nutrition',rarity,60000);
+    const opts={ userId:PLAYER_ID,tournamentId:TOURNAMENT_ID,now:NOW,seedSecret:SEED_SECRET };
+    const start=await startClassicGamePeriod(pool,{...opts,loadout:{ stick,skates,nutrition }});
+    expect(start.period_speed_presets[0]).toMatchObject({shooterFrequency:0.502,puckSpeedPerMs:puck,goalFrequency:0.55,goalieFrequency:0.65});
+    expect(start.career).toMatchObject({edge,postCut,skaterMs:0,sceneMs:0});
+    expect(start.loadout).not.toHaveProperty('careerPlan');
+    const play=(shotIndex:number,tapTime:number)=>submitClassicGameShot(pool,{...opts,shotIndex,
+      input:{tapTime,puckSpeedPerMs:4,shooterFrequency:2},claimedResult:'miss'});
+    vi.setSystemTime(+NOW+500);
+    const first=await play(1,500);
+    expect(first.state.career).toMatchObject({puck:0.812,edge,postCut:0});
+    expect(first.state.loadout.items.find(i=>i.kind==='stick')?.id).toBe(spare);
+    await expect(play(1,500)).rejects.toMatchObject({statusCode:409});
+    await expect(play(2,510)).rejects.toMatchObject({statusCode:409});
+    vi.setSystemTime(+NOW+3000);
+    const resumed=await getClassicGameState(pool,{...opts,now:new Date()});
+    expect(resumed.career?.skaterMs).toBeCloseTo(2000-520/puck,6);
+    await play(2,2000);
+    const resources = (await pool.query(
+      'select id,(charges_available-career_debt)::float8 as remaining from user_inventory_instance where user_id=$1',[PLAYER_ID])).rows;
+    const left=(id:string)=>resources.find(i=>i.id===id).remaining;
+    expect(left(stick)).toBe(0);
+    expect(left(spare)).toBe(4);
+    expect(left(skates)).toBeCloseTo(200-(2000-520/puck)*0.502*2/1000,5);
+    expect(left(nutrition)).toBe(58000);
+    const logs=await pool.query("select input_payload from shot_session where tournament_classic_session_id=$1 order by shot_index",[start.session_id]);
+    expect(logs.rows.map(r=>r.input_payload.puckSpeedPerMs)).toEqual([puck,0.812]);
+  });
+
   it('pins stick replacement eligibility before a catalog update for a classic tournament', async () => {
     await pool.query('insert into amateur_career(user_id,version,replacement_rules) values ($1,1,$2)',
       [PLAYER_ID, { stick: 'same' }]);

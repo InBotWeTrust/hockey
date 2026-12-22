@@ -101,7 +101,7 @@ const catalog: InitialTrainingCatalogResponse = {
 };
 
 describe('initial training course UI', () => {
-  it('shows open, initial and advanced training as three concise section cards', () => {
+  it('keeps advanced training hidden while showing open and initial training', () => {
     render(
       <InitialTrainingHub
         catalog={catalog}
@@ -112,7 +112,7 @@ describe('initial training course UI', () => {
     );
 
     expect(screen.getByText('Начальный уровень')).toBeInTheDocument();
-    expect(screen.getByText('Продвинутый уровень')).toBeInTheDocument();
+    expect(screen.queryByText('Продвинутый уровень')).toBeNull();
     expect(document.querySelector('img[src="/sprites/initial-training-course-cover.webp"]')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Открытая тренировка/ })).toBeDisabled();
     expect(screen.getByText('1 из 7 упражнений')).toBeInTheDocument();
@@ -120,7 +120,6 @@ describe('initial training course UI', () => {
     const modeCards = screen.getAllByRole('button');
     expect(modeCards.map((card) => card.textContent)).toEqual([
       expect.stringContaining('Начальный уровень'),
-      expect.stringContaining('Продвинутый уровень'),
       expect.stringContaining('Открытая тренировка'),
     ]);
   });

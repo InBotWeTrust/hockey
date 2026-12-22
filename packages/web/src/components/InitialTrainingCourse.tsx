@@ -9,6 +9,7 @@ import type {
   InitialTrainingExerciseKey,
   InitialTrainingFeedbackCode,
 } from '../api/initialTraining.js';
+import { advancedTrainingVisible } from './venueScenes.js';
 import { AdvancedTrainingHubCard } from './AdvancedTrainingCourse.js';
 
 const exerciseSkill: Record<InitialTrainingExerciseKey, string> = {
@@ -23,7 +24,7 @@ const exerciseSkill: Record<InitialTrainingExerciseKey, string> = {
 
 export const INITIAL_TRAINING_HUB_ARTWORK = [
   '/sprites/initial-training-course-cover.webp',
-  '/sprites/advanced-training-course-cover.webp',
+  ...(advancedTrainingVisible() ? ['/sprites/advanced-training-course-cover.webp'] : []),
   '/modes/training-evening.webp',
 ] as const;
 
@@ -129,7 +130,7 @@ export function InitialTrainingHub({
         <ChevronRight className="card-chevron" size={20} strokeWidth={2.7} aria-hidden="true" />
       </button>}
 
-      <AdvancedTrainingHubCard
+      {advancedTrainingVisible() && <AdvancedTrainingHubCard
         completedCount={advanced.completed_count}
         totalCount={advanced.total_count}
         unlocked={!loading && advanced.enabled && advanced.access.unlocked}
@@ -137,7 +138,7 @@ export function InitialTrainingHub({
         onOpen={()=>openExercise(onOpenAdvanced)}
         inDevelopment={!exercisesEnabled}
         loading={loading}
-      />
+      />}
 
       <button
         type="button"

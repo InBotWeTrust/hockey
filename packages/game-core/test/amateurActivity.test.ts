@@ -37,6 +37,18 @@ describe('amateur activity', () => {
     },
   );
 
+  it.each(['classic', 'express', 'express_plus'] as const)('uses %s fatigue without tournament skill gains', format => {
+    const duel = { ...classic, format };
+    const game = { ...duel, tournament: true };
+    const normal = amateurActivity(duel);
+    const tournament = amateurActivity(game);
+    expect(tournament.player).toEqual(normal.player);
+    expect(tournament.goalie).toEqual(normal.goalie);
+    expect(tournament.skills.every(s => !s.units && !s.load)).toBe(true);
+    expect(amateurActivity({ ...game, shots: 0 }).player.total).toBe(0);
+    expect(amateurActivity({ ...game, faced: 0 }).goalie.total).toBe(0);
+  });
+
   it('credits each first lesson without form or fatigue', () => {
     const lesson = { kind: 'lesson', lesson: 7, firstCompletion: true } as const;
     const result = amateurActivity(lesson);

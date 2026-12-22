@@ -864,7 +864,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     },
   );
 
-  it.each(['express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)(
+  it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)(
     'mixed career %s keeps template shots without charging an inactive personal keeper',
     async kind => {
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -1357,13 +1357,14 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
 
   it('settles actual career wear on both sides of a duel without legacy double billing', async () => {
     await pool.query(
-      'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',
-      [userA],
+      'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=any($1::uuid[])',
+      [[userA, userB]],
     );
-    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userA]);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1),($2,1)', [userA,userB]);
     const client = await pool.connect();
     try {
       await createCareerGoalie(client, userA);
+      await createCareerGoalie(client, userB);
     } finally {
       client.release();
     }
@@ -3010,6 +3011,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
   });
 
   it('charges only confirmed opposing shots to the tournament keeper once', async()=>{
+    vi.useFakeTimers({ toFake: ['Date'] });
     const {call,id}=await careerClassic();
     await pool.query("update amateur_duel_match set source='tournament' where id=$1",[id]);
     await pool.query("update game_settings set value='true'::jsonb where key='tournaments.enabled'");
@@ -3023,7 +3025,12 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     for(const token of [tokenA,tokenB]){
       expect((await call(token,'period/start')).statusCode).toBe(200);
       for(let i=1;i<=3;i++){
-        const res=await call(token,'shot',{shot_index:i,input:{tapTime:i*400},claimed_result:'miss'});
+        vi.setSystemTime(Date.now()+2000);
+        const { me } = (await call(token)).json().match;
+        expect(me.classic).toBeDefined();
+        const res=await call(token,'shot',{shot_index:i,input:{
+          tapTime:me.scene_elapsed_ms,periodTapTime:me.clock.periodElapsedMs,shooterTapTime:me.shooter_elapsed_ms,
+        },claimed_result:'miss'});
         expect(res.statusCode).toBe(200);
       }
     }

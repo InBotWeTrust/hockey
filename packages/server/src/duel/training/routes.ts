@@ -12,7 +12,7 @@ import { z } from 'zod';
 import {
   GAME_CORE_VERSION,
   classicMotion,classicShot,PUCK_START,GOAL_OPENING,
-  STICK_NEUTRAL,
+  soloShotEffects,
   getGoalie,
   getSessionPhaseOffsets,
   resolvePerspectiveCourtShot,
@@ -286,7 +286,7 @@ async function buildTrainingState(
     server_now: now.toISOString(),
     goalie_id: settings.training.goalieId,
     period_speed_presets: settings.daily.periodSpeedPresets,
-    ...(session.career_plan && supportsCareerShot(session.game_core_version) ? await openView(client,userId,session.career_plan) : {}),
+    ...(session.career_plan && supportsCareerShot(session.game_core_version) ? await openView(client,userId,session.career_plan,session.game_core_version) : {}),
     tournament_day_locked: tournamentDayLocked,
     gameplay_lock: gameplayLock,
     tournament_day_starts_at: tournamentLock.tournamentStartsAt?.toISOString() ?? null,
@@ -669,7 +669,7 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
           getGoalie(settings.training.goalieId),
           shotSeed,
           body.shot_index,
-          STICK_NEUTRAL,
+          soloShotEffects(session.game_core_version, plan?.skater),
           getSessionPhaseOffsets(session.training_seed),
         );
         const serverResult: 'goal' | 'save' | 'miss' = result.type;

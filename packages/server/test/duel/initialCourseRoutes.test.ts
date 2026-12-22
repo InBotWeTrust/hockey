@@ -360,7 +360,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     expect(response.json().error.code).toBe('initial_training_exercise_locked');
   });
 
-  it('unlocks game pace after the preceding exercises and uses first-period speed', async () => {
+  it('unlocks game pace after the preceding exercises and uses rookie speed without career equipment', async () => {
     for (const exerciseKey of INITIAL_TRAINING_EXERCISE_KEYS.slice(0, 6)) {
       await pool.query(
         `insert into initial_training_completion
@@ -380,9 +380,10 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     expect(started.json().scene).toMatchObject({
       has_goalie: true,
       speeds: {
-        shooter_frequency: getDailyPeriodSpeedPreset(1).shooterFrequency,
-        goalie_frequency: getDailyPeriodSpeedPreset(1).goalieFrequency,
-        goal_frequency: getDailyPeriodSpeedPreset(1).goalFrequency,
+        shooter_frequency: 0.45,
+        goalie_frequency: 0.52,
+        goal_frequency: 0.35,
+        puck_speed_per_ms: 0.7,
       },
     });
   });
@@ -408,7 +409,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
       required_zone: 'right',
       scene: {
         has_goalie: false,
-        speeds: { goal_frequency: getDailyPeriodSpeedPreset(1).goalFrequency },
+        speeds: { goal_frequency: 0.35 },
       },
     });
     const offsets = getSessionPhaseOffsets(session.seed);

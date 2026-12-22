@@ -1,3 +1,4 @@
+import * as venueScenes from '../components/venueScenes.js';
 import {classicTeam,classicShot,getSessionPhaseOffsets,DEFAULT_MARKSMANSHIP_V6_SCORING_RULES} from '@hockey/game-core';
 import {GameMenuProvider,useGameMenu} from '../city/GameMenuContext.js';
 import { arenaDuelCtaLabel } from '../city/GameHub.js';
@@ -333,6 +334,20 @@ describe('daily and training appearance routing', () => {
     fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));
     expect(await screen.findByText(/Зачтено сейвов 27 из 36/)).toBeInTheDocument();
     expect(screen.getByText('+9,75')).toBeInTheDocument();
+  });
+
+  it.each(['daily','training'] as const)('supplies guest gear for a new %s period', async mode => {
+    const athlete = {levels:[0,0,0],forms:[80,80,80],fatigue:0};
+    const team = classicTeam(athlete, athlete, { stick:3, skates:3 });
+    const career = { ...team, gearVersion:151, amateur:true, skater:team, team:null, ownGoalie:false, activeMs:0 };
+    const seen = vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(() => <div data-testid="gear-shot" />);
+    vi.mocked(fetch).mockImplementation(async input => new Response(JSON.stringify(
+      String(input).includes('training/state') ? {...trainingActiveState,career} :
+        {...baseState,state:'period_active',current_period:1,daily_seed:'test',career}
+    ),{status:200,headers:{'content-type':'application/json'}}));
+    renderWith([mode==='daily'?'/?view=daily&play=1':'/?view=training&section=open&play=1']);
+    await screen.findByTestId('gear-shot');
+    expect(seen.mock.lastCall?.[0].stickEffects?.career).toEqual({edge:1,postCut:0.25});
   });
 
   it('prepares an open career session on the rink without a period picker', async()=>{
@@ -1900,6 +1915,21 @@ describe('DailyScreen', () => {
     }
   });
 
+  it('applies the independent Classic career snapshot after reconnect', async () => {
+    const athlete={levels:[0,0,0],forms:[80,80,80],fatigue:0};
+    const career={...classicTeam(athlete,athlete,{skates:3,stick:3}),gearVersion:151,sceneMs:2000,skaterMs:1300};
+    const seen=vi.spyOn(PlayViewModule,'PlayView').mockImplementation(()=><div data-testid="classic-shot"/>);
+    vi.mocked(fetch).mockImplementation(async()=>new Response(JSON.stringify({
+      ...classicIdleState,career,state:'period_active',current_period:1,
+      period_started_at:new Date().toISOString(),period_ends_at:new Date(Date.now()+60000).toISOString(),
+      loadout_editable:false,
+    }),{status:200,headers:{'content-type':'application/json'}}));
+    renderWith(['/?view=classic&tournament=classic-1']);
+    await screen.findByTestId('classic-shot');
+    expect(seen.mock.lastCall?.[0]).toMatchObject({initialSceneElapsedMs:2000,initialShooterElapsedMs:1300,
+      freezeShooterInFlight:true,stickEffects:{career:{edge:1,postCut:0.25}}});
+  });
+
   it('locks classic inventory circles while a period is active', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       new Response(
@@ -3002,6 +3032,8 @@ describe('DailyScreen', () => {
     expect(within(hud.container).getByText('45 сек')).toBeInTheDocument();
     hud.rerender(<DuelInventoryMiniHud match={resumed} liveCondition={liveCondition} shooterElapsedMs={4000} />);
     expect(badge()).toHaveTextContent(String(Math.floor(50 - 8 * classic.shooterHz)));
+    hud.rerender(<DuelInventoryMiniHud match={second} liveCondition={liveCondition} />);
+    expect(within(hud.container).getByText('45 сек')).toBeInTheDocument();
     hud.rerender(<DuelInventoryMiniHud match={activeMatch} liveCondition={liveCondition} />);
     expect(badge()).toHaveTextContent('39');
   });
@@ -5362,7 +5394,20 @@ describe('DailyScreen', () => {
     expect(screen.getByLabelText('location')).toHaveTextContent('/?view=daily');
   });
 
+  it.each(['', '&exercise=notice_frame&play=1', '&exercise=near_goalie&play=1'])(
+    'redirects a hidden advanced training link %s without launching a run', async suffix => {
+      vi.mocked(fetch).mockImplementation(async input=>new Response(JSON.stringify(
+        String(input).includes('training/course') ? initialTrainingCatalog : trainingIdleState
+      ),{status:200,headers:{'content-type':'application/json'}}));
+      renderWith(['/?view=training&section=advanced'+suffix]);
+      await waitFor(()=>expect(screen.getByLabelText('location')).toHaveTextContent('/?view=training&section=course'));
+      expect(screen.queryByTestId('open-window-observation-play')).toBeNull();
+      expect(vi.mocked(fetch).mock.calls.some(([url])=>String(url).endsWith('/start'))).toBe(false);
+    },
+  );
+
   it('uses the same gameplay-lock modal before starting an advanced exercise', async () => {
+    vi.spyOn(venueScenes, 'advancedTrainingVisible').mockReturnValue(true);
     const lockedCatalog: InitialTrainingCatalogResponse = {
       ...initialTrainingCatalog,
       beginner_training_completed: true,
@@ -5422,6 +5467,7 @@ describe('DailyScreen', () => {
   });
 
   it('opens the new open-window course while keeping beginner training unchanged', async () => {
+    vi.spyOn(venueScenes, 'advancedTrainingVisible').mockReturnValue(true);
     const course: InitialTrainingCatalogResponse = {
       ...initialTrainingCatalog,
       beginner_training_completed: true,
@@ -5448,6 +5494,7 @@ describe('DailyScreen', () => {
   });
 
   it('explains an old advanced exercise link instead of silently showing the new catalog', async () => {
+    vi.spyOn(venueScenes, 'advancedTrainingVisible').mockReturnValue(true);
     const course: InitialTrainingCatalogResponse = {
       ...initialTrainingCatalog,
       beginner_training_completed: true,
@@ -5575,7 +5622,7 @@ describe('DailyScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
     expect(await screen.findByRole('button', { name: /Начальный уровень/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Продвинутый уровень/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Продвинутый уровень/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Открытая тренировка' })).toBeInTheDocument();
   });
 
@@ -5710,7 +5757,7 @@ describe('DailyScreen', () => {
     renderWith(['/?view=training']);
 
     expect(await screen.findByRole('button', { name: /Начальный уровень/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Продвинутый уровень/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Продвинутый уровень/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Открытая тренировка' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'На лёд' })).not.toBeInTheDocument();
   });

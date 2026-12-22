@@ -1,3 +1,4 @@
+import { beginnerSpeeds } from '../../progression/solo.js';
 import { recordCareerActivity } from '../../progression/career.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
@@ -356,10 +357,7 @@ export const initialTrainingCourseRoutes: FastifyPluginAsync<{
           [runId, req.user.id, exerciseKey, seed, GAME_CORE_VERSION, now],
         );
         const settings = await getGameSettings(client);
-        const preset = getConfiguredDailyPeriodSpeedPreset(
-          settings.daily.periodSpeedPresets,
-          1,
-        );
+        const preset = beginnerSpeeds();
         return {
           run_id: runId,
           exercise,
@@ -442,10 +440,9 @@ export const initialTrainingCourseRoutes: FastifyPluginAsync<{
         }
         const config = await loadInitialTrainingConfig(client);
         const settings = await getGameSettings(client);
-        const preset = getConfiguredDailyPeriodSpeedPreset(
-          settings.daily.periodSpeedPresets,
-          1,
-        );
+        const preset = run.game_core_version >= 151
+          ? beginnerSpeeds()
+          : getConfiguredDailyPeriodSpeedPreset(settings.daily.periodSpeedPresets, 1);
         const scene = exerciseSceneForProgress(
           exerciseKey,
           { shotIndex: expectedShotIndex, goals: stats.goals },

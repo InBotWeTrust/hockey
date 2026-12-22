@@ -35,7 +35,7 @@ describe('destinationForLocation', () => {
     ['/sections', '', 'sections'],
     ['/', '?view=training', 'training'],
     ['/', '?view=training&section=course', 'training-course'],
-    ['/', '?view=training&section=advanced', 'training-advanced'],
+    ['/', '?view=training&section=advanced', null],
     ['/', '?view=training&section=open', 'training-open'],
     ['/achievements', '', 'tasks'],
     ['/inventory', '', 'shop'],

@@ -1,13 +1,16 @@
 import { assertShotVersion } from '../progression/coreVersion.js';
 import { readCareer, settleCareerClassicPeriod } from '../progression/career.js';
 import { equipmentSnapshot } from '../progression/economy.js';
-import type { EquipmentSnapshot } from '../progression/wear.js';
+import { spendMatchStick, type EquipmentSnapshot, type WearPlan } from '../progression/wear.js';
+import { projectKit, publicAthlete } from '../progression/classic.js';
+import { restoreScoredSceneClocks } from '../duel/amateur/scoredFormats.js';
 import type { Pool, PoolClient } from 'pg';
 import {
   GAME_CORE_VERSION,
+  classicSkater, classicMotion, classicCondition, soloShotEffects,
+  PUCK_START, GOAL_OPENING, type ClassicSkater,
   DEFAULT_DUEL_INVENTORY_TIMING,
   SHOOTER_AMPLITUDE,
-  STICK_NEUTRAL,
   getDuelPlayerCondition,
   getGoalie,
   getSessionPhaseOffsets,
@@ -95,6 +98,10 @@ export interface ClassicPeriodLogEntry {
 
 export interface ClassicGameState {
   careerFatigue?: number;
+  career?: ClassicSkater & {
+    amateur: true; gearVersion: number; sceneMs: number; skaterMs: number;
+    pauseStart?: string; pauseEnd?: string; flightRemainingMs: number;
+  };
   tournament_id: string;
   tournament_title: string;
   tournament_day: number;
@@ -244,7 +251,10 @@ function classicInventoryTiming(row: ClassicInventoryRow): DuelInventoryTiming {
   };
 }
 
+type PeriodPlan = WearPlan & { skater: ClassicSkater };
+
 export interface ClassicLoadoutSnapshot {
+  careerPlan?: PeriodPlan;
   items: ClassicLoadoutItemSnapshot[];
   profileSelection?: EquipmentSelection;
 }
@@ -753,6 +763,64 @@ async function syncClassicLegacyInventory(
   );
 }
 
+function periodClocks(plan: PeriodPlan, elapsed: number) {
+  const last = plan.lastShot;
+  const clocks = restoreScoredSceneClocks(elapsed, last, last?.flightMs ?? 0);
+  const contact = last ? last.periodTapTime + last.flightMs : 0;
+  return {
+    sceneMs: clocks.scene_elapsed_ms,
+    skaterMs: clocks.shooter_elapsed_ms,
+    flightRemainingMs: Math.max(0, contact - elapsed),
+    contact,
+  };
+}
+
+async function pinPeriodGear(client: PoolClient, userId: string, session: ClassicSessionRow, loadout: ClassicLoadoutSnapshot) {
+  if (session.game_core_version < 151) return;
+  const career = await readCareer(client, userId);
+  if (!career) return;
+  const plan: WearPlan = {
+    ...session.rules_snapshot.careerGear,
+    replacementRules: career.replacementRules,
+    nutritionFor: career.nutritionFor === 'both' ? 'player' : career.nutritionFor,
+    selected: { stick: null, skates: null, nutrition: null },
+  };
+  loadout.items = loadout.items.filter(item => item.resourceAvailable > 0);
+  for (const item of loadout.items) {
+    if (!item.instanceId) throw new AppError('conflict', 'Проверь выбранный инвентарь.', 409);
+    plan.selected[item.kind] = item.instanceId;
+  }
+  const kit = await projectKit(client, userId, plan);
+  loadout.careerPlan = { ...plan, skater: classicSkater(publicAthlete(career.player), kit) };
+}
+
+async function advancePeriodGear(
+  client: PoolClient, session: ClassicSessionRow, userId: string, loadout: ClassicLoadoutSnapshot,
+  plan: PeriodPlan, tapTime: number, shooterTapTime: number, previousShots: number,
+) {
+  const skater = plan.skater;
+  plan.lastShot = {
+    tapTime, shooterTapTime, periodTapTime: tapTime + previousShots * skater.resultMs,
+    resultPauseMs: skater.resultMs, flightMs: (PUCK_START.y - GOAL_OPENING.y) / skater.puck,
+  };
+  if (plan.selected.stick) {
+    const change = await spendMatchStick(client, userId, plan, plan.selected.stick);
+    if (change) {
+      plan.selected.stick = change.to;
+      (plan.changes ??= []).push(change);
+      const next = await resolveClassicLoadout(client, userId, { stick: change.to });
+      loadout.items = [...loadout.items.filter(i => i.kind !== 'stick'), ...next.items];
+      const kit = await projectKit(client, userId, { ...plan, selected: { stick: change.to } });
+      const { puck, postCut } = classicSkater(skater.player, kit);
+      Object.assign(skater, { puck, postCut });
+    }
+  }
+  await client.query(
+    'update tournament_classic_period_loadout set snapshot=$3 where session_id=$1 and period_number=$2',
+    [session.id, session.current_period, loadout],
+  );
+}
+
 async function consumeClassicInventoryForShot(
   client: PoolClient,
   userId: string,
@@ -832,7 +900,9 @@ async function consumeClassicInventoryAtPeriodEnd(
     preset.shooterFrequency +
     activeItems.reduce((sum, item) => sum + item.effectShooterFrequencyDelta, 0);
   const elapsedMs = Math.max(0, endedAt.getTime() - session.period_started_at.getTime());
-  const condition = getDuelPlayerCondition({
+  const plan = periodLoadout.snapshot.careerPlan;
+  const clocks = plan && periodClocks(plan, elapsedMs);
+  const condition = plan && clocks ? classicCondition(plan.skater, clocks.skaterMs) : getDuelPlayerCondition({
     seed: session.session_seed,
     userId: context.userId,
     periodNumber: session.current_period,
@@ -856,7 +926,8 @@ async function consumeClassicInventoryAtPeriodEnd(
     session.current_period,
     periodLoadout.snapshot,
     periodLoadout.consumption,
-    { stick: 0, skates: condition.skatesConsumed, nutrition: condition.nutritionConsumed },
+    { stick: 0, skates: condition.skatesConsumed,
+      nutrition: plan && clocks ? (plan.nutritionFor === 'player' ? clocks.sceneMs : 0) : condition.nutritionConsumed },
     endedAt,
   );
 }
@@ -993,13 +1064,16 @@ async function closePeriod(
         endedAt.getTime(),
         session.period_started_at.getTime() + session.rules_snapshot.periodDurationMs,
       );
+      const plan = loadout.snapshot.careerPlan;
+      const clocks = plan && periodClocks(plan, Math.max(0, iceEnd - session.period_started_at.getTime()));
       await settleCareerClassicPeriod(client, context.userId, {
         equipment: session.rules_snapshot.careerGear,
         id: session.id,
         period: session.current_period,
         shots: aggregate.shots,
         ms: Math.max(0, iceEnd - session.period_started_at.getTime()),
-        hz,
+        hz: plan?.skater.shooterHz ?? hz,
+        ...(plan && clocks ? { paidPlan: plan, nutritionMs: clocks.sceneMs, skatingMs: classicMotion(plan.skater, clocks.skaterMs).motion } : {}),
         items: loadout.snapshot.items,
         endedAt: new Date(iceEnd),
       });
@@ -1185,7 +1259,13 @@ async function buildState(
   const activeLoadoutItems = loadout.items.filter(
     (item) => item.resourceAvailable > currentConsumedFor(item.id),
   );
-  const effectivePeriodSpeedPresets = session.rules_snapshot.periodSpeedPresets.map((preset) => ({
+  const { careerPlan, ...publicLoadout } = loadout;
+  const plan = session.state === 'period_active' ? careerPlan : undefined;
+  const start = session.period_started_at?.getTime() ?? 0;
+  const clocks = plan && periodClocks(plan, Math.max(0, now.getTime() - start));
+  const effectivePeriodSpeedPresets = session.rules_snapshot.periodSpeedPresets.map((preset) => plan ? {
+    ...preset, shooterFrequency: plan.skater.shooterHz, puckSpeedPerMs: plan.skater.puck,
+  } : ({
     ...preset,
     shooterFrequency:
       preset.shooterFrequency +
@@ -1201,6 +1281,14 @@ async function buildState(
     ? await readCareer(client, userId) : null;
   return {
     ...(career ? { careerFatigue: career.player.fatigue.total } : {}),
+    ...(plan && clocks ? { career: {
+      ...plan.skater, amateur: true as const, gearVersion: session.game_core_version,
+      sceneMs: clocks.sceneMs, skaterMs: clocks.skaterMs, flightRemainingMs: clocks.flightRemainingMs,
+      ...(plan.lastShot && now.getTime() < start + clocks.contact + plan.skater.resultMs ? {
+        pauseStart: new Date(start + clocks.contact).toISOString(),
+        pauseEnd: new Date(start + clocks.contact + plan.skater.resultMs).toISOString(),
+      } : {}),
+    } } : {}),
     tournament_id: context.tournamentId,
     tournament_title: context.tournamentTitle,
     tournament_day: context.tournamentDay,
@@ -1243,7 +1331,7 @@ async function buildState(
     training_cooldown_ends_at:
       gameplayLock?.reason === 'recent_gameplay' ? gameplayLock.ends_at : null,
     gameplay_lock: gameplayLock,
-    loadout,
+    loadout: publicLoadout,
     loadout_editable: session.state === 'idle' || session.state === 'break_active',
     inventory_available: await fetchClassicInventoryAvailability(client, userId),
     inventory_consumption: [...consumptionById.values()].filter((item) => item.charges > 0),
@@ -1517,6 +1605,7 @@ export async function startClassicGamePeriod(
       periodNumber,
       input.loadout ?? {},
     );
+    await pinPeriodGear(client, input.userId, session, loadout);
     await client.query(
       `insert into tournament_classic_period_loadout
          (session_id, period_number, selection, snapshot, consumption, created_at, updated_at)
@@ -1618,7 +1707,16 @@ export async function submitClassicGameShot(
     const shooterFrequency =
       preset.shooterFrequency +
       activeItems.reduce((sum, item) => sum + item.effectShooterFrequencyDelta, 0);
-    const condition = getDuelPlayerCondition({
+    const plan = periodLoadout.snapshot.careerPlan;
+    const skater = plan?.skater;
+    const last = plan?.lastShot;
+    const priorFlight = last ? last.tapTime - last.shooterTapTime + last.flightMs : 0;
+    const shooterMs = Math.max(0, input.input.tapTime - priorFlight);
+    if (skater && ((last && input.input.tapTime + 0.001 < last.tapTime + last.flightMs) ||
+      input.input.tapTime + current.shots * skater.resultMs > elapsed + 2500)) {
+      throw new AppError('conflict', 'Дождись завершения броска.', 409);
+    }
+    const condition = skater ? classicCondition(skater, shooterMs) : getDuelPlayerCondition({
       seed: session.session_seed,
       userId: input.userId,
       periodNumber: session.current_period,
@@ -1675,7 +1773,11 @@ export async function submitClassicGameShot(
       );
     }
     const shotSeed = deriveShotSeed(session.session_seed, session.current_period, input.shotIndex);
-    const shotInput = {
+    const shotInput = skater ? {
+      tapTime: input.input.tapTime, shooterTapTime: shooterMs, shooterMotionTime: classicMotion(skater, shooterMs).motion,
+      puckSpeedPerMs: skater.puck, shooterFrequency: skater.shooterHz,
+      goalieFrequency: preset.goalieFrequency, goalFrequency: preset.goalFrequency,
+    } : {
       tapTime: input.input.tapTime,
       ...(input.input.shooterTapTime === undefined
         ? {}
@@ -1694,7 +1796,7 @@ export async function submitClassicGameShot(
       getGoalie(session.rules_snapshot.goalieId),
       shotSeed,
       input.shotIndex,
-      STICK_NEUTRAL,
+      soloShotEffects(session.game_core_version, skater),
       getSessionPhaseOffsets(session.session_seed),
     );
     const serverResult: ShotResult = result.type;
@@ -1727,10 +1829,12 @@ export async function submitClassicGameShot(
           (stick ? consumedFor(stick.id) : 0) +
           (stick?.resourceUnit === 'shot' && remainingFor(stick) > 0 ? 1 : 0),
         skates: condition.skatesConsumed,
-        nutrition: condition.nutritionConsumed,
+        nutrition: plan ? (plan.nutritionFor === 'player' ? input.input.tapTime : 0) : condition.nutritionConsumed,
       },
       now,
     );
+    if (plan) await advancePeriodGear(client, session, input.userId, periodLoadout.snapshot,
+      plan, input.input.tapTime, shooterMs, current.shots);
     const updatedUser = await client.query<{
       lifetime_shots_total: number;
       lifetime_goals_total: number;

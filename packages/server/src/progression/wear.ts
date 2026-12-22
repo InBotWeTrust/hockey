@@ -24,6 +24,8 @@ export type EquipmentSnapshot = {
 export type WearPlan = Preferences & EquipmentSnapshot & {
   selected: Choice;
   classic?: ClassicTeam;
+  tournamentGear?: boolean;
+  periodFood?: Record<number, string | null>;
   team?: ClassicTeam | null;
   skater?: ClassicSkater;
   amateur?: boolean;
@@ -39,6 +41,7 @@ export type WearOptions = {
   paidShots?: number;
   goalieMs?: number;
   nutritionMs?: number;
+  meals?: { id: string | null; playerMs: number; goalieMs: number }[];
 };
 
 export function movementFor(ms: number, hz: number, goalieHz = 0) {
@@ -183,7 +186,31 @@ export async function spendCareerWear(
     demand.goalieNutritionMs = options.goalieMs;
   if (options.nutritionMs !== undefined && demand.playerNutritionMs)
     demand.playerNutritionMs = options.nutritionMs;
-  const report = await spendStock(client, userId, plan, demand);
+  // Both roles share each period's selection. Time without food also counts toward coverage.
+  const meals = options.meals;
+  const report = await spendStock(client, userId, plan, meals
+    ? { ...demand, playerNutritionMs: 0, goalieNutritionMs: 0 } : demand);
+  if (meals && plan.nutritionFor !== 'none') {
+    const replacements = new Map<string, string | null>();
+    for (const meal of meals) {
+      if (!meal.id) continue;
+      const id = replacements.has(meal.id) ? replacements.get(meal.id) : meal.id;
+      if (!id) continue;
+      const food = await spendStock(client, userId, { ...plan, selected: { nutrition: id } }, {
+        ...demand, stick: 0, protection: 0, skates: 0, goalieSkates: 0,
+        playerNutritionMs: demand.playerNutritionMs ? meal.playerMs : 0,
+        goalieNutritionMs: demand.goalieNutritionMs ? meal.goalieMs : 0,
+      });
+      const change = food.changes.at(-1);
+      if (change) replacements.set(meal.id, change.to);
+      report.spent.push(...food.spent);
+      report.changes.push(...food.changes);
+      if (demand.playerNutritionMs) report.playerReduction += food.playerReduction * meal.playerMs / demand.playerNutritionMs;
+      if (demand.goalieNutritionMs) report.goalieReduction += food.goalieReduction * meal.goalieMs / demand.goalieNutritionMs;
+    }
+    report.playerReduction = Math.min(0.09, report.playerReduction);
+    report.goalieReduction = Math.min(0.09, report.goalieReduction);
+  }
   report.changes.unshift(...(plan.changes ?? []));
   const receipt = { ...report, source: event.kind };
   await client.query('update amateur_career set last_wear=$2 where user_id=$1', [userId, receipt]);
@@ -222,7 +249,7 @@ export async function spendMatchStick(
   return report.changes.at(-1);
 }
 
-// Skater stock is already handled by the tournament's period reservations.
+// Skater stock is handled separately on shots and period boundaries.
 export async function spendTournamentKeeper(
   client: PoolClient,
   userId: string,
@@ -270,6 +297,8 @@ export async function spendCareerPeriod(
     shots: number;
     ms: number;
     skatingMs?: number;
+    paidPlan?: WearPlan;
+    nutritionMs?: number;
     hz: number;
     items: Array<{ kind: 'stick' | 'skates' | 'nutrition'; instanceId: string | null }>;
     endedAt: Date;
@@ -299,7 +328,9 @@ export async function spendCareerPeriod(
   const wear = await spendCareerWear(client, userId, event, row, {
     movement: movementFor(input.skatingMs ?? input.ms, input.hz),
     // Attempts without a snapshot keep the original engine defaults.
-    plan: { ...row, selected, ...input.equipment },
+    plan: input.paidPlan ?? { ...row, selected, ...input.equipment },
+    stickPaid: !!input.paidPlan,
+    ...(input.nutritionMs !== undefined ? { nutritionMs: input.nutritionMs } : {}),
     goalieMs: 0,
   });
   await client.query(

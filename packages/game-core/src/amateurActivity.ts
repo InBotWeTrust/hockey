@@ -37,7 +37,7 @@ interface IceAttempt {
 export type AmateurActivity =
   | { kind: 'lesson'; lesson: number; firstCompletion: boolean }
   | { kind: 'gym'; exercise: 'barbell' | 'run'; quality: number }
-  | (IceAttempt & { kind: 'duel'; format: keyof typeof DUELS; faced: number })
+  | (IceAttempt & { kind: 'duel'; format: keyof typeof DUELS; faced: number; tournament?: boolean })
   | (IceAttempt & { kind: 'daily' })
   | (IceAttempt & { kind: 'open'; ownGoalie: boolean; priorShots?: number })
   | (IceAttempt & { kind: 'goalie'; skill: 'speed' | 'defense' | 'endurance'; quality: number })
@@ -118,11 +118,11 @@ export function amateurActivity(event: AmateurActivity) {
       break;
     case 'duel': {
       const { weights, player, goalie } = DUELS[event.format];
-      weights.forEach((value, i) => {
+      if (!event.tournament) weights.forEach((value, i) => {
         skills[i] = gain(value / 3, value);
       });
-      result.player = { total: player[0], floor: player[1] };
-      result.goalie = { total: goalie, floor: goalie * 0.6 };
+      if (!event.tournament || event.shots > 0) result.player = { total: player[0], floor: player[1] };
+      if (!event.tournament || event.faced > 0) result.goalie = { total: goalie, floor: goalie * 0.6 };
       break;
     }
     case 'daily': {

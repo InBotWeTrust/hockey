@@ -5,6 +5,7 @@ import {
   bonusSkaterClocks,
   classicRhythmPosition,
   classicShot,
+  soloShotEffects,
   classicKeeperTime,
 } from '../src/amateurClassic.js';
 import { resolvePerspectiveCourtShot } from '../src/court/perspective.js';
@@ -23,6 +24,17 @@ describe('career classic', () => {
     goalie_skates: 3,
     goalie_protection: 3,
   });
+  it.each([
+    [1, 0.812, 0, 0, 70, 1],
+    [2, 0.868, 0.5, 0.125, 72, 0.5],
+    [3, 0.896, 1, 0.25, 74, 0],
+  ] as const)('projects both athletes with tier %i equipment', (tier, puck, edge, postCut, width, slowLoss) => {
+    const team = classicTeam(base, base, {
+      stick: tier, skates: tier, goalie_skates: tier, goalie_protection: tier,
+    });
+    expect(team).toMatchObject({ shooterHz: 0.502, keeperHz: 0.541, puck, edge, postCut, width, slowLoss });
+  });
+
   // Fixed movement isolates the two tolerances from changes in puck and skating speed.
   it.each([
     [1253.7, 'save', 'goal', 'goal'], // 0.093 inside the keeper
@@ -39,8 +51,11 @@ describe('career classic', () => {
     const shotInput = { tapTime, shooterTapTime: tapTime, shooterMotionTime: tapTime,
       puckSpeedPerMs: 0.896, shooterFrequency: 0.502 };
     for (const [tier, expected] of [common, rare, legendary].entries()) {
-      const { edge, postCut } = classicTeam(base, base, { stick: tier + 1, skates: tier + 1 });
-      const stickEffects = { ...STICK_NEUTRAL, career: { edge, postCut } };
+      const team = classicTeam(base, base, { stick: tier + 1, skates: tier + 1 });
+      const { edge, postCut } = team;
+      const stickEffects = soloShotEffects(151, team);
+      expect(stickEffects.career).toEqual({edge,postCut});
+      expect(soloShotEffects(150, team)).toEqual(STICK_NEUTRAL);
       expect(resolvePerspectiveCourtShot(shotInput, goalie, seed, 1, stickEffects, phaseOffsets).type).toBe(expected);
       const scored = classifyMarksmanshipShot({
         shotInput, goalie, seed, shotIndex: 1, phaseOffsets, earliestTapTime: 0, stickEffects,

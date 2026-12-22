@@ -76,6 +76,10 @@ export function bonusShotEffects(version: number, skater?: ClassicSkater): Stick
   return { ...STICK_NEUTRAL, career: { edge: skater.edge, postCut: skater.postCut } };
 }
 
+export function soloShotEffects(version?: number, skater?: ClassicSkater): StickEffects {
+  return version && version >= 151 ? bonusShotEffects(version, skater) : STICK_NEUTRAL;
+}
+
 export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit) {
   const g = skill(goalie, 0),
     w = skill(goalie, 1);

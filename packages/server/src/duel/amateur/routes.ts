@@ -6,7 +6,7 @@ import { duelPair } from '../../progression/comparison.js';
 import { equipmentTier, projectTeam } from '../../progression/classic.js';
 import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
 import { recordCareerActivity } from '../../progression/career.js';
-import { movementFor, spendMatchStick, spendTournamentKeeper, type WearPlan } from '../../progression/wear.js';
+import { movementFor, spendCareerWear, spendMatchStick, spendTournamentKeeper, type WearPlan } from '../../progression/wear.js';
 import { matchOptions, matchPlan } from '../../progression/preferences.js';
 import { createGameplayRequestTiming, type GameplayRequestTiming } from '../requestTiming.js';
 import { randomInt } from 'node:crypto';
@@ -2205,6 +2205,7 @@ async function buildTournamentLoadoutSnapshot(
     userId: string;
     selection: LoadoutSelection;
     rules: DuelRulesSnapshot;
+    careerGear: boolean;
     previousBoundaryLoadout: LoadoutSnapshot | null;
     previousGameLoadout?: LoadoutSnapshot | null;
   },
@@ -2227,7 +2228,7 @@ async function buildTournamentLoadoutSnapshot(
     reservedCredits,
     explicitSelection: Object.keys(input.selection).length > 0,
     // Changing a stick must not make depleted inherited gear an explicit request.
-    ...(isExpressOrMix(input.rules.duelKind) && input.rules.scoredClockVersion === 2
+    ...(input.careerGear || (isExpressOrMix(input.rules.duelKind) && input.rules.scoredClockVersion === 2)
       ? { explicitSlots: input.selection } : {}),
     requirePositiveResource: true,
   });
@@ -2465,7 +2466,8 @@ async function consumeInventoryForShot(
         ? Math.ceil(delta)
         : Math.max(0, integerAfter - integerBefore);
     // Keep the old condition report for replay. Career debits have a separate receipt.
-    if (availableDelta > 0 && !participant.career_plan) {
+    const careerDebit = participant.tournament_keeper?.tournamentGear && item.instanceId;
+    if (availableDelta > 0 && !participant.career_plan && !careerDebit) {
       let { rowCount } = item.instanceId
         ? await client.query(
             `update user_inventory_instance
@@ -2895,7 +2897,7 @@ async function closeParticipantPeriod(
     participant.current_period,
   );
   const endedAt = now;
-  await client.query(
+  const insertedPeriod = await client.query(
     `insert into amateur_duel_period_log
        (match_id, user_id, period_number, started_at, ended_at, shots_taken, goals,
         duration_ms, closed_reason, career_movement_ms, career_skating_ms)
@@ -2919,6 +2921,17 @@ async function closeParticipantPeriod(
       skatingMs,
     ],
   );
+
+  const gear = participant.tournament_keeper;
+  const skates = loadout.items.find(item => item.kind === 'skates' && item.resourceUnit === 'distance');
+  if (insertedPeriod.rowCount && gear?.tournamentGear && classic && skates?.instanceId && skatingMs !== null) {
+    await spendCareerWear(client, participant.user_id, {
+      kind: 'tournament', reusedDaily: false, shots: 0, faced: 0, activeMs: Math.max(1, durationMs),
+    }, gear, {
+      plan: { ...gear, nutritionFor: 'none', selected: { skates: skates.instanceId } },
+      movement: movementFor(classicMotion(classic, skatingMs).motion, classic.shooterHz),
+    });
+  }
 
   const scored = await scoredParticipantFields(
     client,
@@ -3028,10 +3041,12 @@ async function settleCareerDuel(
   participants: DuelParticipantRow[],
   now: Date,
 ) {
-  if (!participants.some((p) => p.career_plan || p.tournament_keeper)) return;
+  const tournament = match.source === 'tournament' && match.game_core_version >= 151;
+  if (!tournament && !participants.some((p) => p.career_plan || p.tournament_keeper)) return;
   const periods = (
     await client.query<{
       user_id: string;
+      period_number: number;
       ms: number;
       shots: number;
       hz: number;
@@ -3039,7 +3054,7 @@ async function settleCareerDuel(
       skating_ms: number | null;
     }>(
       `
- select p.user_id,p.career_movement_ms as ms,p.shots_taken as shots,p.career_skating_ms as skating_ms,
+ select p.user_id,p.period_number,p.career_movement_ms as ms,p.shots_taken as shots,p.career_skating_ms as skating_ms,
  coalesce(avg((s.input_payload->>'shooterFrequency')::float8),0)::float8 as hz,
  coalesce(avg((s.input_payload->>'goalieFrequency')::float8),0)::float8 as goalie_hz
  from amateur_duel_period_log p left join shot_session s on s.amateur_duel_match_id=p.match_id
@@ -3049,20 +3064,23 @@ async function settleCareerDuel(
     )
   ).rows;
   for (const p of [...participants].sort((a, b) => a.user_id.localeCompare(b.user_id))) {
-    if (match.source === 'tournament') {
+    if (match.source === 'tournament' && !tournament) {
       if (p.tournament_keeper) {
         const opposing = periods.filter(period => period.user_id !== p.user_id);
         await spendTournamentKeeper(client, p.user_id, match.id, p.tournament_keeper, opposing, now);
       }
       continue;
     }
-    if (!p.career_plan) continue;
+    const plan = shotPlan(p);
+    if (!tournament && !plan) continue;
     // Older matches retain the settlement rules in effect when they were activated.
-    const templateKeeper = !p.career_plan.classic && (
+    const team = plan?.classic;
+    const templateKeeper = !team && (
       (match.game_core_version >= 145 && isExpressOrMix(rules.duelKind)) ||
       (match.game_core_version >= 146 && rules.duelKind === 'sniper') ||
       (match.game_core_version >= 147 && rules.duelKind === 'marathon') ||
-      (match.game_core_version >= 148 && rules.duelKind === 'rhythm')
+      (match.game_core_version >= 148 && rules.duelKind === 'rhythm') ||
+      (match.game_core_version >= 151 && rules.duelKind === 'classic')
     );
     let playerMs = 0,
       goalieMs = 0,
@@ -3071,22 +3089,26 @@ async function settleCareerDuel(
       nutritionMs = 0,
       shots = 0,
       faced = 0;
+    const meals = new Map<number, { id: string | null; playerMs: number; goalieMs: number }>();
     for (const period of periods) {
+      const n = period.period_number;
+      const meal = meals.get(n) ?? { id: plan?.periodFood?.[n] ?? null, playerMs: 0, goalieMs: 0 };
+      if (tournament) meals.set(n, meal);
       if (period.user_id === p.user_id) {
         shots += period.shots;
         playerMs += period.ms;
-        const skating = p.career_plan.classic
-          ? classicMotion(p.career_plan.classic, period.skating_ms ?? period.ms).motion
-          : period.ms;
-        playerDistance += movementFor(skating, p.career_plan.classic?.shooterHz ?? period.hz).playerDistance;
-        nutritionMs += period.ms * Math.max(1, period.hz / 0.75);
+        if (!tournament) {
+          const skating = team ? classicMotion(team, period.skating_ms ?? period.ms).motion : period.ms;
+          playerDistance += movementFor(skating, team?.shooterHz ?? period.hz).playerDistance;
+        }
+        meal.playerMs = period.ms * Math.max(1, period.hz / 0.75);
+        nutritionMs += meal.playerMs;
       } else if (!templateKeeper) {
         faced += period.shots;
         goalieMs += period.ms;
-        const skating = p.career_plan.classic
-          ? classicKeeperTime(p.career_plan.classic, period.ms)
-          : period.ms;
-        goalieDistance += movementFor(skating, 0, p.career_plan.classic?.keeperHz ?? period.goalie_hz).goalieDistance;
+        meal.goalieMs = period.ms;
+        const skating = team ? classicKeeperTime(team, period.ms) : period.ms;
+        goalieDistance += movementFor(skating, 0, team?.keeperHz ?? period.goalie_hz).goalieDistance;
       }
     }
     if (!shots && !faced) continue;
@@ -3097,16 +3119,18 @@ async function settleCareerDuel(
       {
         kind: 'duel',
         format: rules.duelKind,
+        ...(tournament ? { tournament: true } : {}),
         shots,
         faced,
         activeMs: Math.max(1, playerMs, goalieMs),
       },
       {
         occurredAt: now,
-        plan: p.career_plan,
+        ...(plan ? { plan } : {}),
         stickPaid: true,
-        goalieMs,
-        nutritionMs,
+        goalieMs: tournament && !faced ? 0 : goalieMs,
+        nutritionMs: tournament && !shots ? 0 : nutritionMs,
+        ...(tournament ? { meals: [...meals.entries()].sort(([a],[b]) => a-b).map(([, meal]) => meal) } : {}),
         movement: { playerDistance, goalieDistance, playerHz: 0 },
       },
     );
@@ -4025,6 +4049,7 @@ async function participantWithTournamentLoadoutPreview(
   const previous = loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap);
   const confirmed = participant.tournament_loadout_period === participant.current_period + 1;
   const loadout = await buildTournamentLoadoutSnapshot(client, {
+    careerGear: !!participant.tournament_keeper?.tournamentGear,
     matchId: match.id,
     userId: participant.user_id,
     selection: {},
@@ -4389,7 +4414,7 @@ async function buildMatchView(
     opponent: {
       ...participantDto(opponent, match, rules, now.getTime(), [], opponentCurrentStats),
       ...(await scoredParticipantFields(client, match, opponent, rules, now)),
-      ...(opponent.career_plan
+      ...(opponent.career_plan || opponent.tournament_keeper?.tournamentGear
         ? {loadout:emptyLoadout(rules.powerCap), inventory_report:[]} : {}),
       uniform_sprites: uniformSprites.get(opponent.user_id) ?? null,
       home_arena_artwork_url: homeArenaArtwork.get(opponent.user_id) ?? null,
@@ -4967,25 +4992,25 @@ async function activateReadyMatch(
           'goalie_protection',e.equipped_goalie_protection_instance_id,
           'goalie_skates',e.equipped_goalie_skates_instance_id,
           'nutrition',e.equipped_nutrition_instance_id),
-        'nutritionFor',case when c.nutrition_for in ('goalie','both') then 'goalie' else 'none' end,
+        'nutritionFor',c.nutrition_for,
         'replacementRules',c.replacement_rules) || $2::jsonb
       from amateur_career c left join user_equipment e using(user_id)
       where p.match_id=$1 and c.user_id=p.user_id and c.goalie_id is not null
       returning p.user_id, p.tournament_keeper`,
       [match.id,await equipmentSnapshot(client)],
     );
-    if (isExpressOrMix(rules.duelKind)) {
+    if (usesCareerShot(rules)) {
       if (keepers.rows.length === 2) {
         for (const { user_id, tournament_keeper } of keepers.rows) {
           // Freeze athletes and keeper gear once. Skater gear is chosen at each period boundary.
-          // Nutrition is settled from the shared stock and has no keeper physics bonus.
-          const team = await projectTeam(client, user_id, {
-            ...tournament_keeper, selected: { ...tournament_keeper.selected, nutrition: null },
-          });
+          // Shared food is selected per period, with recipients pinned at readiness.
+          tournament_keeper.selected.nutrition = null;
+          tournament_keeper.tournamentGear = true;
+          const team = await projectTeam(client, user_id, tournament_keeper);
           if (!team) throw new AppError('conflict', 'Вратарь недоступен.', 409);
           await client.query(
-            "update amateur_duel_participant set tournament_keeper=jsonb_set(tournament_keeper,'{classic}',$3::jsonb) where match_id=$1 and user_id=$2",
-            [match.id, user_id, team],
+            "update amateur_duel_participant set tournament_keeper=$3 where match_id=$1 and user_id=$2",
+            [match.id, user_id, { ...tournament_keeper, classic: team }],
           );
         }
         rules = { ...rules, scoredClockVersion: 2, goalieId: 'rookie' };
@@ -6539,6 +6564,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             ? loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap)
             : null;
         const loadout = await buildTournamentLoadoutSnapshot(client, {
+          careerGear: !!participant.tournament_keeper?.tournamentGear,
           matchId: match.id,
           userId: req.user.id,
           selection: parsed.data.loadout,
@@ -7007,6 +7033,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         if (match.source === 'tournament' && usesTournamentPeriodLoadoutLifecycle(rules)) {
           const previous = loadoutFromUnknown(participant.loadout_snapshot, rules.powerCap);
           const loadout = await buildTournamentLoadoutSnapshot(client, {
+            careerGear: !!participant.tournament_keeper?.tournamentGear,
             matchId: match.id,
             userId: req.user.id,
             selection: {},
@@ -7088,6 +7115,10 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             skates: equipmentTier(items.find(item => item.kind === 'skates')?.rarity),
             ...(keeper.bonuses ? { bonuses: keeper.bonuses } : {}),
           });
+          if (keeper.tournamentGear) {
+            (keeper.periodFood ??= {})[participant.current_period + 1] =
+              items.find(item => item.kind === 'nutrition')?.instanceId ?? null;
+          }
           Object.assign(keeper.classic, skater);
         }
         if (!participant.career_plan) await consumeInventoryForPeriod(client, participant, rules);
@@ -7523,10 +7554,11 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
         });
 
         const stick = loadout.items.find((item) => item.kind === 'stick');
-        // Tournament stick charges were already paid by consumeInventoryForShot.
+        // Legacy tournament stick charges were already paid by consumeInventoryForShot.
         // Keep this shot's effect, then revert to the club stick until the next selection.
         const keeper = participant.tournament_keeper;
-        const spentTournamentStick = keeper?.classic && stick?.resourceUnit === 'shot' &&
+        const tournamentPlan = keeper?.tournamentGear && stick?.instanceId && stick.resourceUnit === 'shot' ? keeper : null;
+        const spentTournamentStick = !tournamentPlan && keeper?.classic && stick?.resourceUnit === 'shot' &&
           consumedForPeriodItem(inventoryReport, participant.current_period, stick.id) + 1 >= stick.resourceAvailable;
         if (spentTournamentStick && keeper?.classic) {
           const updated = loadoutWithActiveShotStick(loadout, emptyLoadout(rules.powerCap), rules);
@@ -7537,11 +7569,11 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             [match.id, req.user.id, updated, keeper, combineEffects(updated.items)],
           );
         }
-        const replacement =
-          participant.career_plan && stick
-            ? await spendMatchStick(client, req.user.id, participant.career_plan, stick.id)
-            : undefined;
-        if (replacement && participant.career_plan) {
+        const debitPlan = participant.career_plan ?? tournamentPlan;
+        const replacement = debitPlan && stick
+          ? await spendMatchStick(client, req.user.id, debitPlan, stick.instanceId ?? stick.id)
+          : undefined;
+        if (replacement && debitPlan) {
           const next = await buildLoadoutSnapshot(
             client,
             req.user.id,
@@ -7549,15 +7581,17 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             rules,
           );
           const updated = loadoutWithActiveShotStick(loadout, next, rules);
-          const plan = participant.career_plan;
+          const plan = debitPlan;
           plan.changes = [...(plan.changes ?? []), replacement];
           plan.selected.stick = replacement.to;
           const team = plan.classic ?? plan.team;
           if (team) Object.assign(team, classicStick(team.player, equipmentTier(next.items[0]?.rarity),plan.bonuses));
           await client.query(
-            `update amateur_duel_participant set loadout_snapshot=$3, career_plan=$4,
+            `update amateur_duel_participant set loadout_snapshot=$3,
+            career_plan=case when $6 then career_plan else $4::jsonb end,
+            tournament_keeper=case when $6 then $4::jsonb else tournament_keeper end,
             inventory_effects_snapshot=$5 where match_id=$1 and user_id=$2`,
-            [match.id, req.user.id, updated, plan, combineEffects(updated.items)],
+            [match.id, req.user.id, updated, plan, combineEffects(updated.items), !!tournamentPlan],
           );
         }
 

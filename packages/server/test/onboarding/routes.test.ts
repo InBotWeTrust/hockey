@@ -1501,6 +1501,51 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await u.request('/duel/daily/period/start', 'POST')).statusCode).toBe(200);
     });
 
+    it.each(['player','goalie','both','none'] as const)(
+      'charges tournament fatigue once per played attempt with %s nutrition for one of two periods',
+      async nutritionFor => {
+        const { u, id } = await wearSetup();
+        const food = id('nutrition');
+        const occurredAt = new Date();
+        const settle = async (attempt: string) => {
+          const client = await pool.connect();
+          try {
+            await client.query('begin');
+            const receipt = await recordCareerActivity(client, u.userId, attempt, {
+              kind: 'duel', format: 'express_plus', tournament: true, shots: 2, faced: 2, activeMs: 2000,
+            }, {
+              occurredAt, plan: { selected: { goalie_protection: null }, nutritionFor, replacementRules: {} },
+              stickPaid: true, goalieMs: 2000, nutritionMs: 2000,
+              meals: [{id: food, playerMs: 1000, goalieMs: 1000}, {id: null, playerMs: 1000, goalieMs: 1000}],
+            });
+            await client.query('commit');
+            return receipt;
+          } catch (e) {
+            await client.query('rollback');
+            throw e;
+          } finally {
+            client.release();
+          }
+        };
+        const state = async () => (await pool.query(
+          'select c.player,c.goalie,i.charges_available from amateur_career c join user_inventory_instance i using(user_id) where i.id=$1', [food],
+        )).rows[0];
+        const before = await state();
+        const receipts = await Promise.all([settle('scheduled'), settle('scheduled')]);
+        expect(receipts[0]).toEqual(receipts[1]);
+        expect(receipts[0]).not.toHaveProperty('gainedUnits');
+        for (const count of [1,2]) {
+          if (count === 2) await settle('replay');
+          const after = await state();
+          const fed = (role: 'player' | 'goalie') => nutritionFor === 'both' || nutritionFor === role;
+          for (const role of ['player', 'goalie'] as const)
+            expect(after[role].fatigue.total).toBeCloseTo(count * 10 * (fed(role) ? 0.985 : 1), 6);
+          expect(before.charges_available - after.charges_available)
+            .toBe(count * 1000 * (Number(fed('player')) + Number(fed('goalie'))));
+        }
+      },
+    );
+
     it('settles career wear once with a spare, shared shortage and a partial skate distance', async () => {
       const { u, settle, read, id } = await wearSetup();
       const reserve = await pool.query(
@@ -1723,12 +1768,13 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const entry = { period_number: 1, goalie };
       const initial = (await send('start', entry)).json();
       expect(initial.career.ownGoalie).toBe(goalie === 'own');
+      expect(initial.career.gearVersion).toBe(GAME_CORE_VERSION);
       const seed = initial.training_seed;
       const shot = { training_seed: seed, shot_index: 1, input: { tapTime: 50 }, claimed_result: 'miss' };
       await pool.query('update training_session set game_core_version=142 where user_id=$1', [u.userId]);
       const resumed = (await send('state')).json();
       expect(resumed).toMatchObject({
-        career: initial.career, training_seed: seed, period_speed_presets: initial.period_speed_presets,
+        career: { ...initial.career, gearVersion: 142 }, training_seed: seed, period_speed_presets: initial.period_speed_presets,
       });
       expect((await send('shot', shot)).statusCode).toBe(200);
       expect((await send('shot', shot)).statusCode).toBe(409);
@@ -1770,6 +1816,43 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await read()).goalieItems).toContainEqual(expect.objectContaining({
         kind: 'goalie_protection', chargesAvailable: 2399.9,
       }));
+    });
+
+    it.each([['daily',150],['training',150],['daily',151],['training',151]] as const)(
+      'uses both career tolerances in %s v%i against the guest keeper', async (mode,version) => {
+      const { u } = await wearSetup();
+      const headers = {authorization: u.authorization};
+      const items = (await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+         select $1,id,100 from admin_inventory_items where item_kind in ('stick','skates') and rarity='legendary'
+         and deleted_at is null returning id,(select item_kind from admin_inventory_items where id=inventory_item_id) as kind`,
+        [u.userId],
+      )).rows;
+      const gear = Object.fromEntries(items.map(i => [i.kind+'ItemId', i.id]));
+      const daily = mode === 'daily';
+      const url = '/duel/'+mode+'/';
+      const start = await app.inject({method:'POST',url:url+(daily?'period/start':'start'),headers,
+        payload:daily ? {gear} : {gear,goalie:'guest',period_number:1}});
+      expect(start.statusCode).toBe(200);
+      const state = start.json();
+      const skater = daily ? state.career : state.career.skater;
+      expect(skater).toMatchObject({edge:1,postCut:0.25});
+      const seed = 'gear-3';
+      await pool.query(daily ? 'update day_pool set daily_seed=$2,game_core_version=$3 where user_id=$1' :
+        'update training_session set training_seed=$2,game_core_version=$3 where user_id=$1', [u.userId,seed,version]);
+      vi.useFakeTimers({toFake:['Date']});
+      const now = Date.now();
+      try {
+        for (const [index,tapTime] of [2724,4691.8].entries()) {
+          vi.setSystemTime(now+Math.ceil(tapTime));
+          const res = await app.inject({method:'POST',url:url+'shot',headers,payload:{
+            ...(daily ? {} : {training_seed:seed}),shot_index:index+1,input:{tapTime},claimed_result:'goal',
+          }});
+          expect(res.statusCode).toBe(200);
+          expect(res.json().server_result).toBe(version >= 151 ? 'goal' : index ? 'miss' : 'save');
+        }
+      } finally { vi.useRealTimers(); }
+      if (version >= 151) expect(state.career.gearVersion).toBe(GAME_CORE_VERSION);
     });
 
     it('validates temporary gear on open training and keeps the locker selection',async()=>{

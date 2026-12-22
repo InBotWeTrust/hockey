@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { VenuePanorama, venueSceneFor } from './VenuePanorama.js';
 it.each([
-  ['beginner', 'yard', 4],
+  ['beginner', 'yard', 3],
   ['amateur', 'stadium', 3],
   ['professional', null, 0],
 ] as const)('places daily only at the %s location', (level, key, count) => {
@@ -18,8 +18,8 @@ it.each(['amateur', 'professional'] as const)(
   'keeps yard pages and panorama positions in the same order for %s',
   (level) => {
     const scene = venueSceneFor('/', '?view=training&section=course', level)!;
-    expect(scene.pages.map((p) => p.id)).toEqual(['open', 'course', 'advanced']);
-    expect(scene.pages.map((p) => p.position)).toEqual([0, 1, 2]);
+    expect(scene.pages.map((p) => p.id)).toEqual(['open', 'course']);
+    expect(scene.pages.map((p) => p.position)).toEqual([0, 1]);
     expect(scene.columns).toBe(4);
   },
 );
@@ -46,7 +46,7 @@ it('keeps profile task links in their existing navigation context', () => {
 function Location() {
   return <output>{useLocation().pathname + useLocation().search}</output>;
 }
-it('opens the first yard catalog and allows circles to switch to advanced training', async () => {
+it('opens the first yard catalog without the hidden advanced course', async () => {
   render(
     <MemoryRouter initialEntries={['/?view=training']}>
       <VenuePanorama level="beginner" owner="test">
@@ -57,8 +57,7 @@ it('opens the first yard catalog and allows circles to switch to advanced traini
   await waitFor(() =>
     expect(screen.getByText('/?view=training&section=course&from=sections')).toBeInTheDocument(),
   );
-  fireEvent.click(screen.getByRole('tab', { name: 'Продвинутые' }));
-  expect(screen.getByText('/?view=training&section=advanced&from=sections')).toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: 'Продвинутые' })).toBeNull();
   expect(screen.getByRole('link', { name: 'На карту' })).toBeInTheDocument();
 });
 
@@ -93,7 +92,7 @@ it('keeps the standalone and legacy locker routes outside the apartment', () => 
 
 
 afterEach(() => { vi.unstubAllEnvs(); });
-it.each(['Начальные','Продвинутые'])('keeps production %s circles closed with a development toast', async label => {
+it.each(['Начальные'])('keeps production %s circles closed with a development toast', async label => {
  vi.stubEnv('DEV',false); vi.stubEnv('VITE_TRAINING_EXERCISES_ENABLED','false');
  render(<MemoryRouter initialEntries={['/?view=training&section=open']}><VenuePanorama level="beginner" owner="test"><Location/></VenuePanorama></MemoryRouter>);
  fireEvent.click(screen.getByRole('tab',{name:label}));
@@ -155,7 +154,7 @@ it('renders the interactive apartment in a built app, not only the Vite dev serv
 
 it('puts daily first and labels open training as training for a beginner', () => {
  const scene=venueSceneFor('/daily', '', 'beginner')!;
- expect(scene.pages.map(p=>p.id)).toEqual(['daily','open','course','advanced']);
+ expect(scene.pages.map(p=>p.id)).toEqual(['daily','open','course']);
  expect(scene.pages[1]?.label).toBe('Тренировка');
- expect(scene.pages.map(p=>p.position)).toEqual([0,1,2,3]);
+ expect(scene.pages.map(p=>p.position)).toEqual([0,1,2]);
 });

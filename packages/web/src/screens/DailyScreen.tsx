@@ -15,7 +15,7 @@ import { SniperBreakdown } from "../components/duel/SniperBreakdown.js";
 import { useVenueNavigation } from "../components/VenuePanorama.js";
 import { RhythmShotNotice } from "../components/duel/RhythmShotNotice.js";
 import { createRhythmMovementSampler, classicRhythmPosition, getSessionPhaseOffsets } from "@hockey/game-core";
-import { classicShot, classicMotion, classicCondition, classicKeeperTime } from '@hockey/game-core';
+import { soloShotEffects, classicShot, classicMotion, classicCondition, classicKeeperTime } from '@hockey/game-core';
 import { finishAmateurDuelPeriod } from "../api/amateurDuel.js";
 import { EnduranceTimer, enduranceTimerTone } from "../components/EnduranceTimer.js";
 import { marathonWindowEndAtShot, marathonWindowRemainingMs } from "../components/duel/marathonClock.js";
@@ -31,7 +31,8 @@ import { AMATEUR_DAILY_COURT_BACKGROUND, AMATEUR_TOURNAMENT_COURT_BACKGROUND } f
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "react-router-dom";
+import { advancedTrainingVisible } from '../components/venueScenes.js';
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronRight, Crosshair, Info, Search, SlidersHorizontal, X } from "lucide-react";
 import { DEFAULT_DUEL_INVENTORY_TIMING, SHOOTER_AMPLITUDE, createDuelStumbleRandomness, getDuelPlayerCondition, getTimedDuelPlayerCondition, type DailyPeriodSpeedPreset, type DuelInventoryLoadoutSnapshot, type DuelPlayerCondition, type DuelPlayerConditionInput } from "@hockey/game-core";
 import type { SpeedOverrides } from "../game/loop.js";
@@ -1434,6 +1435,11 @@ function TrainingPlaceholder({
         </div>
       </AccessibleModal>
     ) : null;
+
+  if (trainingSection === 'advanced' && !advancedTrainingVisible()) {
+    const target = trainingExercisesEnabled ? 'course' : 'open';
+    return <Navigate replace to={`/?view=training&section=${target}&from=sections`} />;
+  }
 
   if (trainingSection === 'keeper') {
     return <GoalieDrill onBack={() => navigate('/?view=training', {replace:true})}/>;
@@ -7005,6 +7011,7 @@ function DailyPlayView({
         initialShooterElapsedMs={skater?.skaterMs}
         resultPauseStartsAt={skater?.pauseStart}
         resultPauseEndsAt={skater?.pauseEnd}
+        stickEffects={soloShotEffects(skater?.gearVersion, skater)}
         freezeShooterInFlight={!!skater}
         shooterMotionTime={skater ? (_scene,_pauses,ms)=>classicMotion(skater,ms).motion : undefined}
         duelCondition={skater ? (elapsed,_speeds,_reusable,ms)=>classicCondition(skater,ms??elapsed) : undefined}
@@ -7621,7 +7628,8 @@ function ClassicTournamentPlayView({
   const completedResult = data.result;
   const shouldShowSummary = statsModalState !== null || unseenPeriod !== null;
   const stats = statsModalState ? dailyGameStatsFromState(statsModalState) : null;
-  const duelCondition = createClassicTournamentCondition(data);
+  const skater = data.career;
+  const duelCondition = skater ? undefined : createClassicTournamentCondition(data);
   const showAmateurRestriction = (): void => {
     guardAmateurMutation(amateurAccess, () => undefined);
   };
@@ -7717,7 +7725,16 @@ function ClassicTournamentPlayView({
         }}
         applyState={applyState}
         applyResolvedState={applyClassicResolvedState}
-        duelCondition={duelCondition}
+        duelCondition={skater ? (elapsed,_speeds,_reuse,ms) => classicCondition(skater,ms ?? elapsed) : duelCondition}
+        stickEffects={soloShotEffects(skater?.gearVersion, skater)}
+        shooterMotionTime={skater ? (_scene,_pauses,ms) => classicMotion(skater,ms).motion : undefined}
+        freezeShooterInFlight={!!skater}
+        initialSceneElapsedMs={skater?.sceneMs}
+        initialShooterElapsedMs={skater?.skaterMs}
+        initialFlightRemainingMs={skater?.flightRemainingMs}
+        resultPauseStartsAt={skater?.pauseStart}
+        resultPauseEndsAt={skater?.pauseEnd}
+        shotResultPauseMs={skater?.resultMs}
         longCourtBackground={AMATEUR_TOURNAMENT_COURT_BACKGROUND}
         rinkCover={canStart && !shouldShowSummary && data.careerFatigue !== undefined
           ? <CareerSoloPanel skater={{player:{fatigue:data.careerFatigue}}}/> : undefined}
@@ -8218,6 +8235,7 @@ function TrainingPlayView({
           label={'Усталость · '+Math.round(career.skater.player.fatigue)+'%'}/>}
         rightHudAddon={trainingTeam && isTrainingPlayable && <IceIndicator goalie value={trainingTeam.goalie.fatigue}
           label={'Вратарь · '+Math.round(trainingTeam.goalie.fatigue)+'%'}/>}
+        stickEffects={soloShotEffects(career?.gearVersion, career?.skater)}
         shooterMotionTime={career ? (_scene,_pauses,ms)=>classicMotion(career.skater,ms).motion:undefined}
         duelCondition={career ? (elapsed,_speeds,_reusable,ms)=>classicCondition(career.skater,ms??elapsed):undefined}
         courtMotionTime={trainingTeam ? (target,ms)=>target==='goalie'?classicKeeperTime(trainingTeam,ms):ms : undefined}

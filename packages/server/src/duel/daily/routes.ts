@@ -10,7 +10,7 @@ import {
   classicMotion,
   PUCK_START,
   GOAL_OPENING,
-  STICK_NEUTRAL,
+  soloShotEffects,
   getGoalie,
   getSessionPhaseOffsets,
   resolvePerspectiveCourtShot,
@@ -875,7 +875,7 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
         goalieCfg,
         shotSeed,
         body.shot_index,
-        STICK_NEUTRAL,
+        soloShotEffects(pool.game_core_version, skater),
         phaseOffsets,
       );
       const serverResult: 'goal' | 'save' | 'miss' = result.type;

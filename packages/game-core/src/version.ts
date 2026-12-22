@@ -1,4 +1,4 @@
-export const GAME_CORE_VERSION = 150 as const;
+export const GAME_CORE_VERSION = 151 as const;
 
 // Versions 89–140 add bar games, Rhythm, caretaker games, private submarine rescues and billiards bot and aiming-guide updates, and New Year Cup snowman gear and ricochets. Version 141 clears shared aim on cue changes. Standard hockey shot simulation remains identical to 88.
 // 142 opts into career classic via a frozen pair of team snapshots. Old sessions retain their shot path.
@@ -10,10 +10,11 @@ export const GAME_CORE_VERSION = 150 as const;
 // 148 measures new career Rhythm series from the skater's actual motion. Older matches retain their sampler.
 // 149 pins the career skater for ordinary bonus periods. Earlier attempts retain their template physics.
 // 150 applies skate and stick tolerances only to new career bonus attempts.
+// 151 adds career gear to new solo shots and tournament Classic. Existing snapshots keep their physics.
 // Reassess this compatibility explicitly on the next engine version bump.
 export function isShotCoreVersionCompatible(version: number): boolean {
   return (
     version === GAME_CORE_VERSION ||
-    (GAME_CORE_VERSION === 150 && [88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149].includes(version))
+    (GAME_CORE_VERSION === 151 && [88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150].includes(version))
   );
 }

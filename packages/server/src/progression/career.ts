@@ -202,7 +202,9 @@ export async function recordCareerActivity(
     await client.query<Career>('select * from amateur_career where user_id=$1 for update', [userId])
   ).rows[0];
   if (!row) return null;
-  const key = [userId, activity.kind, attemptId];
+  const tournament = activity.kind === 'duel' && activity.tournament ? activity : null;
+  // Preserve the existing tournament receipt key used by discipline and replay.
+  const key = [userId, tournament ? 'tournament_keeper' : activity.kind, attemptId];
   const previous = await client.query<{
     result: ReturnType<typeof amateurActivity> & {
       gainedUnits?: number[];
@@ -216,7 +218,7 @@ export async function recordCareerActivity(
   const result = amateurActivity(activity);
   if (
     !row.goalie &&
-    (activity.kind === 'duel' ||
+    ((activity.kind === 'duel' && (!tournament || tournament.faced > 0)) ||
       activity.kind === 'goalie' ||
       (activity.kind === 'open' && activity.ownGoalie))
   ) {
@@ -228,11 +230,11 @@ export async function recordCareerActivity(
   }
   const reduction = activity.kind === 'bonus' ? options.settledBonusReduction : undefined;
   const wear =
-    reduction === undefined
+    reduction === undefined && (!tournament || options.plan)
       ? await spendCareerWear(
           client,
           userId,
-          activity,
+          tournament ? { ...tournament, kind: 'tournament', reusedDaily: false } : activity,
           {
             replacementRules: row.replacement_rules,
             nutritionFor: row.nutrition_for,
@@ -280,7 +282,7 @@ export async function recordCareerActivity(
     ...(wear ? { wear } : {}),
     ...(options.workout ? { workout: options.workout } : {}),
     ...(options.halfway ? { halfway: true } : {}),
-    ...(['daily', 'bonus', 'open', 'goalie', 'duel', 'gym'].includes(activity.kind)
+    ...(!tournament && ['daily', 'bonus', 'open', 'goalie', 'duel', 'gym'].includes(activity.kind)
       ? { gainedUnits: tracked.map((s, i) => s.units - before[i]!) }
       : {}),
   };

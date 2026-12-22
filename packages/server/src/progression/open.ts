@@ -102,11 +102,12 @@ export function openSpeeds(plan: OpenPlan) {
   return speeds;
 }
 
-export async function openView(client: PoolClient, userId: string, plan?: OpenPlan | null) {
+export async function openView(client: PoolClient, userId: string, plan?: OpenPlan | null, gearVersion?: number) {
   const current = plan ?? (await soloPlan(client, userId, undefined, true));
   if (!current) return {};
   return {
     career: {
+      ...(gearVersion ? {gearVersion} : {}),
       amateur: current.amateur,
       skater: current.skater,
       team: plan?.team ?? null,
