@@ -1,3 +1,4 @@
+import { budgetRules, checkBudget, verifyPlacement, type MonthDay } from './monthBudget.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { expect, vi } from 'vitest';
@@ -26,7 +27,14 @@ const allocation = (i: number, n: number, total: number) =>
 export async function playCareerMonth(pool: Pool, count: number, setup: () => Promise<Setup>) {
   const season = count === 250 ? '2026-06' : '2026-09';
   const monthStart = Date.parse(season + '-01T18:00:00+03:00');
-  const results: { cost: number; regular: number; orders: Product[]; buy: Setup['buy'] }[] = [];
+  const rules = await budgetRules(pool);
+  const results: {
+    days: MonthDay[];
+    cost: number;
+    regular: number;
+    orders: Product[];
+    buy: Setup['buy'];
+  }[] = [];
   const rivals = Array.from({ length: 20 }, () => randomUUID());
   await pool.query(
     `insert into users(id,display_name,timezone,experience)
@@ -47,6 +55,7 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
       { user, buy, equip },
       catalog,
     );
+    const days: MonthDay[] = [];
     const spent = slots.map(() => 0);
     const nextOrders: Product[] = [];
     const kit = Object.fromEntries(slots.map((s) => [s, tier + 1]));
@@ -123,6 +132,8 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
     for (let active = 0; active < p.days; active++) {
       const calendarDay = p.days === 20 ? active + Math.floor(active / 2) : active;
       vi.setSystemTime(monthStart + calendarDay * 86400000 + tier * 3600000);
+      const beforeDay = [...spent];
+      const dayGames: MonthDay['games'] = [];
       const fresh = await team();
       expect([fresh.player.fatigue, fresh.goalie.fatigue]).toEqual([0, 0]);
       await settle({ kind: 'daily', shots: 90, activeMs: 187000 });
@@ -173,11 +184,17 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
           faced: shots,
           seconds,
         });
+        dayGames.push({ game: games.at(-1)!, rivalXp: (rival + 1) * 100 });
         await settle({ kind: 'duel', format, shots, faced: shots, activeMs: seconds * 1000 }, id);
         played++;
       }
       if (tier)
         await settle({ kind: 'gym', exercise: active % 2 ? 'run' : 'barbell', quality: 0.8 });
+      days.push({
+        day: calendarDay,
+        spent: spent.map((amount, slot) => amount - beforeDay[slot]!),
+        games: dayGames,
+      });
       const end = await team();
       peak = Math.max(peak, end.player.fatigue);
       keeperPeak = Math.max(keeperPeak, end.goalie.fatigue);
@@ -209,7 +226,7 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
     expect((await pool.query('select xp from users where id=$1', [user])).rows[0].xp).toBe(
       budget - cost,
     );
-    results.push({ cost, regular: duelIncome + 3 * p.days, orders: nextOrders, buy });
+    results.push({ days, cost, regular: duelIncome + 3 * p.days, orders: nextOrders, buy });
     const t = await team();
     console.log(
       'MONTHTEST player',
@@ -234,6 +251,7 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
   const awards = await checkLeague(pool, players, rivals, games, season, count);
   for (const [i, { cost, regular, orders, buy }] of results.entries()) {
     const { coins, stars } = awards[i]!.total;
+    await verifyPlacement(pool, players[i]!, awards[i]!, rules);
     const net = regular + stars - cost;
     // Carry unused resources into an identical workload. Spend prior prize coins on whole items.
     const options = new Map<number, { saved: number; items: Product[] }>([
@@ -258,6 +276,25 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
       ][i],
     );
     const nextCost = orders.reduce((sum, item) => sum + item.starPrice, 0);
+    checkBudget(
+      {
+        tier: i,
+        starter: slots.map(
+          (slot) => catalog.find((item) => item.kind === slot && item.rarity === 'common')!,
+        ),
+        days: results[i]!.days,
+        items: slots.map(
+          (slot) =>
+            catalog.find((item) => item.kind === slot && item.rarity === profiles[i]!.rarity)!,
+        ),
+        duel: settings.duelRewards,
+        prize: awards[i]!,
+        rules,
+      },
+      cost,
+      nextCost,
+      count,
+    );
     expect(nextCost).toBe([55, 787, 3277][i]);
     expect(saved).toBe((count === 250 ? [42, 459, 1662] : [0, 699, 2542])[i]);
     const wallet = async () =>
