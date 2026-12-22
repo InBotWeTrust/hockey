@@ -3,21 +3,13 @@ import { checkTournament } from './tournamentBudget.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { expect, vi } from 'vitest';
-import {
-  amateurWear,
-  classicKeeperTime,
-  classicMotion,
-  classicTeam,
-  GOAL_OPENING,
-  PUCK_START,
-  amateurSkillLevel,
-  type AmateurActivity,
-} from '@hockey/game-core';
+import { classicTeam, amateurSkillLevel, type AmateurActivity } from '@hockey/game-core';
 import { careerCatalog } from '../../src/progression/catalog.js';
 import { readCareer, recordCareerActivity } from '../../src/progression/career.js';
 import { publicAthlete } from '../../src/progression/classic.js';
 import { slots } from '../../src/progression/economy.js';
-import { movementFor } from '../../src/progression/wear.js';
+import { activityWear } from './activityWear.js';
+import { checkYear } from './careerYear.js';
 import { getGameSettings } from '../../src/duel/gameSettings.js';
 import { ordinaryDuelReward } from '../../src/duel/amateur/ordinaryReward.js';
 import { checkLeague, formats, type Match } from './monthLeague.js';
@@ -75,30 +67,7 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
     // Condense each activity to one trusted result. Stock is debited by the server.
     const settle = async (event: AmateurActivity, id: string = randomUUID()) => {
       const t = await team();
-      const duel = event.kind === 'duel';
-      const classic = duel && event.format === 'classic';
-      const special = duel && !classic;
-      const ms = 'activeMs' in event ? event.activeMs : 0;
-      const shots = 'shots' in event ? event.shots : 0;
-      const periods = classic || event.kind === 'daily' ? 3 : 1;
-      const flight = (PUCK_START.y - GOAL_OPENING.y) / t.puck;
-      const skating =
-        classicMotion(t, Math.max(0, ms / periods - flight * (shots / periods - 1))).motion *
-        periods;
-      const movement = movementFor(special ? ms : skating, special ? 0.65 : t.shooterHz);
-      movement.goalieDistance = movementFor(
-        special ? ms : classicKeeperTime(t, ms / periods) * periods,
-        0,
-        special ? 0.6 : t.keeperHz,
-      ).goalieDistance;
-      const d = amateurWear(event, movement, 'both');
-      const need = [
-        d.stick,
-        d.skates,
-        d.playerNutritionMs + d.goalieNutritionMs,
-        d.goalieSkates,
-        d.protection,
-      ];
+      const { ms, need, movement } = activityWear(event, t);
       for (const [i, amount] of need.entries()) {
         if (amount > 0 && left[i]! <= amount) {
           await purchase(i);
@@ -293,6 +262,8 @@ export async function playCareerMonth(pool: Pool, count: number, setup: () => Pr
     };
     checkBudget(budgetInput, cost, nextCost, count);
     if (count === 400) checkTournament(budgetInput);
+    if (process.env.CAREER_YEAR === '1')
+      checkYear(budgetInput, catalog.find((item) => item.kind === 'recovery')!, count);
     expect(nextCost).toBe([55, 787, 3277][i]);
     expect(saved).toBe((count === 250 ? [42, 459, 1662] : [0, 699, 2542])[i]);
     const wallet = async () =>

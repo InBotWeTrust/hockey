@@ -57,7 +57,7 @@ export function checkTournament(input: Input) {
   const baseline = { ...input, prize: { rank: 99, total: { coins: 0, stars: 0, experience: 0 } } };
   const run = (games: Format[], fee: number) => {
     const extra = games.map((f) => matchWear(f));
-    const month = projectBudget(baseline, rules.packs, 'draft', { fee, extra })[0]!;
+    const month = projectBudget(baseline, rules.packs, 'draft', [{ fee, extra }])[0]!;
     const demand = items.map((_, i) => extra.reduce((n, w) => n + w[i]!, 0));
     const wear = value(items, demand);
     return {

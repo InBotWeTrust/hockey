@@ -21,7 +21,20 @@ type Stage = {
   xp: number;
 };
 type Prize = { rank: number; total: { stars: number; coins: number; experience: number } };
-export type MonthDay = { day: number; spent: number[]; games: { game: Match; rivalXp: number }[] };
+export type MonthDay = {
+  day: number;
+  spent: number[];
+  games: { game: Match; rivalXp: number }[];
+  recovery?: Item;
+  skipOpen?: boolean;
+};
+export type BudgetMonth = {
+  days?: MonthDay[];
+  extra?: number[][];
+  fee?: number;
+  playoff?: Prize['total'] & { place: number };
+  prize?: Prize;
+};
 
 const proposed = (
   [
@@ -115,9 +128,11 @@ export function projectBudget(
   { tier, days, items, prize, duel, rules, starter }: Input,
   packs: Pack[],
   bar: 'draft' | 'current' | 'none' | 'exhausted',
-  tournament?: { fee: number; extra: number[][] },
+  schedule: BudgetMonth[] = [{}, {}],
+  startingXp: number = profiles[tier]!.xp,
+  equalOpponents = false,
 ) {
-  const profile = profiles[tier]!;
+  const placements = new Map<string, number>();
   const catalog = new Map(rules.stages);
   if (bar === 'draft') {
     for (const d of careerBarCatalog()) {
@@ -135,7 +150,7 @@ export function projectBudget(
   }
   const claimed = new Map<string, number>();
   const formats = new Map<string, { wins: number; streak: number }>();
-  let experience: number = profile.xp;
+  let experience = startingXp;
   // Account experience predating this equipment scenario has already paid its milestones.
   claimed.set(
     'career-experience',
@@ -154,8 +169,10 @@ export function projectBudget(
   const stock = items.map((item, i) => (item.id === starter[i]!.id ? item.chargesPerPurchase : 0));
   const accuracy = [0.45, 0.6, 2 / 3][tier]!;
   const periods = [];
-  const calendar = new Map(days.map((d) => [d.day, d]));
-  for (let month = 0; month < (tournament ? 1 : 2); month++) {
+  for (const [month, plan] of schedule.entries()) {
+    const calendar = new Map((plan.days ?? days).map((d) => [d.day, d]));
+    const rating = plan.prize ?? prize;
+    let regular = 0;
     const start = { stars, coins };
     const receipts: Record<string, number> = {};
     const orders = [];
@@ -178,7 +195,7 @@ export function projectBudget(
     };
     for (let day = 0; day < 30; day++) {
       const session = calendar.get(day);
-      const additional = tournament?.extra[day];
+      const additional = plan.extra?.[day];
       if (!session && !additional) continue;
       const before = earned;
       const needed: Item[] = [];
@@ -194,6 +211,7 @@ export function projectBudget(
         orders.push({ items: needed, income: 0 });
         continue;
       }
+      if (session.recovery) needed.push(session.recovery);
       const { games } = session;
       const date = month * 30 + day;
       if (date !== previous + 1) {
@@ -202,15 +220,18 @@ export function projectBudget(
       }
       previous = date;
       goals += Math.round(90 * accuracy);
-      earned += 3;
-      experience += 3;
-      claim('first-training', {});
+      const completion = session.skipOpen ? 2 : 3;
+      regular += completion;
+      earned += completion;
+      experience += completion;
+      if (!session.skipOpen) claim('first-training', {});
       claim('career-streak', { days: ++streak });
       if (claim('keeping-fit', { days: ++fitness, minimumAccuracyPercent: accuracy * 100 }))
         fitness = 0;
-      let training = true,
+      let training = !session.skipOpen,
         afterTraining = 0;
-      for (const { game, rivalXp } of games) {
+      for (const { game, rivalXp: originalXp } of games) {
+        const rivalXp = equalOpponents ? experience : originalXp;
         const reward = ordinaryDuelReward(
           duel,
           game.won ? 'win' : 'loss',
@@ -256,29 +277,46 @@ export function projectBudget(
     const beforeClose = earned;
     const cost = orders.flatMap((d) => d.items).reduce((sum, i) => sum + i.starPrice, 0);
     const paid = payment(orders, stars);
-    const fee = tournament?.fee ?? 0;
+    const fee = plan.fee ?? 0;
     const bought = topUp(paid.coins + fee - coins, packs);
-    const place = prize.rank;
-    if (place <= 3)
-      claim(place === 1 ? 'monthly-top-1' : 'monthly-top-3', { placements: month + 1 });
-    experience += prize.total.experience;
+    // Close after the last purchase. Only actual finishes advance each achievement.
+    const record = (id: string, key: string) => {
+      const n = (placements.get(id) ?? 0) + 1;
+      placements.set(id, n);
+      claim(id, { [key]: n });
+    };
+    if (rating.rank <= 3)
+      record(rating.rank === 1 ? 'monthly-top-1' : 'monthly-top-3', 'placements');
+    const cup = plan.playoff;
+    if (cup) {
+      record('playoff-semifinal', 'appearances');
+      if (cup.place <= 2) record('playoff-final', 'appearances');
+      if (cup.place === 1) record('tournament-cup', 'wins');
+    }
+    experience += rating.total.experience + (cup?.experience ?? 0);
     claim('career-experience', { total: experience });
-    const income = earned + prize.total.stars;
+    const prizes = rating.total.stars + (cup?.stars ?? 0);
+    const income = earned + prizes;
+    const coinIncome = awardCoins + rating.total.coins + (cup?.coins ?? 0);
     stars += income - paid.stars;
-    coins += awardCoins + prize.total.coins + bought.coins - paid.coins - fee;
+    coins += coinIncome + bought.coins - paid.coins - fee;
     expect(Math.min(stars, coins)).toBeGreaterThanOrEqual(0);
     expect(paid.stars).toBeLessThanOrEqual(start.stars + beforeClose);
     const milestones = Object.values(receipts).reduce((a, b) => a + b, 0);
-    expect(income).toBe(3 * days.length + duels + milestones + prize.total.stars);
+    expect(income).toBe(regular + duels + milestones + prizes);
     periods.push({
       cost,
       duels,
       milestones,
       beforeClose,
-      prizes: prize.total.stars,
+      regular,
+      prizes,
+      fee,
+      experience,
+      stock: [...stock],
       income,
       net: income - cost,
-      coinIncome: awardCoins + prize.total.coins,
+      coinIncome,
       paid,
       bought,
       end: { stars, coins },
