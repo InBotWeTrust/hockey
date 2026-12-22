@@ -1,3 +1,4 @@
+import { TrainingSetup } from './TrainingSetup.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   classicCondition,
@@ -52,6 +53,8 @@ async function request(body: object) {
   });
   return { ...data, receivedAt: performance.now() };
 }
+export const readGoalieDrill = () => request({ action: 'state' });
+
 export function GoalieDrill({ onBack }: { onBack: () => void }) {
   const [data, setData] = useState<Drill | null>(null);
   const [selected, select] = useState<Skill>('speed');
@@ -60,7 +63,7 @@ export function GoalieDrill({ onBack }: { onBack: () => void }) {
   const submitting = useRef(false);
   useEffect(() => {
     let alive = true;
-    void request({ action: 'state' })
+    void readGoalieDrill()
       .then((next) => {
         if (alive) setData(next);
       })
@@ -195,28 +198,6 @@ export function GoalieDrill({ onBack }: { onBack: () => void }) {
             },
           ],
         })}
-        rinkCover={
-          data.state === 'idle' ? (
-            <>
-              <div className="career-keeper-choice goalie-drill-tabs">
-                <SegmentedTabs
-                  ariaLabel="Задание вратаря"
-                  items={Object.entries(labels).map(([id, label]) => ({ id, label }))}
-                  activeTab={skill}
-                  onChange={(id) => select(id as Skill)}
-                />
-              </div>
-              <section className="glass career-solo goalie-drill-rule">
-                <strong>Бросай во вратаря</strong>
-                <span>{goal}</span>
-                <small>
-                  {rule.limit ? 'Показ результата не отнимает время.' : 'Время не ограничено.'} Одно
-                  завершённое занятие в день.
-                </small>
-              </section>
-            </>
-          ) : undefined
-        }
         rightHudAddon={
           team &&
           active && (
@@ -228,17 +209,6 @@ export function GoalieDrill({ onBack }: { onBack: () => void }) {
           )
         }
         shotButtonLabel={active ? undefined : 'НАЧАТЬ'}
-        inactiveAction={
-          data.state === 'idle'
-            ? async () => {
-                try {
-                  setData(await request({ action: 'start', skill }));
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }
-            : undefined
-        }
         playerOptions={TRAINING_STREET_PLAYER_OPTIONS}
         goalieOptions={TRAINING_AMATEUR_GOALIE_OPTIONS}
         cosmeticAppearanceMode="training"
@@ -292,6 +262,24 @@ export function GoalieDrill({ onBack }: { onBack: () => void }) {
         }}
         applyState={setData}
       />
+      {data.state === 'idle' && (
+        <TrainingSetup title="Тренировка вратаря" onClose={onBack}
+          start={async () => setData(await request({ action: 'start', skill }))}>
+          <div className="goalie-drill-tabs">
+            <SegmentedTabs
+              ariaLabel="Задание вратаря"
+              items={Object.entries(labels).map(([id, label]) => ({ id, label }))}
+              activeTab={skill}
+              onChange={(id) => select(id as Skill)}
+            />
+          </div>
+          <div className="training-goalie-task" aria-live="polite">
+            <strong>Бросай во вратаря</strong>
+            <span>{goal}</span>
+          </div>
+          <p className="modal-copy">{rule.limit ? 'Пока показан результат броска, таймер стоит.' : 'Время не ограничено.'}</p>
+        </TrainingSetup>
+      )}
       {game?.state === 'closed' && (
         <AccessibleModal title="Тренировка вратаря завершена" onClose={onBack}>
           <p className="modal-copy">

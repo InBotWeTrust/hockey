@@ -1818,6 +1818,14 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const result=await send({action:'state'});
       expect(result).toMatchObject({state:'closed',gains:[0,3900,0],quality:1,shots:15});
       expect((await send(start)).id).toBe(id);
+      const history = await u.request('/duel/training/history?athlete=goalie&limit=1');
+      expect(history.statusCode).toBe(200);
+      expect(history.json()).toMatchObject({
+        sessions: [{ skill: 'defense', total_shots: 15, total_saves: 15, shots_limit: 30, completed: true }],
+        summary: { played_trainings: 1, completed_trainings: 1, total_shots: 15, total_saves: 15 },
+        nextOffset: null,
+      });
+      expect((await u.request('/duel/training/history')).json().sessions).toEqual([]);
       expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='goalie'",[u.userId])).rows[0].n).toBe(15);
     });
 

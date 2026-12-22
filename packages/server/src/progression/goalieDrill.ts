@@ -72,6 +72,39 @@ export function drillClock(wall: number, shots: number, lastContact: number) {
   return Math.max(0, wall - (shots - 1) * 1000 - Math.min(1000, Math.max(0, since)));
 }
 
+export async function goalieDrillHistory(
+  client: PoolClient, user: string, limit: number, offset: number,
+) {
+  const { rows } = await client.query<{
+    day_date: string; skill: Skill; total_shots: number; total_saves: number; completed: boolean;
+  }>(
+    `select to_char(day_date, 'YYYY-MM-DD') as day_date, run->>'skill' as skill,
+            (run->>'shots')::int as total_shots, (run->>'closed')::boolean as completed,
+            (select coalesce(sum(n::int), 0)::int from jsonb_array_elements_text(run->'saves') as s(n)) as total_saves
+       from goalie_drill
+      where user_id=$1 and ((run->>'shots')::int > 0 or (run->>'closed')::boolean)
+      order by day_date desc limit $2 offset $3`,
+    [user, limit + 1, offset],
+  );
+  const summary = await client.query(
+    `select count(*)::int as played_trainings,
+            count(*) filter (where (run->>'closed')::boolean)::int as completed_trainings,
+            coalesce(sum((run->>'shots')::int), 0)::int as total_shots,
+            coalesce(sum((select sum(n::int) from jsonb_array_elements_text(run->'saves') as s(n))), 0)::int as total_saves
+       from goalie_drill
+      where user_id=$1 and ((run->>'shots')::int > 0 or (run->>'closed')::boolean)`,
+    [user],
+  );
+  return {
+    sessions: rows.slice(0, limit).map(row => ({
+      ...row, shots_limit: rules[row.skill].rounds * rules[row.skill].shots,
+    })),
+    hasMore: rows.length > limit,
+    nextOffset: rows.length > limit ? offset + limit : null,
+    summary: summary.rows[0],
+  };
+}
+
 export async function goalieDrill(
   client: PoolClient,
   user: string,

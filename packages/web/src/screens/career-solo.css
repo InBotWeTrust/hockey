@@ -1,44 +1,56 @@
+.training-shortcuts {
+  margin-left: auto;
+}
+.modal-card.training-setup-modal {
+  padding-inline: clamp(14px, 5vw, 22px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
 .goalie-drill-tabs .segmented-tabs {
-  grid-template-columns: 1fr 0.9fr 1.45fr !important;
+  grid-template-columns: 1fr 0.95fr 1.67fr !important;
 }
-.career-keeper-choice.career-open-choice {
-  bottom: 52%;
+.training-setup-content {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 16px 0 0;
+  border: 0;
+  padding: 0;
 }
-.career-open-choice + section.career-solo {
-  flex-direction: column;
-  bottom: 21%;
-  gap: 9px;
-}
-.career-open-choice + .career-solo > div:first-child {
-  width: 100%;
-}
-.career-open-choice + .career-solo .career-match-gear {
-  gap: clamp(6px, 2.5vw, 14px);
-}
-.career-keeper-choice.goalie-drill-tabs {
-  bottom: 52%;
-}
-section.career-solo.goalie-drill-rule {
-  bottom: 25%;
-  flex-direction: column;
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.25;
-  gap: 5px;
-}
-.career-keeper-choice .segmented-tabs__item {
+.training-setup-content .segmented-tabs__item {
   padding-inline: 3px;
   font-size: clamp(11px, 3.2vw, 13px);
 }
-.career-keeper-choice {
-  position: absolute;
-  z-index: 6;
-  bottom: 41%;
-  left: 4%;
-  right: 4%;
-  padding: 4px;
-  background: #263c57cc;
-  border-radius: 24px;
+.training-setup-content .modal-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.training-setup-content section.career-solo {
+  position: static;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 12px;
+  background: var(--liquid-inset-bg);
+  color: var(--liquid-ink);
+  box-shadow: none;
+  border: 1px solid var(--liquid-border-soft);
+}
+.training-setup-content .career-fatigue-pair {
+  width: 100%;
+}
+.training-setup-content section.career-solo .career-match-gear {
+  justify-content: space-evenly;
+  width: 100%;
+}
+.training-goalie-task {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 14px;
+  background: var(--liquid-inset-bg);
+  border-radius: 16px;
 }
 section.career-solo {
   position: absolute;

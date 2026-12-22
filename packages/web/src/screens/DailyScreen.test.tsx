@@ -1,3 +1,4 @@
+import { FloatingShortcut } from '../components/FloatingShortcut.js';
 import * as venueScenes from '../components/venueScenes.js';
 import {classicTeam,classicShot,getSessionPhaseOffsets,DEFAULT_MARKSMANSHIP_V6_SCORING_RULES} from '@hockey/game-core';
 import {GameMenuProvider,useGameMenu} from '../city/GameMenuContext.js';
@@ -312,22 +313,58 @@ describe('daily character visuals', () => {
 });
 
 describe('daily and training appearance routing', () => {
-  it.each([true, false])('opens the separate goalie drill from the yard only for amateurs (%s)', async (amateur) => {
-    vi.mocked(fetch).mockImplementation(async (input) => {
+  it('keeps the shortcuts in the training header above the athlete card and history', async () => {
+    vi.mocked(fetch).mockImplementation(async input => {
       const url = String(input);
       if (url.includes('training/course')) return Response.json(initialTrainingCatalog);
+      if (url.includes('training/history')) return Response.json({sessions: [], nextOffset: null});
+      return Response.json(url.includes('training/state') ? {...trainingIdleState, career: {amateur: true}} : baseState);
+    });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/?view=training&section=open&from=sections']}>
+        <GameMenuProvider>
+          <DailyScreen />
+          {['games', 'chat'].map(name => <FloatingShortcut key={name} storagePrefix={name}
+            label={name} count={1} badgeLabel={name} icon={name} onOpen={() => {}} />)}
+        </GameMenuProvider>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    const header = (await screen.findByRole('heading', {name:'Тренировка'})).parentElement!;
+    expect(within(header).getByRole('button', {name:'games'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', {name:'История'}));
+    expect(within(header).getByRole('button', {name:'chat'})).toBeInTheDocument();
+  });
+
+  it.each([true, false])('selects the training athlete before entering the rink (%s)', async (amateur) => {
+    const calls: string[] = [];
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      calls.push(url);
+      if (url.includes('training/course')) return Response.json(initialTrainingCatalog);
       if (url.includes('training/state')) return Response.json({ ...trainingIdleState, career: { amateur } });
-      if (url.includes('training/goalie')) return new Response(null, { status: 409 });
+      if (url.includes('training/history')) return Response.json({ sessions: [], nextOffset: null });
+      if (url.includes('training/goalie')) return Response.json({
+        state: 'idle', rules: { speed: { goal: 18, shots: 40, rounds: 1, limit: 40000 } },
+      });
       return Response.json(baseState);
     });
     renderWith(['/?view=training&section=open&from=sections']);
     await screen.findByRole('button', { name: 'На лёд' });
+    expect(screen.queryByRole('button', { name: 'Тренировка вратаря' })).toBeNull();
     if (!amateur) {
-      expect(screen.queryByRole('button', { name: 'Тренировка вратаря' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Вратарь' })).toBeNull();
       return;
     }
-    fireEvent.click(await screen.findByRole('button', { name: 'Тренировка вратаря' }));
-    expect(screen.getByLabelText('location')).toHaveTextContent('section=keeper&play=1');
+    expect(screen.getByRole('tab', { name: 'Хоккеист' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Вратарь' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'История' }));
+    await waitFor(() => expect(calls.some(url => url.includes('training/history') && url.includes('athlete=goalie'))).toBe(true));
+    fireEvent.click(screen.getByRole('tab', { name: 'Сегодня' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'На лёд' }));
+    const setup = await screen.findByRole('dialog', { name: 'Тренировка вратаря' });
+    fireEvent.click(within(setup).getByRole('button', { name: 'Закрыть' }));
+    expect(await screen.findByRole('tab', { name: 'Вратарь' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('shows independent keeper targets and the completed daily receipt', async () => {
@@ -347,9 +384,10 @@ describe('daily and training appearance routing', () => {
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=training&section=keeper&play=1']);
-    fireEvent.click(await screen.findByRole('tab',{name:'Выносливость'}));
+    const modal = await screen.findByRole('dialog', { name: 'Тренировка вратаря' });
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Выносливость' }));
     expect(screen.getByText(/По 12 сейвов за 30 бросков/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));
+    fireEvent.click(within(modal).getByRole('button', { name: 'Начать' }));
     expect(await screen.findByText(/Зачтено сейвов 27 из 36/)).toBeInTheDocument();
     expect(screen.getByText('+9,75')).toBeInTheDocument();
   });
@@ -380,11 +418,14 @@ describe('daily and training appearance routing', () => {
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=training&section=open&play=1']);
-    fireEvent.click(await screen.findByRole('tab',{name:'Свой'}));
+    const modal = await screen.findByRole('dialog', { name: 'Тренировка хоккеиста' });
+    expect(sent).toBeUndefined();
+    expect(modal).toHaveTextContent('Стандартный вратарь лиги');
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Свой' }));
     expect(screen.getByRole('progressbar',{name:'Усталость вратаря'})).toHaveAttribute('aria-valuenow','37');
     expect(screen.getByRole('progressbar',{name:'Усталость'})).toHaveAttribute('aria-valuenow','13');
     expect(screen.queryByText('1 период')).toBeNull();
-    fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));
+    fireEvent.click(within(modal).getByRole('button', { name: 'Начать' }));
     await waitFor(()=>expect(sent).toMatchObject({goalie:'own'}));
     expect(await screen.findByRole('button',{name:'БРОСОК'})).toBeInTheDocument();
     expect(screen.getByText('ТОЧНОСТЬ')).toBeInTheDocument();

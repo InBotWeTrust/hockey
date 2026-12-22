@@ -1,5 +1,5 @@
 import { supportsCareerShot } from '../../progression/coreVersion.js';
-import { goalieDrill } from '../../progression/goalieDrill.js';
+import { goalieDrill, goalieDrillHistory } from '../../progression/goalieDrill.js';
 import {randomUUID} from 'node:crypto';
 import {openGear,beginOpen,openView,openSpeeds,settleOpenShot,type OpenPlan} from '../../progression/open.js';
 import { readCareer, recordCareerActivity } from '../../progression/career.js';
@@ -66,6 +66,7 @@ const shotBodySchema = z.object({
 });
 
 const historyQuerySchema = z.object({
+  athlete: z.enum(['player', 'goalie']).default('player'),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -447,6 +448,9 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
     if (!parsed.success) throw new AppError('bad_request', 'invalid training history query', 400);
     return withTransaction(app, async (client) => {
       const now = new Date();
+      if (parsed.data.athlete === 'goalie') {
+        return goalieDrillHistory(client, req.user.id, parsed.data.limit, parsed.data.offset);
+      }
       await reconcileTrainingSession(client, req.user.id, now);
       return fetchTrainingHistory(client, req.user.id, parsed.data.limit, parsed.data.offset);
     });

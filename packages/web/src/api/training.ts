@@ -72,6 +72,24 @@ export interface TrainingHistoryResponse {
   summary: TrainingHistorySummary;
 }
 
+export type GoalieHistorySession = Omit<TrainingHistorySession, 'selected_period' | 'total_goals'> & {
+  skill: 'speed' | 'defense' | 'endurance';
+  total_saves: number;
+};
+
+export interface GoalieHistoryResponse {
+  sessions: GoalieHistorySession[];
+  hasMore: boolean;
+  nextOffset: number | null;
+  summary: Omit<TrainingHistorySummary, 'total_goals'> & { total_saves: number };
+}
+
+export function fetchGoalieHistory(limit = 20, offset = 0): Promise<GoalieHistoryResponse> {
+  return apiFetch<GoalieHistoryResponse>(
+    `/duel/training/history?athlete=goalie&limit=${limit}&offset=${offset}`,
+  );
+}
+
 function stampTrainingState(state: TrainingStateResponse): TrainingStateResponse {
   return {
     ...state,

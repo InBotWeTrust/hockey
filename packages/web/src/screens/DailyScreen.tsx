@@ -1,4 +1,6 @@
-import { GoalieDrill } from './GoalieDrill.js';
+import { useGameMenu } from '../city/GameMenuContext.js';
+import { TrainingSetup } from './TrainingSetup.js';
+import { GoalieDrill, readGoalieDrill } from './GoalieDrill.js';
 import { CareerComparison } from '../components/duel/CareerComparison.js';
 import { userKeys } from '../lib/queryKeys.js';
 import { CareerGains, CareerSoloPanel, IceIndicator } from './CareerSoloPanel.js';
@@ -1126,6 +1128,7 @@ function DailyStatsPeriodRow({
 }
 
 function ModeShell({
+  headerActions,
   title,
   onBack,
   children,
@@ -1135,6 +1138,7 @@ function ModeShell({
   title: string;
   onBack: () => void;
   children: React.ReactNode;
+  headerActions?: React.ReactNode;
   variant?: 'default' | 'section-hub';
   className?: string;
 }): JSX.Element {
@@ -1205,6 +1209,7 @@ function ModeShell({
           >
             {title}
           </h1>
+          {headerActions}
         </div>
         {children}
       </section>
@@ -1374,6 +1379,19 @@ function TrainingPlaceholder({
 
   const trainingParams = new URLSearchParams(location.search);
   const trainingSection = trainingParams.get('section');
+  const { setShortcutHost } = useGameMenu();
+  const goalieTab = !!data?.career?.amateur && trainingParams.get('athlete') === 'goalie';
+  const owner = useAuthStore(state => state.user?.id);
+  const drill = useQuery({
+    queryKey: ['training', 'goalie', owner, data?.day_date],
+    queryFn: readGoalieDrill,
+    enabled: goalieTab && !autoPlay && overviewTab === 'today',
+    staleTime: 0,
+    retry: false,
+  });
+  const goalieDone = drill.data?.state === 'closed';
+  const overviewPath = '/?view=training&section=open&from=sections';
+  const goaliePath = overviewPath + '&athlete=goalie';
   const trainingExercisesEnabled = import.meta.env.DEV || import.meta.env.VITE_TRAINING_EXERCISES_ENABLED === true;
 
   // Undefined supports older server responses; an explicit null means the course is available.
@@ -1442,7 +1460,7 @@ function TrainingPlaceholder({
   }
 
   if (trainingSection === 'keeper') {
-    return <GoalieDrill onBack={() => navigate('/?view=training&section=open&from=sections', { replace: true })} />;
+    return <GoalieDrill onBack={() => navigate(goaliePath, { replace: true })} />;
   }
 
   if (!trainingExercisesEnabled && (trainingSection === 'course' || trainingSection === 'advanced')) {
@@ -1656,6 +1674,7 @@ function TrainingPlaceholder({
     return (
       <TrainingPlayView
         selectedPeriod={selectedPeriod}
+        onCancelSetup={() => navigate(overviewPath, { replace: true })}
         onBack={onPlayHome ?? onBack}
         playEntranceOnMount={shouldPlayEntrance}
         onEntranceConsumed={() => {
@@ -1669,9 +1688,47 @@ function TrainingPlaceholder({
   }
 
   return (
-    <ModeShell title="Тренировка" onBack={onBack} variant="section-hub">
+    <ModeShell
+      title="Тренировка"
+      onBack={onBack}
+      variant="section-hub"
+      headerActions={<div className="shortcut-dock training-shortcuts" ref={setShortcutHost} />}
+    >
       <SegmentedTabs ariaLabel="Раздел тренировки" items={[{id:'today',label:'Сегодня'},{id:'history',label:'История'}]} activeTab={overviewTab} onChange={setOverviewTab} />
-      {overviewTab === 'today' && <>
+      {data?.career?.amateur && (
+        <SegmentedTabs ariaLabel="Спортсмен"
+          items={[{ id: 'player', label: 'Хоккеист' }, { id: 'goalie', label: 'Вратарь' }]}
+          activeTab={goalieTab ? 'goalie' : 'player'}
+          onChange={athlete => navigate(athlete === 'goalie' ? goaliePath : overviewPath, { replace: true })}
+        />
+      )}
+      {overviewTab === 'today' && goalieTab && (
+        <section className="mode-info-card training-info-card" aria-label="Тренировка вратаря">
+          <div className="training-info-overview">
+            <div className="training-info-artwork"><img src="/modes/amateur-game.webp" alt="" /></div>
+            <div className="training-info-copy">
+              {goalieDone ? 'Сегодня вратарь уже тренировался. Следующее занятие откроется завтра.' :
+                'Бросай во вратаря, чтобы тренировать реакцию, защиту или выносливость.'}
+            </div>
+          </div>
+          <div className="training-summary-grid">
+            <TotalCell label="ЗАНЯТИЯ" value={drill.data ? (goalieDone ? '1/1' : '0/1') : '—'} />
+            <TotalCell label="УСТАЛОСТЬ" value={data?.preparation?.goalie == null ? '—' : Math.round(data.preparation.goalie) + '%'} />
+            <TotalCell label="ДО ОБНОВЛЕНИЯ" value={formatHms(nextDayRemaining)} />
+          </div>
+          {drill.isError ? <button className="btn btn--ghost" onClick={() => void drill.refetch()}>Повторить загрузку</button> :
+            <button type="button" className="btn btn--cta" disabled={!drill.data || drill.isFetching || inFlight}
+              onClick={() => {
+                const path = '/?view=training&section=keeper&play=1';
+                if (goalieDone) navigate(path, { replace: true });
+                else openTrainingExercise(path);
+              }}>
+              {goalieDone ? 'Результат тренировки' : drill.data?.state === 'active' ? 'Продолжить тренировку' : 'На лёд'}
+            </button>}
+          {trainingLockModal}
+        </section>
+      )}
+      {overviewTab === 'today' && !goalieTab && <>
       <section className="mode-info-card training-info-card" aria-label="Информация о тренировке">
         <div className="training-info-overview">
           <div className="training-info-artwork">
@@ -1686,8 +1743,8 @@ function TrainingPlaceholder({
                 {canConfigureTraining && (
                   <div className="training-info-copy">
                     {data?.career ? (data.career.amateur ?
-                      'Перед выходом на лёд выбери вратаря и снаряжение. Выбор в раздевалке сохранится.' :
-                      'Тренируйся с приглашённым вратарём. Прогресс сохраняется после каждого броска.') :
+                      'Бросай по воротам с клубным или своим вратарём. Прогресс сохраняется после каждого броска.' :
+                      'Тренируйся с клубным вратарём. Прогресс сохраняется после каждого броска.') :
                       'Выбери модель периода. Скорости игрока, ворот, шайбы и вратаря будут такими же, как в дневной игре выбранного периода.'}
                   </div>
                 )}
@@ -1718,8 +1775,13 @@ function TrainingPlaceholder({
             <TotalCell label="ТОЧНОСТЬ" value={`${accuracy}%`} />
           </div>
         )}
+        {data?.career && canConfigureTraining && (
+          <button type="button" className="btn btn--cta" disabled={inFlight} onClick={() => void handleTrainingAction()}>
+            {trainingActionLabel}
+          </button>
+        )}
       </section>
-      {!loading && canConfigureTraining && (
+      {!data?.career && !loading && canConfigureTraining && (
         <div className="training-settings">
           <div className="section-label training-settings__title">Настройки</div>
           <section
@@ -1752,21 +1814,9 @@ function TrainingPlaceholder({
           </section>
         </div>
       )}
-      {data?.career?.amateur && (
-        <section className="mode-setup-card training-config-card">
-          <button
-            type="button"
-            className="btn btn--ghost"
-            disabled={inFlight}
-            onClick={() => openTrainingExercise('/?view=training&section=keeper&play=1')}
-          >
-            Тренировка вратаря
-          </button>
-        </section>
-      )}
       {trainingLockModal}
       </>}
-      {overviewTab === 'history' && <TrainingHistorySection currentDayDate={data?.day_date ?? null} />}
+      {overviewTab === 'history' && <TrainingHistorySection key={goalieTab ? 'goalie' : 'player'} goalie={goalieTab} currentDayDate={data?.day_date ?? null} />}
     </ModeShell>
   );
 }
@@ -8079,6 +8129,7 @@ export function TrainingCompletionModal({ goals, shots, reward, comparison, gain
 }
 
 function TrainingPlayView({
+  onCancelSetup,
   onBack,
   selectedPeriod = 1,
   playEntranceOnMount = false,
@@ -8087,6 +8138,7 @@ function TrainingPlayView({
   onRouteTransitionConsumed,
 }: {
   onBack: () => void;
+  onCancelSetup: () => void;
   selectedPeriod?: 1 | 2 | 3;
   playEntranceOnMount?: boolean;
   onEntranceConsumed?: () => void;
@@ -8211,6 +8263,28 @@ function TrainingPlayView({
       {isTrainingClosed && data.completion_reward && dismissedResult !== data.day_date && (
         <TrainingCompletionModal gainedUnits={career?.gainedUnits} goals={data.goals} shots={data.shots_taken} reward={data.completion_reward} comparison={data.completion_comparison ?? null} onClose={() => setDismissedResult(data.day_date)} />
       )}
+      {career && canStartTraining && (
+        <TrainingSetup title="Тренировка хоккеиста" onClose={onCancelSetup} start={handleStartTraining} disabled={pending}>
+          {career.amateur && <>
+            <SegmentedTabs ariaLabel="Вратарь"
+              items={[{ id: 'guest', label: 'Клубный' }, { id: 'own', label: 'Свой' }]}
+              activeTab={keeper} onChange={setKeeper} disabled={pending} />
+            <p className="modal-copy" aria-live="polite">
+              {keeper === 'own' ? 'Тренируются и устают оба спортсмена. Расходуется экипировка обоих.' :
+                'Стандартный вратарь лиги. Твой вратарь отдыхает, его экипировка не изнашивается.'}
+            </p>
+          </>}
+          <CareerSoloPanel skater={{player:{fatigue:data.preparation?.player ?? career.skater.player.fatigue}}}
+            goalieFatigue={keeper === 'own' ? data.preparation?.goalie : null}>
+            {career.amateur && inventory.data?.preferences && <CareerMatchGear
+              key={keeper} training solo={keeper === 'guest'} inventory={inventory.data} selection={{}}
+              disabled={pending} overrides={choice ?? {}}
+              change={patch => setChoices(prev => ({ ...prev, [keeper]: { ...prev[keeper], ...patch,
+                replacementRules: { ...prev[keeper]?.replacementRules, ...patch.replacementRules } } }))} />}
+          </CareerSoloPanel>
+          {startError && <p className="training-info-error" role="alert">{startError}</p>}
+        </TrainingSetup>
+      )}
       <PlayView<TrainingStateResponse>
         suppressedByModal={!isTrainingPlayable}
         showIceCar={isTrainingClosed || isTrainingLocked}
@@ -8232,19 +8306,6 @@ function TrainingPlayView({
           {id:'accuracy',label:'ТОЧНОСТЬ',value:(shots?Number((100*goals/shots).toFixed(1)):0).toLocaleString('ru-RU')+'%'},
           {id:'time',label:'НА ЛЬДУ',value:formatMs(timeOnIce)},
         ]}]}) : undefined}
-        rinkCover={career && canStartTraining ? <>
-          {career.amateur && <div className="career-keeper-choice career-open-choice"><SegmentedTabs ariaLabel="Вратарь"
-            items={[{id:'guest',label:'Приглашённый'},{id:'own',label:'Свой'}]}
-            activeTab={keeper} onChange={id=>setKeeper(id==='own'?'own':'guest')}/></div>}
-          <CareerSoloPanel skater={{player:{fatigue:data.preparation?.player??career.skater.player.fatigue}}}
-            goalieFatigue={keeper==='own' ? data.preparation?.goalie : null}>
-            {career.amateur && inventory.data?.preferences && <CareerMatchGear
-              key={keeper} training solo={keeper==='guest'} inventory={inventory.data} selection={{}}
-              disabled={pending} overrides={choice??{}}
-              change={patch=>setChoices(prev=>({...prev,[keeper]:{...prev[keeper],...patch,
-                replacementRules:{...prev[keeper]?.replacementRules,...patch.replacementRules}}}))}/>}
-          </CareerSoloPanel>
-        </> : undefined}
         hudAddon={career && isTrainingPlayable && <IceIndicator value={career.skater.player.fatigue}
           label={'Усталость · '+Math.round(career.skater.player.fatigue)+'%'}/>}
         rightHudAddon={trainingTeam && isTrainingPlayable && <IceIndicator goalie value={trainingTeam.goalie.fatigue}
@@ -8278,7 +8339,7 @@ function TrainingPlayView({
                 ? 'ЛЁД ГОТОВИТСЯ'
                 : 'ТРЕНИРОВКА ЗАВЕРШЕНА'
         }
-        inactiveAction={canStartTraining ? handleStartTraining : undefined}
+        inactiveAction={!career && canStartTraining ? handleStartTraining : undefined}
         entranceBeforeInactiveAction={true}
         backLabel="К тренировке"
         optimisticAddShot={optimisticAddShot}
