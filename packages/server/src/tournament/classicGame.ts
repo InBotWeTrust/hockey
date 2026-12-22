@@ -1,7 +1,7 @@
 import { assertShotVersion } from '../progression/coreVersion.js';
-import { readCareer } from '../progression/career.js';
+import { readCareer, settleCareerClassicPeriod } from '../progression/career.js';
 import { equipmentSnapshot } from '../progression/economy.js';
-import { spendCareerPeriod, type EquipmentSnapshot } from '../progression/wear.js';
+import type { EquipmentSnapshot } from '../progression/wear.js';
 import type { Pool, PoolClient } from 'pg';
 import {
   GAME_CORE_VERSION,
@@ -981,23 +981,27 @@ async function closePeriod(
   );
   if (closed.rowCount) {
     const loadout = await fetchClassicPeriodLoadout(client, session.id, session.current_period);
-    if (loadout?.snapshot.items.length) {
+    if (loadout) {
       const preset = session.rules_snapshot.periodSpeedPresets.find(
         (p) => p.periodNumber === session.current_period,
       )!;
       const hz =
         preset.shooterFrequency +
         loadout.snapshot.items.reduce((sum, item) => sum + item.effectShooterFrequencyDelta, 0);
-      await spendCareerPeriod(client, context.userId, {
-        kind: 'tournament',
+      // A disconnected player may be settled by the day-end job long after timeout.
+      const iceEnd = Math.min(
+        endedAt.getTime(),
+        session.period_started_at.getTime() + session.rules_snapshot.periodDurationMs,
+      );
+      await settleCareerClassicPeriod(client, context.userId, {
         equipment: session.rules_snapshot.careerGear,
         id: session.id,
         period: session.current_period,
         shots: aggregate.shots,
-        ms: Math.max(0, endedAt.getTime() - session.period_started_at.getTime()),
+        ms: Math.max(0, iceEnd - session.period_started_at.getTime()),
         hz,
         items: loadout.snapshot.items,
-        endedAt,
+        endedAt: new Date(iceEnd),
       });
     }
   }

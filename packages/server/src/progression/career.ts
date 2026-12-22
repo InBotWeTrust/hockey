@@ -1,4 +1,10 @@
-import { movementFor, spendCareerWear, type WearOptions, type WearPlan } from './wear.js';
+import {
+  movementFor,
+  spendCareerPeriod,
+  spendCareerWear,
+  type WearOptions,
+  type WearPlan,
+} from './wear.js';
 import type { Preferences } from './preferences.js';
 import type { Pool, PoolClient } from 'pg';
 import {
@@ -76,7 +82,7 @@ function apply(
   now: number,
   activeMs: number,
   load: AmateurLoad,
-  gains: AmateurSkillGain[],
+  gains: AmateurSkillGain[] | null,
   reduction: number,
 ) {
   // Do not recover during active play. Close crossed days before settling the result.
@@ -86,6 +92,7 @@ function apply(
     advance(athlete, now, false);
   } else advance(athlete, now);
   athlete.fatigue = applyAmateurLoad(athlete.fatigue, load, endurance(athlete), reduction);
+  if (!gains) return;
   athlete.skills.forEach((skill, index) => {
     const gain = gains[index]!;
     skill.units = Math.min(624000, skill.units + gain.units);
@@ -255,6 +262,31 @@ export async function recordCareerActivity(
     [...key, row.version, occurredAt, activity, receipt],
   );
   return receipt;
+}
+
+// The unique tournament_classic_period insert guards both debits in this transaction.
+// A reused daily result never closes a standalone tournament period.
+export async function settleCareerClassicPeriod(
+  client: PoolClient,
+  userId: string,
+  period: Omit<Parameters<typeof spendCareerPeriod>[2], 'kind'>,
+) {
+  const wear = await spendCareerPeriod(client, userId, { ...period, kind: 'tournament' });
+  if (!wear || !period.shots) return wear;
+
+  // spendCareerPeriod already locked the career row. Only the skater participates.
+  const { rows } = await client.query<Pick<Career, 'player'>>(
+    'select player from amateur_career where user_id=$1',
+    [userId],
+  );
+  const player = rows[0]!.player ?? newAthlete(period.endedAt.getTime());
+  const now = Math.max(player.updatedMs, period.endedAt.getTime());
+  const activeMs = Math.max(1, period.ms);
+  const daily = amateurActivity({ kind: 'daily', shots: period.shots, activeMs }).player;
+  const load = { total: daily.total / 3, floor: daily.floor / 3 };
+  apply(player, now, activeMs, load, null, wear.playerReduction);
+  await client.query('update amateur_career set player=$2 where user_id=$1', [userId, player]);
+  return wear;
 }
 
 /** All closing paths, including quota, timeout and early day end, use server period logs. */

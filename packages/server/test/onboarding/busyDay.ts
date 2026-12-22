@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { expect, vi } from 'vitest';
 import type { AmateurActivity } from '@hockey/game-core';
-import { recordCareerActivity } from '../../src/progression/career.js';
+import { recordCareerActivity, settleCareerClassicPeriod } from '../../src/progression/career.js';
 import { projectTeam } from '../../src/progression/classic.js';
 import { careerCatalog } from '../../src/progression/catalog.js';
 import { settleVerifiedGym } from '../../src/progression/gym.js';
@@ -173,8 +173,7 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
       if (period > 1) advance(15 * minute);
       advance(90000);
       await transaction(pool, async (c) => {
-        const receipt = await spendCareerPeriod(c, user, {
-          kind: 'tournament',
+        const receipt = await settleCareerClassicPeriod(c, user, {
           equipment: undefined,
           id: cup,
           period,
@@ -190,9 +189,12 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
         expect(receipt?.spent).toContainEqual({ slot: 'stick', id: gear.stickItemId, amount: 30 });
       });
     }
-    expect(await stored()).toEqual(career);
+    const after = await stored();
+    expect(after.goalie).toEqual(career.goalie);
+    expect(after.player.skills).toEqual(career.player.skills);
+    expect(after.player.fatigue.restMs).toBe(0);
     const afterCup = await snapshot();
-    expect(afterCup.p).toBeLessThanOrEqual(beforeCup.p);
+    expect(afterCup.p).toBeGreaterThan(beforeCup.p);
     expect(afterCup.g).toBeLessThanOrEqual(beforeCup.g);
     for (let i = 4; i < 7; i++) await duel(i);
     const seventh = await snapshot();
@@ -224,26 +226,21 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
       await recover('player');
       const applied = await ctx.fatigue();
       expect(applied.total).toBeCloseTo(night.p - 20, 5);
-      expect(applied.restMs).toBe(0);
+      expect(applied.restMs).toBe(beforeMorning.restMs);
     }
     advance(0.5 * hour - 1000);
     const beforeEight = await ctx.fatigue();
-    expect(beforeEight.restMs).toBe((mode === 'late' ? 0.5 : 8) * hour - 1000);
+    expect(beforeEight.restMs).toBe(8 * hour - 1000);
     advance(1000);
     const eight = await snapshot();
     const morning = await ctx.fatigue();
     expect(morning.total).toBeCloseTo(eight.p, 5);
-    expect(morning.restMs).toBe(mode === 'late' ? 0.5 * hour : 8 * hour);
+    expect(morning.restMs).toBe(8 * hour);
     advance(hour);
     const nine = await snapshot();
-    if (mode !== 'late') {
-      expect(eight.p).toBeCloseTo(Math.max(0, (end.p - 70) * 0.2), 5);
-      expect([nine.p, nine.g]).toEqual([0, 0]);
-    }
-    if (mode === 'late') {
-      advance(6.5 * hour);
-      expect((await ctx.fatigue()).total).toBe(0);
-    }
+    const credit = mode === 'late' ? 20 : 0;
+    expect(eight.p).toBeCloseTo(Math.max(0, (end.p - credit - 70) * 0.2), 5);
+    expect([nine.p, nine.g]).toEqual([0, 0]);
     const events = await pool.query(
       `select source,count(*)::int as n from amateur_career_event where user_id=$1 group by source`,
       [user],
@@ -301,14 +298,13 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
   const control = await replay('noBonus');
   expect(mixedDay.last.p).toBeGreaterThan(control.last.p);
   expect(mixedDay.beforeBonus).toEqual(control.beforeBonus);
-  expect(mixedDay.afterCup.p).toBeLessThan(mixedDay.beforeCup.p);
+  expect(mixedDay.afterCup.p).toBeGreaterThan(mixedDay.beforeCup.p);
   expect(late.end).toEqual(mixedDay.end);
   expect(late.night).toEqual(mixedDay.night);
-  // Characterize the current reset of continuous rest when a kit is used.
   expect(late.beforeEight).toBeLessThan(mixedDay.beforeEight);
-  expect(late.eight.p).toBeGreaterThan(mixedDay.eight.p);
+  expect(late.eight.p).toBeLessThanOrEqual(mixedDay.eight.p);
   expect(late.eight.g).toBe(mixedDay.eight.g);
-  expect(late.nine.p).toBeGreaterThan(mixedDay.nine.p);
+  expect(late.nine.p).toBe(mixedDay.nine.p);
   expect(classic.end.p).toBeGreaterThanOrEqual(mixedDay.end.p);
   expect(marathon.end.p).toBeGreaterThanOrEqual(classic.end.p);
 }

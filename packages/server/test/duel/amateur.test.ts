@@ -1,4 +1,4 @@
-import {classicShot,deriveShotSeed,getSessionPhaseOffsets} from '@hockey/game-core';
+import {GAME_CORE_VERSION,classicShot,deriveShotSeed,getSessionPhaseOffsets} from '@hockey/game-core';
 import { createCareerGoalie } from '../../src/progression/career.js';
 import { readFile } from 'node:fs/promises';
 import { drainDuelShotProgress, enqueueDuelShotProgress } from '../../src/duel/amateur/shotProgress.js';
@@ -517,7 +517,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       `select m.game_core_version, p.career_plan #> '{bonuses,stick,2}' as bonus
         from amateur_duel_participant p join amateur_duel_match m on m.id=p.match_id where m.id=$1`, [id],
     );
-    expect(saved.rows).toEqual(Array(2).fill({ game_core_version: 143, bonus: 26 }));
+    expect(saved.rows).toEqual(Array(2).fill({ game_core_version: GAME_CORE_VERSION, bonus: 26 }));
   });
 
   it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)(
@@ -800,7 +800,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(
       (await pool.query('select game_core_version from amateur_duel_match where id=$1', [id]))
         .rows[0].game_core_version,
-    ).toBe(143);
+    ).toBe(GAME_CORE_VERSION);
   });
 
   it('career classic gives both players independent contact pauses, replay and a continuous period clock', async () => {

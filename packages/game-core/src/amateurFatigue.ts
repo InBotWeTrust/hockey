@@ -94,7 +94,13 @@ export function useAmateurRecovery(stock: RecoveryStock, role: 'player' | 'goali
   return {
     ...stock,
     recoveries: stock.recoveries - 1,
-    [role]: { ...state, total, floor: Math.min(total, state.floor), initial: total, restMs: 0 },
+    [role]: {
+      ...state,
+      total,
+      floor: Math.min(total, state.floor),
+      // Adjust the long-rest baseline by the actual credit, keeping elapsed rest.
+      initial: total === 0 ? 0 : Math.max(total, state.initial - 20),
+    },
   };
 }
 

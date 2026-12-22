@@ -171,15 +171,34 @@ describe('daily fatigue and rest', () => {
     expect(restAmateur({ ...bar, barBonus: 0 }, 20, hour, true).total).toBe(64);
   });
 
-  it('spends a shared recovery only on a tired target and starts a fresh rest interval', () => {
+  it('spends a shared recovery only on a tired target without resetting continuous rest', () => {
     const state = restAmateur(eight(20), 20, 7 * hour);
     const squad = { player: initialAmateurFatigue(), goalie: state, recoveries: 1 };
     expect(useAmateurRecovery(squad, 'player')).toBe(squad);
     const next = useAmateurRecovery(squad, 'goalie');
     expect(next.player).toBe(squad.player);
-    expect(next.goalie).toMatchObject({ total: 36, floor: 36, restMs: 0, initial: 36 });
+    expect(next.goalie).toMatchObject({ total: 36, floor: 36, restMs: 7 * hour, initial: 76 });
     expect(next.recoveries).toBe(0);
     expect(useAmateurRecovery(next, 'goalie')).toBe(next);
+  });
+
+  it('credits each kit once across the long rest boundary without increasing fatigue', () => {
+    const start = eight(20);
+    const apply = (player: typeof start) =>
+      useAmateurRecovery({ player, goalie: initialAmateurFatigue(), recoveries: 1 }, 'player').player;
+    for (const ms of [0, hour, 7.5 * hour, 8 * hour - 1]) {
+      const current = restAmateur(start, 20, ms);
+      const recovered = apply(current);
+      expect(recovered).toEqual(apply(current));
+      expect(recovered.restMs).toBe(ms);
+      expect(recovered.total).toBeCloseTo(current.total - 20);
+      expect(restAmateur(recovered, 20, 8 * hour - ms).total).toBeCloseTo(1.2);
+      expect(restAmateur(apply(recovered), 20, 8 * hour - ms).total).toBe(0);
+    }
+    const rested = restAmateur(start, 20, 8 * hour);
+    expect(apply(rested)).toMatchObject({ total: 0, initial: 0, restMs: 8 * hour });
+    expect(restAmateur(apply(rested), 20, hour).total).toBe(0);
+    expect(applyAmateurLoad(apply(rested), match.player, 20).restMs).toBe(0);
   });
 
   it('does not interrupt rest on zero work or charge the uninvolved athlete', () => {
