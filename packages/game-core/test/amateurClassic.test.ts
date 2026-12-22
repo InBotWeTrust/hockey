@@ -7,6 +7,10 @@ import {
   classicShot,
   classicKeeperTime,
 } from '../src/amateurClassic.js';
+import { resolvePerspectiveCourtShot } from '../src/court/perspective.js';
+import { STICK_NEUTRAL } from '../src/shot/types.js';
+import { getGoalie } from '../src/balance/goalies.js';
+import { classifyMarksmanshipShot, DEFAULT_MARKSMANSHIP_V6_SCORING_RULES } from '../src/marksmanship.js';
 import { getSessionPhaseOffsets } from '../src/session.js';
 
 describe('career classic', () => {
@@ -19,6 +23,34 @@ describe('career classic', () => {
     goalie_skates: 3,
     goalie_protection: 3,
   });
+  // Fixed movement isolates the two tolerances from changes in puck and skating speed.
+  it.each([
+    [1253.7, 'save', 'goal', 'goal'], // 0.093 inside the keeper
+    [1254.2, 'save', 'save', 'goal'], // 0.580 inside the keeper
+    [1255, 'save', 'save', 'save'],
+    [210.3, 'miss', 'goal', 'goal'], // 0.102 outside the opening
+    [210.2, 'miss', 'miss', 'goal'], // 0.188 outside the opening
+    [210, 'miss', 'miss', 'miss'],
+  ] as const)('bonus gear boundaries at %f ms match V6 scoring', (tapTime, common, rare, legendary) => {
+    const seed = 'fixed-bonus-attempt-seed';
+    const phaseOffsets = getSessionPhaseOffsets(seed);
+    const goalie = { ...getGoalie('rookie'), pattern: 'linear' as const, frequency: 0.6,
+      goalFrequency: 0.5, amplitude: 1, goalAmplitude: 220 };
+    const shotInput = { tapTime, shooterTapTime: tapTime, shooterMotionTime: tapTime,
+      puckSpeedPerMs: 0.896, shooterFrequency: 0.502 };
+    for (const [tier, expected] of [common, rare, legendary].entries()) {
+      const { edge, postCut } = classicTeam(base, base, { stick: tier + 1, skates: tier + 1 });
+      const stickEffects = { ...STICK_NEUTRAL, career: { edge, postCut } };
+      expect(resolvePerspectiveCourtShot(shotInput, goalie, seed, 1, stickEffects, phaseOffsets).type).toBe(expected);
+      const scored = classifyMarksmanshipShot({
+        shotInput, goalie, seed, shotIndex: 1, phaseOffsets, earliestTapTime: 0, stickEffects,
+        shooterMotionAt: t => t, scoring: DEFAULT_MARKSMANSHIP_V6_SCORING_RULES,
+      });
+      expect(scored.result.type).toBe(expected);
+      expect(scored.awardedPoints > 0).toBe(expected === 'goal');
+    }
+  });
+
   it('counts contacts at the same board turns as the skater, including fatigue and stops', () => {
     const team = { ...club, shooterHz: 1 };
     const position = (ms: number) => classicRhythmPosition(team, ms, 125);

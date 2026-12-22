@@ -6,6 +6,7 @@ import {
   amateurSkillLevel,
   effectiveAmateurSkill,
   getGoalie,
+  bonusShotEffects,
   classicMotion,
   classicShot,
   deriveShotSeed,
@@ -173,7 +174,7 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
             goalie,
             seed,
             i,
-            STICK_NEUTRAL,
+            bonusShotEffects(playing.game_core_version, skater),
             getSessionPhaseOffsets(playing.attempt_seed),
           ).type;
         const aimForGoal = i <= 4;

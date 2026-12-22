@@ -23,7 +23,7 @@ import {
   type BonusChallengeShotPause,
   getSessionPhaseOffsets,
   resolvePerspectiveCourtShot,
-  STICK_NEUTRAL,
+  bonusShotEffects,
   type MarksmanshipDifficultyCode,
   type MarksmanshipSeriesGoal,
   type ShotInput,
@@ -1449,10 +1449,12 @@ export async function submitBonusShot(
             rule,
           );
           const qualificationRules = qualificationForAttempt(attempt);
+          const stickEffects = bonusShotEffects(Number(attempt.game_core_version), skater);
           const classification =
             qualificationRules.type === 'points_in_time'
               ? classifyMarksmanshipShot({
                   shotInput,
+                  stickEffects,
                   goalie,
                   seed: shotSeed,
                   shotIndex: expectedShotIndex,
@@ -1485,7 +1487,7 @@ export async function submitBonusShot(
               goalie,
               shotSeed,
               expectedShotIndex,
-              STICK_NEUTRAL,
+              stickEffects,
               getSessionPhaseOffsets(attempt.attempt_seed),
             ).type;
           const rhythmShots = isRhythm ? [...(attempt.rhythm_shots ?? []), {

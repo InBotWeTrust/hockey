@@ -5,6 +5,9 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   classicSkater,
+  deriveShotSeed,
+  getSessionPhaseOffsets,
+  resolvePerspectiveCourtShot,
   DEFAULT_MARKSMANSHIP_SCORING_RULES,
   DEFAULT_MARKSMANSHIP_V3_SCORING_RULES,
   DEFAULT_MARKSMANSHIP_V4_SCORING_RULES,
@@ -426,6 +429,50 @@ describe('BonusGamePlayScreen', () => {
       expect(props.playerOptions).toBeUndefined();
     },
   );
+
+  it.each([
+    ['speed', 150, 1316.7, 'goal'],
+    ['accuracy', 150, 303.8, 'goal'],
+    ['endurance', 150, 1316.7, 'goal'],
+    ['rhythm', 150, 303.8, 'goal'],
+    ['marksmanship', 150, 2253.4, 'goal'],
+    ['marksmanship', 150, 568.6, 'goal'],
+    ['speed', 149, 1316.7, 'save'],
+    ['accuracy', 149, 303.8, 'miss'],
+  ] as const)('bonus gear in %s v%i at %f ms resolves as %s', async (skill, version, tapTime, expected) => {
+    const skater = classicSkater({ levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 }, { stick: 3, skates: 3 });
+    const base = skill === 'marksmanship' ? marksmanshipAttempt() : attempt();
+    const submitShot = vi.fn(async () => null);
+    setStore({ submitShot, attempt: {
+      ...base, game_core_version: version, current_period_shots_taken: 0,
+      career: { player: { fatigue: 0 }, skater, lastTapMs: null },
+      rules: {
+        ...base.rules, skill_code: skill, use_inventory: true,
+        qualification_rules: skill === 'marksmanship' ? {
+          type: 'points_in_time', activeTimeMs: 90_000, targetPoints: 4_000,
+          scoring: DEFAULT_MARKSMANSHIP_V6_SCORING_RULES,
+        } : base.rules.qualification_rules,
+      },
+    } });
+    renderScreen();
+    const props = playViewProbe.mock.lastCall?.[0];
+    const input = {
+      tapTime, shooterTapTime: tapTime, shooterMotionTime: tapTime,
+      shooterFrequency: props.speedOverrides.shooterFreq, puckSpeedPerMs: props.speedOverrides.puckSpeed,
+    };
+    const seed = deriveShotSeed(base.attempt_seed, base.current_period, 1);
+    const phaseOffsets = getSessionPhaseOffsets(base.attempt_seed);
+    const { goalieConfig, stickEffects } = props;
+    const result = resolvePerspectiveCourtShot(input, goalieConfig, seed, 1, stickEffects, phaseOffsets);
+    expect(result.type).toBe(expected);
+    if (skill === 'marksmanship') {
+      props.onShotResolved({ input, goalieConfig, seed, shotIndex: 1, phaseOffsets, stickEffects, result });
+      await act(async () => { await props.submitShot({ input, claimedResult: expected, shotIndex: 1 }); });
+      expect(submitShot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        predictedMarksmanship: expect.objectContaining({ result: expect.objectContaining({ type: expected }), opportunity: 'scored' }),
+      }));
+    }
+  });
 
   it.each(['speed', 'accuracy', 'marksmanship', 'endurance', 'rhythm'] as const)(
     'career bonus %s resumes a personal pause with the task goalie', skill => {

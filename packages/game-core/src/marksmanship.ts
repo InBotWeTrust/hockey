@@ -1,8 +1,7 @@
 import {
   PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE,
   PERSPECTIVE_COURT_GOAL_VISUAL_OFFSET_X_SCALE,
-  PERSPECTIVE_COURT_HITBOX_GOALIE_INSET,
-  PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE,
+  perspectiveGoalieWidth,
   PERSPECTIVE_COURT_HITBOX_GOAL_INSET,
   PERSPECTIVE_COURT_HITBOX_GOAL_WIDTH_SCALE,
   PERSPECTIVE_COURT_VISUAL_X_CENTER,
@@ -18,7 +17,7 @@ import { GOAL_OPENING, PUCK_START } from './rink.js';
 import type { SessionPhaseOffsets } from './session.js';
 import { simulateShooter } from './shooter/simulate.js';
 import { SHOOTER_FREQUENCY, SHOOTER_MAX_X, SHOOTER_MIN_X } from './shooter/types.js';
-import { GOALIE_HITBOX_EXPAND, GOAL_HITBOX_MARGIN } from './shot/resolve.js';
+import { GOAL_HITBOX_MARGIN } from './shot/resolve.js';
 import {
   PUCK_SPEED_PER_MS,
   STICK_NEUTRAL,
@@ -716,11 +715,7 @@ function geometryForShot(
   const visualX = (x: number): number =>
     PERSPECTIVE_COURT_VISUAL_X_CENTER +
     (x - PERSPECTIVE_COURT_VISUAL_X_CENTER) * PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE;
-  const goalieWidth = Math.max(
-    0,
-    (atCross.width + GOALIE_HITBOX_EXPAND) * PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
-      PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2,
-  );
+  const goalieWidth = perspectiveGoalieWidth(atCross.width, input.stickEffects?.career?.edge);
   const goalOffset =
     simulateGoal(effectiveGoalie, goalieCrossTime, input.phaseOffsets.goal).offsetX *
     PERSPECTIVE_COURT_GOAL_VISUAL_OFFSET_X_SCALE;
@@ -786,10 +781,8 @@ function measurementsForV4Shot(input: MarksmanshipShotInput, puckX: number): Mar
   const visualX = (x: number): number =>
     PERSPECTIVE_COURT_VISUAL_X_CENTER +
     (x - PERSPECTIVE_COURT_VISUAL_X_CENTER) * PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE;
-  const goalieHalfWidthAt = (width: number): number => Math.max(0,
-    (width + GOALIE_HITBOX_EXPAND) * PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
-    PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2,
-  ) / 2;
+  const goalieHalfWidthAt = (width: number): number =>
+    perspectiveGoalieWidth(width, input.stickEffects?.career?.edge) / 2;
   const goalieCenter = visualX(atCross.position.x);
   const goalieHalfWidth = goalieHalfWidthAt(atCross.width);
   const goalieMin = goalieCenter - goalieHalfWidth;

@@ -11,7 +11,7 @@ import { GOALIE_Y } from './goalie/types.js';
 import { GOAL_OPENING, PUCK_START } from './rink.js';
 import type { SessionPhaseOffsets } from './session.js';
 import { simulateShooter } from './shooter/simulate.js';
-import { STICK_NEUTRAL, type ShotResult } from './shot/types.js';
+import { STICK_NEUTRAL, type ShotResult, type StickEffects } from './shot/types.js';
 import type { DuelPlayerCondition } from './duelInventory.js';
 
 export interface DuelTotals {
@@ -70,6 +70,11 @@ export function classicSkater(player: ClassicAthlete, kit: Kit) {
   };
 }
 export type ClassicSkater = ReturnType<typeof classicSkater>;
+
+export function bonusShotEffects(version: number, skater?: ClassicSkater): StickEffects {
+  if (version < 150 || !skater) return STICK_NEUTRAL;
+  return { ...STICK_NEUTRAL, career: { edge: skater.edge, postCut: skater.postCut } };
+}
 
 export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit) {
   const g = skill(goalie, 0),

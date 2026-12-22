@@ -58,6 +58,14 @@ export function getPerspectiveCourtGoalOpening(
   };
 }
 
+export function perspectiveGoalieWidth(width: number, edge = 0): number {
+  return Math.max(
+    0,
+    (width + GOALIE_HITBOX_EXPAND) * PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
+      PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2 - 2 * edge,
+  );
+}
+
 export function getPerspectiveCourtGoalieHitbox(
   input: ShotInput,
   cfg: GoalieConfig,
@@ -81,12 +89,7 @@ export function getPerspectiveCourtGoalieHitbox(
     (goalieState.position.x - PERSPECTIVE_COURT_VISUAL_X_CENTER) *
       PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE;
   const shrink = 1 / Math.max(stick.shotZoneMultiplier, 1);
-  const width = Math.max(
-    0,
-    (goalieState.width * shrink + GOALIE_HITBOX_EXPAND) *
-      PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
-      PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2,
-  );
+  const width = perspectiveGoalieWidth(goalieState.width * shrink, stick.career?.edge);
   return { xMin: centerX - width / 2, xMax: centerX + width / 2, centerX, timeMs };
 }
 
@@ -127,7 +130,8 @@ export function resolvePerspectiveCourtShot(
   }
 
   const opening = getPerspectiveCourtGoalOpening(input, cfg, phaseOffsets, crossings?.goalTimeMs);
-  if (shooterX < opening.xMin || shooterX > opening.xMax) {
+  const outside = Math.max(opening.xMin - shooterX, shooterX - opening.xMax);
+  if (outside > (stick.career?.postCut ?? 0)) {
     return { type: 'miss', reason: 'wide' };
   }
 

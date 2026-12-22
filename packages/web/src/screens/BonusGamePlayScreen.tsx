@@ -9,7 +9,7 @@ import {cyberpunkNotice} from '../game/cyberpunkNotice';
 import {cyberpunkEarliestTap,sampleCyberpunkEnvironment,cyberpunkCrossings,cyberpunkShooterMotion,cyberpunkEnvironmentForHistory,type CyberpunkPanelEvent} from '@hockey/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  classicCondition, classicMotion, classicRhythmPosition, type ClassicSkater,
+  bonusShotEffects, classicCondition, classicMotion, classicRhythmPosition, type ClassicSkater,
   createSkiAttemptSampler, resolveSkiCourtShot, skiVisualAt, skiNotice, skiSnowStrength,
   type BonusChallengeShotPause,
   beachCleanupRules, beachWindMotion, beachWindClock, activeWind, sampleBeachPuddles,
@@ -1010,6 +1010,7 @@ export function BonusGamePlayScreen(): JSX.Element {
     return <ModeState role="alert" text="Не удалось прочитать правила активного периода." />;
   }
   const skater = attempt.career?.skater;
+  const careerEffects = skater ? bonusShotEffects(attempt.game_core_version, skater) : undefined;
   const clockBasis = deriveBonusGameClockBasis(skater && optimisticBase ? optimisticBase : attempt);
   const pauseStart = Date.parse(clockBasis.resultPauseStartsAt ?? '');
   const pauseEnd = Date.parse(clockBasis.resultPauseEndsAt ?? '');
@@ -1250,7 +1251,7 @@ export function BonusGamePlayScreen(): JSX.Element {
         statusNoticeTone={cyberRules?cyberUiNow?.tone:skiRuntime ? skiUi.tone : undefined}
         statusNoticeClassName="bonus-challenge-environment-notice"
         statusNoticeUnderScoreboard={!!cyberRules || !!skiRuntime || challengeEnvironment?.baseModifiers !== undefined}
-        stickEffects={{
+        stickEffects={careerEffects ?? {
           ...STICK_NEUTRAL,
           shotZoneMultiplier: stickItem?.effects.shotZoneMultiplier ?? 1,
         }}
@@ -1416,6 +1417,7 @@ export function BonusGamePlayScreen(): JSX.Element {
             ? (context) => {
                 const classification = classifyMarksmanshipShot({
                   shotInput: context.input,
+                  ...(careerEffects ? { stickEffects: careerEffects } : {}),
                   goalie: context.goalieConfig,
                   seed: context.seed,
                   shotIndex: context.shotIndex,

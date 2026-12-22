@@ -25,6 +25,8 @@ export type ShotResult =
   | { type: 'miss'; reason: 'wide' };
 
 export interface StickEffects {
+  // Derived only from the frozen career kit, never from a submitted ShotInput.
+  career?: { edge: number; postCut: number };
   shotZoneMultiplier: number; // >=1 widens good zone (narrows goalie AABB)
   rewardMultiplier: number; // used in calcRewards
   streakGrowthMultiplier: number; // used in calcRewards
