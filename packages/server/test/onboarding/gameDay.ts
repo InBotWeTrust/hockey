@@ -20,7 +20,7 @@ import {
 } from '@hockey/game-core';
 import { buildBonusGoalieConfig } from '../../src/bonusGames/types.js';
 import { drainDuelShotProgress } from '../../src/duel/amateur/shotProgress.js';
-import { settleVerifiedGym } from '../../src/progression/gym.js';
+import { exerciseFor, simulateGym } from './gymSimulation.js';
 
 export type DaySetup = {
   app: FastifyInstance;
@@ -168,8 +168,12 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
         const predict = () =>
           resolvePerspectiveCourtShot(
             {
-              ...rule, puckSpeedPerMs: speed, shooterFrequency: skater.shooterHz, tapTime,
-              shooterTapTime: tapTime - (i - 1) * flight, shooterMotionTime: motion().motion,
+              ...rule,
+              puckSpeedPerMs: speed,
+              shooterFrequency: skater.shooterHz,
+              tapTime,
+              shooterTapTime: tapTime - (i - 1) * flight,
+              shooterMotionTime: motion().motion,
             },
             goalie,
             seed,
@@ -178,7 +182,11 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
             getSessionPhaseOffsets(playing.attempt_seed),
           ).type;
         const aimForGoal = i <= 4;
-        for (let step = 0; step < 1500 && (!motion().canShoot || (predict() === 'goal') !== aimForGoal); step++)
+        for (
+          let step = 0;
+          step < 1500 && (!motion().canShoot || (predict() === 'goal') !== aimForGoal);
+          step++
+        )
           tapTime += 10;
         vi.setSystemTime(start + Math.ceil(tapTime + (i - 1) * skater.resultMs));
         const shot = await send(path + '/shot', {
@@ -376,31 +384,32 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
   }
 
   async function playGym() {
-    // The gym validates attempts separately. Only settle verified results here.
-    for (const exercise of ['barbell', 'run']) {
-      advance(120000);
-      const input = {
-        attemptId: randomUUID(),
-        exercise,
-        volume: 10,
-        targetVolume: 10,
-        quality: 1,
-        completed: true,
-        activeMs: 120000,
-      };
-      const client = await pool.connect();
-      try {
-        await client.query('begin');
-        const first = await settleVerifiedGym(client, user, input);
-        expect(await settleVerifiedGym(client, user, input)).toEqual(first);
-        await client.query('commit');
-      } catch (error) {
-        await client.query('rollback');
-        throw error;
-      } finally {
-        client.release();
+    const gains = [0, 0, 0];
+    let duration = 0;
+    for (const exercise of ['barbell', 'run'] as const) {
+      const { player } = await send('/gym');
+      const attempt = await send('/gym/start', exerciseFor(exercise, player));
+      const { touches, score } = simulateGym(attempt);
+      advance(score?.activeMs ?? 4000);
+      duration += score?.activeMs ?? 4000;
+      const input = { id: attempt.id, touches };
+      const first = await send('/gym/finish', input);
+      if (!score) {
+        expect(first.workout).toBeNull();
+        continue;
       }
+      expect(await send('/gym/finish', input)).toEqual(first);
+      expect(first.workout).toMatchObject({
+        volume: score.volume,
+        completed: score.completed,
+        activeMs: score.activeMs,
+      });
+      const index = exercise === 'run' ? 2 : 0;
+      gains[index] = Math.round(3900 * score.quality);
+      expect(first.gainedUnits[index]).toBe(gains[index]);
+      console.log('DAYGYM', JSON.stringify({ exercise, ...score }));
     }
+    return { duration, gains };
   }
 
   async function purchase(offer: { id: string; starPrice: number; catalogVersion: number }) {
@@ -496,11 +505,11 @@ export async function playCareerDay(setup: DaySetup) {
     }
   }
   const ice = await snapshot('ice');
-  await playGym();
+  const gym = await playGym();
   const end = await snapshot('gym');
   expect(end.stock).toEqual(ice.stock);
-  expect(end.skills[0] - ice.skills[0]).toBe(3900);
-  expect(end.skills[2] - ice.skills[2]).toBe(3900);
+  expect(end.skills[0] - ice.skills[0]).toBe(gym.gains[0]);
+  expect(end.skills[2] - ice.skills[2]).toBe(gym.gains[2]);
   const career = await send('/me/career');
   const stock = { player: career.player.fatigue, goalie: career.goalie.fatigue, recoveries: 1 };
   for (const role of ['player', 'goalie'] as const) {
@@ -559,14 +568,14 @@ export async function playCareerDay(setup: DaySetup) {
     else expect(two.fatigue[i]).toBe(used.floor[i]);
     expect(eight.floor[i]).toBe(0);
   }
-  // The goalie has already rested for four minutes while the player was in the gym.
+  // The goalie has already rested while the player was in the gym.
   const endurance = Math.round(
     20 + 0.8 * effectiveAmateurSkill(amateurSkillLevel(eight.skills[5]), eight.forms[5]),
   );
   const hourly = 6 + (endurance - 20) / 40;
   expect(eight.fatigue[0]).toBeCloseTo(Math.max(0, (used.fatigue[0] - 70) * 0.2), 3);
   expect(eight.fatigue[1]).toBeCloseTo(
-    Math.max(0, (ice.fatigue[1] - 70) * 0.2 - (hourly * 4) / 60),
+    Math.max(0, (ice.fatigue[1] - 70) * 0.2 - (hourly * gym.duration) / 3600000),
     3,
   );
   expect(eight.forms).not.toEqual(end.forms);

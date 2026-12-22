@@ -1,3 +1,4 @@
+import { gymRoutes } from './gym.js';
 import { readDiscipline } from '../progression/discipline.js';
 import { gymInput } from '../progression/gym.js';
 import { readCareer } from '../progression/career.js';
@@ -181,6 +182,7 @@ async function getMe(app: Parameters<FastifyPluginAsync>[0], userId: string, opt
 }
 
 export const meRoutes: FastifyPluginAsync = async (app) => {
+  await app.register(gymRoutes);
   app.get('/profile/ratings/:metric', { preHandler: [app.authenticate] }, async (req) => {
     const params = z.object({ metric: statRatingMetricSchema }).safeParse(req.params);
     const query = z

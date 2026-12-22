@@ -1660,6 +1660,96 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(await get()).toMatchObject({points:2,today:2,activeDays:1});
     });
 
+    it('checks treadmill touches, time, ownership, journal and concurrent retry', async () => {
+      const u = await promoteCareer();
+      const other = await createUser();
+      const post = (path: string, payload: object, authorization = u.authorization) =>
+        app.inject({ method: 'POST', url: '/gym/' + path, headers: { authorization }, payload });
+      const cfg = { exercise: 'run', program: 0, pace: 12, seconds: 15 };
+      expect((await post('start', { ...cfg, seconds: 13 })).statusCode).toBe(400);
+      const started = await post('start', cfg);
+      expect(started.statusCode).toBe(200);
+      const { id } = started.json();
+      const replay = {
+        id,
+        touches: [
+          { at: 0, x: 143, y: 401 },
+          { at: 400, x: 250, y: 369 },
+        ],
+      };
+      expect((await post('finish', { ...replay, quality: 1 })).statusCode).toBe(400);
+      expect((await post('finish', replay)).statusCode).toBe(400);
+      expect((await post('finish', replay, other.authorization)).statusCode).toBeGreaterThanOrEqual(
+        400,
+      );
+      await pool.query(
+        "update career_gym_attempt set started_at=started_at-interval '15 seconds' where user_id=$1",
+        [u.userId],
+      );
+      const results = await Promise.all([post('finish', replay), post('finish', replay)]);
+      expect(results[0]!.json().workout).toMatchObject({
+        activeMs: 15000,
+        completed: false,
+        config: cfg,
+      });
+      expect(results[1]!.json()).toEqual(results[0]!.json());
+      const state = (await u.request('/gym')).json();
+      expect(state.history).toHaveLength(1);
+      expect(state.run.local).toBeGreaterThan(0);
+      expect(state.barbell.local).toBe(0);
+      expect(state.player.fatigue).toBeGreaterThan(5);
+      expect(state.units[2]).toBeGreaterThan(0);
+      expect((await u.request('/gym?month=2001-01')).json().history).toHaveLength(0);
+    });
+
+    it('credits one set, keeps exercises independent and clears local load at Moscow midnight', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2027-01-31T20:59:49Z'));
+        const u = await promoteCareer();
+        const post = (path: string, payload: object) =>
+          app.inject({
+            method: 'POST',
+            url: '/gym/' + path,
+            headers: { authorization: u.authorization },
+            payload,
+          });
+        const cfg = { exercise: 'barbell', weight: 40, goal: 1 };
+        const taps = Array.from({ length: 9 }, (_, i) => ({ at: i * 100, x: 20, y: 20 }));
+        for (const invalid of [{ weight: 41 }, { weight: 125 }, { goal: 13 }, { sets: 3 }])
+          expect((await post('start', { ...cfg, ...invalid })).statusCode).toBe(400);
+        const stale = (await post('start', cfg)).json();
+        const { id } = (await post('start', cfg)).json();
+        vi.setSystemTime(Date.now() + 3000);
+        expect((await post('finish', { id: stale.id, touches: taps })).statusCode).toBe(409);
+        const first = (await post('finish', { id, touches: taps })).json();
+        expect(first.workout).toMatchObject({ volume: 1, targetVolume: 1, completed: true });
+        expect(first.gainedUnits[0]).toBeGreaterThan(0);
+        expect(first.gainedUnits[2]).toBe(0);
+        const state = (await u.request('/gym')).json();
+        expect(state.run.local).toBe(0);
+        expect(state.barbell.local).toBeGreaterThan(0);
+        await pool.query(
+          `update amateur_career_event set result=jsonb_set(result,'{workout,local}','90') where user_id=$1 and source='gym'`,
+          [u.userId],
+        );
+        expect((await post('start', cfg)).statusCode).toBe(409);
+        vi.setSystemTime(Date.now() + 10000);
+        const next = (await u.request('/gym')).json();
+        expect(next.history).toHaveLength(0);
+        expect(next.player.fatigue).toBeGreaterThan(5);
+        expect(next.barbell.local).toBe(0);
+        expect((await u.request('/gym?month=2027-01')).json().history).toHaveLength(1);
+        const empty = await post('start', cfg);
+        expect((await post('finish', { id: empty.json().id, touches: [] })).json()).toEqual({
+          workout: null,
+        });
+        expect((await u.request('/gym')).json().history).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('settles verified gym volume and quality separately and ignores repeat attempts', async () => {
       const {u,read}=await wearSetup();
       const before=(await u.request('/me/career')).json();

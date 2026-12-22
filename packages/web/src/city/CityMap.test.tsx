@@ -368,3 +368,11 @@ it('defaults map icons to the right and updates the whole map per owner', async 
  expect(screen.getByRole('region',{name:'Хоккейный район'})).toHaveClass('district--icons-right');
  localStorage.removeItem('map-icon-position-v1:icon-side-a');
 });
+it('opens the career gym from the map and its menu',()=>{
+ const navigate=vi.fn();render(<CityMap {...base} gymAvailable level="beginner" onNavigate={navigate}/>);
+ for(const name of ['Выбрать Спортзал','На карте: Спортзал']){
+ fireEvent.click(screen.getByRole('button',{name}))
+ expect(navigate).toHaveBeenLastCalledWith('/gym')
+ navigate.mockClear()
+ }
+})

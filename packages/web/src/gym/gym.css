@@ -1,0 +1,176 @@
+.gym-screen {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background:
+    linear-gradient(#101b2c33, #05142170),
+    url(/gym/gym.webp) center/cover;
+  color: #fff;
+  padding: calc(10px + var(--app-safe-top, 0px)) 12px calc(18px + env(safe-area-inset-bottom));
+  font-size: 14px;
+}
+.gym-shell {
+  max-width: 460px;
+  margin: auto;
+  display: grid;
+  gap: 12px;
+}
+.gym-screen .glass {
+  background: linear-gradient(145deg, #17263fc2, #0e192dbd);
+  color: white;
+  backdrop-filter: blur(19px) saturate(135%);
+  border: 1px solid #ffffff47;
+  box-shadow:
+    inset 0 1px 2px #ffffff20,
+    0 6px 20px #0002;
+  border-radius: 24px;
+}
+.gym-shell header {
+  padding: 5px 7px;
+  font-size: 17px;
+}
+.gym-row,
+.gym-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.gym-card {
+  display: grid;
+  gap: 13px;
+  padding: 16px;
+  min-width: 0;
+}
+.gym-shell button {
+  min-height: 40px;
+  padding: 6px;
+  border-radius: 16px;
+  background: #ffffff19;
+  color: inherit;
+  border: 1px solid #ffffff1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  min-width: 0;
+}
+.gym-shell button:disabled {
+  opacity: 0.42;
+}
+.gym-shell header button {
+  width: 40px;
+  border-radius: 50%;
+}
+.gym-shell button[aria-pressed='true'] {
+  background: #4b9bfc4d;
+  border-color: #86c5ff;
+}
+.gym-options button {
+  flex: 1;
+  font-size: clamp(11px, 3vw, 14px);
+  overflow-wrap: anywhere;
+}
+.gym-card small {
+  font-size: 13px;
+  color: #dcecff;
+  line-height: 1.35;
+}
+.gym-card .gym-note,
+.gym-card [role='alert'] {
+  color: #ffdc91;
+}
+.gym-card input {
+  width: 100%;
+  margin: 5px 0 0;
+  accent-color: #66c6ff;
+}
+.gym-card .career-track {
+  height: 7px;
+  margin-top: 6px;
+}
+.gym-card .gym-go {
+  background: linear-gradient(125deg, #258bfb, #3061dc);
+  min-height: 48px;
+  font-size: 16px;
+}
+.gym-field {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  height: calc(100dvh - var(--app-safe-top, 0px) - 108px);
+  align-content: center;
+  text-shadow: 0 1px 5px #000;
+}
+.gym-field canvas {
+  display: block;
+  width: min(100%, calc((100dvh - var(--app-safe-top, 0px) - 170px) * 2 / 3));
+  aspect-ratio: 2/3;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.gym-field strong,
+.gym-field span {
+  background: #0b1528cc;
+  padding: 5px 16px;
+  border-radius: 30px;
+}
+.gym-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  text-align: center;
+}
+.gym-calendar button {
+  font-size: 13px;
+  padding: 0;
+}
+.gym-calendar button:enabled {
+  color: #8ef6c6;
+}
+.gym-log {
+  border-top: 1px solid #ffffff42;
+  display: grid;
+  gap: 5px;
+  padding-top: 8px;
+}
+@media (max-height: 700px) {
+  .gym-card {
+    gap: 9px;
+    padding: 12px;
+  }
+  .gym-card small {
+    font-size: 12px;
+  }
+  .gym-shell {
+    gap: 8px;
+  }
+  .gym-screen {
+    padding-top: calc(6px + var(--app-safe-top, 0px));
+  }
+}
+.gym-screen:has(.gym-lift) {
+  background-image: linear-gradient(#0b152830, #0b15284d), url(/gym/wall.webp);
+}
+.gym-screen:has(.gym-field:not(.gym-lift)) {
+  background-image: linear-gradient(#0b152830, #0b15284d), url(/gym/cardio.webp);
+}
+.gym-lift canvas {
+  width: min(100%, calc((100dvh - var(--app-safe-top, 0px) - 205px) * 2 / 3));
+}
+.gym-lift .gym-go {
+  background: linear-gradient(#ffa841, #e26219);
+  width: 85%;
+  height: 56px;
+  font-size: 20px;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 4px 12px #0005;
+}
+.gym-lift .gym-go:active {
+  transform: scale(0.97);
+}

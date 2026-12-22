@@ -53,6 +53,7 @@ function loadDailyScreen() {
   return import('../screens/DailyScreen.js');
 }
 
+const GymScreen = lazy(() => import('../gym/GymScreen.js'));
 const DailyScreen = lazy(() => loadDailyScreen().then((module) => ({ default: module.DailyScreen })));
 const DemoScreen = lazy(() =>
   import('../screens/DailyScreen.js').then((module) => ({ default: module.DemoScreen })),
@@ -432,6 +433,7 @@ function AppScene(): JSX.Element {
           <ChunkLoadBoundary><Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/profile/friends" element={<PrivateRoute><ProfileFriendsScreen /></PrivateRoute>} />
+              <Route path="/gym" element={<PrivateRoute><GymScreen /></PrivateRoute>} />
               <Route path="/locker-room" element={<PrivateRoute><LockerRoomScreen /></PrivateRoute>} />
               <Route path="/profile/rewards" element={<PrivateRoute><ProfileRewardsScreen /></PrivateRoute>} />
               <Route path="/bar/games" element={<PrivateRoute><BarAccessGate><BarGamesPage/></BarAccessGate></PrivateRoute>}/>

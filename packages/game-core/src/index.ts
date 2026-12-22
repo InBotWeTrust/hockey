@@ -275,3 +275,4 @@ export {
   type AmateurNutritionFor,
   type AmateurReplacement,
 } from './amateurWear.js';
+export * from './gym.js';

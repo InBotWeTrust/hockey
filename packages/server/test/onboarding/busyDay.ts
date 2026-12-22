@@ -1,11 +1,16 @@
+import { exerciseFor, simulateGym } from './gymSimulation.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { expect, vi } from 'vitest';
 import type { AmateurActivity } from '@hockey/game-core';
-import { recordCareerActivity, settleCareerClassicPeriod } from '../../src/progression/career.js';
+import {
+  readCareer,
+  recordCareerActivity,
+  settleCareerClassicPeriod,
+} from '../../src/progression/career.js';
 import { projectTeam } from '../../src/progression/classic.js';
 import { careerCatalog } from '../../src/progression/catalog.js';
-import { settleVerifiedGym } from '../../src/progression/gym.js';
+import { gymInput, settleVerifiedGym } from '../../src/progression/gym.js';
 import { movementFor, spendCareerPeriod, type WearPlan } from '../../src/progression/wear.js';
 import { prepareProfile, type Setup } from './careerProfile.js';
 
@@ -202,20 +207,24 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
     const last = await snapshot();
     await duel(7);
     const ice = await snapshot();
-    for (const exercise of ['barbell', 'run']) {
-      advance(2 * minute);
+    const iceEnd = Date.now();
+    let credited = 0;
+    for (const exercise of ['barbell', 'run'] as const) {
+      const athlete = {
+        ...gymInput((await readCareer(pool, user))!.player),
+        local: 0,
+        attempts: 0,
+      };
+      const config = exerciseFor(exercise, athlete);
+      const { score } = simulateGym({ config, athlete, seed: 27 });
+      advance(score?.activeMs ?? 4000);
+      if (!score) continue;
+      credited++;
       await transaction(pool, async (c) => {
-        await settleVerifiedGym(c, user, {
-          attemptId: randomUUID(),
-          exercise,
-          quality: 1,
-          activeMs: 120000,
-          volume: 10,
-          targetVolume: 10,
-          completed: true,
-        });
+        await settleVerifiedGym(c, user, { attemptId: randomUUID(), exercise, config, ...score });
       });
     }
+    expect(credited).toBeGreaterThanOrEqual(1);
     const end = await snapshot();
     const endTime = Date.now();
     advance(7.5 * hour);
@@ -249,7 +258,7 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
       duel: 8,
       ...(mode === 'noBonus' ? {} : { bonus: 10, bonus_period: 12 }),
       tournament_period: 3,
-      gym: 2,
+      gym: credited,
       daily: 1,
       open: 1,
       goalie: 1,
@@ -257,6 +266,8 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
     const report = {
       tier,
       mode,
+      credited,
+      iceEnd,
       endTime: new Date(endTime + 3 * hour).toISOString().slice(11, 19),
       beforeBonus,
       afterBonus,
@@ -285,7 +296,8 @@ export async function checkBusyDay(pool: Pool, tier: number, setup: () => Promis
   const late = await replay('late');
   const classic = await replay('classic');
   const marathon = await replay('marathon');
-  expect(split.endTime).toBe(mixedDay.endTime);
+  // The same ice schedule can now end with a different number of lifts.
+  expect(split.iceEnd).toBe(mixedDay.iceEnd);
   expect(split.fourth).toEqual(mixedDay.fourth);
   expect(split.last.p).toBeLessThan(mixedDay.last.p);
   expect(split.last.g).toBeLessThan(mixedDay.last.g);

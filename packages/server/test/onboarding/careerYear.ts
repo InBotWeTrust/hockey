@@ -1,3 +1,4 @@
+import { exerciseFor, simulateGym } from './gymSimulation.js';
 import {
   amateurActivity,
   amateurSkillLevel,
@@ -23,7 +24,7 @@ import { activityWear } from './activityWear.js';
 const zero = { rank: 99, total: { coins: 0, stars: 0, experience: 0 } };
 const cup = buildTournamentEconomyPreset(16);
 const round = (v: number) => Number(v.toFixed(1));
-type Options = { skipAfterCap?: boolean; recovery?: Input['items'][number] };
+type Options = { simulated?: boolean; skipAfterCap?: boolean; recovery?: Input['items'][number] };
 
 function develop(input: Input, options: Options = {}) {
   const { tier, days } = input;
@@ -51,6 +52,7 @@ function develop(input: Input, options: Options = {}) {
   let cap = 0,
     active = 0;
   const months = [];
+  const gym = { barbell: 0, run: 0, completed: 0, attempts: 0 };
   const calendar = new Map(days.map((d, i) => [d.day, { d, i }]));
   for (let m = 0; m < 12; m++) {
     const sessions: MonthDay[] = [];
@@ -120,7 +122,26 @@ function develop(input: Input, options: Options = {}) {
             activeMs: game.seconds * 1000,
           });
         }
-        if (train && tier)
+        if (train && options.simulated) {
+          const exercise = active % 2 ? 'run' : 'barbell';
+          const value = (i: number) => effectiveAmateurSkill(levels()[i]!, forms()[i]!);
+          const athlete = {
+            strength: value(0),
+            endurance: value(2),
+            fatigue: player.total,
+            local: 0,
+            attempts: 0,
+          };
+          const config = exerciseFor(exercise, athlete);
+          const { score } = simulateGym({ config, athlete, seed: active + 1 });
+          gym.attempts++;
+          if (score) {
+            gym[exercise] += score.quality * 13;
+            if (score.completed) gym.completed++;
+            play({ kind: 'gym', exercise, quality: score.quality });
+            goalie = restAmateur(goalie, endurance(5), score.activeMs);
+          }
+        } else if (train && tier)
           play({ kind: 'gym', exercise: active % 2 ? 'run' : 'barbell', quality: 0.8 });
         // One compact session per active day, no short breaks, at least 16 hours off the ice.
         if (
@@ -140,6 +161,7 @@ function develop(input: Input, options: Options = {}) {
     }
     months.push({
       days: sessions,
+      gym: { ...gym },
       levels: levels().map(round),
       forms: forms(),
       peak: round(peak),
@@ -211,6 +233,28 @@ function totals(rows: Ledger) {
 export function checkYear(input: Input, recovery: Input['items'][number], count: number) {
   const { tier, rules, items } = input;
   const base = develop(input);
+  // Preserve the published budget control and compare it with actual exercise inputs.
+  if (count === 400) {
+    const live = develop(input, { simulated: true });
+    const half = live.months[5]!;
+    expect(half.gym.attempts).toBe(tier ? 180 : 120);
+    expect(half.gym.completed).toBeGreaterThan(0);
+    expect(half.gym.run).toBeGreaterThan(0);
+    expect(half.gym.barbell).toBeGreaterThan(0);
+    expect(half.levels.slice(3)).toEqual(base.months[5]!.levels.slice(3));
+    console.log(
+      'GYM180',
+      JSON.stringify({
+        tier,
+        cap: live.cap,
+        control: base.months[5]!.levels,
+        levels: half.levels,
+        forms: half.forms,
+        peak: half.peak,
+        gym: half.gym,
+      }),
+    );
+  }
   const variants: Scenario[] =
     count === 250
       ? ['leader']

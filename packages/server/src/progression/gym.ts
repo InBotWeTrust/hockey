@@ -21,6 +21,8 @@ const result = z
   .object({
     attemptId: z.string().trim().min(1).max(128),
     exercise: z.enum(['barbell', 'run']),
+    config: z.record(z.union([z.number(), z.string()])).optional(),
+    local: z.number().min(0).max(100).optional(),
     volume: z.number().finite().positive(),
     targetVolume: z.number().finite().positive(),
     quality: z.number().min(0).max(1),
