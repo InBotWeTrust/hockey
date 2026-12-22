@@ -5,6 +5,7 @@ import {
   getPerspectiveCourtGoalieHitbox,
   getPerspectiveCourtGoalOpening,
 } from './court/perspective.js';
+import { classifyMarksmanshipV6Score, type MarksmanshipV6Score } from './marksmanshipV6.js';
 import { GOALIE_Y } from './goalie/types.js';
 import { GOAL_OPENING, PUCK_START } from './rink.js';
 import type { SessionPhaseOffsets } from './session.js';
@@ -132,7 +133,9 @@ export function classicShot({
   seed,
   index,
   offsets,
+  sniper = false,
 }: {
+  sniper?: boolean;
   attack: ClassicTeam;
   defense: ClassicTeam;
   sceneMs: number;
@@ -140,7 +143,7 @@ export function classicShot({
   seed: string;
   index: number;
   offsets: SessionPhaseOffsets;
-}): { result: ShotResult; post: boolean; flightMs: number } {
+}): { result: ShotResult; post: boolean; flightMs: number; v6Score?: MarksmanshipV6Score } {
   const cfg = getGoalie('rookie');
   const input = {
     tapTime: sceneMs,
@@ -149,10 +152,8 @@ export function classicShot({
     goalFrequency: 0.5,
     goalieFrequency: defense.keeperHz,
   };
-  const x = simulateShooter(
-    classicMotion(attack, shooterMs).motion + offsets.shooter,
-    attack.shooterHz,
-  ).x;
+  const shooterTime = classicMotion(attack, shooterMs).motion + offsets.shooter;
+  const x = simulateShooter(shooterTime, attack.shooterHz).x;
   const saveMs = (PUCK_START.y - GOALIE_Y) / attack.puck;
   const crossing = sceneMs + saveMs;
   const box = getPerspectiveCourtGoalieHitbox(
@@ -166,7 +167,9 @@ export function classicShot({
   );
   const width =
     defense.width - (crossing >= defense.goalieFirst ? defense.slowLoss : 0) - 2 * attack.edge;
-  if (Math.abs(x - box.centerX) <= width / 2)
+  const goalieMin = box.centerX - width / 2;
+  const goalieMax = box.centerX + width / 2;
+  if (sniper ? x >= goalieMin && x <= goalieMax : Math.abs(x - box.centerX) <= width / 2)
     return {
       result: { type: 'save', goalieContact: { x, y: GOALIE_Y } },
       post: false,
@@ -177,5 +180,21 @@ export function classicShot({
   const outside = Math.max(goal.xMin - x, x - goal.xMax);
   if (outside > attack.postCut)
     return { result: { type: 'miss', reason: 'wide' }, post: outside <= 6, flightMs };
-  return { result: { type: 'goal', hitPoint: { x, y: GOAL_OPENING.y } }, post: false, flightMs };
+  const result: ShotResult = { type: 'goal', hitPoint: { x, y: GOAL_OPENING.y } };
+  if (!sniper) return { result, post: false, flightMs };
+
+  // Measure only confirmed goals. The keeper crosses the puck before the goal line does.
+  const direction = (before: number, after: number) =>
+    Math.abs(after - before) < 1e-7 ? 0 : after < before ? -1 : 1;
+  const keeperX = (t: number) => getPerspectiveCourtGoalieHitbox(
+    input, cfg, seed, index, STICK_NEUTRAL, offsets, classicKeeperTime(defense, t),
+  ).centerX;
+  const goalX = (t: number) => getPerspectiveCourtGoalOpening(input, cfg, offsets, t).xMin;
+  const v6Score = classifyMarksmanshipV6Score({
+    puckX: x, goalieMin, goalieMax, goalMin: goal.xMin, goalMax: goal.xMax,
+    shooterDirection: direction(simulateShooter(shooterTime - 5, attack.shooterHz).x, x),
+    goalieDirection: direction(keeperX(crossing - 5), keeperX(crossing + 5)),
+    goalDirection: direction(goalX(sceneMs + flightMs - 5), goalX(sceneMs + flightMs + 5)),
+  });
+  return { result, post: false, flightMs, v6Score };
 }

@@ -1,4 +1,4 @@
-import {classicTeam,classicShot,getSessionPhaseOffsets} from '@hockey/game-core';
+import {classicTeam,classicShot,getSessionPhaseOffsets,DEFAULT_MARKSMANSHIP_V6_SCORING_RULES} from '@hockey/game-core';
 import {GameMenuProvider,useGameMenu} from '../city/GameMenuContext.js';
 import { arenaDuelCtaLabel } from '../city/GameHub.js';
 import {GameEntryRoute} from '../app/GameEntryRoute.js';
@@ -865,9 +865,9 @@ describe('DailyScreen', () => {
     expect(sample!() - before).toBe(750);
   });
 
-  it.each(['classic', 'express', 'express_plus'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
+  it.each(['classic', 'express', 'express_plus', 'sniper'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
     const a = classicTeam(
-      { levels: [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
+      { levels: duelKind === 'sniper' ? [0, 100, 0] : [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
       { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 },
       {},
     );
@@ -875,7 +875,7 @@ describe('DailyScreen', () => {
     let props: PlayViewModule.PlayViewProps<AmateurDuelMatchState> | undefined;
     vi.spyOn(PlayViewModule, 'PlayView').mockImplementation((value) => {
       props = value as PlayViewModule.PlayViewProps<AmateurDuelMatchState>;
-      return <div data-testid="classic-probe" />;
+      return <div data-testid="classic-probe">{props.scoreboardAccessory}</div>;
     });
     const now = Date.now();
     const snapshot: AmateurDuelMatchState = {
@@ -890,6 +890,7 @@ describe('DailyScreen', () => {
       rules: {
         ...settledDuelMatch.rules,
         duelKind,
+        ...(duelKind === 'sniper' ? { sniperScoring: DEFAULT_MARKSMANSHIP_V6_SCORING_RULES } : {}),
         scoredClockVersion: 2,
         shotResultPauseMs: 700,
       },
@@ -964,6 +965,19 @@ describe('DailyScreen', () => {
           phaseOffsets: offsets,
         } as PlayViewModule.PlayShotContext),
       ).toEqual({ ...expected.result, post: expected.post, contactMs: expected.flightMs });
+    }
+    if (duelKind === 'sniper') {
+      const notify = (scene: number, shooter: number, index: number) => act(() => {
+        props!.shotResolver!({
+          input: { tapTime: scene, shooterTapTime: shooter }, seed: 's',
+          shotIndex: index, phaseOffsets: getSessionPhaseOffsets('ice'),
+        } as PlayViewModule.PlayShotContext);
+        props!.onResultVisibilityChange?.(true);
+      });
+      notify(1606, 1606 - 502 / 0.7, 2);
+      expect(screen.getByLabelText('Очки за бросок')).toHaveTextContent('Меткий+1,4');
+      notify(385, 385, 1);
+      expect(screen.queryByLabelText('Очки за бросок')).toBeNull();
     }
   });
 

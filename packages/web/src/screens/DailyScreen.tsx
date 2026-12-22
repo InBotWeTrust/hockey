@@ -4176,9 +4176,18 @@ export function AmateurDuelPlayView({
           onShotSubmissionCountChange={count => setShotRequestActive(count > 0)}
           shotResolver={
             attack && defense ? context => {
-              const shot=classicShot({attack,defense,sceneMs:context.input.tapTime,shooterMs:context.input.shooterTapTime??context.input.tapTime,
-                seed:context.seed,index:context.shotIndex,offsets:context.phaseOffsets});
-              return {...shot.result,post:shot.post,contactMs:shot.flightMs};
+              const sniper = match.rules.duelKind === 'sniper';
+              const shot = classicShot({
+                attack, defense, sniper, sceneMs: context.input.tapTime,
+                shooterMs: context.input.shooterTapTime ?? context.input.tapTime,
+                seed: context.seed, index: context.shotIndex, offsets: context.phaseOffsets,
+              });
+              if (sniper) {
+                sniperPendingPartsRef.current = shot.v6Score
+                  ? [{ points: shot.v6Score.points, label: marksmanshipV6TechniqueLabel(shot.v6Score.technique) }]
+                  : null;
+              }
+              return { ...shot.result, post: shot.post, contactMs: shot.flightMs };
             } : match.rules.duelKind === 'sniper' && match.rules.sniperScoring
               ? (context) => {
                   const classification = classifyMarksmanshipShot({

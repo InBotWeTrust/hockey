@@ -53,6 +53,40 @@ describe('career classic', () => {
       classicMotion(classicTeam({ ...base, fatigue: 100 }, base, {}), 6000).motion,
     ).toBeLessThan(6000);
   });
+  it('scores Sniper only on goals using the same geometry and the opposing keeper', () => {
+    const techniques = new Set<string>();
+    let blocked = 0;
+    for (let ms = 0; ms < 30000; ms += 11) {
+      const input = {
+        attack: elite, defense: club, sceneMs: ms + 1850, shooterMs: ms,
+        seed: 'sniper', index: 4, offsets: getSessionPhaseOffsets('sniper'), sniper: true,
+      };
+      const shot = classicShot(input);
+      const plain = classicShot({ ...input, sniper: false });
+      expect(shot.result).toEqual(plain.result);
+      expect(shot.flightMs).toBe(plain.flightMs);
+      expect(plain.v6Score).toBeUndefined();
+      if (shot.result.type !== 'goal') {
+        expect(shot.v6Score).toBeUndefined();
+        continue;
+      }
+      expect(shot.v6Score?.points).toBeGreaterThanOrEqual(10);
+      expect(shot.v6Score?.points).toBeLessThanOrEqual(20);
+      techniques.add(shot.v6Score!.technique);
+      expect(classicShot(input)).toEqual(shot);
+      const wider = classicShot({ ...input, defense: { ...club, width: elite.width } });
+      if (wider.result.type === 'save') {
+        expect(wider.v6Score).toBeUndefined();
+        blocked++;
+      }
+      expect(classicShot({ ...input, attack: { ...elite, width: club.width, keeperHz: club.keeperHz } })).toEqual(shot);
+    }
+    expect(blocked).toBeGreaterThan(0);
+    expect(techniques).toContain('ordinary');
+    expect(techniques).toContain('precise');
+    expect(techniques).toContain('edge');
+  });
+
   it('replays goals, saves, posts and misses from the same clock and phases', () => {
     const kinds = new Set();
     for (let ms = 0; ms < 16000; ms += 10) {

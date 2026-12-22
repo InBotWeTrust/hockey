@@ -229,8 +229,9 @@ function isExpressOrMix(kind: DuelKind) {
   return kind === 'express' || kind === 'express_plus';
 }
 
-function usesCareerShot(kind: DuelKind) {
-  return kind === 'classic' || isExpressOrMix(kind);
+function usesCareerShot(rules: DuelRulesSnapshot) {
+  return rules.duelKind === 'classic' || isExpressOrMix(rules.duelKind) ||
+    (rules.duelKind === 'sniper' && rules.sniperScoring?.version === 6);
 }
 
 // Share shot physics without routing tournament inventory through ordinary duel settlement.
@@ -611,6 +612,7 @@ interface DuelPeriodRule {
 }
 
 interface DuelParticipantRow {
+  sniper_points: number;
   career_plan?: WearPlan | null;
   tournament_keeper?: WearPlan | null;
   result_pause_stops_period: boolean;
@@ -2770,7 +2772,7 @@ async function fetchParticipants(
   matchId: string,
 ): Promise<DuelParticipantRow[]> {
   const { rows } = await client.query<DuelParticipantRow>(
-    `select match_id, user_id, side, state, ready_at, loadout_snapshot, current_period, career_plan, tournament_keeper,
+    `select match_id, user_id, side, state, ready_at, loadout_snapshot, current_period, career_plan, tournament_keeper, sniper_points,
             period_started_at, break_started_at, completed_at, shots_taken, goals, active_duration_ms,
             stake_reserved, entry_fee_paid, reserved_inventory_item_id,
             reserved_inventory_charges, consumed_inventory_charges,
@@ -3054,9 +3056,11 @@ async function settleCareerDuel(
       continue;
     }
     if (!p.career_plan) continue;
-    // Mixed-version Express and Mix use a template keeper. Older matches retain their receipt rules.
-    const usesPersonalKeeper = match.game_core_version < 145 ||
-      !isExpressOrMix(rules.duelKind) || !!p.career_plan.classic;
+    // Older matches retain the settlement rules in effect when they were activated.
+    const templateKeeper = !p.career_plan.classic && (
+      (match.game_core_version >= 145 && isExpressOrMix(rules.duelKind)) ||
+      (match.game_core_version >= 146 && rules.duelKind === 'sniper')
+    );
     let playerMs = 0,
       goalieMs = 0,
       playerDistance = 0,
@@ -3073,7 +3077,7 @@ async function settleCareerDuel(
           : period.ms;
         playerDistance += movementFor(skating, p.career_plan.classic?.shooterHz ?? period.hz).playerDistance;
         nutritionMs += period.ms * Math.max(1, period.hz / 0.75);
-      } else if (usesPersonalKeeper) {
+      } else if (!templateKeeper) {
         faced += period.shots;
         goalieMs += period.ms;
         const skating = p.career_plan.classic
@@ -4056,7 +4060,13 @@ async function scoredParticipantFields(
   if (plan?.classic) {
     const clock=getParticipantClock(participant,getDuelPeriodRule(rules,Math.max(1,participant.current_period)).durationMs,now.getTime());
     const last=plan.lastShot;
-    return {classic:plan.classic,clock,
+    // Live Sniper points are updated in the same transaction as the unique shot.
+    // Read the full technique breakdown only for a completed participant.
+    const score = rules.duelKind !== 'sniper' ? {} : participant.state === 'completed'
+      ? await computeScoredParticipantFields(client, match, participant, rules, now)
+      : { sniper_points: participant.sniper_points, format_score: participant.sniper_points / 10 };
+    return {...score,classic:plan.classic,clock,
+      ...(rules.duelKind === 'sniper' ? { last_shot_ends_ms: last ? last.tapTime + last.flightMs : 0 } : {}),
       ...restoreScoredSceneClocks(clock.periodElapsedMs,last,last?.flightMs??0),
       result_pause_starts_at:participant.result_pause_starts_at?.toISOString()??null,
       result_pause_ends_at:participant.result_pause_ends_at?.toISOString()??null};
@@ -4388,7 +4398,7 @@ async function buildMatchStateDto(
     const mine=await projectTeam(client,me.user_id);
     const theirs=await projectTeam(client,opponent.user_id);
     if (mine && theirs) {
-      const field = usesCareerShot(match.duel_kind) ? 'classic' : 'team';
+      const field = usesCareerShot(dto.rules) ? 'classic' : 'team';
       dto.me[field]=mine;
       dto.opponent[field]=theirs;
     }
@@ -4954,7 +4964,7 @@ async function activateReadyMatch(
     }
   }
   if (match.source !== 'tournament' && participants.every(p => p.career_plan)) {
-    const key = usesCareerShot(rules.duelKind) ? 'classic' : 'team';
+    const key = usesCareerShot(rules) ? 'classic' : 'team';
     // The match and both teams are pinned together at second readiness.
     const equipment = await equipmentSnapshot(client);
     for (const p of participants) {
@@ -7246,7 +7256,8 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           throw new AppError('conflict', 'duel shot started after the final siren', 409);
 
         let earliestTapTime=0;
-        if ((rules.duelKind === 'sniper' || rules.duelKind === 'marathon' || rules.duelKind === 'rhythm') && cur.shots > 0) {
+        // Career shots already validated the exact contact time, including earlier saves.
+        if (!attack && isScoredDuel && cur.shots > 0) {
           const previous = await client.query<{
             input_payload: { tapTime: number; periodTapTime?: number; resultPauseMs?: number; shooterTapTime?: number; puckSpeedPerMs: number };
           }>(
@@ -7345,7 +7356,8 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           participant.current_period,
           body.shot_index,
         );
-        const careerShot = attack && defense ? classicShot({attack,defense,sceneMs:shotInput.tapTime,shooterMs:body.input.shooterTapTime!,
+        const careerShot = attack && defense ? classicShot({attack,defense,sniper:rules.duelKind === 'sniper',
+          sceneMs:shotInput.tapTime,shooterMs:body.input.shooterTapTime!,
           seed:shotSeed,index:body.shot_index,offsets:getSessionPhaseOffsets(match.match_seed)}) : null;
         const result = careerShot?.result ?? resolvePerspectiveCourtShot(
           shotInput,
@@ -7356,7 +7368,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           getSessionPhaseOffsets(match.match_seed),
         );
         const classification =
-          rules.duelKind === 'sniper'
+          !careerShot && rules.duelKind === 'sniper'
             ? classifyMarksmanshipShot({
                 shotInput,
                 goalie: getGoalie(rules.goalieId),
@@ -7368,7 +7380,7 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
                 stickEffects: stickEffectsFromInventory(effects),
               })
             : null;
-        const awardedPoints = classification?.awardedPoints ?? 0;
+        const awardedPoints = careerShot?.v6Score?.points ?? classification?.awardedPoints ?? 0;
         const serverResult: DuelShotResult = classification?.result.type ?? result.type;
 
         timing.phase('shot_write');
@@ -7383,7 +7395,8 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
             participant.current_period,
             body.shot_index,
             shotSeed,
-            JSON.stringify({...shotInput,...(classification ? {sniperTechnique:classification.v6Score?.technique ?? classification.v5Score?.technique ?? classification.v4Score?.technique ?? (classification.category ? `category_${classification.category}` : classification.difficultyCode)} : {})}),
+            JSON.stringify({...shotInput,...(careerShot?.v6Score ? {sniperTechnique:careerShot.v6Score.technique} : {}),
+              ...(classification ? {sniperTechnique:classification.v6Score?.technique ?? classification.v5Score?.technique ?? classification.v4Score?.technique ?? (classification.category ? `category_${classification.category}` : classification.difficultyCode)} : {})}),
             serverResult,
             match.game_core_version,
             now,
@@ -7401,10 +7414,12 @@ export const amateurDuelRoutes: FastifyPluginAsync<{
           await client.query(
             `update amateur_duel_participant set result_paused_ms=result_paused_ms+$3,
                result_pause_starts_at=$4, result_pause_ends_at=$5, career_plan=coalesce($6::jsonb,career_plan),
-               tournament_keeper=coalesce($7::jsonb,tournament_keeper) where match_id=$1 and user_id=$2`,
+               tournament_keeper=coalesce($7::jsonb,tournament_keeper),
+               sniper_points=sniper_points+$8 where match_id=$1 and user_id=$2`,
             [match.id, req.user.id, rules.shotResultPauseMs, pauseStartsAt,
              new Date(pauseStartsAt.getTime() + rules.shotResultPauseMs),
-             careerShot ? participant.career_plan : null, careerShot ? participant.tournament_keeper : null],
+             careerShot ? participant.career_plan : null, careerShot ? participant.tournament_keeper : null,
+             careerShot?.v6Score?.points ?? 0],
           );
         }
         if (match.source === 'challenge') {
