@@ -1,6 +1,6 @@
 import { BAR_DEFINITIONS, BAR_GAME_CHAINS } from './barCatalog.js';
 
-// Preview only until there is an explicit policy for earned but unclaimed stages.
+// Shared by the budget model and the explicit one-time catalogue transition.
 export function careerBarCatalog() {
   const rewards: Record<number, number[]> = {
     44: [1, 1, 2, 5, 10, 20, 35, 50],

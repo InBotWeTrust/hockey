@@ -314,7 +314,10 @@ export async function fetchAchievementCatalogueForUser(
   const { rows } = await db.query<AchievementRow>(
     `select a.id, a.photo_url, a.title, a.description, a.requirement,
             a.category, a.availability, a.future_tag,
-            a.reward_currency, a.reward_stars, a.reward_experience, a.reward_tokens,
+            coalesce((ua.reward_snapshot->>'currency')::int,a.reward_currency) as reward_currency,
+            coalesce((ua.reward_snapshot->>'stars')::int,a.reward_stars) as reward_stars,
+            coalesce((ua.reward_snapshot->>'experience')::int,a.reward_experience) as reward_experience,
+            coalesce((ua.reward_snapshot->>'tokens')::int,a.reward_tokens) as reward_tokens,
             ua.completed_at, ua.claimed_at,
             case when a.id='amateur-ticket' and rules.version is not null then coalesce(ua.completion_context->'items',rules.starter_items) end as starter_items,
             case when a.id='amateur-ticket' and rules.version is not null then
@@ -337,10 +340,10 @@ export async function fetchAchievementCatalogueForUser(
                 stage.requirement as stage_requirement,
                 stage.target as stage_target,
                 user_stage.progress as stage_progress,
-                stage.reward_currency as stage_reward_currency,
-                stage.reward_stars as stage_reward_stars,
-                stage.reward_experience as stage_reward_experience,
-                stage.reward_tokens as stage_reward_tokens,
+                coalesce((user_stage.reward_snapshot->>'currency')::int,stage.reward_currency) as stage_reward_currency,
+                coalesce((user_stage.reward_snapshot->>'stars')::int,stage.reward_stars) as stage_reward_stars,
+                coalesce((user_stage.reward_snapshot->>'experience')::int,stage.reward_experience) as stage_reward_experience,
+                coalesce((user_stage.reward_snapshot->>'tokens')::int,stage.reward_tokens) as stage_reward_tokens,
                 user_stage.completed_at as stage_completed_at,
                 user_stage.claimed_at as stage_claimed_at
            from user_achievement_stages user_stage
