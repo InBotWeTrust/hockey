@@ -67,12 +67,15 @@ describe.skipIf(!hasIntegrationEnv)('historical duel reward API compatibility', 
       add column sniper_scoring_rules jsonb,
       add column marathon_speed_stages jsonb`);
     await pool.query(`alter table amateur_duel_participant
+      add column sniper_points integer not null default 0,
       add column career_plan jsonb,
       add column tournament_keeper jsonb,
       add column fight_aid_until timestamptz,
       add column result_paused_ms integer not null default 0,
       add column result_pause_starts_at timestamptz,
       add column result_pause_ends_at timestamptz`);
+    // The background reconciliation scan expects an empty fight index in this fixture.
+    await pool.query('create table bar_oleg_fights (id uuid primary key, user_id uuid, status text)');
     // Access checks only need an empty career lookup for these legacy players.
     await pool.query('create table amateur_career (user_id uuid primary key, goalie_id uuid)');
     await pool.query('alter table users add column daily_goals_total integer not null default 0, add column amateur_access_preserved boolean not null default true');
