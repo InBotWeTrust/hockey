@@ -2,7 +2,7 @@ import { equipmentSnapshot } from '../progression/economy.js';
 import {BONUS_RHYTHM_SETTLEMENT_GRACE_MS} from './rhythm.js';
 import { countRhythmBoardContacts, projectRhythm } from '@hockey/game-core';
 import { bonusLocationPrerequisiteSql } from './challengeLevels.js';
-import {settleBonusCareer,bonusCareerView} from './career.js';
+import {bonusPeriodSkater,settleBonusCareer,bonusCareerView} from './career.js';
 import { getBonusRecordResult, settleBonusRecord } from './records.js';
 import { challengeLevelPreview, buildChallengeLevelEnvironment, supportsChallengeLevels, type ChallengeLevel } from './challengeLevels.js';
 import {cyberpunkEarliestTap,cyberpunkEnvironmentForHistory,cyberpunkShooterMotion} from '@hockey/game-core';
@@ -12,7 +12,7 @@ import { createSkiAttemptSampler, resolveSkiCourtShot } from '@hockey/game-core'
 import { assertVersionedBeachEnvironment, resolveVersionedBeachShot } from './beachShot.js';
 import { randomUUID } from 'node:crypto';
 import {
-  GAME_CORE_VERSION, isShotCoreVersionCompatible,
+  GAME_CORE_VERSION, isShotCoreVersionCompatible, classicMotion,
   createWindSchedule, beachWindMotion, beachCleanupRules, sampleBeachPuddles, type BeachCleanupEvent,
   GOAL_OPENING,
   PUCK_START,
@@ -213,6 +213,7 @@ export function toBonusAttemptDto(
 ): BonusGameAttemptDTO {
   const rules = { ...attempt.rules_snapshot };
   delete rules.careerGear;
+  delete rules.careerSkaters;
   return {
     id: attempt.id,
     gameId: attempt.bonus_game_id,
@@ -247,6 +248,7 @@ export async function loadBonusAttemptDto(
 ): Promise<BonusGameAttemptDTO> {
   const { rows } = await client.query<{
     current_period_shots_taken: number;
+    last_tap_ms: number | null;
     reward_granted: boolean;
     current_loadout: PeriodLoadoutSnapshot | null;
   }>(
@@ -256,6 +258,9 @@ export async function loadBonusAttemptDto(
          where mode = 'bonus'
            and bonus_game_attempt_id = $1
            and period_number = $2) as current_period_shots_taken,
+       (select (input_payload->>'tapTime')::float8 from shot_session
+         where mode='bonus' and bonus_game_attempt_id=$1 and period_number=$2
+         order by shot_index desc limit 1) as last_tap_ms,
        exists(
          select 1
            from bonus_game_economy_event
@@ -274,8 +279,11 @@ export async function loadBonusAttemptDto(
     currentLoadout: derived.current_loadout,
   });
   dto.record = await getBonusRecordResult(client, attempt.id);
-  const career=await bonusCareerView(client,attempt);
-  if(career)dto.career=career;
+  const skater = attempt.state === 'period_active' ? attempt.rules_snapshot.careerSkaters?.[attempt.current_period] : null;
+  const career = skater
+    ? { player: { fatigue: skater.player.fatigue }, skater, lastTapMs: derived.last_tap_ms }
+    : await bonusCareerView(client, attempt);
+  if (career) dto.career = career;
   if (Number(attempt.game_core_version) >= 71 && (attempt.rules_snapshot.challengeEnvironment || attempt.rules_snapshot.skillCode === 'rhythm')) {
     dto.currentPeriodShotPauses = (await fetchBonusPeriodShotState(client, attempt.id, Number(attempt.current_period))).shotPauses;
   }
@@ -858,18 +866,21 @@ export async function startBonusPeriod(
         qualificationRules.type === 'survive_goal_windows'
           ? new Date(input.now.getTime() + qualificationRules.goalWindowMs)
           : null;
-      if (attempt.rules_snapshot.useInventory) {
-        await consumePeriodLoadout(client, {
+      const loadout = attempt.rules_snapshot.useInventory
+        ? await consumePeriodLoadout(client, {
           userId: input.userId,
           attemptId: attempt.id,
           periodNumber: nextPeriod,
           selection: input.loadout ?? {},
           now: input.now,
-        });
-      }
+        }) : null;
+      const skater = await bonusPeriodSkater(client, attempt, loadout);
+      const skaters = skater ? { ...attempt.rules_snapshot.careerSkaters, [nextPeriod]: skater } : null;
       const { rows } = await client.query<BonusGameAttemptRow>(
         `update bonus_game_attempt
             set state = 'period_active', current_period = current_period + 1,
+                rules_snapshot = case when $5::jsonb is null then rules_snapshot
+                  else jsonb_set(rules_snapshot, '{careerSkaters}', $5::jsonb) end,
                 period_started_at = $1,
                 goal_window_started_at = $2,
                 goal_window_ends_at = $3,
@@ -881,6 +892,7 @@ export async function startBonusPeriod(
           qualificationRules.type === 'survive_goal_windows' ? input.now : null,
           goalWindowEndsAt,
           attempt.id,
+          skaters,
         ],
       );
       result = await loadBonusAttemptDto(client, rows[0]!);
@@ -1176,9 +1188,11 @@ function assertBonusShotTimeFresh(
 
   const elapsedMs = Math.max(0, now.getTime() - attempt.period_started_at.getTime());
   const flightMs = (PUCK_START.y - GOAL_OPENING.y) / rule.puckSpeedPerMs;
-  // Period expiry remains wall-clock based, while the deterministic scene uses
-  // the same one-second result pause as the daily game after every accepted shot.
-  const expectedSceneTime = Math.max(0, elapsedMs - previousShots * BONUS_SHOT_RESULT_PAUSE_MS);
+  const skater = attempt.rules_snapshot.careerSkaters?.[attempt.current_period];
+  if (skater && previousInput && elapsedMs < Math.floor(previousInput.tapTime + flightMs + previousShots * skater.resultMs)) {
+    throw invalidBonusShotTime();
+  }
+  const expectedSceneTime = Math.max(0, elapsedMs - previousShots * (skater?.resultMs ?? BONUS_SHOT_RESULT_PAUSE_MS));
   const expectedShooterTime = expectedSceneTime - (shotPauses
     ? shotPauses.reduce((total, pause) => total + pause.flightMs, 0)
     : previousShots * flightMs);
@@ -1298,7 +1312,10 @@ export async function submitBonusShot(
           deferredError = new AppError('bonus_period_not_ready', 'bonus period is not active', 409);
         }
       } else {
-        const rule = periodRuleForAttempt(attempt);
+        const template = periodRuleForAttempt(attempt);
+        const skater = attempt.rules_snapshot.careerSkaters?.[attempt.current_period];
+        const rule = skater ? { ...template, shooterFrequency: skater.shooterHz, puckSpeedPerMs: skater.puck } : template;
+        const resultMs = skater?.resultMs ?? BONUS_SHOT_RESULT_PAUSE_MS;
         if (attempt.period_started_at === null) {
           throw new AppError('internal_error', 'active bonus period has no start time', 500);
         }
@@ -1312,7 +1329,7 @@ export async function submitBonusShot(
         const authoritativeShotStartedAt = new Date(
           attempt.period_started_at.getTime() +
             input.input.tapTime +
-            acceptedShotCount * BONUS_SHOT_RESULT_PAUSE_MS,
+            acceptedShotCount * resultMs,
         );
         const periodEndsAt = new Date(attempt.period_started_at.getTime() + rule.durationMs);
         const enduranceDeadlineExceeded =
@@ -1397,7 +1414,18 @@ export async function submitBonusShot(
             throw new AppError('bonus_shot_time_invalid','bonus shot is blocked by ski rest or slip',409);
           }
           // Check wall-clock bounds before integrating a client-supplied elapsed time.
-          if (useMotionClock) {
+          if (skater) {
+            const flight = (PUCK_START.y - GOAL_OPENING.y) / skater.puck;
+            const shooterMs = Math.max(0, input.input.tapTime - acceptedShotCount * flight);
+            if ((previousInput && input.input.tapTime + 1 < previousInput.tapTime + flight) ||
+                Math.abs(input.input.shooterTapTime - shooterMs) > BONUS_SHOT_CLOCK_RELATION_TOLERANCE_MS)
+              throw invalidBonusShotTime();
+            const motion = classicMotion(skater, shooterMs);
+            if (!motion.canShoot)
+              throw new AppError(BONUS_SHOT_TIME_INVALID_CODE, 'Хоккеист восстанавливается.', 409);
+            shotInput.shooterTapTime = shooterMs;
+            shotInput.shooterMotionTime = motion.motion;
+          } else if (useMotionClock) {
             shotInput.shooterMotionTime = getBonusChallengeShooterMotionTime(
               attempt.rules_snapshot.challengeEnvironment ?? {}, input.input.tapTime,
               rule.shooterFrequency, periodShotState.shotPauses);
@@ -1434,7 +1462,9 @@ export async function submitBonusShot(
                       ? 0
                       : previousInput.tapTime +
                         (PUCK_START.y - GOAL_OPENING.y) / rule.puckSpeedPerMs,
-                  shooterMotionAt:cyberRules?time=>cyberpunkShooterMotion(effectiveEnvironment,time,rule.shooterFrequency,periodShotState.shotPauses):undefined,
+                  shooterMotionAt: skater
+                    ? time => classicMotion(skater, Math.max(0, time - shotInput.tapTime + shotInput.shooterTapTime!)).motion
+                    : cyberRules?time=>cyberpunkShooterMotion(effectiveEnvironment,time,rule.shooterFrequency,periodShotState.shotPauses):undefined,
                   courtCrossings:cyberRules?(shot)=>cyberpunkCrossings(shot,cyberRules,panelEvents,getSessionPhaseOffsets(attempt.attempt_seed)):undefined,
                   scoring: qualificationRules.scoring,
                   previousGoals: periodShotState.goalInputs,
@@ -1551,6 +1581,7 @@ export async function submitBonusShot(
               const nextWindow = nextEnduranceGoalWindow({
                 shotStartedAt: authoritativeShotStartedAt,
                 flightMs,
+                resultMs,
                 goalWindowMs: qualificationRules.goalWindowMs,
               });
               const windowUpdate = await client.query<BonusGameAttemptRow>(
@@ -1570,6 +1601,7 @@ export async function submitBonusShot(
                 ? null
                 : pauseEnduranceGoalWindow({
                     goalWindowEndsAt: attempt.goal_window_ends_at,
+                    resultMs,
                     shotStartedAt: authoritativeShotStartedAt,
                     flightMs: (PUCK_START.y - GOAL_OPENING.y) / rule.puckSpeedPerMs,
                   });

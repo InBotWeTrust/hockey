@@ -1,11 +1,11 @@
 import {BONUS_RHYTHM_SETTLEMENT_GRACE_MS} from './rhythm.js';
-import {settleBonusCareer} from './career.js';
+import {bonusPeriodActivity, settleBonusCareer} from './career.js';
 import { settleBonusRecord } from './records.js';
 import type { PoolClient } from 'pg';
 import { AppError } from '../plugins/errors.js';
 import { spendCareerPeriod } from '../progression/wear.js';
 import type { PeriodLoadoutSnapshot } from '../inventory/periodLoadout.js';
-import { BONUS_SHOT_RESULT_PAUSE_MS, evaluateEnduranceDeadlines } from './endurance.js';
+import { evaluateEnduranceDeadlines } from './endurance.js';
 import { grantFirstClearReward, lockBonusEconomyBalances } from './economy.js';
 import {
   parseBonusPeriodRules,
@@ -19,6 +19,7 @@ interface PeriodAggregate {
   shotsTaken: number;
   goals: number;
   totalPoints: number;
+  lastTap: number | null;
 }
 
 async function lockAttempt(client: PoolClient, attemptId: string): Promise<BonusGameAttemptRow> {
@@ -42,8 +43,9 @@ async function aggregatePeriod(
     shots_taken: number;
     goals: number;
     total_points: number;
+    last_tap: number | null;
   }>(
-    `select count(*)::int as shots_taken,
+    `select max((input_payload->>'tapTime')::float8) as last_tap, count(*)::int as shots_taken,
             count(*) filter (where server_result = 'goal')::int as goals,
             coalesce(sum(awarded_points), 0)::int as total_points
        from shot_session
@@ -57,6 +59,7 @@ async function aggregatePeriod(
     shotsTaken: Number(aggregate.shots_taken),
     goals: Number(aggregate.goals),
     totalPoints: Number(aggregate.total_points),
+    lastTap: aggregate.last_tap,
   };
 }
 
@@ -110,18 +113,15 @@ export async function closeBonusPeriod(
       )
     ).rows[0]?.snapshot;
     if (loadout?.items.length && loadout.items.every((item) => item.chargesConsumed === 0)) {
-      const ms = Math.max(
-        0,
-        durationMs - Math.max(0, aggregate.shotsTaken - 1) * BONUS_SHOT_RESULT_PAUSE_MS,
-      );
+      const activity = bonusPeriodActivity(attempt, attempt.current_period, durationMs, aggregate.shotsTaken, aggregate.lastTap);
       await spendCareerPeriod(client, attempt.user_id, {
         kind: 'bonus',
         equipment: attempt.rules_snapshot.careerGear,
         id: attempt.id,
         period: attempt.current_period,
         shots: aggregate.shotsTaken,
-        ms,
-        hz: rulesForAttempt(attempt)[attempt.current_period - 1]!.shooterFrequency,
+        ...activity,
+        hz: attempt.rules_snapshot.careerSkaters?.[attempt.current_period]?.shooterHz ?? rulesForAttempt(attempt)[attempt.current_period - 1]!.shooterFrequency,
         items: loadout.items,
         endedAt,
       });

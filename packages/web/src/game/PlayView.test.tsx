@@ -178,6 +178,23 @@ const beachGoalie: GoalieConfig = {
 };
 
 describe('PlayView', () => {
+  it('preserves fractional flight time when ISO pause timestamps truncate it', () => {
+    const timing = {
+      sessionStartedAt: new Date(0).toISOString(),
+      serverNow: new Date(1100).toISOString(),
+      receivedAtPerformanceMs: 100,
+      initialSceneElapsedMs: 1100,
+      initialShooterElapsedMs: 1000,
+      initialFlightRemainingMs: 520 / 0.7 - 100,
+      resultPauseStartsAt: new Date(1742).toISOString(),
+      resultPauseEndsAt: new Date(2442).toISOString(),
+      freezeShooterInFlight: true,
+    };
+    vi.spyOn(performance, 'now').mockReturnValue(1600);
+    const clocks = computeInitialPlayClocks(timing);
+    expect(clocks.sceneElapsedMs - clocks.shooterElapsedMs).toBeCloseTo(520 / 0.7, 8);
+  });
+
   it('does not count the remaining puck flight as skating when a career shot is acknowledged', () => {
     const timing = {
       sessionStartedAt: new Date(0).toISOString(),

@@ -465,6 +465,27 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
     }
   });
 
+  it('pins career bonus kit per period without changing the configured goalie', async () => {
+    const userId = await createUser();
+    const game = await createGame({ sortOrder: 1, useInventory: true });
+    const item = (await pool.query(
+      "select id from admin_inventory_items where item_kind='stick' and rarity='legendary' and deleted_at is null",
+    )).rows[0].id;
+    const stick = await createInventoryInstance(userId, item, 10);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const { attempt } = await startOrResumeBonusAttempt(pool, { userId, gameId: game.id, now: NOW, seedSecret: SEED_SECRET });
+    const params = { userId, attemptId: attempt.id, now: NOW };
+    await acknowledgeBonusPreview(pool, { ...params, dismissFuture: false });
+    const first = await startBonusPeriod(pool, { ...params, loadout: { stick } });
+    expect(first.career?.skater).toMatchObject({ puck: 0.896, shooterHz: 0.45, resultMs: 1000 });
+    expect(first.rules.periods[0]).toEqual(PERIODS[0]);
+    expect(first.rules).not.toHaveProperty('careerSkaters');
+    const next = new Date(+NOW + PERIODS[0]!.durationMs + 30001);
+    const second = await startBonusPeriod(pool, { ...params, now: next, loadout: {} });
+    expect(second.career?.skater?.puck).toBe(0.7);
+    expect(second.rules.periods[1]).toEqual(PERIODS[1]);
+  });
+
   it('applies career wear only to confirmed bonus shots on abandonment', async () => {
     const userId = await createUser();
     const game = await createGame({ sortOrder: 1, useInventory: true });

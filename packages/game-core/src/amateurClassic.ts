@@ -89,6 +89,19 @@ export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit:
 }
 export type ClassicTeam = ReturnType<typeof classicTeam>;
 
+/** Bonus shots travel to the goal line. Only the elapsed part of the last pause is frozen. */
+export function bonusSkaterClocks(skater: ClassicSkater, elapsedMs: number, shots: number, lastTapMs: number | null) {
+  const elapsed = Math.max(0, elapsedMs);
+  if (!shots || lastTapMs === null) return { sceneMs: elapsed, shooterMs: elapsed, pauseMs: null };
+  const flight = (PUCK_START.y - GOAL_OPENING.y) / skater.puck;
+  const previous = shots - 1;
+  const pauseMs = lastTapMs + previous * skater.resultMs + flight;
+  const held = Math.min(skater.resultMs, Math.max(0, elapsed - pauseMs));
+  const sceneMs = Math.max(0, elapsed - previous * skater.resultMs - held);
+  const shooterMs = Math.max(0, sceneMs - previous * flight - Math.min(flight, Math.max(0, sceneMs - lastTapMs)));
+  return { sceneMs, shooterMs, pauseMs };
+}
+
 // Integrate each speed segment so changing speed never jumps to a new phase.
 export function classicMotion(team: ClassicSkater, ms: number) {
   const cycle = team.first + 10000 + team.stop;

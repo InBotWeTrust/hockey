@@ -155,16 +155,21 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
       const path = '/bonus-games/attempts/' + attempt.id;
       await send(path + '/preview/acknowledge', {});
       const { attempt: playing } = await send(path + '/period/start', { loadout: gear });
-      const speed = playing.rules.periods[0].puck_speed_per_ms;
+      const skater = playing.career.skater;
+      const speed = skater.puck;
       const goalie = buildBonusGoalieConfig(slug, slug, rule);
       const flight = (PUCK_START.y - GOAL_OPENING.y) / speed;
       const start = Date.now();
       for (let i = 1; i <= 10; i++) {
-        let tapTime = Date.now() - start - (i - 1) * 1000 + 1800;
+        let tapTime = Date.now() - start - (i - 1) * skater.resultMs + 1800;
+        const motion = () => classicMotion(skater, tapTime - (i - 1) * flight);
         const seed = deriveShotSeed(playing.attempt_seed, 1, i);
         const predict = () =>
           resolvePerspectiveCourtShot(
-            { ...rule, puckSpeedPerMs: speed, tapTime, shooterTapTime: tapTime - (i - 1) * flight },
+            {
+              ...rule, puckSpeedPerMs: speed, shooterFrequency: skater.shooterHz, tapTime,
+              shooterTapTime: tapTime - (i - 1) * flight, shooterMotionTime: motion().motion,
+            },
             goalie,
             seed,
             i,
@@ -172,9 +177,9 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
             getSessionPhaseOffsets(playing.attempt_seed),
           ).type;
         const aimForGoal = i <= 4;
-        for (let step = 0; step < 500 && (predict() === 'goal') !== aimForGoal; step++)
+        for (let step = 0; step < 1500 && (!motion().canShoot || (predict() === 'goal') !== aimForGoal); step++)
           tapTime += 10;
-        vi.setSystemTime(start + tapTime + (i - 1) * 1000);
+        vi.setSystemTime(start + Math.ceil(tapTime + (i - 1) * skater.resultMs));
         const shot = await send(path + '/shot', {
           claimed_shot_index: i,
           input: { tapTime, shooterTapTime: tapTime - (i - 1) * flight },

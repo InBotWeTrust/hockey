@@ -1,10 +1,13 @@
-import { GOAL_OPENING, PUCK_START } from '@hockey/game-core';
+import { bonusSkaterClocks, GOAL_OPENING, PUCK_START } from '@hockey/game-core';
 import type { BonusGameAttempt } from '../api/bonusGames.js';
 import { SHOT_RESULT_PAUSE_MS } from './shotTiming.js';
 
 export interface BonusGameClockBasis {
   sceneElapsedMs: number;
   shooterElapsedMs: number;
+  flightRemainingMs?: number;
+  resultPauseStartsAt?: string;
+  resultPauseEndsAt?: string;
 }
 
 export interface EnduranceClock {
@@ -77,6 +80,19 @@ export function deriveBonusGameClockBasis(attempt: BonusGameAttempt): BonusGameC
 
   const wallElapsedMs = Math.max(0, serverNow - startedAt);
   const acceptedShots = Math.max(0, attempt.current_period_shots_taken);
+  const skater = attempt.career?.skater;
+  if (skater) {
+    const clock = bonusSkaterClocks(skater, wallElapsedMs, acceptedShots, attempt.career?.lastTapMs ?? null);
+    return {
+      sceneElapsedMs: clock.sceneMs,
+      shooterElapsedMs: clock.shooterMs,
+      flightRemainingMs: Math.max(0, (clock.pauseMs ?? 0) - wallElapsedMs),
+      ...(clock.pauseMs === null ? {} : {
+        resultPauseStartsAt: new Date(startedAt + Math.ceil(clock.pauseMs)).toISOString(),
+        resultPauseEndsAt: new Date(startedAt + Math.ceil(clock.pauseMs) + skater.resultMs).toISOString(),
+      }),
+    };
+  }
   const sceneElapsedMs = Math.max(0, wallElapsedMs - acceptedShots * SHOT_RESULT_PAUSE_MS);
   const flightMs = (PUCK_START.y - GOAL_OPENING.y) / rule.puck_speed_per_ms;
   const flightTotal = attempt.current_period_shot_pauses

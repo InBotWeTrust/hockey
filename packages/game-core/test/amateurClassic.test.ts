@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classicTeam,
   classicMotion,
+  bonusSkaterClocks,
   classicRhythmPosition,
   classicShot,
   classicKeeperTime,
@@ -28,6 +29,15 @@ describe('career classic', () => {
     expect(position(18000)).toEqual(position(17000));
     expect(position(1375)).toEqual(position(1375));
     expect(classicRhythmPosition({ ...team, shooterHz: 0.5 }, 1375, 125).boardContacts).toBe(1);
+  });
+
+  it.each([700, 1000])('resumes a bonus period with a %i ms pause and no extra movement', resultMs => {
+    const skater = { ...club, puck: 1, resultMs };
+    const clocks = (elapsed: number) => bonusSkaterClocks(skater, elapsed, 2, 2000);
+    expect(clocks(2200 + resultMs)).toMatchObject({ sceneMs: 2200, shooterMs: 1480 });
+    expect(clocks(2520 + resultMs + 250)).toEqual({ sceneMs: 2520, shooterMs: 1480, pauseMs: 2520 + resultMs });
+    expect(clocks(2520 + resultMs * 2 + 100)).toMatchObject({ sceneMs: 2620, shooterMs: 1580 });
+    expect(bonusSkaterClocks(skater, 500, 0, null)).toEqual({ sceneMs: 500, shooterMs: 500, pauseMs: null });
   });
 
   it('applies explicit bonuses deterministically without changing old snapshots',()=>{

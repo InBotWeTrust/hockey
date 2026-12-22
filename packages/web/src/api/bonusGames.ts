@@ -3,6 +3,7 @@ import { apiFetch } from './apiFetch.js';
 import type { ShotInputPayload, ShotResultType } from './duel.js';
 import { showAmateurLevelRequiredError } from '../amateur/amateurAccess.js';
 import type {
+  ClassicSkater,
   MarksmanshipDifficultyCode,
   MarksmanshipGeometry,
   MarksmanshipScoringRules,
@@ -200,7 +201,7 @@ export interface BonusRecordPage { rows: BonusRecordPlayer[]; currentUser: Bonus
 export const fetchBonusRecords = (gameId: string, offset = 0): Promise<BonusRecordPage> => apiFetch(`/bonus-games/${gameId}/records?offset=${offset}`);
 
 export interface BonusGameAttempt {
-  career?: {player:{fatigue:number};gainedUnits?:number[]};
+  career?: { player: { fatigue: number }; skater?: ClassicSkater; lastTapMs?: number | null; gainedUnits?: number[] };
   record?: BonusRecordResult | null;
   challenge_level?: 1 | 2 | 3 | null;
   id: string;

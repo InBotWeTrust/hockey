@@ -338,6 +338,7 @@ export interface PlayViewProps<TState> {
   initialSceneElapsedMs?: number | undefined;
   initialShooterElapsedMs?: number | undefined;
   freezeShooterInFlight?: boolean;
+  initialFlightRemainingMs?: number | undefined;
   clockRebaseKey?: string | number | undefined;
   periodEndsAt?: number | undefined;
   resultPauseStartsAt?: string | undefined;
@@ -487,6 +488,7 @@ const PERSPECTIVE_HITBOX_OPTIONS: HitboxesOptions = {
 
 interface PlaySessionTiming {
   freezeShooterInFlight?: boolean;
+  initialFlightRemainingMs?: number | undefined;
   sessionStartedAt: string | null;
   serverNow: string | null;
   receivedAtPerformanceMs: number | null;
@@ -504,8 +506,9 @@ export function computeInitialPlayClocks(timing: PlaySessionTiming): GameLoopClo
     timing.resultPauseStartsAt, timing.resultPauseEndsAt);
   if (timing.initialSceneElapsedMs != null && timing.initialShooterElapsedMs != null) {
     // A snapshot can arrive while the puck is still travelling. Only the rink advances until contact.
-    const flight = timing.freezeShooterInFlight && timing.resultPauseStartsAt
-      ? Math.max(0, Date.parse(timing.resultPauseStartsAt) - serverNowMsForPause) : 0;
+    // ISO timestamps lose the fractional part of a flight. Prefer the exact simulation duration.
+    const flight = timing.initialFlightRemainingMs ?? (timing.freezeShooterInFlight && timing.resultPauseStartsAt
+      ? Math.max(0, Date.parse(timing.resultPauseStartsAt) - serverNowMsForPause) : 0);
     return {
       ...(flight > wallElapsed ? {remainingFlightMs: flight - wallElapsed} : {}),
       sceneElapsedMs: Math.max(0, timing.initialSceneElapsedMs) + clientElapsed,
@@ -669,6 +672,7 @@ export function PlayView<TState>({
   initialSceneElapsedMs,
   initialShooterElapsedMs,
   freezeShooterInFlight = false,
+  initialFlightRemainingMs,
   clockRebaseKey,
   periodEndsAt,
   periodRemainingMs,
@@ -803,6 +807,7 @@ export function PlayView<TState>({
   }, [active, clockRebaseKey, practiceShotWindow?.targetMs]);
   const sessionTimingRef = useRef<PlaySessionTiming>({
     freezeShooterInFlight,
+    initialFlightRemainingMs,
     resultPauseStartsAt: resultPauseStartsAt ?? null,
     resultPauseEndsAt: resultPauseEndsAt ?? null,
     sessionStartedAt: sessionStartedAt ?? null,
@@ -813,6 +818,7 @@ export function PlayView<TState>({
   });
   sessionTimingRef.current = {
     freezeShooterInFlight,
+    initialFlightRemainingMs,
     resultPauseStartsAt: resultPauseStartsAt ?? null,
     resultPauseEndsAt: resultPauseEndsAt ?? null,
     sessionStartedAt: sessionStartedAt ?? null,

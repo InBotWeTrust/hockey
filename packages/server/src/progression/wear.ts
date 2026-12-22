@@ -269,6 +269,7 @@ export async function spendCareerPeriod(
     period: number;
     shots: number;
     ms: number;
+    skatingMs?: number;
     hz: number;
     items: Array<{ kind: 'stick' | 'skates' | 'nutrition'; instanceId: string | null }>;
     endedAt: Date;
@@ -296,7 +297,7 @@ export async function spendCareerPeriod(
       ? { ...time, kind: 'tournament', faced: 0, reusedDaily: false }
       : { ...time, kind: 'bonus' };
   const wear = await spendCareerWear(client, userId, event, row, {
-    movement: movementFor(input.ms, input.hz),
+    movement: movementFor(input.skatingMs ?? input.ms, input.hz),
     // Attempts without a snapshot keep the original engine defaults.
     plan: { ...row, selected, ...input.equipment },
     goalieMs: 0,

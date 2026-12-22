@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  classicSkater,
   DEFAULT_MARKSMANSHIP_SCORING_RULES,
   DEFAULT_MARKSMANSHIP_V3_SCORING_RULES,
   DEFAULT_MARKSMANSHIP_V4_SCORING_RULES,
@@ -425,6 +426,47 @@ describe('BonusGamePlayScreen', () => {
       expect(props.playerOptions).toBeUndefined();
     },
   );
+
+  it.each(['speed', 'accuracy', 'marksmanship', 'endurance', 'rhythm'] as const)(
+    'career bonus %s resumes a personal pause with the task goalie', skill => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      const skater = classicSkater({ levels: [0, 100, 0], forms: [100, 100, 100], fatigue: 0 }, {});
+      setStore({ attempt: attempt({
+        rules: { ...attempt().rules, skill_code: skill },
+        server_now: '2026-08-24T10:00:01.900Z',
+        current_period_shots_taken: 1,
+        career: { player: { fatigue: 0 }, skater, lastTapMs: 1000 },
+      }), receivedAtPerformanceMs: 1000 });
+      renderScreen();
+      const props = playViewProbe.mock.lastCall?.[0];
+      expect(props.speedOverrides).toEqual({ goalFreq: 0.5, goalieFreq: 0.55, shooterFreq: 0.65, puckSpeed: 0.7 });
+      expect(props.goalieConfig.pattern).toBe('sine');
+      expect(props.shotResultPauseMs).toBe(700);
+      expect(props.initialFlightRemainingMs).toBe(0);
+      expect(props.initialShooterElapsedMs).toBeCloseTo(1000);
+      expect(props.initialSceneElapsedMs).toBeCloseTo(1000 + 520 / 0.7);
+      expect(props.duelCondition(18000, {}, undefined, 18000).canShoot).toBe(false);
+      expect(props.shooterMotionTime(9000, [], 8000)).toBeCloseTo(7850);
+      expect(props.canStartAction()).toBe(false);
+      expect(props.sceneTimeScale(0)).toBe(0);
+      now.mockReturnValue(1600);
+      expect(props.canStartAction()).toBe(true);
+      expect(props.sceneTimeScale(0)).toBe(1);
+    },
+  );
+
+  it('passes the unrounded remaining flight to the loop on a bonus shot acknowledgement', () => {
+    const skater = classicSkater({ levels: [0, 100, 0], forms: [100, 100, 100], fatigue: 0 }, {});
+    setStore({ attempt: attempt({
+      server_now: '2026-08-24T10:00:01.100Z',
+      current_period_shots_taken: 1,
+      career: { player: { fatigue: 0 }, skater, lastTapMs: 1000 },
+    }) });
+    renderScreen();
+    const props = playViewProbe.mock.lastCall?.[0];
+    expect(props.initialFlightRemainingMs).toBeCloseTo(520 / 0.7 - 100, 8);
+    expect(props.initialShooterElapsedMs).toBeCloseTo(1000);
+  });
 
   it.each([-300000, 300000])('passes server-clock deadlines despite a %i ms device offset', (offset) => {
     const active = enduranceAttempt();

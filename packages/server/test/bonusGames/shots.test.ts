@@ -21,6 +21,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { findOrCreateTelegramUser } from '../../src/auth/users.js';
 import {
   acknowledgeBonusPreview,
+  abandonBonusAttempt,
+  reconcileOwnedBonusAttempt,
   startBonusPeriod,
   startOrResumeBonusAttempt,
   submitBonusShot,
@@ -386,6 +388,7 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
     gameId: string,
     startedAt = NOW,
     attemptSeed = ATTEMPT_SEED,
+    version = GAME_CORE_VERSION as number,
   ): Promise<string> {
     const created = await startOrResumeBonusAttempt(pool, {
       userId,
@@ -395,9 +398,9 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
     });
     await pool.query(
       `update bonus_game_attempt
-          set attempt_seed = $2
+          set attempt_seed = $2, game_core_version = $3
         where id = $1`,
-      [created.attempt.id, attemptSeed],
+      [created.attempt.id, attemptSeed, version],
     );
     await acknowledgeBonusPreview(pool, {
       userId,
@@ -1046,6 +1049,77 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
     });
   });
 
+  it.each(['speed', 'accuracy', 'marksmanship', 'endurance', 'rhythm', 'challenge'] as const)(
+    'career bonus %s pins only the shooter and preserves the task goalie', async skill => {
+      const userId = await createUser();
+      await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+      await pool.query('update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1', [userId]);
+      const client = await pool.connect();
+      try { await createCareerGoalie(client, userId); } finally { client.release(); }
+      await pool.query(
+        "update amateur_career set player=jsonb_set(jsonb_set(goalie,'{skills,1,units}','624000'),'{skills,1,form,percent}','100') where user_id=$1",
+        [userId],
+      );
+      const game = skill === 'marksmanship' ? await createMarksmanshipGame(1000, false, false, false, true)
+        : skill === 'endurance' ? await createEnduranceGame()
+        : skill === 'challenge' ? await createFatigueChallengeGame()
+        : await createGame({ targetGoals: 3 });
+      if (skill === 'speed' || skill === 'rhythm') {
+        const qualification = skill === 'speed' ? { type: 'goals_in_time', targetGoals: 3 }
+          : { type: 'rhythm_in_time', targetPoints: 3, minimumSeries: 2, boardContactLimit: 3, breakOnMiss: true };
+        await pool.query('update bonus_game set skill_code=$2,qualification_rules=$3,period_rules=$4 where id=$1',
+          [game.id, skill, { ...qualification, activeTimeMs: 180000 }, JSON.stringify([ENDURANCE_PERIOD])]);
+      }
+      const attemptId = await createActiveAttempt(userId, game.id);
+      const read = (ms: number) => reconcileOwnedBonusAttempt(pool, { userId, attemptId, now: new Date(+NOW + ms) });
+      const active = await read(0);
+      const rule = active.rules.periods[0]!;
+      expect(active.rules).not.toHaveProperty('careerSkaters');
+      if (skill === 'challenge') {
+        expect(active.career).toBeUndefined();
+      } else {
+        expect(active.career?.skater).toMatchObject({ resultMs: 700, puck: 0.7, shooterHz: 0.65 });
+        expect(active.career).not.toHaveProperty('goalie');
+      }
+      await pool.query('update amateur_career set player=goalie,goalie=player where user_id=$1', [userId]);
+      const play = (index: number, tapTime: number, wallMs = tapTime + (index - 1) * 700) => submitBonusShot(pool, {
+        userId, attemptId, claimedShotIndex: index, claimedResult: index === 2 && skill !== 'marksmanship' ? 'save' : 'miss',
+        input: { ...GOAL_INPUT, tapTime, shooterTapTime: tapTime - (index - 1) * 520 / 0.7 },
+        now: new Date(+NOW + wallMs),
+      });
+      const first = await play(1, 1000);
+      const saved = async () => (await pool.query(
+        'select input_payload from shot_session where bonus_game_attempt_id=$1 order by shot_index', [attemptId],
+      )).rows.map(row => row.input_payload);
+      expect((await saved())[0]).toMatchObject({ goalieFrequency: rule.goalieFrequency, goalFrequency: rule.goalFrequency,
+        puckSpeedPerMs: skill === 'challenge' ? rule.puckSpeedPerMs : 0.7 });
+      if (skill === 'challenge') return;
+      expect((await read(1900)).career?.skater).toEqual(active.career?.skater);
+      if (skill === 'endurance') {
+        const next = first.serverResult === 'goal' ? 1000 + 520 / 0.7 + 700 + 7000 : 7700;
+        expect(first.attempt.goalWindowEndsAt).toBe(new Date(+NOW + next).toISOString());
+      }
+      await expect(play(2, 3100, 1900)).rejects.toMatchObject({ code: 'bonus_shot_time_invalid' });
+      await play(2, 3100);
+      const shots = await saved();
+      expect(shots[1].shooterMotionTime).toBeCloseTo(3100 - 520 / 0.7);
+      if (skill === 'rhythm') expect((await read(4500)).rhythmShots[1]!.travel).toBeCloseTo((3100 - 520 / 0.7) * 0.0013);
+      if (skill !== 'endurance') {
+        await expect(play(3, 19500)).rejects.toMatchObject({ code: 'bonus_shot_time_invalid' });
+        expect(await saved()).toHaveLength(2);
+      }
+      if (skill === 'endurance') expect((await read(8400)).status).toBe('failed');
+      else await abandonBonusAttempt(pool, { userId, attemptId, now: new Date(+NOW + 21000) });
+      const result = await pool.query(
+        "select activity, result from amateur_career_event where user_id=$1 and source='bonus'", [userId],
+      );
+      expect(result.rows).toHaveLength(1);
+      expect(result.rows[0].activity.shots).toBe(2);
+      expect(result.rows[0].activity.activeMs).toBe(skill === 'endurance' ? 7000 : 19600);
+      expect(result.rows[0].result.goalie).toEqual({ total: 0, floor: 0 });
+    },
+  );
+
   it('settles concurrent retries of a target-reaching marksmanship shot exactly once', async () => {
     const userId = await createUser();
     const game = await createMarksmanshipGame(155);
@@ -1053,8 +1127,7 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
     await pool.query('update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',[userId]);
     const client=await pool.connect();
     try { await createCareerGoalie(client,userId); } finally { client.release(); }
-    const attemptId = await createActiveAttempt(userId, game.id);
-    await pool.query('update bonus_game_attempt set game_core_version=142 where id=$1', [attemptId]);
+    const attemptId = await createActiveAttempt(userId, game.id, NOW, ATTEMPT_SEED, 142);
     const input = {
       userId,
       attemptId,
