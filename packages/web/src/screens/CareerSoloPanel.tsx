@@ -6,14 +6,19 @@ import './career-locker-room.css';
 export function CareerSoloPanel({
   skater,
   goalieFatigue,
+  withGear = false,
   children,
 }: {
   skater: { player: { fatigue: number } };
   goalieFatigue?: number | null | undefined;
+  withGear?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <section className="glass career-solo" aria-label="Подготовка хоккеиста">
+    <section
+      className={withGear ? 'glass career-solo career-solo--gear' : 'glass career-solo'}
+      aria-label="Подготовка хоккеиста"
+    >
       <div className="career-fatigue-pair">
         <FatigueBar value={skater.player.fatigue} />
         {goalieFatigue != null && <FatigueBar value={goalieFatigue} goalie />}

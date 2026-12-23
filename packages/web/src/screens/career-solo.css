@@ -59,8 +59,14 @@ section.career-solo {
   width: clamp(34px, 9vw, 42px);
   background: #e9f2fddb;
 }
-section.career-solo:has(.daily-gear-row) {
-  bottom: clamp(4%, 100% - 464px, 23%);
+section.career-solo--gear {
+  --setup-top: clamp(24%, 96% - 214px, 44%);
+  top: var(--setup-top);
+  bottom: auto;
+  max-height: calc(97.5% - var(--setup-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  justify-content: flex-start;
   flex-direction: column;
   align-items: stretch;
   gap: 14px;
@@ -68,22 +74,22 @@ section.career-solo:has(.daily-gear-row) {
   background: linear-gradient(150deg, #f8fbffcc, #deebfaa6);
   box-shadow: inset 0 1px 2px #fff, 0 4px 16px #203c551a;
 }
-.career-solo:has(.daily-gear-row) .career-fatigue-bar {
+.career-solo--gear .career-fatigue-bar {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
   row-gap: 8px;
 }
-.career-solo:has(.daily-gear-row) strong {
+.career-solo--gear strong {
   font-size: 13px;
   gap: 6px;
 }
-.career-solo:has(.daily-gear-row) .career-fatigue-bar > span:first-of-type {
+.career-solo--gear .career-fatigue-bar > span:first-of-type {
   margin: 0;
   gap: 6px;
   font-size: 12px;
 }
-.career-solo:has(.daily-gear-row) .career-track {
+.career-solo--gear .career-track {
   grid-column: 1 / -1;
   height: 6px;
 }
@@ -170,7 +176,7 @@ section.career-solo:has(.daily-gear-row) {
   overflow-wrap: anywhere;
 }
 @media (max-height: 660px) {
-  section.career-solo:has(.daily-gear-row) {
+  section.career-solo--gear {
     padding: 10px 12px;
     gap: 8px;
   }
@@ -194,19 +200,13 @@ section.career-solo:has(.daily-gear-row) {
   left: 4%;
 }
 section.career-solo.training-rink-setup {
-  --setup-bottom: clamp(4%, 100% - 540px, 14%);
-  bottom: var(--setup-bottom);
-  max-height: calc(88% - 46px - var(--setup-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  align-items: stretch;
-  justify-content: flex-start;
-  flex-direction: column;
+  /* Keep the tabs below the shortcuts and reserve room for both athletes. */
+  --setup-top: clamp(calc(12% + 46px), 97.5% - 446px, 30%);
   padding: 14px;
   background: linear-gradient(150deg, #f8fbffeb, #deebfad9);
 }
-section.training-rink-setup[data-mode='own'] {
-  --setup-bottom: 2.5%;
+section.training-rink-setup[data-mode='goalie'] {
+  --setup-top: clamp(calc(12% + 46px), 97.5% - 340px, 38%);
 }
 .training-setup-content {
   display: grid;
@@ -236,8 +236,18 @@ section.training-rink-setup[data-mode='own'] {
   border-top: 1px solid #26456826;
   padding-top: 10px;
 }
+@container training-rink (max-width: 275px) {
+  .goalie-drill-tabs .segmented-tabs { gap: 2px; }
+  .goalie-drill-tabs .segmented-tabs__item {
+    padding-inline: 1px;
+    font-size: 10px;
+  }
+}
 @container training-rink (max-height: 580px) {
-  section.career-solo.training-rink-setup { padding: 9px 10px; }
+  section.career-solo.training-rink-setup {
+    --setup-top: clamp(calc(12% + 46px), 97.5% - 370px, 30%);
+    padding: 9px 10px;
+  }
   .training-setup-content { gap: 6px; }
   .training-setup-content .daily-gear-row { gap: 5px; }
   .training-setup-content .daily-gear-icon { width: 36px; }

@@ -492,15 +492,22 @@ describe('daily and training appearance routing', () => {
     const inventory = {equipped:{stickItemId:'a'},items:{stick:[{id:'a',kind:'stick',rarity:'common',
       title:'Лёд',chargesAvailable:10,chargesPerPurchase:20,resourceUnit:'shot'}],skates:[],nutrition:[]},
       preferences:{replacementRules:{},nutritionFor:'both'},goalieItems:[]};
+    let releaseInventory!: () => void;
+    const loadingInventory = new Promise<void>(resolve => { releaseInventory = resolve; });
     let body:unknown;
     vi.mocked(fetch).mockImplementation(async (input,init) => {
       const url=String(input);
+      if (url.includes('inventory/me')) await loadingInventory;
       if(url.includes('period/start')) body=JSON.parse(String(init?.body??'{}'));
       return new Response(JSON.stringify(url.includes('inventory/me')?inventory:url.includes('/duel/training/state')?trainingIdleState:daily),
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=daily&play=1']);
-    const gear = await screen.findByRole('group', { name: 'Инвентарь' });
+    const panel = await screen.findByRole('region', { name: 'Подготовка хоккеиста' });
+    expect(panel).toHaveClass('career-solo--gear');
+    expect(within(panel).queryByRole('group', { name: 'Инвентарь' })).toBeNull();
+    releaseInventory();
+    const gear = await within(panel).findByRole('group', { name: 'Инвентарь' });
     expect(within(gear).getByText('Инвентарь')).toBeVisible();
     expect(within(gear).getAllByRole('button')).toHaveLength(3);
     const stick = within(gear).getByRole('button', { name: /Клюшка.*Лёд.*50%/ });

@@ -40,7 +40,7 @@ export function TrainingSetup({
     <div className="training-rink-layer">
       <div className="shortcut-dock training-rink-shortcuts" ref={setShortcutHost} />
       <section
-        className="glass career-solo training-rink-setup"
+        className="glass career-solo career-solo--gear training-rink-setup"
         data-mode={mode}
         aria-label={drill ? 'Тренировка вратаря' : 'Тренировка хоккеиста'}
       >

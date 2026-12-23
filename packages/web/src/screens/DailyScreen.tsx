@@ -7056,7 +7056,7 @@ function DailyPlayView({
         caretakerPlaying={caretaker.active || caretaker.completed}
         onCaretakerTap={caretaker.onTap}
         rinkCover={preparing && canStartPeriod && skater ? (
-          <CareerSoloPanel skater={skater}>
+          <CareerSoloPanel skater={skater} withGear={skater.amateur}>
             {skater.amateur && inventory.data?.preferences && (
               <div className="daily-gear-row" role="group" aria-label="Инвентарь">
                 <strong><Backpack size={16} strokeWidth={1.6} aria-hidden="true" /> Инвентарь</strong>
