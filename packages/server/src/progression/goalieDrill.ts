@@ -13,7 +13,7 @@ import {
 } from '@hockey/game-core';
 import { AppError } from '../plugins/errors.js';
 import { assertGameplayActionAllowed } from '../duel/gameplayLocks.js';
-import { beginOpen, openSpeeds, type OpenPlan } from './open.js';
+import { beginOpen, openGear, openSpeeds, type OpenPlan } from './open.js';
 import { recordCareerActivity } from './career.js';
 import { movementFor } from './wear.js';
 import { projectKit } from './classic.js';
@@ -21,9 +21,16 @@ import { projectKit } from './classic.js';
 const skill = z.enum(['speed', 'defense', 'endurance']);
 type Skill = z.infer<typeof skill>;
 const id = z.string().uuid();
+const drillGear = openGear
+  .pick({ goalieSkatesItemId: true, goalieProtectionItemId: true, nutritionItemId: true })
+  .extend({
+    nutritionFor: z.enum(['goalie', 'none']).optional(),
+    replacementRules: openGear.shape.replacementRules.unwrap()
+      .pick({ goalie_skates: true, goalie_protection: true, nutrition: true }).optional(),
+  });
 const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('state') }),
-  z.object({ action: z.literal('start'), skill }),
+  z.object({ action: z.literal('start'), skill, gear: drillGear.optional() }),
   z.object({ action: z.literal('leave'), id }),
   z.object({
     action: z.literal('shot'),
@@ -141,7 +148,7 @@ export async function goalieDrill(
     }
     if (cmd.action !== 'start') throw conflict();
     await actionAllowed();
-    const plan = await beginOpen(client, user, true);
+    const plan = await beginOpen(client, user, true, undefined, cmd.gear);
     run = {
       id: randomUUID(),
       seed: randomUUID(),

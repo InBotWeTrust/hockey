@@ -23,7 +23,7 @@ export function CareerSoloPanel({
   );
 }
 
-function FatigueBar({ value, goalie = false }: { value: number; goalie?: boolean }) {
+export function FatigueBar({ value, goalie = false }: { value: number; goalie?: boolean }) {
   const fatigue = Math.round(value);
   const Icon = goalie ? Shield : Shirt;
   return (

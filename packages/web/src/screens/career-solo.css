@@ -1,57 +1,6 @@
 .training-shortcuts {
   margin-left: auto;
 }
-.modal-card.training-setup-modal {
-  padding-inline: clamp(14px, 5vw, 22px);
-  max-height: calc(100dvh - 40px);
-  overflow-y: auto;
-}
-.goalie-drill-tabs .segmented-tabs {
-  grid-template-columns: 1fr 0.95fr 1.67fr !important;
-}
-.training-setup-content {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-  margin: 16px 0 0;
-  border: 0;
-  padding: 0;
-}
-.training-setup-content .segmented-tabs__item {
-  padding-inline: 3px;
-  font-size: clamp(11px, 3.2vw, 13px);
-}
-.training-setup-content .modal-copy {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-.training-setup-content section.career-solo {
-  position: static;
-  flex-direction: column;
-  gap: 18px;
-  padding: 14px 12px;
-  background: var(--liquid-inset-bg);
-  color: var(--liquid-ink);
-  box-shadow: none;
-  border: 1px solid var(--liquid-border-soft);
-}
-.training-setup-content .career-fatigue-pair {
-  width: 100%;
-}
-.training-setup-content section.career-solo .career-match-gear {
-  justify-content: space-evenly;
-  width: 100%;
-}
-.training-goalie-task {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-  line-height: 1.4;
-  padding: 14px;
-  background: var(--liquid-inset-bg);
-  border-radius: 16px;
-}
 section.career-solo {
   position: absolute;
   z-index: 6;
@@ -174,6 +123,15 @@ section.career-solo:has(.daily-gear-row) {
   background: #ffffff80;
   box-shadow: 0 2px 6px #173a6229;
 }
+.daily-gear-icon > img {
+  position: absolute;
+  inset: 0;
+}
+.career-solo .daily-gear-icon[data-slot='goalie_protection'] > img {
+  object-fit: contain;
+  padding: 2px 0 5px;
+  border-radius: 0;
+}
 .daily-gear-icon:has(svg) {
   border: 1.5px dashed #28466580;
   color: #284665;
@@ -218,6 +176,69 @@ section.career-solo:has(.daily-gear-row) {
   }
   .daily-gear-row { gap: 6px; }
   .daily-gear-icon { width: 40px; }
+}
+.training-rink-shortcuts {
+  position: absolute;
+  z-index: 6;
+  top: 12%;
+  left: 4%;
+}
+section.career-solo.training-rink-setup {
+  --setup-bottom: clamp(4%, 100% - 540px, 14%);
+  bottom: var(--setup-bottom);
+  max-height: calc(88% - 46px - var(--setup-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-direction: column;
+  padding: 14px;
+  background: linear-gradient(150deg, #f8fbffeb, #deebfad9);
+}
+section.training-rink-setup[data-mode='own'] {
+  --setup-bottom: 2.5%;
+}
+.training-setup-content {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.training-setup-content .segmented-tabs__item {
+  padding-inline: 3px;
+  font-size: clamp(11px, 3.2vw, 13px);
+}
+.goalie-drill-tabs .segmented-tabs {
+  grid-template-columns: 1fr 0.95fr 1.67fr !important;
+}
+.training-rink-hint, .training-goalie-task {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.training-goalie-task {
+  display: grid;
+  gap: 3px;
+}
+.training-setup-content .daily-gear-row + .daily-gear-row {
+  border-top: 1px solid #26456826;
+  padding-top: 10px;
+}
+.training-setup-content .daily-gear-row .career-match-gear:has(> :last-child:nth-child(2)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-height: 680px), (max-width: 384px) {
+  section.career-solo.training-rink-setup { padding: 9px 10px; }
+  .training-setup-content { gap: 6px; }
+  .training-setup-content .daily-gear-row { gap: 5px; }
+  .training-setup-content .daily-gear-icon { width: 36px; }
+  .training-setup-content .daily-gear-row + .daily-gear-row { padding-top: 6px; }
+  .training-setup-content .career-fatigue-bar { row-gap: 4px; }
+  .training-setup-content .daily-gear-caption { margin-top: 7px; }
+  .training-setup-content .segmented-tabs__item { min-height: 34px; height: 34px; }
+  .training-rink-hint, .training-goalie-task { font-size: 11px; }
 }
 .bonus-career-gear .career-match-gear {
   margin: 15px auto 22px;

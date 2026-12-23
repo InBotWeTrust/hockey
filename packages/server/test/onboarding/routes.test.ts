@@ -1829,6 +1829,28 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='goalie'",[u.userId])).rows[0].n).toBe(15);
     });
 
+    it('checks keeper gear and applies it only to the individual drill', async () => {
+      const { u, read } = await wearSetup();
+      const other = await wearSetup();
+      const before = await read();
+      const start = (gear: object) => app.inject({
+        method: 'POST', url: '/duel/training/goalie', headers: { authorization: u.authorization },
+        payload: { action: 'start', skill: 'defense', gear },
+      });
+      expect((await start({ stickItemId: null })).statusCode).toBe(400);
+      expect((await start({ goalieSkatesItemId: other.id('goalie_skates') })).statusCode).toBe(409);
+      const gear = { goalieSkatesItemId: null, nutritionFor: 'none', replacementRules: { goalie_protection: 'best' } };
+      const entry = await start(gear);
+      expect(entry.statusCode).toBe(200);
+      expect((await start({})).json().id).toBe(entry.json().id);
+      const { rows } = await pool.query('select run from goalie_drill where user_id=$1', [u.userId]);
+      expect(rows[0].run.plan).toMatchObject({
+        selected: { goalie_skates: null, goalie_protection: before.equipped.goalieProtectionItemId },
+        nutritionFor: 'none', replacementRules: gear.replacementRules,
+      });
+      expect((await read()).equipped).toEqual(before.equipped);
+    });
+
     it('protects the individual drill and keeps only goalie wear on exit', async () => {
       const post = (authorization: string, payload: object) => app.inject({
         method:'POST',url:'/duel/training/goalie',headers:{authorization},payload,

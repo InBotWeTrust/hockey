@@ -1,4 +1,5 @@
-import { TrainingSetup } from './TrainingSetup.js';
+import type { EquipmentPatch } from '../api/inventory.js';
+import { TrainingSetup, mergeTrainingGear } from './TrainingSetup.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   classicCondition,
@@ -55,7 +56,13 @@ async function request(body: object) {
 }
 export const readGoalieDrill = () => request({ action: 'state' });
 
-export function GoalieDrill({ onBack }: { onBack: () => void }) {
+export function GoalieDrill({ onBack, fatigue }: {
+  onBack: () => void;
+  fatigue?: number | null | undefined;
+}) {
+  const [gear, setGear] = useState<EquipmentPatch>();
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
   const [data, setData] = useState<Drill | null>(null);
   const [selected, select] = useState<Skill>('speed');
   const [error, setError] = useState('');
@@ -100,6 +107,20 @@ export function GoalieDrill({ onBack }: { onBack: () => void }) {
       window.clearTimeout(timeout);
     };
   }, [active, rule, game]);
+  const start = async () => {
+    if (submitting.current || data?.state !== 'idle') return;
+    submitting.current = true;
+    setStarting(true);
+    setStartError('');
+    try {
+      setData(await request({ action: 'start', skill, gear }));
+    } catch (e) {
+      setStartError(e instanceof Error ? e.message : 'Не удалось начать тренировку');
+    } finally {
+      submitting.current = false;
+      setStarting(false);
+    }
+  };
   const back = async () => {
     if (submitting.current) return;
     if (active && game) {
@@ -146,6 +167,32 @@ export function GoalieDrill({ onBack }: { onBack: () => void }) {
     <>
       <PlayView<Drill>
         suppressedByModal={!active}
+        inactiveAction={data.state === 'idle' && !starting ? start : undefined}
+        rinkCover={data.state === 'idle' && (
+          <TrainingSetup
+            mode="goalie"
+            goalieFatigue={fatigue}
+            gear={gear ?? {}}
+            change={patch => setGear(prev => mergeTrainingGear(prev, patch))}
+            disabled={starting}
+            error={startError}
+          >
+            <div className="goalie-drill-tabs">
+              <SegmentedTabs
+                ariaLabel="Задание вратаря"
+                items={Object.entries(labels).map(([id, label]) => ({ id, label }))}
+                activeTab={skill}
+                onChange={(id) => select(id as Skill)}
+                disabled={starting}
+              />
+            </div>
+            <div className="training-goalie-task" aria-live="polite">
+              <strong>Бросай во вратаря</strong>
+              <span>{goal}</span>
+              <span>{rule.limit ? 'Пока показан результат броска, таймер стоит.' : 'Время не ограничено.'}</span>
+            </div>
+          </TrainingSetup>
+        )}
         showIceCar={false}
         active={active}
         onBack={() => void back()}
@@ -262,24 +309,6 @@ export function GoalieDrill({ onBack }: { onBack: () => void }) {
         }}
         applyState={setData}
       />
-      {data.state === 'idle' && (
-        <TrainingSetup title="Тренировка вратаря" onClose={onBack}
-          start={async () => setData(await request({ action: 'start', skill }))}>
-          <div className="goalie-drill-tabs">
-            <SegmentedTabs
-              ariaLabel="Задание вратаря"
-              items={Object.entries(labels).map(([id, label]) => ({ id, label }))}
-              activeTab={skill}
-              onChange={(id) => select(id as Skill)}
-            />
-          </div>
-          <div className="training-goalie-task" aria-live="polite">
-            <strong>Бросай во вратаря</strong>
-            <span>{goal}</span>
-          </div>
-          <p className="modal-copy">{rule.limit ? 'Пока показан результат броска, таймер стоит.' : 'Время не ограничено.'}</p>
-        </TrainingSetup>
-      )}
       {game?.state === 'closed' && (
         <AccessibleModal title="Тренировка вратаря завершена" onClose={onBack}>
           <p className="modal-copy">

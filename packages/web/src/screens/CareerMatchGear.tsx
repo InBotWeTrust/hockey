@@ -13,12 +13,12 @@ export function CareerMatchGear({
   change,
   disabled,
   showLabels = false,
-  training = false,
+  trainingRole,
   solo = false,
   period = false,
 }: {
   showLabels?: boolean;
-  training?: boolean;
+  trainingRole?: 'player' | 'goalie';
   solo?: boolean;
   period?: boolean;
   inventory: InventoryState;
@@ -39,9 +39,14 @@ export function CareerMatchGear({
     },
   };
   const playerSlots = ['stick', 'skates', 'nutrition'] as const;
+  const goalieOnly = solo && trainingRole === 'goalie';
+  const visibleSlots: readonly Slot[] = trainingRole === 'goalie'
+    ? goalieOnly ? ['goalie_skates', 'goalie_protection', 'nutrition'] : ['goalie_skates', 'goalie_protection']
+    : solo || trainingRole === 'player' ? playerSlots : Object.keys(slots) as Slot[];
   if (solo && state.preferences) {
-    state.preferences.nutritionFor = ['player', 'both'].includes(state.preferences.nutritionFor)
-      ? 'player'
+    const recipient = goalieOnly ? 'goalie' : 'player';
+    state.preferences.nutritionFor = [recipient, 'both'].includes(state.preferences.nutritionFor)
+      ? recipient
       : 'none';
   }
   for (const kind of playerSlots) {
@@ -52,10 +57,10 @@ export function CareerMatchGear({
     <div
       className="career-match-gear"
       aria-label={
-        training ? 'Инвентарь на тренировку' : solo ? 'Инвентарь хоккеиста' : 'Инвентарь на дуэль'
+        trainingRole ? 'Инвентарь на тренировку' : solo ? 'Инвентарь хоккеиста' : 'Инвентарь на дуэль'
       }
     >
-      {(solo ? playerSlots : (Object.keys(slots) as Slot[])).map((key) => {
+      {visibleSlots.map((key) => {
         const item = equipped(state, key);
         const label =
           key === 'nutrition' && state.preferences?.nutritionFor === 'none'
@@ -64,6 +69,7 @@ export function CareerMatchGear({
         const empty = key === 'nutrition' && (!item || state.preferences?.nutritionFor === 'none');
         const category = key === 'nutrition' ? 'Спортпитание' : slots[key].title;
         const name = empty ? slots[key].base : item?.title ?? slots[key].base;
+        const twoLines = !item && (key === 'skates' || key === 'goalie_skates' || key === 'goalie_protection');
         const image = <img src={slotArtwork(key, item)} alt="" />;
         return (
           <button
@@ -78,13 +84,13 @@ export function CareerMatchGear({
           >
             {showLabels ? (
               <>
-                <span className="daily-gear-category">{category}</span>
-                <span className="daily-gear-icon">
+                <span className="daily-gear-category">{category.replace(' вратаря', '')}</span>
+                <span className="daily-gear-icon" data-slot={key}>
                   {empty ? <Plus size={20} strokeWidth={1.7} aria-hidden="true" /> : image}
                   {!empty && <small>{label}</small>}
                 </span>
                 <span className="daily-gear-caption">
-                  {key === 'skates' && !item ? name.replace(' ', '\n') : name}
+                  {twoLines ? name.replace(' ', '\n') : name}
                 </span>
               </>
             ) : (
@@ -98,7 +104,8 @@ export function CareerMatchGear({
           slot={slot}
           state={state}
           close={() => setSlot(null)}
-          training={training}
+          training={!!trainingRole}
+          goalieOnly={goalieOnly}
           solo={solo}
           period={period}
           onMatchChange={change}

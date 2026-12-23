@@ -48,10 +48,12 @@ export function CareerLockerModal({
   close,
   onMatchChange,
   training = false,
+  goalieOnly = false,
   solo = false,
   period = false,
 }: {
   training?: boolean;
+  goalieOnly?: boolean;
   solo?: boolean;
   period?: boolean;
   onMatchChange?: (patch: EquipmentPatch) => void;
@@ -81,6 +83,7 @@ export function CareerLockerModal({
   const prefs = state.preferences;
   const rule = prefs?.replacementRules[slot] ?? 'off';
   const next = onMatchChange ? undefined : nextItem(state, slot);
+  const singleRecipient = goalieOnly ? 'goalie' : 'player';
   const hasGoalie = !solo && state.goalieItems !== undefined;
   return (
     <AccessibleModal
@@ -178,7 +181,7 @@ export function CareerLockerModal({
               <fieldset className="career-rules">
                 <legend>Кому давать питание</legend>
                 {(Object.keys(recipients) as (keyof typeof recipients)[])
-                  .filter((key) => hasGoalie || key === 'player' || key === 'none')
+                  .filter((key) => hasGoalie || key === singleRecipient || key === 'none')
                   .map((key) => (
                     <button
                       type="button"
@@ -190,7 +193,7 @@ export function CareerLockerModal({
                           ? prefs.nutritionFor
                           : prefs.nutritionFor === 'none'
                             ? 'none'
-                            : 'player') === key
+                            : singleRecipient) === key
                       }
                       onClick={() => change({ nutritionFor: key })}
                     >

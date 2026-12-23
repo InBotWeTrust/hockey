@@ -335,6 +335,12 @@ describe('daily and training appearance routing', () => {
     expect(within(header).getByRole('button', {name:'chat'})).toBeInTheDocument();
   });
 
+  const trainingGear = {
+    equipped: {}, items: { stick: [], skates: [], nutrition: [] },
+    preferences: { replacementRules: {}, nutritionFor: 'both' },
+    goalieItems: [{ id: 'storm', kind: 'goalie_skates', title: 'Шторм', chargesAvailable: 50, resourceCapacity: 100, rarity: 'rare' }],
+  };
+
   it.each([true, false])('selects the training athlete before entering the rink (%s)', async (amateur) => {
     const calls: string[] = [];
     vi.mocked(fetch).mockImplementation(async (input) => {
@@ -362,8 +368,9 @@ describe('daily and training appearance routing', () => {
     await waitFor(() => expect(calls.some(url => url.includes('training/history') && url.includes('athlete=goalie'))).toBe(true));
     fireEvent.click(screen.getByRole('tab', { name: 'Сегодня' }));
     fireEvent.click(await screen.findByRole('button', { name: 'На лёд' }));
-    const setup = await screen.findByRole('dialog', { name: 'Тренировка вратаря' });
-    fireEvent.click(within(setup).getByRole('button', { name: 'Закрыть' }));
+    await screen.findByRole('region', { name: 'Тренировка вратаря' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'К тренировкам' }));
     expect(await screen.findByRole('tab', { name: 'Вратарь' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -373,10 +380,13 @@ describe('daily and training appearance routing', () => {
       defense:{goal:15,shots:30,rounds:1,limit:0},
       endurance:{goal:12,shots:30,rounds:3,limit:0},
     };
+    let sent: unknown;
     vi.mocked(fetch).mockImplementation(async(input,init)=>{
       const url=String(input);
+      if(url.includes('inventory/me')) return Response.json(trainingGear);
       const drill=url.includes('training/goalie');
       const body=drill?JSON.parse(String(init?.body)):{};
+      if (body.action === 'start') sent = body;
       const response=body.action==='start'?{state:'closed',skill:body.skill,rules,earned:27,target:36,
         speeds:{periodNumber:1,goalFrequency:0.5,goalieFrequency:0.52,shooterFrequency:0.45,puckSpeedPerMs:0.7},
         shots:90,saves:[21,3,12],gains:[0,0,2925],serverMs:Date.now()}:{state:'idle',rules};
@@ -384,11 +394,21 @@ describe('daily and training appearance routing', () => {
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=training&section=keeper&play=1']);
-    const modal = await screen.findByRole('dialog', { name: 'Тренировка вратаря' });
+    const modal = await screen.findByRole('region', { name: 'Тренировка вратаря' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const skates = await within(modal).findByRole('button', { name: /Коньки вратаря.*Клубные коньки/ });
+    expect(within(skates).getByText('Клубные коньки').textContent).toBe('Клубные\nконьки');
+    const pads = within(modal).getByRole('button', { name: /Защита вратаря.*Клубная защита/ });
+    expect(within(pads).getByText('Клубная защита').textContent).toBe('Клубная\nзащита');
+    expect(within(modal).queryByRole('button', { name: /Клюшка/ })).toBeNull();
+    fireEvent.click(skates);
+    fireEvent.click(await screen.findByRole('button', { name: /Шторм/ }));
+    expect(sent).toBeUndefined();
     fireEvent.click(within(modal).getByRole('tab', { name: 'Выносливость' }));
     expect(screen.getByText(/По 12 сейвов за 30 бросков/)).toBeInTheDocument();
-    fireEvent.click(within(modal).getByRole('button', { name: 'Начать' }));
+    fireEvent.click(screen.getByRole('button', { name: 'НАЧАТЬ' }));
     expect(await screen.findByText(/Зачтено сейвов 27 из 36/)).toBeInTheDocument();
+    expect(sent).toMatchObject({ skill: 'endurance', gear: { goalieSkatesItemId: 'storm' } });
     expect(screen.getByText('+9,75')).toBeInTheDocument();
   });
 
@@ -412,21 +432,34 @@ describe('daily and training appearance routing', () => {
     let sent:unknown;
     vi.mocked(fetch).mockImplementation(async(input,init)=>{
       const url=String(input);
+      if(url.includes('inventory/me')) return Response.json(trainingGear);
       if(url.includes('training/start')) sent=JSON.parse(String(init?.body));
       return new Response(JSON.stringify(url.includes('training/start')?{...trainingActiveState,career:{...career,ownGoalie:true,team}}:
         url.includes('training/state')?{...trainingIdleState,career,preparation:{player:13,goalie:37}}:baseState),
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=training&section=open&play=1']);
-    const modal = await screen.findByRole('dialog', { name: 'Тренировка хоккеиста' });
+    const modal = await screen.findByRole('region', { name: 'Тренировка хоккеиста' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const skates = await within(modal).findByRole('button', { name: /Коньки · Клубные коньки/ });
+    expect(within(skates).getByText('Клубные коньки').textContent).toBe('Клубные\nконьки');
+    expect(within(modal).queryByRole('button', { name: /Коньки вратаря/ })).toBeNull();
     expect(sent).toBeUndefined();
     expect(modal).toHaveTextContent('Стандартный вратарь лиги');
     fireEvent.click(within(modal).getByRole('tab', { name: 'Свой' }));
     expect(screen.getByRole('progressbar',{name:'Усталость вратаря'})).toHaveAttribute('aria-valuenow','37');
     expect(screen.getByRole('progressbar',{name:'Усталость'})).toHaveAttribute('aria-valuenow','13');
     expect(screen.queryByText('1 период')).toBeNull();
-    fireEvent.click(within(modal).getByRole('button', { name: 'Начать' }));
-    await waitFor(()=>expect(sent).toMatchObject({goalie:'own'}));
+    expect(within(modal).getAllByText('Клубные коньки')).toHaveLength(2);
+    expect(within(modal).getAllByText('Спортпитание')).toHaveLength(1);
+    fireEvent.click(within(modal).getByRole('button', { name: /Коньки вратаря/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Шторм/ }));
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Клубный' }));
+    expect(within(modal).queryByText('Шторм')).toBeNull();
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Свой' }));
+    expect(within(modal).getByText('Шторм')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'НАЧАТЬ' }));
+    await waitFor(()=>expect(sent).toMatchObject({goalie:'own',gear:{goalieSkatesItemId:'storm'}}));
     expect(await screen.findByRole('button',{name:'БРОСОК'})).toBeInTheDocument();
     expect(screen.getByText('ТОЧНОСТЬ')).toBeInTheDocument();
   });

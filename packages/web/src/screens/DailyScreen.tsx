@@ -1,5 +1,5 @@
 import { useGameMenu } from '../city/GameMenuContext.js';
-import { TrainingSetup } from './TrainingSetup.js';
+import { TrainingSetup, mergeTrainingGear } from './TrainingSetup.js';
 import { GoalieDrill, readGoalieDrill } from './GoalieDrill.js';
 import { CareerComparison } from '../components/duel/CareerComparison.js';
 import { userKeys } from '../lib/queryKeys.js';
@@ -1460,7 +1460,7 @@ function TrainingPlaceholder({
   }
 
   if (trainingSection === 'keeper') {
-    return <GoalieDrill onBack={() => navigate(goaliePath, { replace: true })} />;
+    return <GoalieDrill fatigue={data?.preparation?.goalie} onBack={() => navigate(goaliePath, { replace: true })} />;
   }
 
   if (!trainingExercisesEnabled && (trainingSection === 'course' || trainingSection === 'advanced')) {
@@ -8204,8 +8204,7 @@ function TrainingPlayView({
   useGameplayLockRefresh(data?.gameplay_lock);
   const canStartTraining = !isTrainingLocked && (data?.state === 'idle' ||
     (!!career && data?.state==='active' && !activeEntry));
-  const inventory=useQuery({queryKey:['inventory','me'],queryFn:fetchMyInventory,
-    enabled:canStartTraining && !!career?.amateur});
+
   const [choices,setChoices]=useState<Partial<Record<'own'|'guest',CareerPatch>>>({});
   const pending=useTrainingSessionStore(s=>s.inFlight);
   const startError=useTrainingSessionStore(s=>s.error);
@@ -8279,37 +8278,36 @@ function TrainingPlayView({
       {isTrainingClosed && data.completion_reward && dismissedResult !== data.day_date && (
         <TrainingCompletionModal gainedUnits={career?.gainedUnits} goals={data.goals} shots={data.shots_taken} reward={data.completion_reward} comparison={data.completion_comparison ?? null} onClose={() => setDismissedResult(data.day_date)} />
       )}
-      {career && canStartTraining && (
-        <TrainingSetup title="Тренировка хоккеиста" onClose={onCancelSetup} start={handleStartTraining} disabled={pending}>
-          {career.amateur && <>
-            <SegmentedTabs ariaLabel="Вратарь"
-              items={[{ id: 'guest', label: 'Клубный' }, { id: 'own', label: 'Свой' }]}
-              activeTab={keeper} onChange={setKeeper} disabled={pending} />
-            <p className="modal-copy" aria-live="polite">
-              {keeper === 'own' ? 'Тренируются и устают оба спортсмена. Расходуется экипировка обоих.' :
-                'Стандартный вратарь лиги. Твой вратарь отдыхает, его экипировка не изнашивается.'}
-            </p>
-          </>}
-          <CareerSoloPanel skater={{player:{fatigue:data.preparation?.player ?? career.skater.player.fatigue}}}
-            goalieFatigue={keeper === 'own' ? data.preparation?.goalie : null}>
-            {career.amateur && inventory.data?.preferences && <CareerMatchGear
-              key={keeper} training solo={keeper === 'guest'} inventory={inventory.data} selection={{}}
-              disabled={pending} overrides={choice ?? {}}
-              change={patch => setChoices(prev => ({ ...prev, [keeper]: { ...prev[keeper], ...patch,
-                replacementRules: { ...prev[keeper]?.replacementRules, ...patch.replacementRules } } }))} />}
-          </CareerSoloPanel>
-          {startError && <p className="training-info-error" role="alert">{startError}</p>}
-        </TrainingSetup>
-      )}
       <PlayView<TrainingStateResponse>
         suppressedByModal={!isTrainingPlayable}
+        rinkCover={career && canStartTraining && (
+          <TrainingSetup
+            mode={career.amateur ? keeper : 'beginner'}
+            playerFatigue={data.preparation?.player ?? career.skater.player.fatigue}
+            goalieFatigue={data.preparation?.goalie ?? trainingTeam?.goalie.fatigue}
+            disabled={pending}
+            gear={choice ?? {}}
+            change={patch => setChoices(prev => ({ ...prev, [keeper]: mergeTrainingGear(prev[keeper], patch) }))}
+            error={startError}
+          >
+            {career.amateur && <>
+              <SegmentedTabs ariaLabel="Вратарь"
+                items={[{ id: 'guest', label: 'Клубный' }, { id: 'own', label: 'Свой' }]}
+                activeTab={keeper} onChange={setKeeper} disabled={pending} />
+              <p className="training-rink-hint" aria-live="polite">
+                {keeper === 'own' ? 'Оба устают и расходуют экипировку.' :
+                  'Стандартный вратарь лиги. Твой вратарь отдыхает.'}
+              </p>
+            </>}
+          </TrainingSetup>
+        )}
         showIceCar={isTrainingClosed || isTrainingLocked}
         maintenanceMode="flood"
         playEntranceOnMount={isTrainingPlayable ? playEntranceOnMount : false}
         onEntranceConsumed={onEntranceConsumed}
         playRouteTransitionOnMount={playRouteTransitionOnMount}
         onRouteTransitionConsumed={onRouteTransitionConsumed}
-        onBack={onBack}
+        onBack={career && canStartTraining ? () => { if (!pending) onCancelSetup(); } : onBack}
         active={isTrainingPlayable}
         seed={data.training_seed}
         goalieId={data.goalie_id}
@@ -8345,7 +8343,7 @@ function TrainingPlayView({
         shotsTotal={data.shots_limit}
         timer={trainingTimer}
         timerLabel={trainingTimerLabel}
-        scoreboardNotice={isTrainingLocked ? gameplayLockCopy(data.gameplay_lock!, now) : canStartTraining && career ? startError??undefined : undefined}
+        scoreboardNotice={isTrainingLocked ? gameplayLockCopy(data.gameplay_lock!, now) : undefined}
         shotButtonLabel={
           isTrainingPlayable
             ? undefined
@@ -8355,8 +8353,8 @@ function TrainingPlayView({
                 ? 'ЛЁД ГОТОВИТСЯ'
                 : 'ТРЕНИРОВКА ЗАВЕРШЕНА'
         }
-        inactiveAction={!career && canStartTraining ? handleStartTraining : undefined}
-        entranceBeforeInactiveAction={true}
+        inactiveAction={canStartTraining && !pending ? handleStartTraining : undefined}
+        entranceBeforeInactiveAction={!career}
         backLabel="К тренировке"
         optimisticAddShot={optimisticAddShot}
         submitShot={submitTrainingShotAndRefreshDaily}
