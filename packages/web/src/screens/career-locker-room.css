@@ -231,34 +231,91 @@
 .career-equipment-body { overflow-y:auto; min-height:0; }
 @media (max-height: 700px) {
   .career-equipment.modal-card { padding:14px; }
-  .career-equipment .career-rules { margin:7px 0; gap:4px; }
-  .career-equipment .career-rules button { padding:4px; min-height:36px; }
   .career-equipment .career-equipment-body .modal-copy { font-size:13px; margin-bottom:5px; }
   .career-equipment .career-option.duel-equipment-option { padding:6px; }
 }
-.career-rules {
-  display:grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  border:0;
-  gap:6px;
-  padding:0;
-  margin:12px 0;
-  min-width:0;
+.modal-card.career-gear-picker {
+  width: min(100%, 356px);
+  max-width: 100%;
+  padding: 18px;
+  gap: 8px;
+  font-family: var(--font-sans);
 }
-.career-rules legend { padding:0 0 7px; font-size:14px; font-weight:700; }
-.career-rules button {
-  border-radius:14px;
-  min-height:40px;
-  padding:6px;
-  color:inherit;
-  font:inherit;
-  font-size:13px;
-  border:1px solid var(--liquid-border);
+.career-gear-picker .modal-title {
+  font-size: 17px;
+  font-weight: 750;
 }
-.career-rules button[aria-pressed='true'] {
-  border-color:#429cff;
-  background:rgba(66,156,255,.2);
-  font-weight:700;
+.career-gear-picker .career-equipment-body .modal-copy {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  margin: 0 0 10px;
+}
+.career-gear-picker .career-equipment-body .modal-copy:last-child {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.career-gear-picker .career-options {
+  display: grid;
+  gap: 8px;
+}
+.career-gear-picker .career-option.duel-equipment-option {
+  grid-template-columns: 44px minmax(0, 1fr) 20px;
+  width: 100%;
+  padding: 8px;
+  margin: 0;
+  gap: 10px;
+  line-height: 1.25;
+}
+.career-gear-picker .career-option img {
+  width: 44px;
+  height: 44px;
+}
+.career-gear-picker .career-option strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.career-gear-picker .career-option small {
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.career-gear-picker .career-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 0;
+  gap: 6px;
+  padding: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+.career-rules legend {
+  padding: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.career-gear-picker .career-rules button {
+  border-radius: 14px;
+  min-height: 40px;
+  padding: 6px 4px;
+  color: inherit;
+  font: 550 13px/1.2 var(--font-sans);
+  border: 1px solid var(--liquid-border);
+  text-wrap: balance;
+  cursor: pointer;
+}
+.career-gear-picker .career-rules button[aria-pressed='true'] {
+  border-color: #429cff;
+  background: rgba(66, 156, 255, .16);
+  font-weight: 700;
+}
+@media (max-height: 700px), (max-width: 359px) {
+  .modal-card.career-gear-picker { padding: 14px; }
+  .career-gear-picker .career-rules { margin-top: 12px; }
+  .career-gear-picker .career-rules button { font-size: 12px; min-height: 36px; }
 }
 .career-match-gear { display:flex; width:max-content; gap:6px; pointer-events:auto; }
 .career-match-gear button {

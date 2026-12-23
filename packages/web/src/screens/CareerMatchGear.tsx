@@ -62,6 +62,8 @@ export function CareerMatchGear({
             ? '—'
             : remaining(item, key);
         const empty = key === 'nutrition' && (!item || state.preferences?.nutritionFor === 'none');
+        const category = key === 'nutrition' ? 'Спортпитание' : slots[key].title;
+        const name = empty ? slots[key].base : item?.title ?? slots[key].base;
         const image = <img src={slotArtwork(key, item)} alt="" />;
         return (
           <button
@@ -70,16 +72,19 @@ export function CareerMatchGear({
             type="button"
             disabled={disabled}
             onClick={() => setSlot(key)}
-            aria-label={slots[key].title + ' · ' + label}
+            aria-label={showLabels
+              ? [category, name, ...(empty ? [] : [label])].join(' · ')
+              : slots[key].title + ' · ' + label}
           >
             {showLabels ? (
               <>
                 <span className="daily-gear-icon">
                   {empty ? <Plus size={20} strokeWidth={1.7} aria-hidden="true" /> : image}
+                  {!empty && <small>{label}</small>}
                 </span>
                 <span className="daily-gear-caption">
-                  <span>{slots[key].title}</span>
-                  {!empty && <b>{label}</b>}
+                  <span className="daily-gear-category">{category}</span>
+                  <span>{name}</span>
                 </span>
               </>
             ) : (

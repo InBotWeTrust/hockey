@@ -447,17 +447,23 @@ describe('daily and training appearance routing', () => {
     const gear = await screen.findByRole('group', { name: 'Инвентарь' });
     expect(within(gear).getByText('Инвентарь')).toBeVisible();
     expect(within(gear).getAllByRole('button')).toHaveLength(3);
-    for (const title of ['Клюшка', 'Коньки', 'Питание']) {
-      const item = within(gear).getByRole('button', { name: new RegExp('^' + title) });
-      expect(within(item).getByText(title)).toBeVisible();
+    const stick = within(gear).getByRole('button', { name: /Клюшка.*Лёд.*50%/ });
+    for (const kind of ['Клюшка', 'Коньки', 'Спортпитание']) {
+      expect(within(gear).getByText(kind)).toBeVisible();
     }
-    expect(within(gear).getByText('50%')).toBeVisible();
+    expect(within(stick).getByText('Лёд')).toBeVisible();
+    expect(within(stick).getByText('50%').closest('.daily-gear-icon')).not.toBeNull();
+    expect(within(gear).getByText('Клубные коньки')).toBeVisible();
+    expect(within(gear).getByText('∞').closest('.daily-gear-icon')).not.toBeNull();
+    expect(within(gear).getByText('Без питания')).toBeVisible();
     expect(within(gear).queryByRole('progressbar')).toBeNull();
     expect(screen.getByRole('progressbar', { name: 'Усталость' })).toHaveAttribute('aria-valuenow', '24');
-    fireEvent.click(within(gear).getByRole('button', { name: 'Клюшка · 50%' }));
+    fireEvent.click(stick);
     expect(screen.getByText('На все периоды ежедневной игры')).toBeInTheDocument();
     expect(screen.queryByText(/на эту дуэль/i)).toBeNull();
     fireEvent.click(screen.getByText('Клубная клюшка'));
+    expect(within(stick).getByText('Клубная клюшка')).toBeVisible();
+    expect(within(stick).getByText('∞')).toBeVisible();
     expect(screen.queryByRole('button',{name:/Защита вратаря/})).toBeNull();
     expect(screen.getByText('24%')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'НАЧАТЬ'}));

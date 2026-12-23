@@ -83,7 +83,7 @@ export function CareerLockerModal({
   const hasGoalie = !solo && state.goalieItems !== undefined;
   return (
     <AccessibleModal
-      cardClassName="career-equipment"
+      cardClassName="career-equipment career-gear-picker"
       title={meta.title}
       onClose={close}
       closeBlocked={save.isPending}
