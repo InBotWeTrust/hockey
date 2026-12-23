@@ -1,19 +1,9 @@
-import { useGameMenu } from '../city/GameMenuContext.js';
-import { drawPreview } from './press.js';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, X, Footprints, Dumbbell } from 'lucide-react';
+import { ArrowLeft, Info, Dumbbell } from 'lucide-react';
 import {
-  gymPlan,
-  treadmill,
-  amateurSkillLevel,
-  amateurActivity,
-  applyAmateurLoad,
-  initialAmateurFatigue,
-  type GymConfig,
   type GymAttempt,
-  type AthleteInput,
   type GymTouch,
   type GymResult,
   type PressConfig,
@@ -21,58 +11,180 @@ import {
 } from '@hockey/game-core';
 import { apiFetch } from '../api/apiFetch.js';
 import { useAuthStore } from '../auth/authStore.js';
-import { Calendar, type RecordEntry } from './Calendar.js';
+import { useGameMenu } from '../city/GameMenuContext.js';
+import { Calendar } from './Calendar.js';
 import { Exercise } from './Exercise.js';
-import '../screens/career-locker-room.css';
+import { Setup } from './Setup.js';
+import { GymDialog, Pair, Tiles } from './GymDialog.js';
+import { forecast, fmt, progress, points, type State } from './model.js';
+import '../components/section-panorama.css';
 import './gym.css';
 
-type State = {
-  player: Omit<AthleteInput, 'local' | 'attempts'> & {
-    form: { strength: number; endurance: number };
-  };
-  units: number[];
-  history: RecordEntry[];
-  today: string;
-} & Record<'run' | 'barbell', Pick<AthleteInput, 'local' | 'attempts'>>;
 type Started = GymAttempt & { id: string };
-type Receipt = { workout: GymResult | null; gainedUnits: number[] };
-const fmt = (n: number) => Number(n.toFixed(2)).toLocaleString('ru-RU');
-function Track({
-  label,
-  value,
-  fatigue = false,
+type Receipt = { workout: GymResult | null; gainedUnits?: number[] };
+type Result = { receipt: Receipt; before: State; attempt: Started };
+function Results({
+  result,
+  home,
+  repeat,
+  busy,
+  error,
 }: {
-  label: string;
-  value: number;
-  fatigue?: boolean;
+  result: Result;
+  home: () => void;
+  repeat: () => void;
+  busy: boolean;
+  error: string;
 }) {
+  const {
+    receipt: { workout: w, gainedUnits },
+    before,
+    attempt: { config },
+  } = result;
+  const { index, units, lifting, skill, form, athlete, cost } = forecast(
+    before,
+    config,
+    w?.quality,
+  );
+  const delta = gainedUnits?.[index] ?? 0;
+  const { level, earned, total, left } = progress(units + delta);
+  const local = Math.min(100, athlete.local + (w?.local ?? 0));
+  const max = level === 100;
+  const target =
+    config.exercise === 'barbell' ? config.goal : Math.round((config.seconds * config.pace) / 3.6);
   return (
-    <div>
-      <div className="gym-row">
-        {label}
-        <b>
-          {fmt(value)}
-          {fatigue ? '%' : ''}
-        </b>
+    <GymDialog
+      title={w?.completed ? 'Цель достигнута' : 'Тренировка завершена'}
+      close={home}
+      primary="К тренировке"
+      secondary={local < 90 ? 'Повторить' : undefined}
+      other={repeat}
+      busy={busy}
+    >
+      <section className="win">
+        <div className="resultGain">
+          <div className="duel-result-card__compact-fact">
+            <span>{skill}</span>
+            <strong>{level}</strong>
+          </div>
+          <b>{delta ? '+' + points(delta / 300) : 'Без изменений'}</b>
+        </div>
+        <div
+          className="achievement-card__stage-progress"
+          role="progressbar"
+          aria-label="Прогресс навыка"
+          aria-valuenow={max ? 1 : earned}
+          aria-valuemax={max ? 1 : total}
+        >
+          <span
+            className="achievement-card__stage-progress-fill"
+            style={{ width: (max ? 100 : (100 * earned) / total) + '%' }}
+          />
+          <strong>{max ? 'Максимум' : fmt(earned) + ' / ' + fmt(total)}</strong>
+        </div>
+        <div className="caption">
+          {max ? 'Максимальный уровень' : 'До уровня ' + (level + 1) + ' осталось ' + points(left)}
+        </div>
+        <div className="resultGain fitnessGain">
+          <div className="duel-result-card__compact-fact">
+            <span>Форма</span>
+            <strong>{fmt(form)}%</strong>
+          </div>
+          <b>Обновится по итогам дня</b>
+        </div>
+      </section>
+      <Tiles
+        items={
+          config.exercise === 'barbell'
+            ? [
+                ['Вес', config.weight + ' кг'],
+                ['Цель', target],
+                ['Жимы', w?.volume ?? 0],
+              ]
+            : [
+                ['Время', config.seconds + ' с'],
+                ['Цель', target + ' м'],
+                ['Дистанция', Math.floor(w?.volume ?? 0) + ' м'],
+              ]
+        }
+      />
+      <Pair label="Общая усталость">
+        {fmt(athlete.fatigue)}% → {fmt(Math.min(100, athlete.fatigue + (w ? cost : 0)))}%
+      </Pair>
+      <Pair label={lifting ? 'От штанги' : 'На дорожке'}>
+        {fmt(athlete.local)}% → {fmt(local)}%
+      </Pair>
+      <div className="coach">
+        {!w
+          ? 'Нет выполненных движений. Нагрузка не начислена.'
+          : local >= 90
+            ? 'Упражнение закрыто до полуночи по Москве.'
+            : lifting
+              ? w.completed
+                ? 'Ты выполнил все жимы.'
+                : 'Учтены только полные жимы.'
+              : w.completed
+                ? 'Норматив выполнен.'
+                : 'За неполную дистанцию награда ниже.'}
       </div>
-      <div
-        className="career-track"
-        role="progressbar"
-        aria-label={label}
-        aria-valuenow={Number(value.toFixed(2))}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        data-tone={fatigue ? 'fatigue' : 'skill'}
-      >
-        <i style={{ width: value + '%' }} />
-      </div>
-    </div>
+      <details className="math">
+        <summary>Как рассчитана награда</summary>
+        <p>
+          {lifting
+            ? 'Чем тяжелее штанга и чем больше полных жимов, тем выше награда. Если гриф проседает или мышцы устали, награда снижается.'
+            : 'Награда зависит от программы, скорости, времени, пройденной дистанции, техники и усталости на дорожке.'}
+        </p>
+      </details>
+      {error && <span role="alert">{error}</span>}
+    </GymDialog>
   );
 }
-function Preview({ weight }: { weight: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => drawPreview(ref.current!, weight), [weight]);
-  return <canvas width={800} height={224} ref={ref} style={{ width: '100%', minWidth: 0 }} />;
+function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
+  return (
+    <GymDialog title="Как играть" close={close}>
+      {lifting ? (
+        <>
+          <p className="modal-copy">
+            Выбери вес и число жимов. На каждый жим есть 2,5 секунды. Отсчёт начнётся с первого
+            нажатия.
+          </p>
+          <p className="modal-copy">
+            Быстро нажимай «Жать», чтобы поднять гриф до линии. В оранжевой зоне жми чаще. Чем
+            меньше проседает гриф, тем выше награда.
+          </p>
+          <p className="modal-copy">
+            Если время выйдет или ты остановишься раньше, засчитаем только полные жимы. От них
+            зависят и награда, и усталость.
+          </p>
+          <p className="modal-copy">
+            Сила определяет, какой вес ты поднимешь, а выносливость — сколько раз. Общая усталость и
+            усталость от штанги снижают твой предел. При 90% штанга закроется до полуночи по Москве.
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            Выбери программу, время и скорость. Чтобы получить полную награду, выполни норматив.
+            Сравнивай программы по очкам за 10% усталости на дорожке.
+          </p>
+          <p>
+            Нажми на любой след, чтобы начать. Затем нажимай на следы по очереди. Когда шкала пульса
+            пожелтеет, сбавь темп. При 180 уд/мин начнётся одышка. Беги медленнее, пока пульс не
+            опустится ниже 150.
+          </p>
+          <p>
+            Когда появятся два разных следа, выбери белый для обычного бега или золотой для рывка на
+            6 шагов.
+          </p>
+          <p>Если видишь стрелку, потяни след вниз. Для прыжка нажми на оба следа одновременно.</p>
+          <p>
+            С четвёртого забега награда дополнительно ограничена. При 90% усталости на дорожке бег
+            закроется до полуночи по Москве.
+          </p>
+        </>
+      )}
+    </GymDialog>
+  );
 }
 export default function GymScreen() {
   const navigate = useNavigate();
@@ -80,292 +192,249 @@ export default function GymScreen() {
   const client = useQueryClient();
   const owner = useAuthStore((s) => s.user?.id);
   const [month, change] = useState('');
-  const [calendar, setCalendar] = useState(false);
+  const [rules, help] = useState(false);
   const [run, setRun] = useState<RunConfig>({ exercise: 'run', program: 0, seconds: 60, pace: 12 });
   const [press, setPress] = useState<PressConfig>({ exercise: 'barbell', goal: 5, weight: 40 });
-  const [lifting, select] = useState(false);
-  const config: GymConfig = lifting ? press : run;
+  const [lifting, select] = useState(true);
+  const config = lifting ? press : run;
   const [attempt, start] = useState<Started>();
   const [error, warn] = useState('');
   const [busy, wait] = useState(false);
+  const pending = useRef(false);
   const [retry, save] = useState<GymTouch[]>();
-  const [receipt, show] = useState<Receipt>();
+  const [result, show] = useState<Result>();
+  const scroll = useRef<HTMLDivElement>(null);
   const state = useQuery({
     queryKey: ['gym', owner, month],
     queryFn: () => apiFetch<State>('/gym' + (month ? '?month=' + month : '')),
     enabled: !attempt,
     retry: false,
-    refetchInterval: 60000,
+    refetchInterval: month ? false : 60000,
   });
+  const data = state.data;
+  const home = () => {
+    warn('');
+    start(undefined);
+    save(undefined);
+    show(undefined);
+    change('');
+    if (scroll.current) scroll.current.scrollTop = 0;
+  };
   async function play(touches?: GymTouch[]) {
+    if (pending.current || !data) return;
+    pending.current = true;
     wait(true);
     warn('');
     try {
       if (touches && attempt) {
-        const res = await apiFetch<Receipt>('/gym/finish', {
+        const receipt = await apiFetch<Receipt>('/gym/finish', {
           method: 'POST',
           body: JSON.stringify({ id: attempt.id, touches }),
         });
         save(undefined);
-        show(res);
+        show({ receipt, before: data, attempt });
         start(undefined);
-        change('');
         void client.invalidateQueries({ queryKey: ['gym', owner] });
         void client.invalidateQueries({ queryKey: ['career', owner] });
       } else {
-        const data = await apiFetch<Started>('/gym/start', {
+        const next = await apiFetch<Started>('/gym/start', {
           method: 'POST',
           body: JSON.stringify(config),
         });
-        start(data);
+        show(undefined);
+        start(next);
       }
     } catch (e) {
       warn(e instanceof Error ? e.message : 'Ошибка связи');
       save(touches);
       if (!touches) void state.refetch();
     } finally {
+      pending.current = false;
       wait(false);
     }
   }
-  const data = state.data;
-  const close = () => {
-    warn('');
-    if (attempt || receipt) {
-      start(undefined);
-      save(undefined);
-      show(undefined);
-    } else if (calendar) {
-      setCalendar(false);
-      change('');
-    } else navigate('/sections');
+  const choose = (bar: boolean) => {
+    if (!pending.current) {
+      home();
+      select(bar);
+    }
   };
-  const index = lifting ? 0 : 2,
-    skill = lifting ? 'Сила' : 'Выносливость';
-  function setup(data: State) {
-    const { player, units } = data;
-    const athlete = { ...player, ...data[config.exercise] };
-    const plan = gymPlan({ config, athlete, seed: 0 });
-    const local = athlete.local;
-    const preview = amateurActivity({
-      kind: 'gym',
-      exercise: config.exercise,
-      quality: plan.quality,
-    });
-    const points = Math.min(preview.skills[index]!.units, 624000 - units[index]!) / 300;
-    const cost = plan.capacity
-      ? applyAmateurLoad(
-          initialAmateurFatigue(),
-          preview.player,
-          Math.round(20 + 0.8 * player.endurance),
-        ).total
-      : 0;
-    return (
-      <>
-        <Track
-          label={
-            skill + ' · форма ' + fmt(lifting ? player.form.strength : player.form.endurance) + '%'
-          }
-          value={amateurSkillLevel(units[index]!)}
-        />
-        {lifting ? (
-          <>
-            <Preview weight={press.weight} />
-            <div className="gym-row">
-              <button
-                aria-label="Уменьшить вес"
-                disabled={press.weight === 40}
-                onClick={() => setPress({ ...press, weight: press.weight - 5 })}
-              >
-                −5 кг
-              </button>
-              <b>{press.weight} кг</b>
-              <button
-                aria-label="Увеличить вес"
-                disabled={press.weight === 120}
-                onClick={() => setPress({ ...press, weight: press.weight + 5 })}
-              >
-                +5 кг
-              </button>
-            </div>
-            <label>
-              <div className="gym-row">
-                Повторений за серию<b>{press.goal}</b>
-              </div>
-              <input
-                aria-label="Повторения"
-                type="range"
-                min="1"
-                max="12"
-                value={press.goal}
-                onChange={(e) => setPress({ ...press, goal: +e.target.value })}
-              />
-            </label>
-            <small className={plan.capacity < plan.target ? 'gym-note' : ''}>
-              {plan.capacity === 0
-                ? 'Сейчас этот вес слишком большой.'
-                : plan.capacity < plan.target
-                  ? 'Сейчас получится до ' + plan.capacity + ' из ' + press.goal + '.'
-                  : 'На каждый жим даётся 2,5 секунды. В оранжевой зоне жать тяжелее.'}
-            </small>
-          </>
-        ) : (
-          <>
-            <div className="gym-options">
-              {treadmill.routines.map(({ name }, program) => (
-                <button
-                  key={program}
-                  aria-pressed={run.program === program}
-                  onClick={() => setRun({ ...run, program })}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-            <small>{treadmill.routines[run.program]!.description}</small>
-            <div className="gym-options">
-              {[15, 30, 45, 60].map((seconds) => (
-                <button
-                  key={seconds}
-                  aria-pressed={run.seconds === seconds}
-                  onClick={() => setRun({ ...run, seconds })}
-                >
-                  {seconds} с
-                </button>
-              ))}
-            </div>
-            <label>
-              <div className="gym-row">
-                Скорость<b>{run.pace} км/ч</b>
-              </div>
-              <input
-                aria-label="Скорость"
-                type="range"
-                min="8"
-                max="24"
-                value={run.pace}
-                onChange={(e) => setRun({ ...run, pace: +e.target.value })}
-              />
-            </label>
-            <div className="gym-row">
-              Цель
-              <b>
-                {plan.target} м за {run.seconds} с
-              </b>
-            </div>
-            {plan.capacity < plan.target && (
-              <small className="gym-note">
-                Сейчас доступно до {plan.capacity} м. Снизь скорость или время.
-              </small>
-            )}
-          </>
-        )}
-        <div className="gym-row">
-          Награда за тренировку<b>{points ? 'до +' + fmt(points) + ' очк.' : 'Без очков'}</b>
-        </div>
-        <Track fatigue label="Общая усталость" value={player.fatigue} />
-        <Track fatigue label={lifting ? 'Усталость от жима' : 'Усталость от бега'} value={local} />
-        {local >= 90 ? (
-          <p>Отдохни до 00:00 по Москве.</p>
-        ) : (
-          <>
-            <small>
-              После тренировки общая усталость до {fmt(Math.min(100, player.fatigue + cost))}%, от
-              упражнения до {fmt(Math.min(100, local + plan.local))}%. При 90% упражнение закроется
-              до полуночи по Москве.
-            </small>
-            <button className="gym-go" disabled={busy} onClick={() => play()}>
-              Начать тренировку
-            </button>
-          </>
-        )}
-      </>
-    );
-  }
   return (
-    <main className="gym-screen">
-      <div className="gym-shell">
-        <header className="glass gym-row">
-          <button aria-label="Закрыть" disabled={busy} onClick={close}>
-            <X size={20} />
-          </button>
-          <b>{calendar ? 'История тренировок' : 'Спортзал'}</b>
-          <div className="shortcut-dock" ref={setShortcutHost} />
-          <button
-            aria-label="Календарь"
-            disabled={busy || !!attempt || !!receipt}
-            onClick={() => {
-              change('');
-              setCalendar(!calendar);
-            }}
+    <div className="gym-screen">
+      {attempt ? (
+        <>
+          {retry || busy ? (
+            <GymDialog
+              title={retry ? 'Результат не отправлен' : 'Сохраняем результат…'}
+              close={home}
+              busy={busy}
+              primary={busy ? 'Сохраняем…' : 'Повторить отправку'}
+              confirm={() => void play(retry)}
+            >
+              <span role="alert">{error}</span>
+            </GymDialog>
+          ) : (
+            <Exercise attempt={attempt} finish={play} cancel={home} />
+          )}
+          <div className="gym-closed-dock" ref={setShortcutHost} />
+        </>
+      ) : (
+        <>
+          <main
+            id="menu"
+            className="screen section-scene venue-scene"
+            data-exercise={lifting ? 'press' : 'run'}
           >
-            <CalendarDays size={20} />
-          </button>
-        </header>
-        {attempt && !retry && !busy ? (
-          <Exercise attempt={attempt} finish={play} />
-        ) : (
-          <section className="glass gym-card">
-            {error && <span role="alert">{error}</span>}
-            {retry ? (
-              <button disabled={busy} onClick={() => play(retry)}>
-                Повторить отправку
-              </button>
-            ) : attempt ? (
-              'Сохраняем результат…'
-            ) : receipt ? (
-              <>
-                <h2>{receipt.workout?.completed ? 'Цель достигнута' : 'Тренировка окончена'}</h2>
-                {receipt.workout ? (
-                  <>
-                    <strong>
-                      {Math.floor(receipt.workout.volume)} из {receipt.workout.targetVolume}
-                      {lifting ? '' : ' м'}
-                    </strong>
-                    <span>
-                      {skill} +{fmt(receipt.gainedUnits[index]! / 300)} очк.
-                    </span>
-                  </>
-                ) : (
-                  <span>Нет выполненных движений. Нагрузка не начислена.</span>
-                )}
-                <button className="gym-go" onClick={close}>
-                  Готово
+            <div className="section-scene__panorama" style={{ width: '100%' }}>
+              <img src="/gym/club.webp" alt="" draggable={false} />
+            </div>
+            <div className="section-scene__shade" />
+            <div className="section-scene__page">
+              <div className="section-scene__scroll" ref={scroll}>
+                <div>
+                  <section className="screen mode-shell mode-shell--section-hub">
+                    <header className="bonus-games-catalog__header">
+                      <div className="bonus-games-catalog__heading">
+                        <h1 className="bonus-games-catalog__title screen-title-on-arena">
+                          {lifting ? 'Жим штанги' : 'Бег на дорожке'}
+                        </h1>
+                        {!month && (
+                          <button
+                            type="button"
+                            className="section-info-btn"
+                            id={lifting ? 'rules' : 'runHelp'}
+                            aria-label="Как играть"
+                            aria-haspopup="dialog"
+                            disabled={busy}
+                            onClick={() => help(true)}
+                          >
+                            <Info size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </header>
+                    <div className="segmented-tabs" role="tablist" aria-label="Раздел спортзала">
+                      {['Тренировка', 'История'].map((tab, i) => (
+                        <button
+                          role="tab"
+                          className={
+                            'segmented-tabs__item' +
+                            (Boolean(month) === Boolean(i) ? ' segmented-tabs__item--active' : '')
+                          }
+                          key={tab}
+                          disabled={busy || (!data && !!i)}
+                          aria-selected={!!month === !!i}
+                          onClick={() => {
+                            if (i && data) change(data.today.slice(0, 7));
+                            else home();
+                            if (scroll.current) scroll.current.scrollTop = 0;
+                          }}
+                        >
+                          {tab}
+                        </button>
+                      ))}
+                    </div>
+                    {!data ? (
+                      state.error ? (
+                        <section className="mode-info-card">
+                          <p role="alert">{state.error.message}</p>
+                          <button className="btn btn--cta" onClick={() => void state.refetch()}>
+                            Повторить
+                          </button>
+                        </section>
+                      ) : (
+                        'Загрузка…'
+                      )
+                    ) : month ? (
+                      <Calendar
+                        key={month}
+                        data={data}
+                        exercise={config.exercise}
+                        month={month}
+                        change={change}
+                      />
+                    ) : (
+                      <Setup
+                        data={data}
+                        config={config}
+                        setPress={setPress}
+                        setRun={setRun}
+                        busy={busy}
+                        play={() => void play()}
+                        error={result ? '' : error}
+                      />
+                    )}
+                  </section>
+                </div>
+              </div>
+            </div>
+            <section className="section-scene__panel" aria-label="Навигация">
+              <div className="section-scene__navigation">
+                <button
+                  className="section-scene__exit"
+                  data-section-back=""
+                  aria-label="Выйти из зала"
+                  disabled={busy}
+                  onClick={() => navigate('/sections')}
+                >
+                  <span>
+                    <ArrowLeft size={22} />
+                  </span>
+                  <small>Назад</small>
                 </button>
-              </>
-            ) : !data ? (
-              state.error ? (
-                <>
-                  <p>{state.error.message}</p>
-                  <button onClick={() => state.refetch()}>Повторить</button>
-                </>
-              ) : (
-                'Загрузка…'
-              )
-            ) : calendar ? (
-              <Calendar
-                today={data.today}
-                month={month || data.today.slice(0, 7)}
-                change={change}
-                history={data.history}
-              />
-            ) : (
-              <>
-                <div className="gym-options">
-                  <button disabled={busy} onClick={() => select(false)} aria-pressed={!lifting}>
-                    <Footprints size={18} />
-                    Бег
+                <div className="section-scene__dock" role="tablist" aria-label="Упражнение">
+                  <button
+                    role="tab"
+                    disabled={busy}
+                    onClick={() => choose(true)}
+                    aria-selected={lifting}
+                  >
+                    <span className="section-scene__icon">
+                      <Dumbbell size={24} strokeWidth={1.5} />
+                    </span>
+                    <span>Штанга</span>
                   </button>
-                  <button disabled={busy} onClick={() => select(true)} aria-pressed={lifting}>
-                    <Dumbbell size={18} />
-                    Жим
+                  <button
+                    role="tab"
+                    disabled={busy}
+                    onClick={() => choose(false)}
+                    aria-selected={!lifting}
+                  >
+                    <span className="section-scene__icon">
+                      <svg
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="16" cy="4" r="2" />
+                        <path d="M4 10l3-3 6 1 3 4h4M13 8l-3 6 5 2 1 5M10 14l-3 5H2" />
+                      </svg>
+                    </span>
+                    <span>Бег</span>
                   </button>
                 </div>
-                {setup(data)}
-              </>
-            )}
-          </section>
-        )}
-      </div>
-    </main>
+                <div className="shortcut-dock" ref={setShortcutHost} />
+              </div>
+            </section>
+          </main>
+          {rules && <Rules lifting={lifting} close={() => help(false)} />}
+          {result && (
+            <Results
+              result={result}
+              home={home}
+              repeat={() => void play()}
+              busy={busy}
+              error={error}
+            />
+          )}
+        </>
+      )}
+    </div>
   );
 }

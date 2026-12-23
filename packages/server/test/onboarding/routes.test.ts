@@ -1699,7 +1699,15 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(state.barbell.local).toBe(0);
       expect(state.player.fatigue).toBeGreaterThan(5);
       expect(state.units[2]).toBeGreaterThan(0);
-      expect((await u.request('/gym?month=2001-01')).json().history).toHaveLength(0);
+      const previous = (await u.request('/gym?month=2001-01')).json();
+      expect(previous.history).toHaveLength(0);
+      expect(previous.totals).toEqual({
+        run: { count: 1, volume: Math.floor(state.history[0].workout.volume), units: state.history[0].units[2] },
+        barbell: { count: 0, volume: 0, units: 0 },
+      });
+      expect(state.conditions[2].workoutQuality).toBeGreaterThan(0);
+      expect(state.conditions[2].form.percent).toBe(state.player.form.endurance);
+      expect(state.totals).toBeUndefined();
     });
 
     it('credits one set, keeps exercises independent and clears local load at Moscow midnight', async () => {

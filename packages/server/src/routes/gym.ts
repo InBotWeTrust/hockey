@@ -53,6 +53,11 @@ async function profile(db: PoolClient, user: string, now: Date) {
   return {
     player,
     units: career.player.skills.map((s) => s.units),
+    conditions: career.player.skills.map(({ form, load, workoutQuality }) => ({
+      form,
+      load,
+      workoutQuality,
+    })),
     run: load('run'),
     barbell: load('barbell'),
     today: day(now),
@@ -100,7 +105,29 @@ export const gymRoutes: FastifyPluginAsync = async (app) => {
  and occurred_at<(($2::date+interval '1 month') at time zone 'Europe/Moscow') order by occurred_at desc`,
         [user, (month ?? state.today.slice(0, 7)) + '-01'],
       );
-      return { ...state, history: rows };
+      // Only the history tab requests a month. Keep the all-time scan off the setup poll.
+      if (!month) return { ...state, history: rows };
+      const totals = {
+        run: { count: 0, volume: 0, units: 0 },
+        barbell: { count: 0, volume: 0, units: 0 },
+      };
+      const summary = await db.query<{
+        exercise: keyof typeof totals;
+        count: number;
+        volume: number;
+        units: number;
+      }>(
+        `select activity->>'exercise' as exercise, count(*)::int as count,
+                sum(floor((result->'workout'->>'volume')::float8))::float8 as volume,
+                coalesce(sum((result->'gainedUnits'->>(case when activity->>'exercise'='run'
+                  then 2 else 0 end))::int),0)::float8 as units
+         from amateur_career_event
+         where user_id=$1 and source='gym' and activity->>'exercise' in ('barbell','run')
+         group by 1`,
+        [user],
+      );
+      for (const { exercise, ...total } of summary.rows) totals[exercise] = total;
+      return { ...state, history: rows, totals };
     } finally {
       db.release();
     }

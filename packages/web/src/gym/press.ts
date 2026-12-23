@@ -41,7 +41,7 @@ export function assemble(ctx: CanvasRenderingContext2D, atlas: HTMLImageElement,
 export function drawPreview(el: HTMLCanvasElement, weight: number) {
   const ctx = el.getContext('2d')!;
   function refresh() {
-    ctx.setTransform(2, 0, 0, 2, 400, 112);
+    ctx.setTransform(3, 0, 0, 3, 600, 168);
     ctx.clearRect(-200, -56, 400, 112);
     assemble(ctx, bar, weight);
   }
@@ -53,22 +53,8 @@ export function createPress(ctx: CanvasRenderingContext2D) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let visible = 0;
   return function draw(g: bench.PressState, delta: number) {
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.setTransform(2.5, 0, 0, 2.5, 0, 0);
     ctx.clearRect(0, 0, 400, 600);
-    const age = g.age - g.impactAt;
-    const hard = g.impact > 2.42;
-    const duration = hard ? 0.3 : 0.18;
-    if (
-      !motion.matches &&
-      (g.phase === 'lower' || g.phase === 'fall') &&
-      age >= 0 &&
-      age < duration
-    ) {
-      const amount =
-        Math.min(6.7, g.impact * (hard ? 1.18 : 0.9) * Math.sqrt(g.weight / 70)) *
-        (1 - age / duration);
-      ctx.translate(amount * Math.sin(age * 125), amount * Math.cos(age * 90));
-    }
     visible =
       g.phase === 'lift' && !motion.matches
         ? visible + (g.height - visible) * (1 - Math.exp(-delta * 32))

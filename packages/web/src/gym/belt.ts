@@ -28,7 +28,7 @@ export function createBelt(ctx: CanvasRenderingContext2D) {
     ctx.restore();
   }
   function belt(g: Run) {
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.setTransform(2.5, 0, 0, 2.5, 0, 0);
     ctx.clearRect(0, 0, 400, 600);
     const s = g.stages[g.stage]!;
     const green = '#82ffbe',
