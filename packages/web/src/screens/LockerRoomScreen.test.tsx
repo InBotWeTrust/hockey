@@ -211,7 +211,12 @@ it('saves career preferences without closing the slot or equipping an item', asy
     expect(screen.getByRole('button', { name: 'Вратарю' })).toHaveAttribute('aria-pressed', 'true'),
   );
   expect(patchEquipment).toHaveBeenCalledWith({ nutritionFor: 'goalie' });
-  fireEvent.click(screen.getByRole('button', { name: 'Тот же или ниже' }));
+  const rule = screen.getByRole('combobox', { name: 'Автозамена из запаса' });
+  expect(rule).toHaveTextContent('Выключена');
+  fireEvent.click(rule);
+  expect(screen.getAllByRole('option')).toHaveLength(4);
+  fireEvent.click(screen.getByRole('option', { name: 'Тот же или ниже' }));
+  expect(screen.queryByRole('listbox')).toBeNull();
   await waitFor(() =>
     expect(patchEquipment).toHaveBeenCalledWith({ replacementRules: { nutrition: 'sameOrLower' } }),
   );

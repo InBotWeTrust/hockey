@@ -267,6 +267,27 @@
   gap: 10px;
   line-height: 1.25;
 }
+.career-option-art {
+  position: relative;
+  display: grid;
+  padding-bottom: 6px;
+}
+.career-option-badge {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 22px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  border: 1px solid #ffffffeb;
+  background: #203047ed;
+  color: #fff;
+  font: 650 11px/1.15 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
 .career-gear-picker .career-option img {
   width: 44px;
   height: 44px;
@@ -290,6 +311,9 @@
   padding: 0;
   margin: 16px 0 0;
   min-width: 0;
+}
+.career-gear-picker .career-replacement {
+  grid-template-columns: minmax(0, 1fr);
 }
 .career-rules legend {
   padding: 0 0 8px;

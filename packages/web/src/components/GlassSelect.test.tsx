@@ -3,6 +3,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { GlassSelect } from './GlassSelect.js';
 
 describe('GlassSelect', () => {
+  it('keeps the menu above a trigger near the bottom of the screen', () => {
+    render(
+      <GlassSelect
+        ariaLabel="Автозамена"
+        value="off"
+        options={[{ value: 'off', label: 'Выключена' }, { value: 'best', label: 'Лучшая' }]}
+        onChange={vi.fn()}
+      />,
+    );
+    const trigger = screen.getByRole('combobox');
+    const top = window.innerHeight - 60;
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, top, 240, 44));
+    fireEvent.click(trigger);
+    expect(screen.getByRole('listbox').style.bottom).toBe('66px');
+  });
+
   it('keeps the keyboard-active option visible in a long menu', () => {
     const previousScrollIntoView = Element.prototype.scrollIntoView;
     Object.defineProperty(Element.prototype, 'scrollIntoView', {

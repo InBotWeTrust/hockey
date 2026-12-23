@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { spendAmateurSlot, type AmateurItem } from '@hockey/game-core';
 import { patchEquipment, type EquipmentPatch, type InventoryState } from '../api/inventory.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
+import { GlassSelect } from '../components/GlassSelect.js';
 import { DuelEquipmentSelectionRadio } from '../components/duel/DuelLockerTab.js';
 import {
   available,
@@ -14,12 +15,12 @@ import {
 } from './careerLockerItems.js';
 import { formatInventoryResourceAmount } from './inventoryResourceLabels.js';
 
-const rules = {
-  off: 'Выключена',
-  same: 'Тот же класс',
-  sameOrLower: 'Тот же или ниже',
-  best: 'Лучший доступный',
-};
+const rules = [
+  { value: 'off', label: 'Выключена' },
+  { value: 'same', label: 'Тот же класс' },
+  { value: 'sameOrLower', label: 'Тот же или ниже' },
+  { value: 'best', label: 'Лучший доступный' },
+] as const;
 const recipients = { both: 'Обоим', player: 'Хоккеисту', goalie: 'Вратарю', none: 'Никому' };
 
 export function nextItem(state: InventoryState, slot: Slot) {
@@ -126,6 +127,7 @@ export function CareerLockerModal({
         <div className="career-options" data-slot={slot}>
           {[undefined, ...available(state, slot)].map((item) => {
             const selected = current?.id === item?.id;
+            const percent = remaining(item, slot);
             return (
               <button
                 key={item?.id ?? 'base'}
@@ -138,12 +140,15 @@ export function CareerLockerModal({
                   if (!selected) change({ [meta.key]: item?.id ?? null });
                 }}
               >
-                <img alt="" src={slotArtwork(slot, item)} />
+                <span className="career-option-art">
+                  <img alt="" src={slotArtwork(slot, item)} />
+                  {percent !== '—' && <span className="career-option-badge">{percent}</span>}
+                </span>
                 <span>
                   <strong>{item?.title ?? meta.base}</strong>
                   <small>
                     {item
-                      ? ((item.resourceUnit === 'shot' || item.resourceUnit === 'distance') &&
+                      ? (item.resourceUnit === 'shot' || item.resourceUnit === 'distance') &&
                         !Number.isInteger(item.chargesAvailable)
                           ? item.chargesAvailable.toLocaleString('ru-RU', {
                               maximumFractionDigits: 4,
@@ -156,9 +161,7 @@ export function CareerLockerModal({
                                   : slot,
                               item.chargesAvailable,
                               item.resourceUnit,
-                            )) +
-                        ' · ' +
-                        remaining(item, slot)
+                            )
                       : slot === 'nutrition'
                         ? 'Не расходуется'
                         : 'Без ограничения'}
@@ -196,20 +199,16 @@ export function CareerLockerModal({
                   ))}
               </fieldset>
             )}
-            <fieldset className="career-rules">
+            <fieldset className="career-rules career-replacement" disabled={save.isPending}>
               <legend>Автозамена из запаса</legend>
-              {(Object.keys(rules) as (keyof typeof rules)[]).map((key) => (
-                <button
-                  type="button"
-                  className="glass"
-                  key={key}
-                  disabled={save.isPending}
-                  aria-pressed={key === rule}
-                  onClick={() => change({ replacementRules: { [slot]: key } })}
-                >
-                  {rules[key]}
-                </button>
-              ))}
+              <GlassSelect
+                ariaLabel="Автозамена из запаса"
+                value={rule}
+                options={rules}
+                onChange={(key) => {
+                  if (key !== rule) change({ replacementRules: { [slot]: key } });
+                }}
+              />
             </fieldset>
             <p className="modal-copy" aria-live="polite">
               {!current || (slot === 'nutrition' && prefs.nutritionFor === 'none')
