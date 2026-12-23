@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import {
+  addAmateurSkillUnits,
+  amateurActivity,
+  amateurSkillLevel,
   classicShot,
   classicKeeperTime,
   classicMotion,
@@ -43,21 +46,46 @@ const command = z.discriminatedUnion('action', [
     shooterMs: z.number().nonnegative(),
   }),
 ]);
-const rules = {
+// Drills started before adaptive targets retain their original contract.
+const legacyRules = {
   speed: { goal: 18, shots: 40, rounds: 1, limit: 40000 },
   defense: { goal: 15, shots: 30, rounds: 1, limit: 0 },
   endurance: { goal: 12, shots: 30, rounds: 3, limit: 0 },
 };
+export function drillRules(goalie: { skills: { units: number }[] }) {
+  function rule(name: Skill, index: number, min: number, max: number) {
+    const { units } = goalie.skills[index]!;
+    const goal = min + Math.round(amateurSkillLevel(units) * (max - min) / 100);
+    const full = amateurActivity({ kind: 'goalie', skill: name, shots: 1, activeMs: 1, quality: 1 });
+    const points = full.skills[3 + index]!.units / 300;
+    return {
+      ...legacyRules[name],
+      goal,
+      rewardUnits: addAmateurSkillUnits(units, points) - units,
+    };
+  }
+  return {
+    speed: rule('speed', 0, 14, 18),
+    defense: rule('defense', 1, 15, 18),
+    endurance: rule('endurance', 2, 12, 15),
+  };
+}
+
+async function drillCareer(client: PoolClient, user: string) {
+  const career = await readCareer(client, user);
+  if (!career?.goalie)
+    throw new AppError('forbidden', 'Свой вратарь появится в Любителях.', 403);
+  return { ...career, goalie: career.goalie };
+}
+
 type DrillPlan = WearPlan & { team: ClassicTeam; activeMs: number; flightMs: number };
 
 async function prepareDrill(
   client: PoolClient,
   user: string,
+  career: Awaited<ReturnType<typeof drillCareer>>,
   gear?: z.infer<typeof drillGear>,
 ): Promise<DrillPlan> {
-  const career = await readCareer(client, user);
-  if (!career?.goalie)
-    throw new AppError('forbidden', 'Свой вратарь появится в Любителях.', 403);
   const equipped = (await client.query<WearPlan['selected']>(
     `select equipped_goalie_skates_instance_id as goalie_skates,
             equipped_goalie_protection_instance_id as goalie_protection,
@@ -94,14 +122,15 @@ type Drill = {
   seed: string;
   version: number;
   plan: DrillPlan;
+  rules?: ReturnType<typeof drillRules>;
   shots: number;
   saves: number[];
   lastContact: number;
   closed: boolean;
   gains: number[];
 };
-export function drillScore(d: Pick<Drill, 'skill' | 'shots' | 'saves'>, elapsed: number) {
-  const rule = rules[d.skill];
+export function drillScore(d: Pick<Drill, 'skill' | 'shots' | 'saves' | 'rules'>, elapsed: number) {
+  const rule = (d.rules ?? legacyRules)[d.skill];
   const earned = d.saves.slice(0, rule.rounds).reduce((sum, n) => sum + Math.min(n, rule.goal), 0);
   const target = rule.rounds * rule.goal;
   return {
@@ -147,7 +176,7 @@ export async function goalieDrillHistory(
   );
   return {
     sessions: rows.slice(0, limit).map(row => ({
-      ...row, shots_limit: rules[row.skill].rounds * rules[row.skill].shots,
+      ...row, shots_limit: legacyRules[row.skill].rounds * legacyRules[row.skill].shots,
     })),
     hasMore: rows.length > limit,
     nextOffset: rows.length > limit ? offset + limit : null,
@@ -172,31 +201,26 @@ export async function goalieDrill(
     )
   ).rows[0];
   let run = record?.run;
-  const idle = { state: 'idle', rules };
+  const idle = async () => ({
+    state: 'idle' as const,
+    rules: drillRules((await drillCareer(client, user)).goalie),
+  });
   const actionAllowed = () =>
     assertGameplayActionAllowed(client, { userId: user, now, action: 'start_training' });
   const conflict = () => new AppError('conflict', 'Обнови состояние тренировки.', 409);
   if (!run) {
-    if (cmd.action === 'state') {
-      if (
-        !(
-          await client.query(
-            'select 1 from amateur_career where user_id=$1 and goalie_id is not null',
-            [user],
-          )
-        ).rowCount
-      )
-        throw new AppError('forbidden', 'Свой вратарь появится в Любителях.', 403);
-      return idle;
-    }
+    if (cmd.action === 'state') return idle();
     if (cmd.action !== 'start') throw conflict();
     await actionAllowed();
-    const plan = await prepareDrill(client, user, cmd.gear);
+    const career = await drillCareer(client, user);
+    const plan = await prepareDrill(client, user, career, cmd.gear);
+    const rules = drillRules(career.goalie);
     run = {
       id: randomUUID(),
       seed: randomUUID(),
       version: GAME_CORE_VERSION,
       plan,
+      rules,
       skill: cmd.skill,
       shots: 0,
       saves: Array(rules[cmd.skill].rounds).fill(0),
@@ -211,6 +235,7 @@ export async function goalieDrill(
   }
   if ('id' in cmd && cmd.id !== run.id) throw conflict();
   if (!run.closed && !supportsCareerShot(run.version) && cmd.action !== 'leave') throw conflict();
+  const rules = run.rules ?? legacyRules;
   const rule = rules[run.skill];
   const wall = record ? now.getTime() - record.started_at.getTime() : 0;
   const plan = run.plan;
@@ -223,7 +248,7 @@ export async function goalieDrill(
     const timeout = rule.limit > 0 && elapsed >= rule.limit;
     if (!timeout && cmd.action === 'leave') {
       await client.query('delete from goalie_drill where user_id=$1 and day_date=$2', [user, day]);
-      return idle;
+      return idle();
     }
     if (!timeout && cmd.action === 'shot') {
       await actionAllowed();

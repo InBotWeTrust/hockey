@@ -1794,48 +1794,94 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='gym'",[u.userId])).rows[0].n).toBe(2);
     });
 
-    it('awards only defense for fifteen confirmed saves and locks the individual drill for the day', async () => {
-      const {u}=await wearSetup();
-      const send=async(payload:object)=>{
-        const res=await app.inject({method:'POST',url:'/duel/training/goalie',headers:{authorization:u.authorization},payload});
+    it('freezes the adaptive goalie drill independently of form, fatigue, gear and later gains', async () => {
+      const { u } = await wearSetup();
+      const send = async (payload: object) => {
+        const res = await app.inject({
+          method: 'POST', url: '/duel/training/goalie', headers: { authorization: u.authorization }, payload,
+        });
         expect(res.statusCode).toBe(200);
         return res.json();
       };
-      const start={action:'start',skill:'defense'};
-      const {id,seed,team}=await send(start);
-      const offsets=getSessionPhaseOffsets(seed);
-      let tapTime=0;
-      let flight=0;
-      for(let index=1;index<=15;index++){
-        const key=deriveShotSeed(seed,1,index);
-        for(let tries=0;tries<3000;tries++){
-          tapTime+=20;
-          const shooterMs=tapTime-flight;
-          if(!classicMotion(team,shooterMs).canShoot)continue;
-          const shot=classicShot({attack:team,defense:team,sceneMs:tapTime,shooterMs,seed:key,index,offsets});
-          if(shot.result.type!=='save')continue;
-          await pool.query("update goalie_drill set started_at=now()-$2::int*interval '1 millisecond' where user_id=$1",
-            [u.userId,Math.round(tapTime+1000*(index-1))]);
-          const next=await send({action:'shot',id,index,tapTime,shooterMs});
-          expect(next.saves).toEqual([index]);
-          flight+=shot.flightMs;
-          tapTime+=shot.flightMs;
-          break;
-        }
-      }
-      const result=await send({action:'state'});
-      expect(result).toMatchObject({state:'closed',gains:[0,3900,0],quality:1,shots:15});
-      expect((await send(start)).id).toBe(id);
-      const history = await u.request('/duel/training/history?athlete=goalie&limit=1');
-      expect(history.statusCode).toBe(200);
-      expect(history.json()).toMatchObject({
-        sessions: [{ skill: 'defense', total_shots: 15, total_saves: 15, shots_limit: 30, completed: true }],
-        summary: { played_trainings: 1, completed_trainings: 1, total_shots: 15, total_saves: 15 },
-        nextOffset: null,
+      const goalie = (await u.request('/me/career')).json().goalie;
+      goalie.skills[0].units = 624 * 300;
+      goalie.skills[0].form.percent = 75;
+      goalie.fatigue.total = goalie.fatigue.initial = 80;
+      await pool.query('update amateur_career set goalie=$2 where user_id=$1', [u.userId, goalie]);
+      const idle = await send({ action: 'state' });
+      expect(idle.rules.speed).toMatchObject({ goal: 16, rewardUnits: 3900 });
+      const entry = await send({
+        action: 'start', skill: 'speed', goal: 1,
+        gear: { goalieSkatesItemId: null, goalieProtectionItemId: null },
       });
-      expect((await u.request('/duel/training/history')).json().sessions).toEqual([]);
-      expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='goalie'",[u.userId])).rows[0].n).toBe(15);
+      expect(entry.rules).toEqual(idle.rules);
+      expect(entry.target).toBe(16);
+      await pool.query(
+        "update amateur_career set goalie=jsonb_set(goalie,'{skills,0,units}','0') where user_id=$1",
+        [u.userId],
+      );
+      expect((await send({ action: 'state' })).target).toBe(16);
+      expect((await send({ action: 'leave', id: entry.id })).rules.speed.goal).toBe(14);
+      const next = await send({ action: 'start', skill: 'speed' });
+      expect(next.target).toBe(14);
+      await pool.query(
+        "update goalie_drill set run=run-'rules' where user_id=$1", [u.userId],
+      );
+      expect((await send({ action: 'state' })).target).toBe(18);
     });
+
+    it.each([[0, 15], [624, 17], [2078, 18]] as const)(
+      'awards only defense at %i points after %i saves and locks the individual drill for the day',
+      async (points, target) => {
+        const {u}=await wearSetup();
+        if (points) await pool.query(
+          "update amateur_career set goalie=jsonb_set(goalie,'{skills,1,units}',to_jsonb($2::int)) where user_id=$1",
+          [u.userId, points * 300],
+        );
+        const send=async(payload:object)=>{
+          const res=await app.inject({method:'POST',url:'/duel/training/goalie',headers:{authorization:u.authorization},payload});
+          expect(res.statusCode).toBe(200);
+          return res.json();
+        };
+        const start={action:'start',skill:'defense'};
+        const {id,seed,team,rules}=await send(start);
+        const reward = Math.min(13, 2080 - points) * 300;
+        expect(rules.defense).toMatchObject({ goal: target, rewardUnits: reward });
+        const offsets=getSessionPhaseOffsets(seed);
+        let tapTime=0;
+        let flight=0;
+        for(let index=1;index<=target;index++){
+          const key=deriveShotSeed(seed,1,index);
+          for(let tries=0;tries<3000;tries++){
+            tapTime+=20;
+            const shooterMs=tapTime-flight;
+            if(!classicMotion(team,shooterMs).canShoot)continue;
+            const shot=classicShot({attack:team,defense:team,sceneMs:tapTime,shooterMs,seed:key,index,offsets});
+            if(shot.result.type!=='save')continue;
+            await pool.query("update goalie_drill set started_at=now()-$2::int*interval '1 millisecond' where user_id=$1",
+              [u.userId,Math.round(tapTime+1000*(index-1))]);
+            const next=await send({action:'shot',id,index,tapTime,shooterMs});
+            expect(next.saves).toEqual([index]);
+            expect(next.state).toBe(index < target ? 'active' : 'closed');
+            flight+=shot.flightMs;
+            tapTime+=shot.flightMs;
+            break;
+          }
+        }
+        const result=await send({action:'state'});
+        expect(result).toMatchObject({state:'closed',gains:[0,reward,0],quality:1,shots:target,target});
+        expect((await send(start)).id).toBe(id);
+        const history = await u.request('/duel/training/history?athlete=goalie&limit=1');
+        expect(history.statusCode).toBe(200);
+        expect(history.json()).toMatchObject({
+          sessions: [{ skill: 'defense', total_shots: target, total_saves: target, shots_limit: 30, completed: true }],
+          summary: { played_trainings: 1, completed_trainings: 1, total_shots: target, total_saves: target },
+          nextOffset: null,
+        });
+        expect((await u.request('/duel/training/history')).json().sessions).toEqual([]);
+        expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='goalie'",[u.userId])).rows[0].n).toBe(target);
+      },
+    );
 
     it.each(['player', 'both', 'goalie', 'none'] as const)(
       'uses a neutral coach and only keeper equipment with nutrition for %s',

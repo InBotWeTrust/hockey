@@ -1,6 +1,32 @@
 import { describe, it, expect } from 'vitest';
-import { drillScore, drillClock } from '../../src/progression/goalieDrill.js';
+import { drillScore, drillClock, drillRules } from '../../src/progression/goalieDrill.js';
 describe('goalie drill', () => {
+  it.each([
+    [0, 14, 15, 12],
+    [624, 16, 17, 14],
+    [1747.2, 18, 18, 15],
+    [2080, 18, 18, 15],
+  ])('scales goalie drill targets at %i career points', (points, speed, defense, endurance) => {
+    const rules = drillRules({ skills: Array(3).fill({ units: Math.round(points * 300) }) });
+    expect(rules.speed).toMatchObject({ goal: speed, shots: 40, limit: 40000 });
+    expect(rules.defense).toMatchObject({ goal: defense, shots: 30 });
+    expect(rules.endurance).toMatchObject({ goal: endurance, shots: 30, rounds: 3 });
+    expect(rules.speed.rewardUnits).toBe(points === 2080 ? 0 : 3900);
+  });
+
+  it('applies each goalie drill target independently and caps the displayed gain', () => {
+    const rules = drillRules({ skills: [0, 624, 2078].map(points => ({ units: points * 300 })) });
+    expect(rules.endurance.rewardUnits).toBe(600);
+    expect(drillScore({ rules, skill: 'speed', shots: 14, saves: [14] }, 35000))
+      .toMatchObject({ done: true, quality: 1, target: 14 });
+    expect(drillScore({ rules, skill: 'defense', shots: 15, saves: [15] }, 0))
+      .toMatchObject({ done: false, target: 17 });
+    expect(drillScore({ rules, skill: 'endurance', shots: 90, saves: [24, 10, 5] }, 0))
+      .toMatchObject({ done: true, target: 45, earned: 30, quality: 2 / 3 });
+    expect(drillScore({ skill: 'speed', shots: 14, saves: [14] }, 35000))
+      .toMatchObject({ done: false, target: 18 });
+  });
+
   it('excludes the result pause but counts the flight', () => {
     expect([1300, 1500, 2400, 2600].map((t) => drillClock(t, 1, 1400))).toEqual([
       1300, 1400, 1400, 1600,

@@ -232,6 +232,30 @@ section.training-rink-setup[data-mode='goalie'] {
   display: grid;
   gap: 3px;
 }
+.training-goalie-reward {
+  color: #15583b;
+  font-variant-numeric: tabular-nums;
+}
+:root:not([data-theme='light']) section.career-solo.training-rink-setup {
+  color: var(--liquid-ink);
+  background: linear-gradient(150deg, rgba(37, 39, 43, 0.87), rgba(23, 25, 29, 0.81));
+  border-color: var(--liquid-border);
+  box-shadow: var(--liquid-shadow);
+}
+:root:not([data-theme='light']) .training-rink-setup .daily-gear-category {
+  color: var(--liquid-muted);
+}
+:root:not([data-theme='light']) .training-rink-setup .daily-gear-icon:has(svg) {
+  color: var(--liquid-ink);
+  border-color: var(--liquid-muted-soft);
+  background: var(--liquid-inset-bg);
+}
+:root:not([data-theme='light']) .training-rink-setup .career-track {
+  background: var(--liquid-selected-bg);
+}
+:root:not([data-theme='light']) .training-goalie-reward {
+  color: var(--green-deep);
+}
 .training-setup-content .daily-gear-row + .daily-gear-row {
   border-top: 1px solid #26456826;
   padding-top: 10px;

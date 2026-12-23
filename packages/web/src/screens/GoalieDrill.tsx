@@ -24,7 +24,15 @@ import { CareerGains } from './CareerSoloPanel.js';
 
 const labels = { speed: 'Реакция', defense: 'Защита', endurance: 'Выносливость' };
 type Skill = keyof typeof labels;
-type Rules = Record<Skill, { goal: number; shots: number; rounds: number; limit: number }>;
+type Rules = Record<Skill, { goal: number; shots: number; rounds: number; limit: number; rewardUnits?: number }>;
+function rewardLabel(units: number) {
+  if (units === 0) return 'максимальный уровень';
+  const points = units / 300;
+  const form = new Intl.PluralRules('ru').select(points);
+  const noun = form === 'one' ? 'очко' : form === 'many' ? 'очков' : 'очка';
+  return 'до +' + points.toLocaleString('ru-RU', { maximumFractionDigits: 3 }) + ' ' + noun;
+}
+
 type Drill =
   | { state: 'idle'; rules: Rules }
   | {
@@ -190,6 +198,9 @@ export function GoalieDrill({ onBack, fatigue }: {
               <strong>Управляй тренером и бросай во вратаря</strong>
               <span>{goal}</span>
               <span>{rule.limit ? 'Пока показан результат броска, таймер стоит.' : 'Время не ограничено.'}</span>
+              {rule.rewardUnits != null && (
+                <strong className="training-goalie-reward">{labels[skill]} · {rewardLabel(rule.rewardUnits)}</strong>
+              )}
             </div>
           </TrainingSetup>
         )}

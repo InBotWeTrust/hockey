@@ -426,9 +426,9 @@ describe('daily and training appearance routing', () => {
 
   it('shows independent keeper targets and the completed daily receipt', async () => {
     const rules={
-      speed:{goal:18,shots:40,rounds:1,limit:40000},
-      defense:{goal:15,shots:30,rounds:1,limit:0},
-      endurance:{goal:12,shots:30,rounds:3,limit:0},
+      speed:{goal:16,rewardUnits:3900,shots:40,rounds:1,limit:40000},
+      defense:{goal:17,rewardUnits:0,shots:30,rounds:1,limit:0},
+      endurance:{goal:12,rewardUnits:3900,shots:30,rounds:3,limit:0},
     };
     let sent: unknown;
     vi.mocked(fetch).mockImplementation(async(input,init)=>{
@@ -447,6 +447,11 @@ describe('daily and training appearance routing', () => {
     const modal = await screen.findByRole('region', { name: 'Тренировка вратаря' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(modal).getByText(/тренер/i)).toBeVisible();
+    expect(within(modal).getByText(/16 сейвов за 40 секунд/)).toBeVisible();
+    expect(within(modal).getByText(/Реакция · до \+13 очков/)).toBeVisible();
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Защита' }));
+    expect(within(modal).getByText(/17 сейвов за 30 бросков/)).toBeVisible();
+    expect(within(modal).getByText(/Защита · максимальный уровень/)).toBeVisible();
     const skates = await within(modal).findByRole('button', { name: /Коньки вратаря.*Клубные коньки/ });
     expect(within(skates).getByText('Клубные коньки').textContent).toBe('Клубные\nконьки');
     const pads = within(modal).getByRole('button', { name: /Защита вратаря.*Клубная защита/ });
@@ -456,6 +461,7 @@ describe('daily and training appearance routing', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Шторм/ }));
     expect(sent).toBeUndefined();
     fireEvent.click(within(modal).getByRole('tab', { name: 'Выносливость' }));
+    expect(within(modal).getByText(/Выносливость · до \+13 очков/)).toBeVisible();
     expect(screen.getByText(/По 12 сейвов за 30 бросков/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'НАЧАТЬ' }));
     expect(await screen.findByText(/Зачтено сейвов 27 из 36/)).toBeInTheDocument();
