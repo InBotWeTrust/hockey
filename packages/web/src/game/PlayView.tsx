@@ -1,3 +1,4 @@
+import { IceFatigueRing } from './IceIndicator.js';
 import { usePlayLayout } from './usePlayLayout';
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { resolveCosmeticAppearance, type CosmeticAppearanceMode } from './cosmeticAppearance.js';
@@ -27,6 +28,8 @@ import { Container } from 'pixi.js';
 import type { Application, Ticker } from 'pixi.js';
 import { Home, VolumeX } from 'lucide-react';
 import {
+  type ClassicSkater,
+  type ClassicTeam,
   GOALIE_SIZE,
   GOALIE_Y,
   GOAL_OPENING,
@@ -233,6 +236,11 @@ export function duelPrimaryButtonLabel(
   return baseLabel;
 }
 
+function slowdownPercent(condition: DuelPlayerCondition | null, periodSpeedRatio: number) {
+  const speed = periodSpeedRatio * (condition?.shooterSpeedMultiplier ?? 1);
+  return Math.min(100, Math.max(0, Math.round((1 - speed) * 100)));
+}
+
 export function duelFatigueNoticeLabel(
   condition: DuelPlayerCondition | null,
   periodSpeedRatio = 1,
@@ -245,8 +253,8 @@ export function duelFatigueNoticeLabel(
   const effectiveSpeedRatio = periodSpeedRatio * (condition?.shooterSpeedMultiplier ?? 1);
   if (!isHeavy && !isTired && (!showPeriodFatigue || effectiveSpeedRatio >= 0.999)) return null;
   if (!Number.isFinite(effectiveSpeedRatio)) return null;
-  const slowdownPercent = Math.min(100, Math.max(0, Math.round((1 - effectiveSpeedRatio) * 100)));
-  return `${isHeavy ? 'Сильная усталость' : 'Усталость'} · замедление ${slowdownPercent}%`;
+  const slowdown = slowdownPercent(condition, periodSpeedRatio);
+  return `${isHeavy ? 'Сильная усталость' : 'Усталость'} · замедление ${slowdown}%`;
 }
 
 function sameDuelConditionUiState(
@@ -409,6 +417,10 @@ export interface PlayViewProps<TState> {
         shooterMs?: number,
       ) => DuelPlayerCondition | null)
     | undefined;
+  iceFatigue?: {
+    skater: ClassicSkater;
+    ownGoalie?: ClassicTeam | null | undefined;
+  } | undefined;
   hudAddon?: ReactNode;
   rightHudAddon?: ReactNode;
   statusNotice?: ReactNode;
@@ -725,6 +737,7 @@ export function PlayView<TState>({
   courtMotionTime,
   skidVisual,
   beachWindTarget,
+  iceFatigue,
   hudAddon,
   rightHudAddon,
   statusNotice,
@@ -1039,12 +1052,14 @@ export function PlayView<TState>({
   stickEffectsRef.current = stickEffects;
 
   const [, setNow] = useState(Date.now());
-  const [currentDuelCondition, setCurrentDuelCondition] = useState<DuelPlayerCondition | null>(
-    () =>
-      active && duelCondition
-        ? duelCondition(computeInitialElapsedMs(sessionTimingRef.current), speeds)
-        : null,
-  );
+  const initialCondition = () => {
+    if (!active || !duelCondition) return null;
+    const { sceneElapsedMs, shooterElapsedMs } = computeInitialPlayClocks(sessionTimingRef.current);
+    return duelCondition(sceneElapsedMs, speeds, undefined, shooterElapsedMs);
+  };
+  const [currentDuelCondition, setCurrentDuelCondition] = useState(initialCondition);
+  const skaterRing = useRef<((ms: number) => void) | null>(null);
+  const keeperRing = useRef<((ms: number) => void) | null>(null);
   const currentDuelConditionUiRef = useRef<DuelPlayerCondition | null>(currentDuelCondition);
 
   const syncCurrentDuelCondition = useCallback((condition: DuelPlayerCondition | null): void => {
@@ -1056,11 +1071,7 @@ export function PlayView<TState>({
 
   useEffect(() => {
     if (pixiReady && active) return;
-    syncCurrentDuelCondition(
-      active && duelCondition
-        ? duelCondition(computeInitialElapsedMs(sessionTimingRef.current), speeds)
-        : null,
-    );
+    syncCurrentDuelCondition(initialCondition());
   }, [
     active,
     duelCondition,
@@ -1070,6 +1081,8 @@ export function PlayView<TState>({
     pixiReady,
     speeds,
     syncCurrentDuelCondition,
+    initialSceneElapsedMs,
+    initialShooterElapsedMs,
   ]);
 
   const isDuelStumbling = currentDuelCondition?.stumbleActive === true;
@@ -1556,6 +1569,8 @@ export function PlayView<TState>({
         } : {}),
         onDuelConditionChange: syncCurrentDuelCondition,
         onClockTick: (sceneElapsedMs, shooterElapsedMs) => {
+          skaterRing.current?.(shooterElapsedMs);
+          keeperRing.current?.(sceneElapsedMs);
           if (waterRulesRef.current !== beachEnvironmentRef.current?.puddles && beachEnvironmentRef.current && beachWaterRef.current) {
             beachWaterRef.current.setRules(beachEnvironmentRef.current.puddles);
             waterRulesRef.current = beachEnvironmentRef.current.puddles;
@@ -2268,7 +2283,9 @@ export function PlayView<TState>({
   const isDuelRestBlocked = isDuelShotBlocked && currentDuelCondition?.status === 'exhausted_stop';
   const effectiveShotButtonLabel = duelPrimaryButtonLabel(shotButtonLabel, currentDuelCondition);
   const firstPeriodSpeed = periodSpeedPresetFor(1, periodSpeedPresets).shooterFrequency;
-  const periodSpeedRatio = firstPeriodSpeed > 0 ? speeds.shooterFreq / firstPeriodSpeed : 1;
+  // Career speed is personal. A slower baseline than the league preset is not fatigue.
+  const periodSpeedRatio = !iceFatigue && firstPeriodSpeed > 0 ? speeds.shooterFreq / firstPeriodSpeed : 1;
+  const liveFatigue = active && !suppressedByModal ? iceFatigue : undefined;
   const showBeachCleanupHint = beachCleanupHint && !hasCleanedBeachWater && active &&
     (loopRef.current?.getSceneT() ?? 0) >= (beachEnvironment?.puddles[0]?.activeMs ?? Infinity) &&
     currentDuelCondition?.canShoot !== false;
@@ -2512,6 +2529,7 @@ export function PlayView<TState>({
             style={{
               position: 'absolute',
               inset: 0,
+              isolation: 'isolate',
               ...gameLayerStyle,
               ...routeGameStyle,
             }}
@@ -2542,7 +2560,7 @@ export function PlayView<TState>({
             </div>
           )}
           {rinkCover}
-          {hudAddon && (
+          {(hudAddon || liveFatigue) && (
             <div
               style={{
                 position: 'absolute',
@@ -2550,14 +2568,23 @@ export function PlayView<TState>({
                 bottom: 'clamp(16px, 3.4%, 30px)',
                 zIndex: 6,
                 maxWidth: '34%',
+                ...(liveFatigue && hudAddon ? { display: 'flex', flexDirection: 'column', gap: 8 } : {}),
                 pointerEvents: 'none',
                 ...routeGameStyle,
               }}
             >
+              {liveFatigue && (
+                <IceFatigueRing
+                  clockRef={skaterRing}
+                  skater={liveFatigue.skater}
+                  initialMs={initialShooterElapsedMs ?? 0}
+                  slowdown={slowdownPercent(currentDuelCondition, periodSpeedRatio)}
+                />
+              )}
               {hudAddon}
             </div>
           )}
-          {rightHudAddon && (
+          {(rightHudAddon || liveFatigue?.ownGoalie) && (
             <div style={{
               position: 'absolute',
               right: 'clamp(10px, 4.2%, 22px)',
@@ -2566,6 +2593,13 @@ export function PlayView<TState>({
               pointerEvents: 'none',
               ...routeGameStyle,
             }}>
+              {liveFatigue?.ownGoalie && (
+                <IceFatigueRing
+                  clockRef={keeperRing}
+                  ownGoalie={liveFatigue.ownGoalie}
+                  initialMs={initialSceneElapsedMs ?? 0}
+                />
+              )}
               {rightHudAddon}
             </div>
           )}

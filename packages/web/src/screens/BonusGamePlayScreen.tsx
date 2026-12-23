@@ -1205,6 +1205,7 @@ export function BonusGamePlayScreen(): JSX.Element {
         speedOverrides={speedOverrides}
         beachEnvironment={attempt.game_core_version >= 72 && attempt.rules.slug === 'challenge-beach'
           ? challengeEnvironment?.beach : undefined}
+        iceFatigue={skater ? { skater } : undefined}
         duelCondition={skater ? (elapsed, _speeds, _reuse, ms) => classicCondition(skater, ms ?? elapsed) : challengeCondition}
         freezeShooterInFlight={!!skater}
         initialFlightRemainingMs={clockBasis.flightRemainingMs}

@@ -3,7 +3,8 @@ import { TrainingSetup, mergeTrainingGear } from './TrainingSetup.js';
 import { GoalieDrill, readGoalieDrill } from './GoalieDrill.js';
 import { CareerComparison } from '../components/duel/CareerComparison.js';
 import { userKeys } from '../lib/queryKeys.js';
-import { CareerGains, CareerSoloPanel, IceIndicator } from './CareerSoloPanel.js';
+import { IceIndicator } from '../game/IceIndicator.js';
+import { CareerGains, CareerSoloPanel } from './CareerSoloPanel.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import type { EquipmentPatch as CareerPatch } from '../api/inventory.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
@@ -4312,6 +4313,7 @@ export function AmateurDuelPlayView({
           } : undefined}
           sceneTimeScale={attack ? () => sceneHeld() ? 0 : 1 : undefined}
           clockRebaseKey={attack ? match.me.result_pause_ends_at ?? match.period_started_at ?? undefined : undefined}
+          iceFatigue={attack ? { skater: attack } : undefined}
           courtMotionTime={defense ? (target,ms) => target==='goalie' ? classicKeeperTime(defense,ms) : ms : undefined}
           shooterMotionTime={attack ? (_scene,_pauses,shooterMs) => classicMotion(attack,shooterMs).motion : rhythmSampler ? (ms, pauses) => rhythmSampler.motionAt(ms,mergeRhythmFlightPauses(match.me.rhythm_shots??[],pauses)) : undefined}
           onShotResolved={(context) => {
@@ -7080,9 +7082,7 @@ function DailyPlayView({
             )}
           </CareerSoloPanel>
         ) : caretaker.overlay}
-        hudAddon={skater && !shouldSuppressRink && (
-          <IceIndicator value={skater.player.fatigue} label={'Усталость · '+Math.round(skater.player.fatigue)+'%'}/>
-        )}
+        iceFatigue={skater ? { skater } : undefined}
         rightHudAddon={skater && !shouldSuppressRink && (
           <IceIndicator gear value={skater.stick ? 100*skater.stick.remaining/skater.stick.capacity : 100}
             label={skater.stick ? 'Клюшка · '+Math.ceil(skater.stick.remaining)+' бр.' : 'Клюшка · без ограничений'}/>
@@ -7805,6 +7805,7 @@ function ClassicTournamentPlayView({
         }}
         applyState={applyState}
         applyResolvedState={applyClassicResolvedState}
+        iceFatigue={skater ? { skater } : undefined}
         duelCondition={skater ? (elapsed,_speeds,_reuse,ms) => classicCondition(skater,ms ?? elapsed) : duelCondition}
         stickEffects={soloShotEffects(skater?.gearVersion, skater)}
         shooterMotionTime={skater ? (_scene,_pauses,ms) => classicMotion(skater,ms).motion : undefined}
@@ -8320,10 +8321,7 @@ function TrainingPlayView({
           {id:'accuracy',label:'ТОЧНОСТЬ',value:(shots?Number((100*goals/shots).toFixed(1)):0).toLocaleString('ru-RU')+'%'},
           {id:'time',label:'НА ЛЬДУ',value:formatMs(timeOnIce)},
         ]}]}) : undefined}
-        hudAddon={career && isTrainingPlayable && <IceIndicator value={career.skater.player.fatigue}
-          label={'Усталость · '+Math.round(career.skater.player.fatigue)+'%'}/>}
-        rightHudAddon={trainingTeam && isTrainingPlayable && <IceIndicator goalie value={trainingTeam.goalie.fatigue}
-          label={'Вратарь · '+Math.round(trainingTeam.goalie.fatigue)+'%'}/>}
+        iceFatigue={career ? { skater: career.skater, ownGoalie: trainingTeam } : undefined}
         stickEffects={soloShotEffects(career?.gearVersion, career?.skater)}
         shooterMotionTime={career ? (_scene,_pauses,ms)=>classicMotion(career.skater,ms).motion:undefined}
         duelCondition={career ? (elapsed,_speeds,_reusable,ms)=>classicCondition(career.skater,ms??elapsed):undefined}

@@ -7,6 +7,9 @@ import {
   classicShot,
   soloShotEffects,
   classicKeeperTime,
+  classicKeeperSlowdown,
+  classicStageRemaining,
+  classicKeeperRemaining,
 } from '../src/amateurClassic.js';
 import { resolvePerspectiveCourtShot } from '../src/court/perspective.js';
 import { STICK_NEUTRAL } from '../src/shot/types.js';
@@ -23,6 +26,34 @@ describe('career classic', () => {
     skates: 3,
     goalie_skates: 3,
     goalie_protection: 3,
+  });
+  it('drains each speed stage and refills during rest on the actual athlete clocks', () => {
+    for (const team of [club, elite]) {
+      const cycle = team.first + 10000 + team.stop;
+      for (const offset of [0, cycle, cycle * 4]) {
+        expect(classicStageRemaining(team, offset)).toBe(1);
+        expect(classicStageRemaining(team, offset + team.first / 2)).toBeCloseTo(0.5);
+        for (const extra of [0, 5000]) {
+          expect(classicStageRemaining(team, offset + team.first + extra)).toBe(1);
+          expect(classicStageRemaining(team, offset + team.first + extra + 2500)).toBe(0.5);
+        }
+        expect(classicStageRemaining(team, offset + team.first + 10000)).toBe(0);
+        expect(classicStageRemaining(team, offset + cycle - team.stop / 2)).toBeCloseTo(0.5);
+      }
+      expect(classicKeeperRemaining(team, team.goalieFirst / 2)).toBe(0.5);
+      expect(classicKeeperRemaining(team, team.goalieFirst)).toBe(0.85);
+      expect(classicKeeperRemaining(team, cycle * 4)).toBe(0.85);
+    }
+  });
+  it('reports the exact keeper slowdown on the same boundary as movement', () => {
+    for (const team of [club, elite]) {
+      for (const delta of [-1, 0, 1000]) {
+        const ms = team.goalieFirst + delta;
+        const loss = classicKeeperSlowdown(team, ms);
+        expect(loss).toBe(delta < 0 ? 0 : 0.15);
+        expect(classicKeeperTime(team, ms + 1) - classicKeeperTime(team, ms)).toBeCloseTo(1 - loss);
+      }
+    }
   });
   it.each([
     [1, 0.812, 0, 0, 70, 1],

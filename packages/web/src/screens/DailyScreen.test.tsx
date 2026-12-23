@@ -376,6 +376,23 @@ describe('daily and training appearance routing', () => {
     expect(await screen.findByRole('tab', { name: 'Вратарь' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it.each(['speed', 'defense', 'endurance', 'own'])('connects both ice fatigue rings for %s training', async skill => {
+    const player = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 13 };
+    const team = classicTeam(player, { ...player, fatigue: 37 }, {});
+    const career = { amateur: true, ownGoalie: true, skater: team, team, activeMs: 0 };
+    const drill = {
+      state: 'active', skill, team, serverMs: Date.now(), shots: 0, saves: [0],
+      rules: { [skill]: { goal: 12, shots: 30, rounds: 1, limit: 0 } },
+    };
+    vi.mocked(fetch).mockImplementation(async input => Response.json(
+      String(input).includes('training/goalie') ? drill : { ...trainingActiveState, career },
+    ));
+    const seen = vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(() => <div data-testid="ice-training" />);
+    renderWith(['/?view=training&section=' + (skill === 'own' ? 'open' : 'keeper') + '&play=1']);
+    await screen.findByTestId('ice-training');
+    expect(seen.mock.lastCall?.[0].iceFatigue).toEqual({ skater: team, ownGoalie: team });
+  });
+
   it('shows independent keeper targets and the completed daily receipt', async () => {
     const rules={
       speed:{goal:18,shots:40,rounds:1,limit:40000},
@@ -426,6 +443,8 @@ describe('daily and training appearance routing', () => {
     renderWith([mode==='daily'?'/?view=daily&play=1':'/?view=training&section=open&play=1']);
     await screen.findByTestId('gear-shot');
     expect(seen.mock.lastCall?.[0].stickEffects?.career).toEqual({edge:1,postCut:0.25});
+    expect(seen.mock.lastCall?.[0].iceFatigue?.skater.player.fatigue).toBe(0);
+    expect(seen.mock.lastCall?.[0].iceFatigue?.ownGoalie ?? null).toBeNull();
   });
 
   it('prepares an open career session on the rink without a period picker', async()=>{
@@ -1036,7 +1055,10 @@ describe('DailyScreen', () => {
     expect(sample!() - before).toBe(750);
   });
 
-  it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)('career %s runs the same clock, keeper and shot as the server', async duelKind => {
+  it.each((['classic', 'express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)
+    .flatMap(duelKind => (['challenge', 'tournament'] as const).map(source => ({ duelKind, source }))))(
+    'career $source $duelKind runs the same clock, keeper and shot as the server without showing rival fatigue',
+    async ({ duelKind, source }) => {
     const a = classicTeam(
       { levels: duelKind === 'sniper' || duelKind === 'rhythm' ? [0, 100, 0] : [100, 100, 100], forms: [100, 100, 100], fatigue: 0 },
       { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 },
@@ -1051,6 +1073,7 @@ describe('DailyScreen', () => {
     const now = Date.now();
     const snapshot: AmateurDuelMatchState = {
       ...settledDuelMatch,
+      source,
       status: 'active',
       outcome: null,
       settled_at: null,
@@ -1104,6 +1127,8 @@ describe('DailyScreen', () => {
     );
     await waitFor(() => expect(props?.shotResultPauseMs).toBe(700));
     expect(props?.separatePeriodClock).toBe(true);
+    expect(props?.iceFatigue).toEqual({ skater: a });
+    expect(props?.rightHudAddon).toBeUndefined();
     expect(props?.courtMotionTime?.('goalie', 8000)).toBe(7850);
     expect(props?.courtMotionTime?.('goal', 8000)).toBe(8000);
     expect(props?.canStartAction?.()).toBe(true);
@@ -2082,6 +2107,7 @@ describe('DailyScreen', () => {
     }),{status:200,headers:{'content-type':'application/json'}}));
     renderWith(['/?view=classic&tournament=classic-1']);
     await screen.findByTestId('classic-shot');
+    expect(seen.mock.lastCall?.[0].iceFatigue).toEqual({ skater: career });
     expect(seen.mock.lastCall?.[0]).toMatchObject({initialSceneElapsedMs:2000,initialShooterElapsedMs:1300,
       freezeShooterInFlight:true,stickEffects:{career:{edge:1,postCut:0.25}}});
   });

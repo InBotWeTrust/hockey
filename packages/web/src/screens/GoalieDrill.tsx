@@ -20,7 +20,7 @@ import {
   TRAINING_STREET_PLAYER_OPTIONS,
   formatMs,
 } from '../game/PlayView.js';
-import { CareerGains, IceIndicator } from './CareerSoloPanel.js';
+import { CareerGains } from './CareerSoloPanel.js';
 
 const labels = { speed: 'Реакция', defense: 'Защита', endurance: 'Выносливость' };
 type Skill = keyof typeof labels;
@@ -245,16 +245,7 @@ export function GoalieDrill({ onBack, fatigue }: {
             },
           ],
         })}
-        rightHudAddon={
-          team &&
-          active && (
-            <IceIndicator
-              goalie
-              value={team.goalie.fatigue}
-              label={'Усталость вратаря · ' + Math.round(team.goalie.fatigue) + '%'}
-            />
-          )
-        }
+        iceFatigue={team ? { skater: team, ownGoalie: team } : undefined}
         shotButtonLabel={active ? undefined : 'НАЧАТЬ'}
         playerOptions={TRAINING_STREET_PLAYER_OPTIONS}
         goalieOptions={TRAINING_AMATEUR_GOALIE_OPTIONS}

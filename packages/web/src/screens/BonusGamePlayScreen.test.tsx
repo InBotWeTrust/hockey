@@ -456,6 +456,7 @@ describe('BonusGamePlayScreen', () => {
     } });
     renderScreen();
     const props = playViewProbe.mock.lastCall?.[0];
+    expect(props.iceFatigue).toEqual({ skater });
     const input = {
       tapTime, shooterTapTime: tapTime, shooterMotionTime: tapTime,
       shooterFrequency: props.speedOverrides.shooterFreq, puckSpeedPerMs: props.speedOverrides.puckSpeed,

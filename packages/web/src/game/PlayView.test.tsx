@@ -325,6 +325,50 @@ describe('PlayView', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps ice fatigue rings on the independent scene and shooter clocks through rest and recovery', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const base = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 };
+    const team = gameCore.classicTeam(base, { ...base, fatigue: 42 }, {});
+    const props = {
+      showIceCar: false, onBack: () => undefined, active: true, seed: 'ice-fatigue',
+      goalieId: 'rookie', periodNumber: 1, goals: 0, shots: 0, suppressedByModal: false,
+      initialSceneElapsedMs: 7100, initialShooterElapsedMs: 6100,
+      speedOverrides: { shooterFreq: 0.45, goalieFreq: 0.52, goalFreq: 0.5, puckSpeed: 0.7 },
+      iceFatigue: { skater: team, ownGoalie: team },
+      optimisticAddShot: () => undefined, submitShot: async () => null, applyState: () => undefined,
+    } as const;
+    const view = render(<PlayView {...props}
+      shooterMotionTime={(_scene, _pauses, ms) => gameCore.classicMotion(team, ms).motion}
+      duelCondition={(scene, _speeds, _reuse, ms) => gameCore.classicCondition(team, ms ?? scene)}
+    />);
+    await act(async () => Promise.resolve());
+    const player = screen.getByRole('button', { name: /Хоккеист.*Общая усталость.*0%.*Замедление 0%/ });
+    const keeper = screen.getByRole('button', { name: /Вратарь.*42%.*Замедление 15%/ });
+    const ring = (button: HTMLElement) => button.querySelector('circle[stroke-dasharray]');
+    expect(ring(keeper)).toHaveAttribute('stroke-dasharray', '85 100');
+    fireEvent.click(player);
+    expect(ring(player)).toHaveAttribute('stroke-dasharray', '13 100');
+    for (const [ms, loss, fill, color] of [
+      [7000, 15, 100, '#df7b12'], [9500, 15, 50, '#df7b12'],
+      [12000, 35, 100, '#d82d35'], [14500, 35, 50, '#d82d35'],
+      [17000, 100, 0, '#169557'], [18300, 100, 50, '#169557'],
+      [19600, 0, 100, '#169557'], [23100, 0, 50, '#169557'],
+    ] as const) {
+      now = 1000 + ms - 6100;
+      act(() => tickerCallbacks.at(-1)?.());
+      expect(ring(player)).toHaveAttribute('stroke-dasharray', fill + ' 100');
+      expect(ring(player)).toHaveAttribute('stroke', color);
+      expect(player).toHaveTextContent(loss === 100 ? 'Передышка' : 'Замедление ' + loss + '%');
+      if (loss === 100) expect(screen.getByText('Передышка · бросок недоступен')).toBeVisible();
+      else if (loss) expect(screen.getByText(new RegExp('замедление ' + loss + '%$'))).toBeVisible();
+      else expect(screen.queryByText(/замедление/)).toBeNull();
+      expect(ring(keeper)).toHaveAttribute('stroke-dasharray', '85 100');
+    }
+    view.rerender(<PlayView {...props} active={false} />);
+    expect(screen.queryByRole('button', { name: /Общая усталость/ })).toBeNull();
+  });
+
   it('resumes the duel shot from the same scene time after fight and medical aid', async () => {
     let now = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => now);

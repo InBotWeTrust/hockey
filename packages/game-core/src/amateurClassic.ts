@@ -111,17 +111,29 @@ export function bonusSkaterClocks(skater: ClassicSkater, elapsedMs: number, shot
   return { sceneMs, shooterMs, pauseMs };
 }
 
+const SLOW_STAGE_MS = 5000;
+const SLOW_TOTAL_MS = 2 * SLOW_STAGE_MS;
+
+/** Fraction of the current speed stage left, or recovery completed during rest. */
+export function classicStageRemaining(team: ClassicSkater, shooterMs: number) {
+  const t = Math.max(0, shooterMs) % (team.first + SLOW_TOTAL_MS + team.stop);
+  if (t < team.first) return 1 - t / team.first;
+  const tired = t - team.first;
+  if (tired < SLOW_TOTAL_MS) return 1 - (tired % SLOW_STAGE_MS) / SLOW_STAGE_MS;
+  return (tired - SLOW_TOTAL_MS) / team.stop;
+}
+
 // Integrate each speed segment so changing speed never jumps to a new phase.
 export function classicMotion(team: ClassicSkater, ms: number) {
-  const cycle = team.first + 10000 + team.stop;
+  const cycle = team.first + SLOW_TOTAL_MS + team.stop;
   const t = ms % cycle;
   const motion =
     Math.floor(ms / cycle) * (team.first + 7500) +
     Math.min(t, team.first) +
-    0.85 * Math.min(5000, Math.max(0, t - team.first)) +
-    0.65 * Math.min(5000, Math.max(0, t - team.first - 5000));
+    0.85 * Math.min(SLOW_STAGE_MS, Math.max(0, t - team.first)) +
+    0.65 * Math.min(SLOW_STAGE_MS, Math.max(0, t - team.first - SLOW_STAGE_MS));
   const speed =
-    t < team.first ? 1 : t < team.first + 5000 ? 0.85 : t < team.first + 10000 ? 0.65 : 0;
+    t < team.first ? 1 : t < team.first + SLOW_STAGE_MS ? 0.85 : t < team.first + SLOW_TOTAL_MS ? 0.65 : 0;
   return { motion, speed, canShoot: speed > 0 };
 }
 /** The shooter clock already excludes flights and result pauses. */
@@ -154,8 +166,18 @@ export function classicCondition(team: ClassicSkater, ms: number): DuelPlayerCon
     skatesConsumed: (2 * motion * team.shooterHz) / 1000,
   };
 }
+const KEEPER_SLOWDOWN = 0.15;
+export function classicKeeperSlowdown(team: ClassicTeam, sceneMs: number) {
+  return sceneMs >= team.goalieFirst ? KEEPER_SLOWDOWN : 0;
+}
+/** There is no second slowdown or rest phase for the keeper. */
+export function classicKeeperRemaining(team: ClassicTeam, sceneMs: number) {
+  return sceneMs < team.goalieFirst
+    ? 1 - Math.max(0, sceneMs) / team.goalieFirst
+    : 1 - classicKeeperSlowdown(team, sceneMs);
+}
 export function classicKeeperTime(team: ClassicTeam, ms: number) {
-  return ms - 0.15 * Math.max(0, ms - team.goalieFirst);
+  return ms - KEEPER_SLOWDOWN * Math.max(0, ms - team.goalieFirst);
 }
 export function classicShot({
   attack,

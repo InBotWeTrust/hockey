@@ -287,43 +287,6 @@ section.training-rink-setup[data-mode='goalie'] {
   border-radius: 50%;
   object-fit: cover;
 }
-button.icon-btn.career-ring {
-  position: relative;
-  pointer-events: auto;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  background: #f6fbffa6;
-  border: 1px solid #ffffffcf;
-  color: #152b44;
-  backdrop-filter: blur(9px);
-  overflow: visible;
-  box-shadow:
-    inset 0 1px 3px #fff9,
-    0 2px 6px #19344a2e;
-}
-button.career-ring svg:first-child {
-  position: absolute;
-  inset: -1px;
-  width: 40px;
-  height: 40px;
-}
-.career-ring span {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 6px);
-  white-space: nowrap;
-  border-radius: 12px;
-  padding: 6px 9px;
-  background: #1a293fe8;
-  color: white;
-  font-size: 12px;
-  font-weight: 600;
-}
-.career-ring[data-gear='true'] span {
-  right: 0;
-  left: auto;
-}
 .career-gains {
   display: flex;
   justify-content: space-around;
