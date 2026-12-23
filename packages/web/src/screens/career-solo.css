@@ -72,30 +72,6 @@ section.career-solo {
     inset 0 1px 3px #ffffff90,
     0 4px 12px #203c5515;
 }
-section.career-solo:has(.daily-gear-row) {
-  /* Keep the taller panel below the floating shortcuts on short rinks. */
-  bottom: clamp(6%, 100% - 448px, 23%);
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  padding: 12px;
-}
-.daily-gear-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid #15335724;
-  padding-top: 12px;
-  font-size: clamp(11px, 3vw, 13px);
-}
-.career-solo .daily-gear-row .career-match-gear {
-  gap: clamp(8px, 3vw, 12px);
-  padding-bottom: 8px;
-}
-.career-solo .daily-gear-row .career-match-gear button {
-  width: clamp(36px, 11vw, 44px);
-}
 .career-solo > div:first-child {
   flex: 1;
   min-width: 0;
@@ -133,6 +109,86 @@ section.career-solo:has(.daily-gear-row) {
 .career-solo .career-match-gear button {
   width: clamp(34px, 9vw, 42px);
   background: #e9f2fddb;
+}
+section.career-solo:has(.daily-gear-row) {
+  bottom: clamp(5%, 100% - 450px, 23%);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(150deg, #f8fbffcc, #deebfaa6);
+  box-shadow: inset 0 1px 2px #fff, 0 4px 16px #203c551a;
+}
+.career-solo:has(.daily-gear-row) .career-fatigue-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  row-gap: 8px;
+}
+.career-solo:has(.daily-gear-row) strong {
+  font-size: 13px;
+  gap: 6px;
+}
+.career-solo:has(.daily-gear-row) .career-fatigue-bar > span:first-of-type {
+  margin: 0;
+  gap: 6px;
+  font-size: 12px;
+}
+.career-solo:has(.daily-gear-row) .career-track {
+  grid-column: 1 / -1;
+  height: 6px;
+}
+.daily-gear-row {
+  display: grid;
+  gap: 8px;
+}
+.career-solo .daily-gear-row .career-match-gear {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  padding: 0;
+}
+.career-solo .career-match-gear .daily-gear-item {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: auto;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.daily-gear-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 12vw, 52px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #ffffff80;
+  box-shadow: 0 2px 6px #173a6229;
+}
+.daily-gear-icon:has(svg) {
+  border: 1.5px dashed #28466580;
+  color: #284665;
+  background: #ffffff40;
+  box-shadow: none;
+}
+.daily-gear-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: clamp(10px, 2.9vw, 12px);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.daily-gear-caption b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 .bonus-career-gear .career-match-gear {
   margin: 15px auto 22px;

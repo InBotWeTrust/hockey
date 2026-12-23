@@ -447,6 +447,11 @@ describe('daily and training appearance routing', () => {
     const gear = await screen.findByRole('group', { name: 'Инвентарь' });
     expect(within(gear).getByText('Инвентарь')).toBeVisible();
     expect(within(gear).getAllByRole('button')).toHaveLength(3);
+    for (const title of ['Клюшка', 'Коньки', 'Питание']) {
+      const item = within(gear).getByRole('button', { name: new RegExp('^' + title) });
+      expect(within(item).getByText(title)).toBeVisible();
+    }
+    expect(within(gear).getByText('50%')).toBeVisible();
     expect(within(gear).queryByRole('progressbar')).toBeNull();
     expect(screen.getByRole('progressbar', { name: 'Усталость' })).toHaveAttribute('aria-valuenow', '24');
     fireEvent.click(within(gear).getByRole('button', { name: 'Клюшка · 50%' }));

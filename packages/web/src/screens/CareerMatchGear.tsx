@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import type { InventoryState, EquipmentPatch } from '../api/inventory.js';
 import type { AmateurDuelLoadoutSelection } from '../api/amateurDuel.js';
 import { CareerLockerModal } from './CareerLockerModal.js';
@@ -11,10 +12,12 @@ export function CareerMatchGear({
   overrides,
   change,
   disabled,
+  showLabels = false,
   training = false,
   solo = false,
   period = false,
 }: {
+  showLabels?: boolean;
   training?: boolean;
   solo?: boolean;
   period?: boolean;
@@ -58,17 +61,30 @@ export function CareerMatchGear({
           key === 'nutrition' && state.preferences?.nutritionFor === 'none'
             ? '—'
             : remaining(item, key);
+        const empty = key === 'nutrition' && (!item || state.preferences?.nutritionFor === 'none');
+        const image = <img src={slotArtwork(key, item)} alt="" />;
         return (
           <button
             key={key}
-            className="glass"
+            className={showLabels ? 'daily-gear-item' : 'glass'}
             type="button"
             disabled={disabled}
             onClick={() => setSlot(key)}
             aria-label={slots[key].title + ' · ' + label}
           >
-            <img src={slotArtwork(key, item)} alt="" />
-            <small>{label}</small>
+            {showLabels ? (
+              <>
+                <span className="daily-gear-icon">
+                  {empty ? <Plus size={20} strokeWidth={1.7} aria-hidden="true" /> : image}
+                </span>
+                <span className="daily-gear-caption">
+                  <span>{slots[key].title}</span>
+                  {!empty && <b>{label}</b>}
+                </span>
+              </>
+            ) : (
+              <>{image}<small>{label}</small></>
+            )}
           </button>
         );
       })}

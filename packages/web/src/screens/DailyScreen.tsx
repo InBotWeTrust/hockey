@@ -7062,6 +7062,7 @@ function DailyPlayView({
                 <strong><Backpack size={16} strokeWidth={1.6} aria-hidden="true" /> Инвентарь</strong>
                 <CareerMatchGear
                   solo
+                  showLabels
                   inventory={inventory.data}
                   selection={{}}
                   overrides={gear ?? {}}
