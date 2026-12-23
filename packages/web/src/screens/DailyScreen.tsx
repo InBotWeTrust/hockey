@@ -8295,7 +8295,7 @@ function TrainingPlayView({
                 items={[{ id: 'guest', label: 'Клубный' }, { id: 'own', label: 'Свой' }]}
                 activeTab={keeper} onChange={setKeeper} disabled={pending} />
               <p className="training-rink-hint" aria-live="polite">
-                {keeper === 'own' ? 'Оба устают и расходуют экипировку.' :
+                {keeper === 'own' ? 'Устают оба. Запас питания общий.' :
                   'Стандартный вратарь лиги. Твой вратарь отдыхает.'}
               </p>
             </>}

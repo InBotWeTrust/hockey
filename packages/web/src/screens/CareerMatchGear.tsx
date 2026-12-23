@@ -41,7 +41,7 @@ export function CareerMatchGear({
   const playerSlots = ['stick', 'skates', 'nutrition'] as const;
   const goalieOnly = solo && trainingRole === 'goalie';
   const visibleSlots: readonly Slot[] = trainingRole === 'goalie'
-    ? goalieOnly ? ['goalie_skates', 'goalie_protection', 'nutrition'] : ['goalie_skates', 'goalie_protection']
+    ? ['goalie_skates', 'goalie_protection', 'nutrition']
     : solo || trainingRole === 'player' ? playerSlots : Object.keys(slots) as Slot[];
   if (solo && state.preferences) {
     const recipient = goalieOnly ? 'goalie' : 'player';
@@ -49,6 +49,10 @@ export function CareerMatchGear({
       ? recipient
       : 'none';
   }
+  const foodFor = state.preferences?.nutritionFor;
+  const receivesFood = trainingRole
+    ? foodFor === 'both' || foodFor === trainingRole
+    : foodFor !== 'none';
   for (const kind of playerSlots) {
     const id = selection[kind];
     if (id !== undefined) state.equipped[slots[kind].key] = id;
@@ -62,11 +66,8 @@ export function CareerMatchGear({
     >
       {visibleSlots.map((key) => {
         const item = equipped(state, key);
-        const label =
-          key === 'nutrition' && state.preferences?.nutritionFor === 'none'
-            ? '—'
-            : remaining(item, key);
-        const empty = key === 'nutrition' && (!item || state.preferences?.nutritionFor === 'none');
+        const empty = key === 'nutrition' && (!item || !receivesFood);
+        const label = empty ? '—' : remaining(item, key);
         const category = key === 'nutrition' ? 'Спортпитание' : slots[key].title;
         const name = empty ? slots[key].base : item?.title ?? slots[key].base;
         const twoLines = !item && (key === 'skates' || key === 'goalie_skates' || key === 'goalie_protection');

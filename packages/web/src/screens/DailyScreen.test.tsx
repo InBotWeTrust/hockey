@@ -336,7 +336,9 @@ describe('daily and training appearance routing', () => {
   });
 
   const trainingGear = {
-    equipped: {}, items: { stick: [], skates: [], nutrition: [] },
+    equipped: {}, items: { stick: [], skates: [], nutrition: [
+      { id: 'charge', kind: 'nutrition', title: 'Заряд', chargesAvailable: 60000, resourceCapacity: 120000, rarity: 'rare' },
+    ] },
     preferences: { replacementRules: {}, nutritionFor: 'both' },
     goalieItems: [{ id: 'storm', kind: 'goalie_skates', title: 'Шторм', chargesAvailable: 50, resourceCapacity: 100, rarity: 'rare' }],
   };
@@ -451,7 +453,28 @@ describe('daily and training appearance routing', () => {
     expect(screen.getByRole('progressbar',{name:'Усталость'})).toHaveAttribute('aria-valuenow','13');
     expect(screen.queryByText('1 период')).toBeNull();
     expect(within(modal).getAllByText('Клубные коньки')).toHaveLength(2);
-    expect(within(modal).getAllByText('Спортпитание')).toHaveLength(1);
+    const player = within(within(modal).getByRole('group', {name:'Подготовка хоккеиста'}));
+    const goalie = within(within(modal).getByRole('group', {name:'Подготовка вратаря'}));
+    const emptyFood = 'Спортпитание · Без питания';
+    const food = 'Спортпитание · Заряд · 50%';
+    expect(player.getByRole('button', {name:emptyFood})).toBeInTheDocument();
+    fireEvent.click(goalie.getByRole('button', {name:emptyFood}));
+    fireEvent.click(screen.getByRole('button', {name:'Вратарю'}));
+    fireEvent.click(screen.getByRole('button', {name:/Заряд/}));
+    expect(goalie.getByRole('button', {name:food})).toBeInTheDocument();
+    fireEvent.click(player.getByRole('button', {name:emptyFood}));
+    fireEvent.click(screen.getByRole('button', {name:'Обоим'}));
+    fireEvent.click(screen.getByRole('button', {name:'Закрыть'}));
+    expect(within(modal).getAllByRole('button', {name:food})).toHaveLength(2);
+    fireEvent.click(goalie.getByRole('button', {name:food}));
+    fireEvent.click(screen.getByRole('button', {name:'Никому'}));
+    fireEvent.click(screen.getByRole('button', {name:'Закрыть'}));
+    expect(within(modal).getAllByRole('button', {name:emptyFood})).toHaveLength(2);
+    fireEvent.click(player.getByRole('button', {name:emptyFood}));
+    fireEvent.click(screen.getByRole('button', {name:'Хоккеисту'}));
+    fireEvent.click(screen.getByRole('button', {name:'Закрыть'}));
+    expect(player.getByRole('button', {name:food})).toBeInTheDocument();
+    expect(goalie.getByRole('button', {name:emptyFood})).toBeInTheDocument();
     fireEvent.click(within(modal).getByRole('button', { name: /Коньки вратаря/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Шторм/ }));
     fireEvent.click(within(modal).getByRole('tab', { name: 'Клубный' }));
@@ -459,7 +482,7 @@ describe('daily and training appearance routing', () => {
     fireEvent.click(within(modal).getByRole('tab', { name: 'Свой' }));
     expect(within(modal).getByText('Шторм')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'НАЧАТЬ' }));
-    await waitFor(()=>expect(sent).toMatchObject({goalie:'own',gear:{goalieSkatesItemId:'storm'}}));
+    await waitFor(()=>expect(sent).toMatchObject({goalie:'own',gear:{goalieSkatesItemId:'storm',nutritionFor:'player',nutritionItemId:'charge'}}));
     expect(await screen.findByRole('button',{name:'БРОСОК'})).toBeInTheDocument();
     expect(screen.getByText('ТОЧНОСТЬ')).toBeInTheDocument();
   });

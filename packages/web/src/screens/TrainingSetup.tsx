@@ -37,7 +37,7 @@ export function TrainingSetup({
     ? ['player', 'goalie']
     : [drill ? 'goalie' : 'player'];
   return (
-    <>
+    <div className="training-rink-layer">
       <div className="shortcut-dock training-rink-shortcuts" ref={setShortcutHost} />
       <section
         className="glass career-solo training-rink-setup"
@@ -86,7 +86,7 @@ export function TrainingSetup({
           )}
         </fieldset>
       </section>
-    </>
+    </div>
   );
 }
 

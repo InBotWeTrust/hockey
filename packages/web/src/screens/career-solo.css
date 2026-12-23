@@ -177,6 +177,16 @@ section.career-solo:has(.daily-gear-row) {
   .daily-gear-row { gap: 6px; }
   .daily-gear-icon { width: 40px; }
 }
+.training-rink-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  container: training-rink / size;
+  pointer-events: none;
+}
+.training-rink-layer > * {
+  pointer-events: auto;
+}
 .training-rink-shortcuts {
   position: absolute;
   z-index: 6;
@@ -226,10 +236,7 @@ section.training-rink-setup[data-mode='own'] {
   border-top: 1px solid #26456826;
   padding-top: 10px;
 }
-.training-setup-content .daily-gear-row .career-match-gear:has(> :last-child:nth-child(2)) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@media (max-height: 680px), (max-width: 384px) {
+@container training-rink (max-height: 580px) {
   section.career-solo.training-rink-setup { padding: 9px 10px; }
   .training-setup-content { gap: 6px; }
   .training-setup-content .daily-gear-row { gap: 5px; }
@@ -239,6 +246,27 @@ section.training-rink-setup[data-mode='own'] {
   .training-setup-content .daily-gear-caption { margin-top: 7px; }
   .training-setup-content .segmented-tabs__item { min-height: 34px; height: 34px; }
   .training-rink-hint, .training-goalie-task { font-size: 11px; }
+}
+@container training-rink (max-height: 485px) {
+  .training-setup-content .daily-gear-category { font-size: 9px; }
+  .training-setup-content .daily-gear-caption { font-size: 10px; }
+  .training-setup-content .daily-gear-row + .daily-gear-row { padding-top: 4px; }
+  .training-setup-content .daily-gear-row { gap: 3px; }
+  .training-setup-content .career-match-gear .daily-gear-item { gap: 3px; }
+  .training-setup-content .training-rink-hint { font-size: 10px; }
+  .training-setup-content .career-fatigue-bar { row-gap: 2px; }
+  .training-setup-content .career-fatigue-bar strong,
+  .training-setup-content .career-fatigue-bar > span:first-of-type { font-size: 11px; }
+}
+@container training-rink (max-height: 455px) {
+  .training-rink-setup[data-mode='own'] .training-rink-hint { display: none; }
+  .training-setup-content .daily-gear-icon { width: 32px; }
+  .training-setup-content .daily-gear-icon small { font-size: 10px; padding: 1px 3px; }
+  .training-setup-content .daily-gear-caption { margin-top: 6px; }
+  .training-setup-content .segmented-tabs__item { height: 30px; min-height: 30px; }
+  .training-setup-content .daily-gear-category { font-size: 8.5px; }
+  .training-setup-content .career-match-gear .daily-gear-item { gap: 2px; }
+  section.career-solo.training-rink-setup { padding: 6px; }
 }
 .bonus-career-gear .career-match-gear {
   margin: 15px auto 22px;
