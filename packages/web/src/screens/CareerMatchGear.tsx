@@ -78,14 +78,12 @@ export function CareerMatchGear({
           >
             {showLabels ? (
               <>
+                <span className="daily-gear-category">{category}</span>
                 <span className="daily-gear-icon">
                   {empty ? <Plus size={20} strokeWidth={1.7} aria-hidden="true" /> : image}
                   {!empty && <small>{label}</small>}
                 </span>
-                <span className="daily-gear-caption">
-                  <span className="daily-gear-category">{category}</span>
-                  <span>{name}</span>
-                </span>
+                <span className="daily-gear-caption">{name}</span>
               </>
             ) : (
               <>{image}<small>{label}</small></>

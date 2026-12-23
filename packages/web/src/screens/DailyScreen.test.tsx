@@ -449,7 +449,10 @@ describe('daily and training appearance routing', () => {
     expect(within(gear).getAllByRole('button')).toHaveLength(3);
     const stick = within(gear).getByRole('button', { name: /Клюшка.*Лёд.*50%/ });
     for (const kind of ['Клюшка', 'Коньки', 'Спортпитание']) {
-      expect(within(gear).getByText(kind)).toBeVisible();
+      const category = within(gear).getByText(kind);
+      expect(category).toBeVisible();
+      expect(category.nextElementSibling).toHaveClass('daily-gear-icon');
+      expect(category.nextElementSibling?.nextElementSibling).toHaveClass('daily-gear-caption');
     }
     expect(within(stick).getByText('Лёд')).toBeVisible();
     expect(within(stick).getByText('50%').closest('.daily-gear-icon')).not.toBeNull();
@@ -466,6 +469,7 @@ describe('daily and training appearance routing', () => {
     await waitFor(() => expect(item.getByText('10 бросков')).toBeVisible());
     expect(item.getByText('50%').parentElement?.querySelector('img')).toBeInTheDocument();
     expect(picker.getByText('∞')).toBeVisible();
+    expect(picker.queryByText(/Без покупок/)).toBeNull();
     const rule = picker.getByRole('combobox', { name: 'Автозамена из запаса' });
     fireEvent.click(rule);
     fireEvent.keyDown(rule, { key: 'Escape' });

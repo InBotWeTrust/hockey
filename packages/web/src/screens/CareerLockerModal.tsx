@@ -80,7 +80,7 @@ export function CareerLockerModal({
   };
   const prefs = state.preferences;
   const rule = prefs?.replacementRules[slot] ?? 'off';
-  const next = nextItem(state, slot);
+  const next = onMatchChange ? undefined : nextItem(state, slot);
   const hasGoalie = !solo && state.goalieItems !== undefined;
   return (
     <AccessibleModal
@@ -210,14 +210,16 @@ export function CareerLockerModal({
                 }}
               />
             </fieldset>
-            <p className="modal-copy" aria-live="polite">
-              {!current || (slot === 'nutrition' && prefs.nutritionFor === 'none')
-                ? 'Запас не расходуется.'
-                : 'Дальше — ' +
-                  (next ? next.title + ' · ' + remaining(next, slot) : meta.base.toLowerCase()) +
-                  '.'}{' '}
-              {rule === 'best' && state.replacementAllowed?.[slot]?.[2] !== false ? 'Включая элитные вещи. ' : ''}Без покупок.
-            </p>
+            {!onMatchChange && (
+              <p className="modal-copy" aria-live="polite">
+                {!current || (slot === 'nutrition' && prefs.nutritionFor === 'none')
+                  ? 'Запас не расходуется.'
+                  : 'Дальше — ' +
+                    (next ? next.title + ' · ' + remaining(next, slot) : meta.base.toLowerCase()) +
+                    '.'}{' '}
+                {rule === 'best' && state.replacementAllowed?.[slot]?.[2] !== false ? 'Включая элитные вещи. ' : ''}Без покупок.
+              </p>
+            )}
           </>
         )}
         {save.isError && (
