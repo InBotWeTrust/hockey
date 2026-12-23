@@ -187,7 +187,7 @@ export function GoalieDrill({ onBack, fatigue }: {
               />
             </div>
             <div className="training-goalie-task" aria-live="polite">
-              <strong>Бросай во вратаря</strong>
+              <strong>Управляй тренером и бросай во вратаря</strong>
               <span>{goal}</span>
               <span>{rule.limit ? 'Пока показан результат броска, таймер стоит.' : 'Время не ограничено.'}</span>
             </div>
@@ -245,11 +245,11 @@ export function GoalieDrill({ onBack, fatigue }: {
             },
           ],
         })}
-        iceFatigue={team ? { skater: team, ownGoalie: team } : undefined}
+        iceFatigue={team ? { ownGoalie: team } : undefined}
         shotButtonLabel={active ? undefined : 'НАЧАТЬ'}
         playerOptions={TRAINING_STREET_PLAYER_OPTIONS}
         goalieOptions={TRAINING_AMATEUR_GOALIE_OPTIONS}
-        cosmeticAppearanceMode="training"
+        cosmeticAppearanceMode="goalie-only"
         shooterMotionTime={
           team ? (_scene, _pauses, ms) => classicMotion(team, ms).motion : undefined
         }

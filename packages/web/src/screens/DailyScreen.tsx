@@ -1709,7 +1709,7 @@ function TrainingPlaceholder({
             <div className="training-info-artwork"><img src="/modes/amateur-game.webp" alt="" /></div>
             <div className="training-info-copy">
               {goalieDone ? 'Сегодня вратарь уже тренировался. Следующее занятие откроется завтра.' :
-                'Бросай во вратаря, чтобы тренировать реакцию, защиту или выносливость.'}
+                'Броски выполняет тренер. Только вратарь устаёт и расходует инвентарь.'}
             </div>
           </div>
           <div className="training-summary-grid">

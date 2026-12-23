@@ -365,6 +365,9 @@ describe('PlayView', () => {
       else expect(screen.queryByText(/замедление/)).toBeNull();
       expect(ring(keeper)).toHaveAttribute('stroke-dasharray', '85 100');
     }
+    view.rerender(<PlayView {...props} iceFatigue={{ ownGoalie: team }} />);
+    expect(screen.queryByRole('button', { name: /Хоккеист.*Общая усталость/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Вратарь.*42%/ })).toBeVisible();
     view.rerender(<PlayView {...props} active={false} />);
     expect(screen.queryByRole('button', { name: /Общая усталость/ })).toBeNull();
   });

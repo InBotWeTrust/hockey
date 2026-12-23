@@ -402,7 +402,7 @@ describe('daily and training appearance routing', () => {
     expect(await screen.findByRole('tab', { name: 'Вратарь' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it.each(['speed', 'defense', 'endurance', 'own'])('connects both ice fatigue rings for %s training', async skill => {
+  it.each(['speed', 'defense', 'endurance', 'own'])('connects ice fatigue only for participating athletes in %s training', async skill => {
     const player = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 13 };
     const team = classicTeam(player, { ...player, fatigue: 37 }, {});
     const career = { amateur: true, ownGoalie: true, skater: team, team, activeMs: 0 };
@@ -416,7 +416,12 @@ describe('daily and training appearance routing', () => {
     const seen = vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(() => <div data-testid="ice-training" />);
     renderWith(['/?view=training&section=' + (skill === 'own' ? 'open' : 'keeper') + '&play=1']);
     await screen.findByTestId('ice-training');
-    expect(seen.mock.lastCall?.[0].iceFatigue).toEqual({ skater: team, ownGoalie: team });
+    const props = seen.mock.lastCall?.[0];
+    expect(props?.iceFatigue).toEqual(skill === 'own' ? { skater: team, ownGoalie: team } : { ownGoalie: team });
+    if (skill !== 'own') {
+      expect(props?.cosmeticAppearanceMode).toBe('goalie-only');
+      expect(props?.playerOptions).toEqual(PlayViewModule.TRAINING_STREET_PLAYER_OPTIONS);
+    }
   });
 
   it('shows independent keeper targets and the completed daily receipt', async () => {
@@ -441,6 +446,7 @@ describe('daily and training appearance routing', () => {
     renderWith(['/?view=training&section=keeper&play=1']);
     const modal = await screen.findByRole('region', { name: 'Тренировка вратаря' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(modal).getByText(/тренер/i)).toBeVisible();
     const skates = await within(modal).findByRole('button', { name: /Коньки вратаря.*Клубные коньки/ });
     expect(within(skates).getByText('Клубные коньки').textContent).toBe('Клубные\nконьки');
     const pads = within(modal).getByRole('button', { name: /Защита вратаря.*Клубная защита/ });
@@ -469,7 +475,7 @@ describe('daily and training appearance routing', () => {
     renderWith([mode==='daily'?'/?view=daily&play=1':'/?view=training&section=open&play=1']);
     await screen.findByTestId('gear-shot');
     expect(seen.mock.lastCall?.[0].stickEffects?.career).toEqual({edge:1,postCut:0.25});
-    expect(seen.mock.lastCall?.[0].iceFatigue?.skater.player.fatigue).toBe(0);
+    expect(seen.mock.lastCall?.[0].iceFatigue?.skater?.player.fatigue).toBe(0);
     expect(seen.mock.lastCall?.[0].iceFatigue?.ownGoalie ?? null).toBeNull();
   });
 

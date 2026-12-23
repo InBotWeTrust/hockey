@@ -418,7 +418,7 @@ export interface PlayViewProps<TState> {
       ) => DuelPlayerCondition | null)
     | undefined;
   iceFatigue?: {
-    skater: ClassicSkater;
+    skater?: ClassicSkater;
     ownGoalie?: ClassicTeam | null | undefined;
   } | undefined;
   hudAddon?: ReactNode;
@@ -2560,7 +2560,7 @@ export function PlayView<TState>({
             </div>
           )}
           {rinkCover}
-          {(hudAddon || liveFatigue) && (
+          {(hudAddon || liveFatigue?.skater) && (
             <div
               style={{
                 position: 'absolute',
@@ -2568,12 +2568,12 @@ export function PlayView<TState>({
                 bottom: 'clamp(16px, 3.4%, 30px)',
                 zIndex: 6,
                 maxWidth: '34%',
-                ...(liveFatigue && hudAddon ? { display: 'flex', flexDirection: 'column', gap: 8 } : {}),
+                ...(liveFatigue?.skater && hudAddon ? { display: 'flex', flexDirection: 'column', gap: 8 } : {}),
                 pointerEvents: 'none',
                 ...routeGameStyle,
               }}
             >
-              {liveFatigue && (
+              {liveFatigue?.skater && (
                 <IceFatigueRing
                   clockRef={skaterRing}
                   skater={liveFatigue.skater}

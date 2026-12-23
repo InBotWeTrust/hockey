@@ -432,8 +432,8 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         now,
       );
       const state = await buildTrainingState(client, req.user.id, session, localToday, timezone, settings, now);
-      // Refresh fatigue on entry without changing the running simulation snapshot.
-      if (state.career && state.state !== 'closed') {
+      // A goalie can still train after the skater has finished for the day.
+      if (state.career && (state.state !== 'closed' || state.career.amateur)) {
         const current = await readCareer(client, req.user.id);
         if (current) state.preparation = {
           player: current.player.fatigue.total, goalie: current.goalie?.fatigue.total ?? null,

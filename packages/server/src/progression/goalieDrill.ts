@@ -7,16 +7,19 @@ import {
   classicKeeperTime,
   classicMotion,
   classicTeam,
+  type ClassicTeam,
   deriveShotSeed,
   getSessionPhaseOffsets,
   GAME_CORE_VERSION,
 } from '@hockey/game-core';
 import { AppError } from '../plugins/errors.js';
 import { assertGameplayActionAllowed } from '../duel/gameplayLocks.js';
-import { beginOpen, openGear, openSpeeds, type OpenPlan } from './open.js';
-import { recordCareerActivity } from './career.js';
-import { movementFor } from './wear.js';
-import { projectKit } from './classic.js';
+import { openGear } from './open.js';
+import { soloSpeeds } from './solo.js';
+import { equipmentSnapshot } from './economy.js';
+import { readCareer, recordCareerActivity } from './career.js';
+import { movementFor, type WearPlan } from './wear.js';
+import { projectKit, publicAthlete } from './classic.js';
 
 const skill = z.enum(['speed', 'defense', 'endurance']);
 type Skill = z.infer<typeof skill>;
@@ -45,12 +48,52 @@ const rules = {
   defense: { goal: 15, shots: 30, rounds: 1, limit: 0 },
   endurance: { goal: 12, shots: 30, rounds: 3, limit: 0 },
 };
+type DrillPlan = WearPlan & { team: ClassicTeam; activeMs: number; flightMs: number };
+
+async function prepareDrill(
+  client: PoolClient,
+  user: string,
+  gear?: z.infer<typeof drillGear>,
+): Promise<DrillPlan> {
+  const career = await readCareer(client, user);
+  if (!career?.goalie)
+    throw new AppError('forbidden', 'Свой вратарь появится в Любителях.', 403);
+  const equipped = (await client.query<WearPlan['selected']>(
+    `select equipped_goalie_skates_instance_id as goalie_skates,
+            equipped_goalie_protection_instance_id as goalie_protection,
+            equipped_nutrition_instance_id as nutrition
+       from user_equipment where user_id=$1`,
+    [user],
+  )).rows[0];
+  const recipient = gear?.nutritionFor ?? career.nutritionFor;
+  const feed = recipient === 'both' || recipient === 'goalie';
+  const plan: WearPlan = {
+    ...await equipmentSnapshot(client),
+    selected: {
+      goalie_skates: gear?.goalieSkatesItemId === undefined
+        ? equipped?.goalie_skates ?? null : gear.goalieSkatesItemId,
+      goalie_protection: gear?.goalieProtectionItemId === undefined
+        ? equipped?.goalie_protection ?? null : gear.goalieProtectionItemId,
+      nutrition: feed ? (gear?.nutritionItemId === undefined
+        ? equipped?.nutrition ?? null : gear.nutritionItemId) : null,
+    },
+    defaultRules: career.replacementRules,
+    replacementRules: { ...career.replacementRules, ...gear?.replacementRules },
+    nutritionFor: feed ? 'goalie' : 'none',
+  };
+  const coach = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 };
+  const team = classicTeam(coach, publicAthlete(career.goalie), await projectKit(client, user, plan));
+  // Drills expire at midnight. Keep the coach at a steady speed for the entire day.
+  team.first = 24 * 60 * 60 * 1000;
+  return { ...plan, team, activeMs: 0, flightMs: 0 };
+}
+
 type Drill = {
   id: string;
   skill: Skill;
   seed: string;
   version: number;
-  plan: OpenPlan;
+  plan: DrillPlan;
   shots: number;
   saves: number[];
   lastContact: number;
@@ -148,7 +191,7 @@ export async function goalieDrill(
     }
     if (cmd.action !== 'start') throw conflict();
     await actionAllowed();
-    const plan = await beginOpen(client, user, true, undefined, cmd.gear);
+    const plan = await prepareDrill(client, user, cmd.gear);
     run = {
       id: randomUUID(),
       seed: randomUUID(),
@@ -171,7 +214,7 @@ export async function goalieDrill(
   const rule = rules[run.skill];
   const wall = record ? now.getTime() - record.started_at.getTime() : 0;
   const plan = run.plan;
-  const team = plan.team!;
+  const team = plan.team;
   const clock = drillClock(wall, run.shots, run.lastContact);
   let elapsed = run.closed ? plan.activeMs : Math.min(rule.limit || Infinity, clock);
   let result: string | undefined;
@@ -233,7 +276,11 @@ export async function goalieDrill(
       if (run.closed) run.gains = receipt?.gainedUnits?.slice(3) ?? [];
       else if (receipt?.wear?.changes.length) {
         for (const change of receipt.wear.changes) plan.selected[change.slot] = change.to;
-        plan.team = classicTeam(team.player, team.goalie, await projectKit(client, user, plan));
+        // Preserve the original shooter clock, including drills started before the coach rollout.
+        plan.team = {
+          ...classicTeam(team.player, team.goalie, await projectKit(client, user, plan)),
+          first: team.first,
+        };
       }
       dirty = true;
     }
@@ -250,7 +297,11 @@ export async function goalieDrill(
     id: run.id,
     seed: run.seed,
     team: plan.team,
-    speeds: openSpeeds(plan),
+    speeds: {
+      ...soloSpeeds({ amateur: true, skater: plan.team }, 1),
+      goalieFrequency: plan.team.keeperHz,
+      puckSpeedPerMs: plan.team.puck,
+    },
     rules,
     skill: run.skill,
     shots: run.shots,

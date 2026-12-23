@@ -1837,6 +1837,95 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='goalie'",[u.userId])).rows[0].n).toBe(15);
     });
 
+    it.each(['player', 'both', 'goalie', 'none'] as const)(
+      'uses a neutral coach and only keeper equipment with nutrition for %s',
+      async nutritionFor => {
+        const { u, read, patch, id } = await wearSetup();
+        expect((await patch({ nutritionFor })).statusCode).toBe(200);
+        const before = await read();
+        const send = async (payload: object) => {
+          const res = await app.inject({
+            method: 'POST', url: '/duel/training/goalie', headers: { authorization: u.authorization }, payload,
+          });
+          expect(res.statusCode).toBe(200);
+          return res.json();
+        };
+        const career = async () => (await u.request('/me/career')).json();
+        const athlete = (await career()).player;
+        athlete.skills[0].units = 60000;
+        athlete.skills[1].units = 30000;
+        athlete.fatigue.initial = athlete.fatigue.total = 80;
+        await pool.query('update amateur_career set player=$2 where user_id=$1', [u.userId, athlete]);
+        const start = await send({ action: 'start', skill: 'defense' });
+        expect(start.team.player).toEqual({ levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 });
+        expect(start.team.puck).toBe(0.7);
+        expect(start.speeds.shooterFrequency).toBe(start.team.shooterHz);
+        for (const ms of [8000, 17500, 38000, 180000])
+          expect(classicMotion(start.team, ms)).toEqual({ motion: ms, speed: 1, canShoot: true });
+        const fed = nutritionFor === 'both' || nutritionFor === 'goalie';
+        const { plan } = (await pool.query('select run from goalie_drill where user_id=$1', [u.userId])).rows[0].run;
+        expect(plan.selected).toEqual({
+          goalie_skates: id('goalie_skates'), goalie_protection: id('goalie_protection'),
+          nutrition: fed ? id('nutrition') : null,
+        });
+        expect(plan.nutritionFor).toBe(fed ? 'goalie' : 'none');
+        await pool.query("update goalie_drill set started_at=now()-interval '17.5 seconds' where user_id=$1", [u.userId]);
+        await send({ action: 'shot', id: start.id, index: 1, tapTime: 17500, shooterMs: 17500 });
+        const after = await read();
+        expect(after.items.stick).toEqual(before.items.stick);
+        expect(after.items.skates).toEqual(before.items.skates);
+        expect(after.equipped).toEqual(before.equipped);
+        const saved = await career();
+        expect(saved.player.skills).toEqual(athlete.skills);
+        expect(saved.player.fatigue.total).toBeLessThanOrEqual(80);
+        expect(saved.goalie.fatigue.total).toBeGreaterThan(0);
+        const receipt = (await pool.query(
+          "select result from amateur_career_event where user_id=$1 and source='goalie'", [u.userId],
+        )).rows[0].result;
+        expect(receipt.wear.spent.map((x: {slot: string}) => x.slot).sort()).toEqual(
+          ['goalie_protection', 'goalie_skates', ...(fed ? ['nutrition'] : [])],
+        );
+        expect(receipt.wear.playerReduction).toBe(0);
+      },
+    );
+
+    it('keeps the neutral coach after the last use of goalie protection', async () => {
+      const { u, id } = await wearSetup();
+      const send = async (payload: object) => {
+        const res = await app.inject({
+          method: 'POST', url: '/duel/training/goalie', headers: { authorization: u.authorization }, payload,
+        });
+        expect(res.statusCode).toBe(200);
+        return res.json();
+      };
+      await pool.query(
+        'update user_inventory_instance set charges_available=1,career_debt=0.9 where id=$1',
+        [id('goalie_protection')],
+      );
+      const start = await send({
+        action: 'start', skill: 'endurance', gear: { replacementRules: { goalie_protection: 'off' } },
+      });
+      const next = await send({ action: 'shot', id: start.id, index: 1, tapTime: 50, shooterMs: 50 });
+      expect(next.team.width).toBeLessThan(start.team.width);
+      expect(next.team.player).toEqual(start.team.player);
+      expect(next.speeds).toEqual(start.speeds);
+      expect(classicMotion(next.team, 17500).canShoot).toBe(true);
+      expect((await send({ action: 'state' })).team).toEqual(next.team);
+    });
+
+    it('keeps goalie preparation available after the skater closes open practice', async () => {
+      const { u } = await wearSetup();
+      const start = await app.inject({
+        method: 'POST', url: '/duel/training/start', headers: { authorization: u.authorization },
+        payload: { period_number: 1, goalie: 'guest' },
+      });
+      expect(start.statusCode).toBe(200);
+      await pool.query("update training_session set state='closed',closed_at=now() where user_id=$1", [u.userId]);
+      const state = (await u.request('/duel/training/state')).json();
+      expect(state.state).toBe('closed');
+      expect(state.preparation?.goalie).toBe(0);
+    });
+
     it('checks keeper gear and applies it only to the individual drill', async () => {
       const { u, read } = await wearSetup();
       const other = await wearSetup();
