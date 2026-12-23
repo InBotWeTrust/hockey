@@ -83,7 +83,9 @@ export function CareerMatchGear({
                   {empty ? <Plus size={20} strokeWidth={1.7} aria-hidden="true" /> : image}
                   {!empty && <small>{label}</small>}
                 </span>
-                <span className="daily-gear-caption">{name}</span>
+                <span className="daily-gear-caption">
+                  {key === 'skates' && !item ? name.replace(' ', '\n') : name}
+                </span>
               </>
             ) : (
               <>{image}<small>{label}</small></>

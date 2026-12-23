@@ -456,7 +456,8 @@ describe('daily and training appearance routing', () => {
     }
     expect(within(stick).getByText('Лёд')).toBeVisible();
     expect(within(stick).getByText('50%').closest('.daily-gear-icon')).not.toBeNull();
-    expect(within(gear).getByText('Клубные коньки')).toBeVisible();
+    const skates = within(gear).getByRole('button', { name: 'Коньки · Клубные коньки · ∞' });
+    expect(within(skates).getByText('Клубные коньки').textContent).toBe('Клубные\nконьки');
     expect(within(gear).getByText('∞').closest('.daily-gear-icon')).not.toBeNull();
     expect(within(gear).getByText('Без питания')).toBeVisible();
     expect(within(gear).queryByRole('progressbar')).toBeNull();

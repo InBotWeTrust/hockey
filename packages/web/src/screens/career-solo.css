@@ -203,6 +203,7 @@ section.career-solo:has(.daily-gear-row) {
 }
 .daily-gear-caption {
   margin-top: 9px;
+  white-space: pre-line;
   min-width: 0;
   font-size: clamp(11px, 3vw, 12px);
   font-weight: 600;
