@@ -72,6 +72,30 @@ section.career-solo {
     inset 0 1px 3px #ffffff90,
     0 4px 12px #203c5515;
 }
+section.career-solo:has(.daily-gear-row) {
+  /* Keep the taller panel below the floating shortcuts on short rinks. */
+  bottom: clamp(6%, 100% - 448px, 23%);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px;
+}
+.daily-gear-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid #15335724;
+  padding-top: 12px;
+  font-size: clamp(11px, 3vw, 13px);
+}
+.career-solo .daily-gear-row .career-match-gear {
+  gap: clamp(8px, 3vw, 12px);
+  padding-bottom: 8px;
+}
+.career-solo .daily-gear-row .career-match-gear button {
+  width: clamp(36px, 11vw, 44px);
+}
 .career-solo > div:first-child {
   flex: 1;
   min-width: 0;

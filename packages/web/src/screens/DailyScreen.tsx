@@ -35,7 +35,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { advancedTrainingVisible } from '../components/venueScenes.js';
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Crosshair, Info, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, Backpack, ChevronRight, Crosshair, Info, Search, SlidersHorizontal, X } from "lucide-react";
 import { DEFAULT_DUEL_INVENTORY_TIMING, SHOOTER_AMPLITUDE, createDuelStumbleRandomness, getDuelPlayerCondition, getTimedDuelPlayerCondition, type DailyPeriodSpeedPreset, type DuelInventoryLoadoutSnapshot, type DuelPlayerCondition, type DuelPlayerConditionInput } from "@hockey/game-core";
 import type { SpeedOverrides } from "../game/loop.js";
 import { PlayView, TRAINING_AMATEUR_GOALIE_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, clampPuckSpeed, computeInitialElapsedMs, formatMs, periodSpeedPresetFor, speedOverridesForPeriod, type ReadyPresence } from "../game/PlayView.js";
@@ -7057,11 +7057,26 @@ function DailyPlayView({
         onCaretakerTap={caretaker.onTap}
         rinkCover={preparing && canStartPeriod && skater ? (
           <CareerSoloPanel skater={skater}>
-            {skater.amateur && inventory.data?.preferences && <CareerMatchGear
-              solo inventory={inventory.data} selection={{}} overrides={gear ?? {}} disabled={pending}
-              change={patch=>setChoice({day:data.day_date,gear:{...gear,...patch,
-                replacementRules:{...gear?.replacementRules,...patch.replacementRules}}})}
-            />}
+            {skater.amateur && inventory.data?.preferences && (
+              <div className="daily-gear-row" role="group" aria-label="Инвентарь">
+                <strong><Backpack size={16} strokeWidth={1.6} aria-hidden="true" /> Инвентарь</strong>
+                <CareerMatchGear
+                  solo
+                  inventory={inventory.data}
+                  selection={{}}
+                  overrides={gear ?? {}}
+                  disabled={pending}
+                  change={patch => setChoice({
+                    day: data.day_date,
+                    gear: {
+                      ...gear,
+                      ...patch,
+                      replacementRules: { ...gear?.replacementRules, ...patch.replacementRules },
+                    },
+                  })}
+                />
+              </div>
+            )}
           </CareerSoloPanel>
         ) : caretaker.overlay}
         hudAddon={skater && !shouldSuppressRink && (

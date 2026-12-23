@@ -444,7 +444,12 @@ describe('daily and training appearance routing', () => {
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=daily&play=1']);
-    fireEvent.click(await screen.findByRole('button',{name:'Клюшка · 50%'}));
+    const gear = await screen.findByRole('group', { name: 'Инвентарь' });
+    expect(within(gear).getByText('Инвентарь')).toBeVisible();
+    expect(within(gear).getAllByRole('button')).toHaveLength(3);
+    expect(within(gear).queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('progressbar', { name: 'Усталость' })).toHaveAttribute('aria-valuenow', '24');
+    fireEvent.click(within(gear).getByRole('button', { name: 'Клюшка · 50%' }));
     expect(screen.getByText('На все периоды ежедневной игры')).toBeInTheDocument();
     expect(screen.queryByText(/на эту дуэль/i)).toBeNull();
     fireEvent.click(screen.getByText('Клубная клюшка'));
