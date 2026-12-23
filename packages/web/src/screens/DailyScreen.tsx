@@ -1776,8 +1776,13 @@ function TrainingPlaceholder({
             <TotalCell label="ТОЧНОСТЬ" value={`${accuracy}%`} />
           </div>
         )}
-        {data?.career && canConfigureTraining && (
-          <button type="button" className="btn btn--cta" disabled={inFlight} onClick={() => void handleTrainingAction()}>
+        {(data?.career || data?.state === 'closed') && (
+          <button
+            type="button"
+            className="btn btn--cta"
+            disabled={!canConfigureTraining || inFlight}
+            onClick={() => void handleTrainingAction()}
+          >
             {trainingActionLabel}
           </button>
         )}

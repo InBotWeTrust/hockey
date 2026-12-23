@@ -343,6 +343,32 @@ describe('daily and training appearance routing', () => {
     goalieItems: [{ id: 'storm', kind: 'goalie_skates', title: 'Шторм', chargesAvailable: 50, resourceCapacity: 100, rarity: 'rare' }],
   };
 
+  it.each([true, false, undefined])('keeps the rink button disabled after the shot limit (amateur=%s)', async amateur => {
+    const closed = {
+      ...trainingActiveState, state: 'closed', shots_taken: 100, shots_limit: 100, goals: 44,
+      ...(amateur === undefined ? {} : { career: { amateur } }),
+    };
+    vi.mocked(fetch).mockImplementation(async input => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.includes('training/course')) return Response.json(initialTrainingCatalog);
+      if (url.includes('training/state')) return Response.json(closed);
+      if (url.includes('training/goalie')) return Response.json({ state: 'idle' });
+      return Response.json(baseState);
+    });
+    renderWith(['/?view=training&section=open&from=sections']);
+    await screen.findByText(/Тренировка на сегодня завершена/);
+    const button = screen.getByRole('button', { name: 'На лёд' });
+    expect(button).toBeVisible();
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(screen.getByText('44%')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Настройка тренировки' })).toBeNull();
+    if (amateur) {
+      fireEvent.click(screen.getByRole('tab', { name: 'Вратарь' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'На лёд' })).toBeEnabled());
+    }
+  });
+
   it.each([true, false])('selects the training athlete before entering the rink (%s)', async (amateur) => {
     const calls: string[] = [];
     vi.mocked(fetch).mockImplementation(async (input) => {
