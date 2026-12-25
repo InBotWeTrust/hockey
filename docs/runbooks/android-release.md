@@ -30,6 +30,15 @@ Current production identities (verify them against GitHub Variables before every
 - APK signing certificate SHA-256: `2893c7191ca877b0e71f16cf4e839d31db0d11c23ba9e9d2a8d751997c0b497f`
 - manifest key id: `android-manifest-554cef5a349b36e9`
 
+## Android provider registration
+
+Before testing native login, register the Android package `ru.ultimatehockey.app` and the certificate for the exact build with both providers. Keep debug and release registrations separate. Use the existing game bot and VK ID application so the server can resolve the same accounts. Do not change the bot webhook or existing browser callbacks.
+
+- [Telegram Android login](https://github.com/TelegramMessenger/telegram-login-android) uses BotFather → Bot Settings → Login Widget. Set the GitHub variable `ANDROID_TELEGRAM_ID` to the numeric client ID matching the bot. Register the Android SHA-256 fingerprint. The return link is `https://app<client_id>-login.tg.dev/tglogin`. The app uses Telegram's cross-app protocol with a server-held PKCE verifier. The server needs outbound HTTPS access to Telegram OAuth and its public signing keys.
+- [VK ID Android SDK](https://github.com/VKCOM/vkid-android-sdk) uses the Android platform for the game’s existing VK ID project. Set `ANDROID_VK_ID` to the server's VK_APP_ID (defaults to 54571497) and `ANDROID_VK_SDK_KEY` in android-signing to the mobile SDK key intended for inclusion in the APK. Never supply a privileged server secret. Check `vk<client_id>://vk.ru/blank.html` and register the signing fingerprint required by VK ID.
+- Verify the updated server supports `POST /api/mobile/auth/native/complete` before distributing the APK. Without provider configuration, installed clients get a manual browser retry. With no supported provider installed the existing browser flow is used.
+- Test each installed provider with a real device. Confirm account identity, cancellation, switching back, process restart, invitation code, repeated link handling and session persistence. Test the fallback separately with the provider absent. A simulated provider response does not prove a real login.
+
 ## 1. Select versions
 
 Choose a unique `versionCode` greater than every APK ever published. Choose a filename-safe `versionName`. This workflow requires `minimumSupportedVersionCode` to remain at the currently active value (or `1` for the first release). Raising it requires a separate explicitly approved mandatory-update change after the replacement is public and accepted. Write concise Russian release notes.

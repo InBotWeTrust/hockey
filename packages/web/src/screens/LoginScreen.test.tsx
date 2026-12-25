@@ -193,6 +193,27 @@ describe('LoginScreen', () => {
     );
   });
 
+  it('offers a browser retry without opening it automatically on native SDK failure', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+    vi.stubGlobal('Capacitor', {
+      Plugins: {
+        SecureSession: { save: vi.fn() },
+        Browser: { open },
+        SocialLogin: { availability: vi.fn().mockRejectedValue(new Error('NOT_CONFIGURED')) },
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ attemptId: 'retry' }));
+    renderWith();
+    fireEvent.click(screen.getByRole('button', { name: 'Войти через ВКонтакте' }));
+    const retry = await screen.findByRole('button', { name: 'Войти через браузер' });
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(open).toHaveBeenCalledWith({
+      url: 'https://ultimatehockey.ru/api/mobile/auth/vk/start?attempt=retry',
+    }));
+  });
+
   it('opens provider authentication outside the Android WebView', async () => {
     const open = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });

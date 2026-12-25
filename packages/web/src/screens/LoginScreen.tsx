@@ -43,6 +43,7 @@ export function LoginScreen(): JSX.Element {
   const [mobilePendingProvider, setMobilePendingProvider] = useState<MobileAuthProvider | null>(
     null,
   );
+  const [browserRetry, setBrowserRetry] = useState<MobileAuthProvider | null>(null);
   const [mobileAuthError, setMobileAuthError] = useState<string | null>(null);
   useEffect(() => {
     const readError = () => {
@@ -161,13 +162,15 @@ export function LoginScreen(): JSX.Element {
     }
   };
 
-  const openMobileAuth = async (provider: MobileAuthProvider): Promise<void> => {
+  const openMobileAuth = async (provider: MobileAuthProvider, browserOnly = false): Promise<void> => {
+    setBrowserRetry(null);
     setMobileAuthError(null);
     setMobilePendingProvider(provider);
     try {
-      await startMobileAuth(provider);
+      await startMobileAuth(provider, browserOnly);
     } catch {
-      setMobileAuthError('Не удалось открыть вход. Проверьте интернет и попробуйте ещё раз.');
+      if (!browserOnly) setBrowserRetry(provider);
+      setMobileAuthError('Не удалось открыть вход. Попробуйте ещё раз.');
     } finally {
       setMobilePendingProvider(null);
     }
@@ -389,6 +392,11 @@ export function LoginScreen(): JSX.Element {
           <div role="alert" style={{ fontSize: 13, color: 'var(--red-deep)' }}>
             {mobileAuthError}
           </div>
+        )}
+        {browserRetry && (
+          <button type="button" className="btn btn--ghost" onClick={() => void openMobileAuth(browserRetry, true)}>
+            Войти через браузер
+          </button>
         )}
         {devCodeError && (
           <div role="alert" style={{ fontSize: 13, color: 'var(--red-deep)' }}>

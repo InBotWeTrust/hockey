@@ -5,11 +5,15 @@ import { errorsPlugin } from '../src/plugins/errors.js';
 import { mobileAuthRoutes } from '../src/routes/mobileAuth.js';
 import { completeMobileAuthAttempt, type MobileAuthRedis } from '../src/auth/mobileHandoff.js';
 
+vi.mock('../src/auth/nativeTelegram.js', () => ({
+  exchangeNativeTelegram: async () => ({ id: 123, firstName: 'Test' }),
+}));
 vi.mock('../src/auth/vk.js', () => ({
   exchangeVkCode: async () => ({ accessToken: 'test', vkUserId: '123' }),
   fetchVkProfile: async () => ({ firstName: 'Test' }),
 }));
 vi.mock('../src/auth/users.js', () => ({
+  findOrCreateTelegramUser: async () => ({ id: '11111111-1111-4111-8111-111111111111' }),
   findOrLinkOrCreateVkUser: async () => ({ id: '11111111-1111-4111-8111-111111111111' }),
 }));
 
@@ -87,6 +91,51 @@ async function buildTestApp() {
 }
 
 describe('mobile auth HTTP contract', () => {
+  it.each(['telegram', 'vk'])(
+    'completes native %s once with a separate provider challenge',
+    async (provider) => {
+      const { app } = await buildTestApp();
+      const start = await app.inject({
+        method: 'POST',
+        url: '/mobile/auth/attempt',
+        payload: {
+          provider,
+          codeChallenge: CHALLENGE,
+          nativeClientId: provider === 'vk' ? '777' : '111',
+        },
+      });
+      const { attemptId, providerChallenge } = start.json();
+      expect(providerChallenge).toMatch(/^[a-zA-Z0-9_-]{43}$/);
+      expect(providerChallenge).not.toBe(CHALLENGE);
+      const complete = (providerName: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/mobile/auth/native/complete',
+          payload: {
+            provider: providerName,
+            attemptId,
+            code: 'test',
+            deviceId: 'device',
+          },
+        });
+      expect((await complete(provider === 'vk' ? 'telegram' : 'vk')).statusCode).toBe(409);
+      const result = await complete(provider);
+      expect(result.statusCode).toBe(200);
+      expect((await complete(provider)).statusCode).toBe(404);
+      const handoffCode = new URL(result.json().redirectUrl).searchParams.get('code');
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/mobile/auth/exchange',
+            payload: { handoffCode, codeVerifier: VERIFIER },
+          })
+        ).statusCode,
+      ).toBe(200);
+      await app.close();
+    },
+  );
+
   it('creates a provider-bound PKCE attempt', async () => {
     const { app } = await buildTestApp();
     const response = await app.inject({

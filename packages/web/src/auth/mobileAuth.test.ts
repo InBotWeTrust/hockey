@@ -101,6 +101,123 @@ describe('Android mobile authentication', () => {
     expect(browser.close).toHaveBeenCalledOnce();
   });
 
+  it.each(['telegram', 'vk'] as const)(
+    'opens installed %s before the browser',
+    async (provider) => {
+      const SocialLogin = {
+        availability: vi.fn().mockResolvedValue({ clientId: '123' }),
+        open: vi.fn().mockResolvedValue({ status: 'opened' }),
+      };
+      vi.stubGlobal('Capacitor', {
+        Plugins: { SecureSession: secureSession, Browser: browser, SocialLogin },
+      });
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        Response.json({ attemptId: 'a'.repeat(43), providerChallenge: 'p'.repeat(43) }),
+      );
+      await startMobileAuth(provider);
+      expect(SocialLogin.open).toHaveBeenCalledWith({ provider, challenge: 'p'.repeat(43) });
+      expect(browser.open).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['telegram', 'vk'] as const)(
+    'finishes %s in the app without a web navigation',
+    async (provider) => {
+      const attemptId = 'a'.repeat(43);
+      const SocialLogin = {
+        availability: vi.fn().mockResolvedValue({ clientId: '123' }),
+        open: vi
+          .fn()
+          .mockResolvedValue(
+            provider === 'vk'
+              ? { status: 'code', code: 'test', deviceId: 'device' }
+              : { status: 'opened' },
+          ),
+      };
+      const App = {
+        addListener: vi.fn(),
+        getLaunchUrl: vi
+          .fn()
+          .mockResolvedValue({ url: 'https://app123-login.tg.dev/tglogin?code=test' }),
+      };
+      vi.stubGlobal('Capacitor', {
+        Plugins: { SecureSession: secureSession, Browser: browser, SocialLogin, App },
+      });
+      secureSession.load.mockResolvedValue({
+        value: JSON.stringify({
+          provider,
+          attemptId,
+          nativeClientId: '123',
+          codeVerifier: 'v'.repeat(64),
+        }),
+      });
+      const send = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json({ attemptId, providerChallenge: 'p'.repeat(43) }))
+        .mockResolvedValueOnce(
+          Response.json({
+            redirectUrl: 'https://ultimatehockey.ru/mobile/auth/complete?code=' + 'c'.repeat(43),
+          }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            accessToken: 'access',
+            refreshToken: 'refresh',
+            user: { id: 'user-1', displayName: 'Игрок' },
+          }),
+        );
+      await startMobileAuth(provider);
+      if (provider === 'telegram') await initializeMobileAuthDeepLinks();
+      expect(send.mock.calls.map((call) => call[0])).toEqual(
+        ['attempt', 'native/complete', 'exchange'].map(
+          (path) => 'https://ultimatehockey.ru/api/mobile/auth/' + path,
+        ),
+      );
+      expect(JSON.parse(String(send.mock.calls[1]![1]?.body))).toEqual({
+        attemptId,
+        provider,
+        code: 'test',
+        ...(provider === 'vk' ? { deviceId: 'device' } : {}),
+      });
+      expect(useAuthStore.getState().accessToken).toBe('access');
+      expect(browser.open).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not exchange Telegram replies for another client', async () => {
+    const App = {
+      addListener: vi.fn(),
+      getLaunchUrl: vi
+        .fn()
+        .mockResolvedValue({ url: 'https://app222-login.tg.dev/tglogin?code=test' }),
+    };
+    vi.stubGlobal('Capacitor', {
+      Plugins: { SecureSession: secureSession, Browser: browser, App },
+    });
+    secureSession.load.mockResolvedValue({
+      value: JSON.stringify({ provider: 'telegram', nativeClientId: '123' }),
+    });
+    const send = vi.spyOn(globalThis, 'fetch');
+    await initializeMobileAuthDeepLinks();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not open a browser after a native cancellation', async () => {
+    const SocialLogin = {
+      availability: vi.fn().mockResolvedValue({ clientId: '123' }),
+      open: vi.fn().mockResolvedValue({ status: 'cancelled' }),
+    };
+    vi.stubGlobal('Capacitor', {
+      Plugins: { SecureSession: secureSession, Browser: browser, SocialLogin },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ attemptId: 'a'.repeat(43), providerChallenge: 'p'.repeat(43) }),
+    );
+    await startMobileAuth('vk');
+    expect(secureSession.clear).toHaveBeenCalledWith({ slot: 'pendingAuth' });
+    expect(browser.open).not.toHaveBeenCalled();
+  });
+
   it('creates a PKCE attempt and opens Telegram in the system browser', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ attemptId: 'attempt-1', expiresAt: '2026-09-13T10:00:00Z' }), {
