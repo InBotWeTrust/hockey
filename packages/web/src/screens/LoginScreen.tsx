@@ -43,13 +43,21 @@ export function LoginScreen(): JSX.Element {
   const [mobilePendingProvider, setMobilePendingProvider] = useState<MobileAuthProvider | null>(
     null,
   );
-  const [mobileAuthError, setMobileAuthError] = useState<string | null>(() => {
-    try {
-      const message = sessionStorage.getItem('hockey.mobileAuthError');
-      sessionStorage.removeItem('hockey.mobileAuthError');
-      return message;
-    } catch { return null; }
-  });
+  const [mobileAuthError, setMobileAuthError] = useState<string | null>(null);
+  useEffect(() => {
+    const readError = () => {
+      try {
+        const message = sessionStorage.getItem('hockey.mobileAuthError');
+        if (!message) return;
+        sessionStorage.removeItem('hockey.mobileAuthError');
+        setMobileAuthError(message);
+        setReferralCode(getPendingReferralCode());
+      } catch { /* Storage unavailable */ }
+    };
+    readError();
+    window.addEventListener('hockey.mobileAuthError', readError);
+    return () => window.removeEventListener('hockey.mobileAuthError', readError);
+  }, []);
   const [compactCodeViewport, setCompactCodeViewport] = useState(isKeyboardSizedViewport);
   const [miniAppLoginStarted, setMiniAppLoginStarted] = useState(false);
   const [referralCode, setReferralCode] = useState(getPendingReferralCode);
@@ -203,7 +211,7 @@ export function LoginScreen(): JSX.Element {
               onClick={() => void openMobileAuth('telegram')}
               style={{
                 alignSelf: 'center',
-                background: 'var(--liquid-selected-bg)',
+                background: '#229ed9',
                 color: '#fff',
                 justifyContent: 'center',
               }}
@@ -214,7 +222,7 @@ export function LoginScreen(): JSX.Element {
             </button>
             <button
               type="button"
-              className="btn login-screen__auth-button"
+              className="btn login-screen__auth-button login-screen__auth-button--vk"
               disabled={mobilePendingProvider !== null}
               onClick={() => void openMobileAuth('vk')}
               style={{

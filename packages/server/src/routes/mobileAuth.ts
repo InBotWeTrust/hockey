@@ -163,19 +163,25 @@ export const mobileAuthRoutes: FastifyPluginAsync<MobileAuthRoutesOptions> = asy
     if (!opts.vkAppId) {
       throw new AppError('service_unavailable', 'VK auth is not configured', 503);
     }
-    const query = z
-      .object({
+    const query = z.union([
+      z.object({ state: z.string().min(1), error: z.literal('access_denied'), code: z.undefined() }),
+      z.object({
         code: z.string().min(1),
         state: z.string().min(1),
         device_id: z.string().min(1),
-      })
-      .safeParse(req.query);
+        error: z.undefined(),
+      }),
+    ]).safeParse(req.query);
     if (!query.success) throw new AppError('bad_request', 'invalid VK callback', 400);
 
     const rawState = await app.redis.getdel(`mobile-auth:vk-state:${query.data.state}`);
     if (!rawState) throw new AppError('mobile_auth_state_invalid', 'VK state expired', 401);
     const state = JSON.parse(rawState) as { attemptId: string; codeVerifier: string };
     await assertMobileAuthAttempt(app.redis, state.attemptId, 'vk');
+
+    if (query.data.error === 'access_denied') {
+      return reply.redirect(`${COMPLETE_URL}?error=vk_cancelled`);
+    }
 
     const exchange = await exchangeVkCode({
       code: query.data.code,

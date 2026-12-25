@@ -9,13 +9,10 @@ import {
   type ShopCategory,
 } from '../screens/inventoryShopCategories.js';
 import type { CompetitionLevel, ProfileData } from '../screens/profileTypes.js';
-import { arenaCourtImage, arenaVideoCubeImage } from '../screens/lockerRoomBackground.js';
+import { arenaVideoCubeImage } from '../screens/lockerRoomBackground.js';
 import { AMATEUR_DAILY_COURT_BACKGROUND } from '../game/matchCourt.js';
 
 const CRITICAL_ARTWORK = [
-  '/backgrounds/arena-beginner-reference-v8.webp',
-  '/backgrounds/arena-amateur-reference-v6.webp',
-  '/sprites/app-arena-ice.webp',
   '/daily-game/start.webp',
   '/modes/training-evening.webp',
   '/achievements/first-goal.webp',
@@ -128,10 +125,7 @@ export function bonusGameArtworkUrls(
 }
 
 export function startupArtworkUrls(level: CompetitionLevel): readonly string[] {
-  const urls = [arenaCourtImage(level), arenaVideoCubeImage(level)];
-  if (!urls.includes('/sprites/app-arena-ice.webp')) {
-    urls.push('/sprites/app-arena-ice.webp');
-  }
+  const urls = [arenaVideoCubeImage(level)];
   if (level !== 'beginner') urls.push(AMATEUR_DAILY_COURT_BACKGROUND);
   return urls;
 }

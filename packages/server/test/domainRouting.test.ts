@@ -12,6 +12,16 @@ const productionSmoke = repoFile('deploy/smoke-production.sh');
 const devWorkflow = repoFile('.github/workflows/deploy-dev.yml');
 
 describe('production domain migration phase 1', () => {
+  it('serves the Android association in a dedicated handle before the web fallback', () => {
+    const block = caddy.match(/handle \/\.well-known\/assetlinks\.json\s*\{([\s\S]*?)\n\s*\}/)?.[1];
+    expect(block).toContain('header Content-Type application/json');
+    const links = JSON.parse(block!.split('`')[1]!);
+    expect(links[0].target.package_name).toBe('ru.ultimatehockey.app');
+    expect(links[0].target.sha256_cert_fingerprints[0].replaceAll(':','').toLowerCase()).toBe(
+      '2893c7191ca877b0e71f16cf4e839d31db0d11c23ba9e9d2a8d751997c0b497f',
+    );
+  });
+
   it('serves canonical and legacy production hosts while redirecting www', () => {
     expect(caddy).toContain('{$APP_DOMAIN}, {$LEGACY_APP_DOMAIN}');
     expect(caddy).toContain('{$WWW_APP_DOMAIN}');

@@ -27,6 +27,7 @@ describe('MobileTelegramAuthScreen', () => {
       </MemoryRouter>,
     );
 
+    expect(screen.getByText(/Подтвердите аккаунт/)).toBeInTheDocument();
     const script = screen.getByTestId('telegram-login-container').querySelector('script')!;
     const callbackName = script.getAttribute('data-onauth')!.replace('(user)', '');
     await act(async () => {

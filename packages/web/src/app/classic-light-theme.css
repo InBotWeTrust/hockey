@@ -97,19 +97,6 @@
     rgba(218, 233, 246, 0.16) 100%
   )
 }
-:root[data-theme="light"] .app-shell--arena::before {
-  background-image: url('/sprites/app-arena-ice.webp');
-  opacity: 1
-}
-:root[data-theme="light"] .app-shell--arena.arena-bg--beginner::before {
-  background-image: url('/backgrounds/arena-beginner-reference-v8.webp')
-}
-:root[data-theme="light"] .app-shell--arena.arena-bg--amateur::before {
-  background-image: url('/backgrounds/arena-amateur-reference-v6.webp')
-}
-:root[data-theme="light"] .app-shell--arena.arena-bg--professional::before {
-  background-image: url('/sprites/app-arena-ice.webp')
-}
 :root[data-theme="light"] .app-shell--arena::after {
   opacity: 0
 }
@@ -145,20 +132,6 @@
   background: #06172a;
   --glass-bg: rgba(7, 28, 52, 0.86);
   --glass-border: rgba(221, 239, 255, 0.82)
-}
-:root[data-theme="light"] .app-shell--login::before {
-  background-image: url('/sprites/login-rink-journey-v9.webp');
-  opacity: 1
-}
-:root[data-theme="light"] .app-shell--login::after {
-  opacity: 1;
-  background: linear-gradient(
-    180deg,
-    rgba(2, 10, 24, 0.48) 0%,
-    rgba(2, 10, 24, 0.22) 30%,
-    rgba(2, 10, 24, 0.08) 60%,
-    rgba(2, 10, 24, 0.1) 100%
-  )
 }
 :root[data-theme="light"] .tournament-duel-result__artwork {
   border: 1px solid rgba(255, 255, 255, 0.82);
@@ -293,22 +266,6 @@
 :root[data-theme="light"] .arena-error-state__hint {
   color: rgba(248, 251, 255, 0.88);
   text-shadow: 0 2px 9px rgba(2, 8, 23, 0.9)
-}
-:root[data-theme="light"] .arena-ambient-lights > span {
-  background: #ffffff;
-  box-shadow:
-    0 0 8px rgba(235, 248, 255, 0.98),
-    0 0 18px rgba(137, 207, 255, 0.7),
-    0 0 30px rgba(83, 164, 255, 0.3);
-  opacity: 0
-}
-:root[data-theme="light"] .app-shell--arena-chat .arena-ambient-lights {
-  opacity: 0.36
-}
-@media (prefers-reduced-motion: reduce) {
-  :root[data-theme="light"] .arena-ambient-lights > span {
-    opacity: 0.18
-  }
 }
 :root[data-theme="light"] .app-shell--bottom-nav-visible .app-content > .screen {
   --bottom-nav-scroll-reserve: 128px

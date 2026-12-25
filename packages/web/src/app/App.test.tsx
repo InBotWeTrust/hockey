@@ -18,8 +18,6 @@ import { App, RouteLoading, appBackdropClassName, appSurfaceClassName } from './
 import { fetchRequiredOnboarding, recordStepView, startOnboarding } from '../api/onboarding.js';
 import type * as OnboardingApi from '../api/onboarding.js';
 import {
-  arenaBackgroundClass,
-  arenaCourtImage,
   arenaVideoCubeClass,
   arenaVideoCubeImage,
   lockerRoomBackgroundClass,
@@ -96,6 +94,32 @@ function renderAt(path: string): void {
 }
 
 describe('App routing + auth', () => {
+  it('keeps the Telegram confirmation page separate from the game shell', async () => {
+    window.history.replaceState({}, '', '/mobile-auth/telegram?attempt=' + 'a'.repeat(43));
+    render(<App />);
+    expect(await screen.findByText('Вход через Telegram')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveClass('mobile-auth');
+    expect(screen.getByText('Ультимейт Хоккей')).toBeInTheDocument();
+    expect(document.querySelector('.app-shell')).toBeNull();
+  });
+
+  it('offers an explicit Android return when the browser keeps a Telegram or VK callback', async () => {
+    const code = 'x'.repeat(43);
+    window.history.replaceState({}, '', '/mobile/auth/complete?code=' + code);
+    render(<App />);
+    expect(await screen.findByRole('link', {name:'Открыть игру'})).toHaveAttribute(
+      'href', 'intent://ultimatehockey.ru/mobile/auth/complete?code=' + code + '#Intent;scheme=https;package=ru.ultimatehockey.app;end',
+    );
+    expect(document.querySelector('.app-shell')).toBeNull();
+  });
+
+  it('does not forward unexpected parameters to Android', async () => {
+    window.history.replaceState({}, '', '/mobile/auth/complete?code=' + 'x'.repeat(43) + '&next=other');
+    render(<App />);
+    expect(await screen.findByText(/Ссылка для входа устарела/)).toBeInTheDocument();
+    expect(screen.queryByRole('link',{name:'Открыть игру'})).toBeNull();
+  });
+
   beforeEach(() => {
     Object.defineProperty(globalThis, '__HOCKEY_NATIVE__', {
       configurable: true,
@@ -552,18 +576,14 @@ describe('App routing + auth', () => {
 });
 
 describe('app backdrop variants', () => {
-  it('maps every competition level to matching arena and locker-room backgrounds', () => {
+  it('maps every competition level to matching cube and locker-room artwork', () => {
     for (const level of ['beginner', 'amateur', 'professional'] as const) {
-      expect(arenaBackgroundClass(level)).toBe(`arena-bg--${level}`);
       expect(lockerRoomBackgroundClass(level)).toBe(`locker-room-bg--${level}`);
     }
     expect(arenaVideoCubeImage('beginner')).toBe('/sprites/app-arena-cube-beginner.webp');
     expect(arenaVideoCubeImage('amateur')).toBe('/sprites/app-arena-cube-amateur.webp');
     expect(arenaVideoCubeImage('professional')).toBe('/sprites/app-arena-cube.webp');
     expect(arenaVideoCubeClass('amateur')).toBe('arena-video-cube__plate--amateur');
-    expect(arenaCourtImage('beginner')).toBe('/backgrounds/arena-beginner-reference-v8.webp');
-    expect(arenaCourtImage('amateur')).toBe('/backgrounds/arena-amateur-reference-v6.webp');
-    expect(arenaCourtImage('professional')).toBe('/sprites/app-arena-ice.webp');
   });
 
   it('keeps route loading local without covering the whole application', () => {
@@ -573,7 +593,7 @@ describe('app backdrop variants', () => {
     expect(screen.getByRole('status')).toHaveClass('section-loading');
   });
 
-  it('uses the dedicated login rink background on the sign-in screen', () => {
+  it('uses the dedicated login background on the sign-in screen', () => {
     expect(appBackdropClassName('/login')).toBe('app-shell--login');
   });
 
