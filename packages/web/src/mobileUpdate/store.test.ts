@@ -1,5 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAndroidUpdateStore } from './store.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  androidUpdateStore,
+  createAndroidUpdateStore,
+  initializeAndroidUpdateChecks,
+} from './store.js';
 import { nativeUpdater } from './nativeUpdater.js';
 import type { SignedAndroidReleaseManifest } from './types.js';
 
@@ -161,5 +165,55 @@ describe('Android update store', () => {
     await Promise.all([first, second]);
     expect(store.getState().status).toBe('downloaded');
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Android update checks on game entry', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function setup(addListener: (...args: unknown[]) => unknown) {
+    vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+    vi.stubGlobal('Capacitor', { Plugins: { App: { addListener } } });
+    return vi.spyOn(androidUpdateStore.getState(), 'check').mockResolvedValue(undefined);
+  }
+
+  it('handles the synchronous listener returned by the APK and checks again on resume', async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const addListener = vi.fn().mockReturnValue({ remove });
+    const check = setup(addListener);
+    const stop = initializeAndroidUpdateChecks();
+    try {
+      expect(check).toHaveBeenCalledOnce();
+      expect(addListener).toHaveBeenCalledWith('appStateChange', expect.any(Function));
+      const resume = addListener.mock.calls[0]![1];
+      resume({ isActive: false });
+      resume({ isActive: true });
+      expect(check).toHaveBeenCalledTimes(2);
+      await Promise.resolve();
+    } finally {
+      stop();
+    }
+    expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it('removes a promised listener even if the screen already closed', async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    setup(() => Promise.resolve({ remove }));
+    const stop = initializeAndroidUpdateChecks();
+    stop();
+    await Promise.resolve();
+    expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it('keeps startup working when the native listener throws', () => {
+    const check = setup(() => {
+      throw new Error('bridge unavailable');
+    });
+    const stop = initializeAndroidUpdateChecks();
+    stop();
+    expect(check).toHaveBeenCalledOnce();
   });
 });

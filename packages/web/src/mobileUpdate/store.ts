@@ -262,7 +262,8 @@ export function initializeAndroidUpdateChecks(): () => void {
   };
   document.addEventListener('visibilitychange', onResume);
   let disposed = false;
-  let appListener: { remove(): Promise<void> } | null = null;
+  type Listener = { remove(): Promise<void> };
+  let appListener: Listener | undefined;
   const appPlugin = (
     globalThis as typeof globalThis & {
       Capacitor?: {
@@ -271,25 +272,27 @@ export function initializeAndroidUpdateChecks(): () => void {
             addListener(
               event: 'appStateChange',
               callback: (state: { isActive: boolean }) => void,
-            ): Promise<{ remove(): Promise<void> }>;
+            ): Listener | Promise<Listener>;
           };
         };
       };
     }
   ).Capacitor?.Plugins?.App;
-  void appPlugin
-    ?.addListener('appStateChange', ({ isActive }) => {
-      if (isActive) void androidUpdateStore.getState().check();
-    })
-    .then((listener) => {
-      if (disposed) void listener.remove();
-      else appListener = listener;
-    })
-    .catch(() => undefined);
+  async function listenForResume() {
+    if (!appPlugin) return;
+    // The injected Android bridge returns a handle directly, the JS wrapper returns a promise.
+    const listener = await appPlugin.addListener('appStateChange', ({ isActive }) => {
+      if (!disposed && isActive) void androidUpdateStore.getState().check();
+    });
+    if (disposed) await listener.remove();
+    else appListener = listener;
+  }
+  // Periodic and visibility checks still work if the native listener is unavailable.
+  void listenForResume().catch(() => undefined);
   return () => {
     disposed = true;
     window.clearInterval(interval);
     document.removeEventListener('visibilitychange', onResume);
-    void appListener?.remove();
+    void appListener?.remove().catch(() => undefined);
   };
 }
