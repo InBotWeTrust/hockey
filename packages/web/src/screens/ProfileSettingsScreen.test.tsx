@@ -209,11 +209,11 @@ describe('ProfileSettingsScreen', () => {
     expect(within(communities).getByRole('link', {name:'Открыть канал в Telegram'})).toHaveAttribute('href','https://t.me/ultimate_hockey');
   });
 
-  it('labels the Android download area as a mobile application section', async () => {
+  it.each(['player', 'admin'] as const)('shows Android downloads in settings for %s', async (role) => {
     useAuthStore.getState().setSession({
       accessToken: 'a',
       refreshToken: 'r',
-      user: { id: 'u1', displayName: 'Alice T', role: 'admin' },
+      user: { id: 'u1', displayName: 'Alice T', role },
     });
     mockSettingsFetch();
 

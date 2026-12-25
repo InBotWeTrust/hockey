@@ -15515,7 +15515,6 @@ button.daily-calendar__day:active {
 .user-avatar__initial::before {
   content: attr(data-initial);
 }
-.android-app-card,
 .android-update-banner {
   position: fixed;
   z-index: 800;
@@ -15526,6 +15525,10 @@ button.daily-calendar__day:active {
   max-width: 430px;
   max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
   overflow-y: auto;
+}
+
+.android-app-card,
+.android-update-banner {
   border-radius: 22px;
   padding: 16px;
   display: flex;
@@ -15533,10 +15536,6 @@ button.daily-calendar__day:active {
   align-items: stretch;
   justify-content: space-between;
   gap: 14px;
-}
-
-.android-app-card {
-  border-radius: 22px;
 }
 
 .android-app-card h3,

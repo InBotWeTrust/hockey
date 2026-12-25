@@ -122,7 +122,8 @@ export function CityMap(props:Props){
    const target=Array.from(root.querySelectorAll<HTMLElement>('.district-hit')).find(element=>element.getAttribute('aria-label')===`На карте: ${tour.mode==='compact'?'Дворовый каток':place.name}`);
    if(!target)return;
    const object=target.getBoundingClientRect();
-   const minTop=parseFloat(getComputedStyle(root).getPropertyValue('--city-tour-safe-top'))||16;
+   const inset=parseFloat(getComputedStyle(root).getPropertyValue('--android-safe-top'));
+   const minTop=Number.isFinite(inset)?inset+12:16;
    const bottom=menu.getBoundingClientRect().top-bounds.top-12;
    const above=Math.max(0,object.top-bounds.top-48-minTop);
    const below=Math.max(0,bottom-(object.bottom-bounds.top+48));

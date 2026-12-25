@@ -9,6 +9,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SecureSessionPlugin.class);
         registerPlugin(ApkUpdaterPlugin.class);
         registerPlugin(SocialLoginPlugin.class);
+        AndroidSafeArea safeArea = new AndroidSafeArea();
+        bridgeBuilder.addWebViewListener(safeArea);
         super.onCreate(savedInstanceState);
+        if (bridge != null) safeArea.attach(bridge.getWebView());
     }
 }

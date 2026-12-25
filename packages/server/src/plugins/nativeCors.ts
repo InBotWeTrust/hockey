@@ -8,7 +8,7 @@ export const nativeCorsPlugin = fp(async (app) => {
     origin: (origin, callback) => {
       callback(null, origin === NATIVE_APP_ORIGIN);
     },
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['authorization', 'content-type', 'x-hockey-visitor-cues'],
     credentials: false,
     strictPreflight: true,

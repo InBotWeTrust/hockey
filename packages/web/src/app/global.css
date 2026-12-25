@@ -35,7 +35,7 @@ body:has([data-game-interaction]) [contenteditable]:not([contenteditable="false"
   --app-viewport-top: 0px;
   --app-bg-top: #c9dcf0;
   --app-bg-bottom: #9cbfdf;
-  --app-safe-top-raw: env(safe-area-inset-top, 0px);
+  --app-safe-top-raw: var(--android-safe-top, env(safe-area-inset-top, 0px));
   --app-safe-bottom-raw: env(safe-area-inset-bottom, 0px);
   --app-safe-top: var(--app-safe-top-raw);
   --app-safe-bottom: var(--app-safe-bottom-raw);
