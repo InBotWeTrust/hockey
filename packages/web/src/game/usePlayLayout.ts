@@ -47,22 +47,27 @@ export function usePlayLayout(rinkRatio: number, { active = true, reserveNav = t
       const fixedHeight = outerBlockHeight(scoreboard) + outerBlockHeight(controls);
       const availableForRinkAndBottom = Math.max(0, rootRect.height - fixedHeight);
       const fullWidthRinkHeight = maxWidth / rinkRatio;
-      const spareAfterFullRink = availableForRinkAndBottom - fullWidthRinkHeight;
-      if (adaptIceTop) {
+      // Only use reclaimed status bar space for positioning. Size the ice
+      // against the same unobstructed viewport as the standalone PWA.
+      let reclaimedTop = 0;
+      if (adaptIceTop && document.documentElement.classList.contains('app-native-android')) {
         const rootStyle = getComputedStyle(root);
         const statusBar = parseFloat(rootStyle.getPropertyValue('--android-safe-top'));
-        if (Number.isFinite(statusBar)) {
-          const current = parseFloat(rootStyle.top) - 6;
+        const current = parseFloat(rootStyle.top) - 6;
+        if (Number.isFinite(statusBar) && Number.isFinite(current)) {
+          reclaimedTop = Math.max(0, statusBar - current);
+          const spareAfterFullRink = availableForRinkAndBottom - fullWidthRinkHeight;
           const inset = Math.ceil(iceTopInset(statusBar, spareAfterFullRink + current - preferredBottomSpace));
           if (Math.abs(current - inset) > 0.5) root.style.setProperty('--app-safe-top', inset + 'px');
         }
       }
+      const usableHeight = availableForRinkAndBottom - reclaimedTop;
       const bottomSpace = Math.min(
         preferredBottomSpace,
-        Math.max(minBottomSpace, spareAfterFullRink),
+        Math.max(minBottomSpace, usableHeight - fullWidthRinkHeight),
       );
       const rinkSlotHeight = Math.max(0, availableForRinkAndBottom - bottomSpace);
-      const rinkWidth = Math.min(maxWidth, rinkSlotHeight * rinkRatio);
+      const rinkWidth = Math.min(maxWidth, Math.max(0, usableHeight - bottomSpace) * rinkRatio);
       const rinkHeight = rinkWidth / rinkRatio;
 
       setPlayLayout((prev) => {

@@ -374,7 +374,7 @@
 }
 
 /* Keep gameplay controls readable against the bright ice and arena backdrop. */
-.app-shell main[data-game-interaction] .play-controls > button:is(.btn--cta, .icon-btn) {
+:root.app-native-android .app-shell main[data-game-interaction] .play-controls > button:is(.btn--cta, .icon-btn) {
   box-shadow: none;
 }
 
