@@ -2,14 +2,18 @@ import { useCallback, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { parseMobileCompletion } from '../auth/mobileAuth.js';
 import { apiFetch } from '../api/apiFetch.js';
+import { useProviders } from '../auth/MaxLogin.js';
+import { TelegramOidcButton } from '../auth/TelegramOidcButton.js';
 import { TelegramLoginButton, type TelegramAuthPayload } from '../auth/TelegramLoginButton.js';
 
 export interface MobileTelegramAuthScreenProps {
+  oidcId?: string | null;
   navigateTo?: (url: string) => void;
 }
 
 export function MobileAuthPage(): JSX.Element {
   const { pathname, search } = useLocation();
+  const providers = useProviders(pathname === '/mobile-auth/telegram');
   const result = parseMobileCompletion('https://ultimatehockey.ru/mobile/auth/complete' + search);
   const query = result && ('code' in result ? 'code=' + result.code : 'error=' + result.error);
   return (
@@ -18,7 +22,17 @@ export function MobileAuthPage(): JSX.Element {
         <img src="/icons/app-logo.webp" width="72" height="72" alt="" />
         <strong>Ультимейт Хоккей</strong>
         {pathname === '/mobile-auth/telegram' ? (
-          <MobileTelegramAuthScreen />
+          providers?.retry ? (
+            <button type="button" className="btn" onClick={providers.retry}>
+              Повторить загрузку
+            </button>
+          ) : providers ? (
+            <MobileTelegramAuthScreen
+              oidcId={providers.telegramOidc ? providers.telegramId : null}
+            />
+          ) : (
+            <p>Загрузка…</p>
+          )
         ) : query ? (
           <>
             <h1>Вернуться в игру</h1>
@@ -44,6 +58,7 @@ export function MobileAuthPage(): JSX.Element {
 }
 
 export function MobileTelegramAuthScreen({
+  oidcId,
   navigateTo = (url) => window.location.replace(url),
 }: MobileTelegramAuthScreenProps): JSX.Element {
   const [searchParams] = useSearchParams();
@@ -81,6 +96,12 @@ export function MobileTelegramAuthScreen({
         <div role="alert">Ссылка для входа устарела. Вернитесь в приложение.</div>
       ) : pending ? (
         <div role="status">Возвращаемся в приложение…</div>
+      ) : oidcId ? (
+        <TelegramOidcButton
+          clientId={oidcId}
+          attemptId={attemptId}
+          onAuth={(payload) => void complete(payload)}
+        />
       ) : (
         <TelegramLoginButton
           botUsername={botUsername}

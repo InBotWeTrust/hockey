@@ -62,7 +62,8 @@ describe('LoginScreen', () => {
     expect(designSystemCss).toMatch(/\.login-screen__actions\s*\{[^}]*margin: 0 auto;/);
   });
 
-  it('renders the Telegram button', () => {
+  it('renders the Telegram button', async () => {
+    vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(Response.json({max:false,telegramId:'123'}));
     renderWith();
     const heading = screen.getByRole('heading', { name: 'Ультимейт Хоккей' });
     expect(heading).toHaveClass('login-screen__title');
@@ -75,7 +76,7 @@ describe('LoginScreen', () => {
     for (const benefit of ['тренировки', 'игры', 'соревнования', 'призы']) {
       expect(screen.getByText(benefit)).toHaveClass('login-screen__benefit');
     }
-    expect(screen.getByTestId('telegram-login-container')).toBeInTheDocument();
+    expect(await screen.findByTestId('telegram-login-container')).toBeInTheDocument();
     const vkButton = screen.getByRole('button', { name: /войти через вконтакте/i });
     expect(vkButton).toBeInTheDocument();
     expect(vkButton).toHaveClass('icon-btn');
@@ -122,6 +123,58 @@ describe('LoginScreen', () => {
     await screen.findByText('home');
     expect(fetch).toHaveBeenCalledTimes(3);
     expect(sessionStorage.getItem('hockey.max.login')).toBeNull();
+  });
+
+  it('uses the OIDC popup without mounting the legacy widget', async () => {
+    const auth = vi.fn((_opts: unknown, cb: (response: unknown) => void) =>
+      cb({ id_token: 'signed', user: { id: 12345 } }),
+    );
+    auth
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce((_, cb) => cb({ error: 'popup_closed' }));
+    const send = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ max: true, telegramId: '123', telegramOidc: true }))
+      .mockResolvedValueOnce(Response.json({ nonce: 'cancel', proof: 'a' }))
+      .mockResolvedValueOnce(Response.json({ nonce: 'closed', proof: 'b' }))
+      .mockResolvedValueOnce(Response.json({ nonce: 'expired', proof: 'c' }))
+      .mockResolvedValueOnce(Response.json({ error: 'expired' }, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ nonce: 'nonce', proof: 'proof' }))
+      .mockResolvedValueOnce(
+        Response.json({
+          accessToken: 'a',
+          refreshToken: 'r',
+          user: { id: 'u1', displayName: 'Test' },
+        }),
+      );
+    renderWith();
+    await screen.findByRole('button', { name: 'Войти через MAX' });
+    expect(screen.queryByTestId('telegram-login-container')).toBeNull();
+    const script = await waitFor(() => {
+      const node = document.querySelector('script[src*="oauth.telegram.org/js/telegram-login.js"]');
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    vi.stubGlobal('Telegram', { Login: { auth } });
+    fireEvent.load(script);
+    const button = screen.getByRole('button', { name: 'Войти через Telegram' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Отменить вход' }));
+    for (const count of [3, 4, 6]) {
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(count));
+      const retry = screen.getByRole('button', { name: 'Войти через Telegram' });
+      await waitFor(() => expect(retry).toBeEnabled());
+      fireEvent.click(retry);
+    }
+    await screen.findByText('home');
+    expect(auth).toHaveBeenCalledWith(
+      expect.objectContaining({ client_id: 123, nonce: 'nonce', scope: ['profile', 'write'] }),
+      expect.any(Function),
+    );
+    const payload = JSON.parse(String(send.mock.calls[6]![1]?.body));
+    expect(payload).toMatchObject({ proof: 'proof', idToken: 'signed' });
+    expect(payload.id).toBeUndefined();
   });
 
   it('uses the Telegram popup with the public bot ID and falls back to the widget', async () => {
@@ -250,11 +303,12 @@ describe('LoginScreen', () => {
     );
   });
 
-  it('keeps the dev-code form inside the visual viewport when the soft keyboard opens', () => {
+  it('keeps the dev-code form inside the visual viewport when the soft keyboard opens', async () => {
+    vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(Response.json({max:false,telegramId:'123'}));
     vi.stubEnv('VITE_DEV_ACCESS_CODE_LOGIN_ENABLED', 'true');
     renderWith();
 
-    expect(screen.getByTestId('telegram-login-container')).toBeInTheDocument();
+    expect(await screen.findByTestId('telegram-login-container')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /войти через вконтакте/i })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Код доступа' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Тестовый вход' }));
@@ -303,7 +357,7 @@ describe('LoginScreen', () => {
     );
 
     renderWith();
-    const script = screen.getByTestId('telegram-login-container').querySelector('script')!;
+    const script = (await screen.findByTestId('telegram-login-container')).querySelector('script')!;
     const cbName = script.getAttribute('data-onauth')!.replace('(user)', '');
     const cb = (window as WindowWithCallbacks)[cbName]!;
     cb({ id: 42, first_name: 'Alice', auth_date: 1, hash: 'x' });
@@ -405,7 +459,7 @@ describe('LoginScreen', () => {
     );
 
     renderWith();
-    const script = screen.getByTestId('telegram-login-container').querySelector('script')!;
+    const script = (await screen.findByTestId('telegram-login-container')).querySelector('script')!;
     const cbName = script.getAttribute('data-onauth')!.replace('(user)', '');
     const cb = (window as WindowWithCallbacks)[cbName]!;
     cb({ id: 42, first_name: 'Alice', auth_date: 1, hash: 'bad' });
@@ -431,7 +485,7 @@ describe('LoginScreen', () => {
     );
 
     renderWith();
-    const script = screen.getByTestId('telegram-login-container').querySelector('script')!;
+    const script = (await screen.findByTestId('telegram-login-container')).querySelector('script')!;
     const cbName = script.getAttribute('data-onauth')!.replace('(user)', '');
     const cb = (window as WindowWithCallbacks)[cbName]!;
     cb({ id: 42, first_name: 'Alice', auth_date: 1, hash: 'x' });

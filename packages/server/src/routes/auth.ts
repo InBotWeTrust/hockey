@@ -2,6 +2,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import { verifyTelegramLoginPayload, verifyTelegramMiniAppInitData } from '../auth/telegram.js';
+import { beginTelegramOidc, challengeBody, consumeTelegramOidc, oidcBody } from '../auth/telegramOidc.js';
+import { assertMobileAuthAttempt } from '../auth/mobileHandoff.js';
 import { createJwt, verifyAccessToken, verifyRefreshToken } from '../auth/jwt.js';
 import { authenticateDevAccessCode, isDevAccessCodeActive } from '../auth/devAccessCode.js';
 import { exchangeVkCode, fetchVkProfile, type VkProfile } from '../auth/vk.js';
@@ -14,6 +16,7 @@ import { registerMaxAuth, type MaxOptions } from './maxAuth.js';
 export interface AuthRoutesOptions {
   max?: MaxOptions;
   telegramBotToken: string;
+  telegramOidcEnabled?: boolean;
   vkAppId?: string;
   accountRecoveryTelegramProviderUids?: readonly string[];
   accessSecret: string;
@@ -50,13 +53,15 @@ const vkBodySchema = z.object({
   installationId: z.string().min(8).max(128).optional(),
 });
 
-const tgMiniAppBodySchema = z.object({
-  initData: z.string().min(1),
+const telegramContext = z.object({
   timezone: z.string().optional(),
   referralCode: z.string().trim().min(1).max(32).optional(),
   referralSource: z.enum(['manual', 'link']).optional(),
   installationId: z.string().min(8).max(128).optional(),
 });
+
+const tgMiniAppBodySchema = telegramContext.extend({ initData: z.string().min(1) });
+const tgOidcBodySchema = telegramContext.merge(oidcBody);
 
 const devAccessCodeBodySchema = z.object({
   code: z.string().min(6),
@@ -174,10 +179,20 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     };
   }
 
-  app.get('/auth/providers', async () => ({
-    telegramId: /^(\d+):/.exec(opts.telegramBotToken)?.[1] ?? null,
-    max: Boolean(opts.max),
-  }));
+  const telegramId = /^(\d+):/.exec(opts.telegramBotToken)?.[1] ?? null;
+  const oidcEnabled = Boolean(opts.telegramOidcEnabled && telegramId);
+  app.get('/auth/providers', async (_, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return { telegramId, telegramOidc: oidcEnabled, max: Boolean(opts.max) };
+  });
+
+  app.post('/auth/telegram/oidc/challenge', async (req, reply) => {
+    if (!oidcEnabled) throw new AppError('not_found', 'Telegram OIDC unavailable', 404);
+    const { attemptId } = challengeBody.parse(req.body);
+    if (attemptId) await assertMobileAuthAttempt(app.redis, attemptId, 'telegram');
+    reply.header('Cache-Control', 'no-store');
+    return beginTelegramOidc(app.redis, attemptId);
+  });
 
   if (opts.max) {
     registerMaxAuth(app, opts.max, (req, input) => {
@@ -190,25 +205,25 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
   }
 
   app.post('/auth/telegram', async (req, reply) => {
-    const parsed = tgBodySchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw new AppError('bad_request', 'invalid telegram payload', 400);
-    }
-    const { timezone: rawTimezone } = parsed.data;
-    const tgPayload: Record<string, unknown> = { ...parsed.data };
-    delete tgPayload.timezone;
-    delete tgPayload.referralCode;
-    delete tgPayload.referralSource;
-    delete tgPayload.installationId;
+    const schema = oidcEnabled ? tgOidcBodySchema : tgBodySchema;
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) throw new AppError('bad_request', 'invalid telegram payload', 400);
+    const {
+      timezone: rawTimezone,
+      referralCode,
+      referralSource,
+      installationId,
+      ...tgPayload
+    } = parsed.data;
     let tgUser;
-    try {
-      tgUser = verifyTelegramLoginPayload(
-        tgPayload as Record<string, unknown>,
-        opts.telegramBotToken,
-      );
-    } catch (err) {
-      req.log.warn({ err }, 'telegram auth failed');
-      throw new AppError('unauthenticated', 'telegram hash invalid', 401);
+    if (oidcEnabled && telegramId) {
+      tgUser = await consumeTelegramOidc(app.redis, telegramId, oidcBody.parse(tgPayload));
+    } else {
+      try {
+        tgUser = verifyTelegramLoginPayload(tgPayload, opts.telegramBotToken);
+      } catch {
+        throw new AppError('unauthenticated', 'telegram hash invalid', 401);
+      }
     }
 
     const displayName =
@@ -227,7 +242,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
       ...(tgUser.lastName !== undefined ? { lastName: tgUser.lastName } : {}),
       ...(tz !== undefined ? { timezone: tz } : {}),
       ...(currentUserId !== undefined ? { currentUserId } : {}),
-      ...referralRiskFields(opts.accessSecret, req.ip, parsed.data),
+      ...referralRiskFields(opts.accessSecret, req.ip, { referralCode, referralSource, installationId }),
       ...(opts.accountRecoveryTelegramProviderUids !== undefined
         ? { recoveryMergeTelegramProviderUids: opts.accountRecoveryTelegramProviderUids }
         : {}),

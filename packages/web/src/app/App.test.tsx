@@ -95,6 +95,9 @@ function renderAt(path: string): void {
 
 describe('App routing + auth', () => {
   it('keeps the Telegram confirmation page separate from the game shell', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({ telegramId: '123', telegramOidc: false, max: false }),
+    );
     window.history.replaceState({}, '', '/mobile-auth/telegram?attempt=' + 'a'.repeat(43));
     render(<App />);
     expect(await screen.findByText('Вход через Telegram')).toBeInTheDocument();

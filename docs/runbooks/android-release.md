@@ -98,3 +98,13 @@ Only after this read-back and repeat device acceptance may a later higher releas
 Stop without activation when signing identity, extracted package/version/minimum SDK, candidate hash, physical-device acceptance, public APK bytes, App Link association, or protected approval is missing or mismatched. Preserve evidence and diagnose; do not bypass checks.
 
 If an activated release is bad, publish a corrected APK with a higher `versionCode`. Do not rotate the keystore, overwrite the old APK, build on the server, lower the public artifact in place, or attempt an Android downgrade rollback.
+
+## Переход Telegram на OpenID Connect
+
+Переключение Login Widget в BotFather затрагивает весь бот. Сначала проверьте переход на отдельном тестовом боте и тестовой базе. Убедитесь, что dev и прод используют разные токены. Смена вебхука, адресов VK и настроек Mini App для этого перехода не требуется.
+
+1. Выложите согласованную версию клиента и сервера с выключенным флагом. Проверьте прежний вход и обновление установленной PWA. Старая открытая вкладка может потребовать перезагрузки.
+2. На тестовом боте в BotFather откройте Bot Settings → Login Widget → Switch to OpenID Connect Login. В Allowed URLs добавьте фактический HTTPS-адрес тестовой PWA. Проверьте все точки входа SDK на этом домене — `/login`, `/demo` и `/mobile-auth/telegram`. SDK передаёт текущий путь без параметров. Заголовок Cross-Origin-Opener-Policy: same-origin блокирует связь с окном Telegram.
+3. Для dev задайте `STAGING_TELEGRAM_OIDC_ENABLED=true` и пересоздайте сервер в рамках согласованного релиза. Проверьте `GET /api/auth/providers` — `telegramOidc: true`, числовой `telegramId` соответствует Client ID бота. Секреты Telegram в клиент не передаются. Для Android отдельно зарегистрируйте пакет и сертификат соответствующей сборки, как указано выше.
+4. На прежнем игроке сверьте ID и прогресс, проверьте отмену, повторный вход, вход после демо, возврат на телефоне и запасной путь через браузер. Отдельно проверьте Mini App, VK и MAX. При отсутствии подписанного поля `id` вход должен завершиться ошибкой. Использовать `sub` вместо Telegram ID нельзя.
+5. Только после приёмки и согласования переключите рабочего бота и `TELEGRAM_OIDC_ENABLED=true` в одном окне обслуживания. Зарегистрируйте `https://ultimatehockey.ru` и каждый дополнительный рабочий домен PWA по результатам проверки. Между переключениями возможен перерыв во входе через Telegram. Заранее проверьте на тестовом боте доступность возврата к старому виджету. Для отката требуется восстановить режим бота и выключить серверный флаг. Если BotFather не позволяет вернуться, сохраняйте OIDC и исправляйте конфигурацию, оставив доступными остальные способы входа.

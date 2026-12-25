@@ -1,3 +1,4 @@
+import { TelegramOidcButton } from '../auth/TelegramOidcButton.js';
 import { MaxLogin, useProviders } from '../auth/MaxLogin.js';
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -242,23 +243,29 @@ export function LoginScreen(): JSX.Element {
           <>
             <div className="login-providers-title">Войти через</div>
             <div className="login-providers" role="group" aria-label="Войти через">
-              <button type="button" className="icon-btn login-provider" aria-label="Войти через Telegram"
-                disabled={mutation.isPending}
-                onClick={() => {
-                  const login = (window as Window & { Telegram?: { Login?: {
-                    auth: (options: {bot_id: string; request_access: string}, callback: (user: TelegramAuthPayload | false) => void) => void
-                  } } }).Telegram?.Login;
-                  if (!providers?.telegramId || !login?.auth) {
-                    setShowWidget(true);
-                    return;
-                  }
-                  login.auth({bot_id: providers.telegramId, request_access: 'write'}, user => {
-                    if (user) mutation.mutate(user);
-                    else setShowWidget(true);
-                  });
-                }}>
-                <img src="/icons/telegram-community-v2.png" alt="" />
-              </button>
+              {providers?.retry ? (
+                <button type="button" className="btn btn--ghost" onClick={providers.retry}>Обновить способы входа</button>
+              ) : providers?.telegramOidc && providers.telegramId ? (
+                <TelegramOidcButton key={mutation.submittedAt} icon clientId={providers.telegramId} disabled={mutation.isPending} onAuth={mutation.mutate} />
+              ) : (
+                <button type="button" className="icon-btn login-provider" aria-label="Войти через Telegram"
+                  disabled={!providers || mutation.isPending}
+                  onClick={() => {
+                    const login = (window as Window & { Telegram?: { Login?: {
+                      auth: (options: {bot_id: string; request_access: string}, callback: (user: TelegramAuthPayload | false) => void) => void
+                    } } }).Telegram?.Login;
+                    if (!providers?.telegramId || !login?.auth) {
+                      setShowWidget(true);
+                      return;
+                    }
+                    login.auth({bot_id: providers.telegramId, request_access: 'write'}, user => {
+                      if (user) mutation.mutate(user);
+                      else setShowWidget(true);
+                    });
+                  }}>
+                  <img src="/icons/telegram-community-v2.png" alt="" />
+                </button>
+              )}
               <button
               type="button"
               className="icon-btn login-provider"
@@ -279,9 +286,9 @@ export function LoginScreen(): JSX.Element {
             </button>
             {providers?.max && <MaxLogin onComplete={() => navigate(destination, {replace:true})} />}
             </div>
-            <div hidden={!showWidget} style={{alignSelf:'center'}}>
+            {providers && !providers.retry && !providers.telegramOidc && <div hidden={!showWidget} style={{alignSelf:'center'}}>
               <TelegramLoginButton botUsername={botUsername} onAuth={mutation.mutate} />
-            </div>
+            </div>}
           </>
         )}
 

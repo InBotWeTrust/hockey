@@ -540,6 +540,16 @@
   flex-direction: column;
   gap: 9px;
 }
+.telegram-oidc-error {
+  order: 10;
+  flex-basis: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #fff;
+}
 .login-providers {
   display: flex;
   justify-content: center;

@@ -181,6 +181,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
       : undefined);
   await app.register(coinPackageRoutes, yookassaClient ? { yookassaClient } : {});
   await app.register(authRoutes, {
+    telegramOidcEnabled: config.TELEGRAM_OIDC_ENABLED === true,
     ...(config.MAX_BOT_TOKEN && config.MAX_WEBHOOK_SECRET
       ? { max: { token: config.MAX_BOT_TOKEN, secret: config.MAX_WEBHOOK_SECRET } }
       : {}),
@@ -202,6 +203,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
     devAccessCodeLoginEnabled: config.DEV_ACCESS_CODE_LOGIN_ENABLED === true,
   });
   await app.register(mobileAuthRoutes, {
+    telegramOidcEnabled: config.TELEGRAM_OIDC_ENABLED === true,
     accessSecret: config.JWT_SECRET,
     refreshSecret: config.REFRESH_SECRET,
     ...(config.ACCESS_TOKEN_TTL_SEC === undefined ? {} : { accessTtlSec: config.ACCESS_TOKEN_TTL_SEC }),

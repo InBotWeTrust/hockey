@@ -7,12 +7,20 @@ import { detectTimezone } from './timezone.js';
 import { useAuthStore, type AuthSession } from './authStore.js';
 
 export function useProviders(enabled: boolean) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ['pwa-providers'],
     enabled,
     staleTime: 60000,
-    queryFn: () => apiFetch<{ max: boolean; telegramId: string | null }>('/auth/providers'),
-  }).data;
+    queryFn: () =>
+      apiFetch<{ max: boolean; telegramId: string | null; telegramOidc?: boolean }>(
+        '/auth/providers',
+      ),
+  });
+  return query.data
+    ? { ...query.data, retry: undefined }
+    : query.isError
+      ? { max: false, telegramId: null, telegramOidc: false, retry: () => void query.refetch() }
+      : undefined;
 }
 
 type Attempt = { id: string; proof: string; until: number };

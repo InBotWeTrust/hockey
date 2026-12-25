@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-export interface TelegramAuthPayload {
+export type TelegramAuthPayload = {idToken:string;proof:string} | LegacyTelegramPayload;
+interface LegacyTelegramPayload {
   id: number;
   first_name: string;
   last_name?: string;
