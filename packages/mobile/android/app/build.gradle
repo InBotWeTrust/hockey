@@ -25,11 +25,25 @@ if (releaseTaskRequested) {
     }
 }
 
+def vkId = System.getenv('ANDROID_VK_ID') ?: '54571497'
+def vkKey = System.getenv('ANDROID_VK_SDK_KEY') ?: ''
+def telegramId = System.getenv('ANDROID_TELEGRAM_ID') ?: '0'
+if (!(vkId ==~ /[1-9][0-9]{0,9}/) || !(telegramId ==~ /[0-9]{1,16}/)) {
+    throw new GradleException('Invalid Android login client id')
+}
+
 android {
+    buildFeatures { buildConfig true }
     namespace "ru.ultimatehockey.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "ru.ultimatehockey.app"
+        manifestPlaceholders = [VKIDClientID: vkId, VKIDClientSecret: vkKey ?: 'unconfigured',
+                                VKIDRedirectScheme: "vk${vkId}", VKIDRedirectHost: 'vk.ru',
+                                telegramLoginHost: "app${telegramId}-login.tg.dev"]
+        buildConfigField 'String', 'TELEGRAM_ID', '"'+telegramId+'"'
+        buildConfigField 'String', 'VK_ID', '"'+vkId+'"'
+        buildConfigField 'boolean', 'VK_CONFIGURED', (!vkKey.isEmpty()).toString()
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode releaseVersionCode == null ? 1 : releaseVersionCode.toInteger()
@@ -69,6 +83,7 @@ repositories {
 }
 
 dependencies {
+    implementation 'com.vk.id:vkid:2.7.3'
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

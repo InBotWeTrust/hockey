@@ -6,6 +6,15 @@ import { clearPendingReferralCode, referralAuthFields } from './referral.js';
 export type MobileAuthProvider = 'telegram' | 'vk';
 
 interface NativePlugins {
+  SocialLogin?: {
+    availability(options: { provider: MobileAuthProvider }): Promise<{ clientId?: string }>;
+    open(options: {
+      provider: MobileAuthProvider;
+      challenge: string;
+    }): Promise<
+      { status: 'opened' | 'cancelled' } | { status: 'code'; code: string; deviceId: string }
+    >;
+  };
   SecureSession: {
     save(options: { value: string; slot?: string }): Promise<void>;
     load(options?: { slot?: string }): Promise<{ value?: string }>;
@@ -50,27 +59,101 @@ async function challenge(verifier: string): Promise<string> {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export async function startMobileAuth(provider: MobileAuthProvider): Promise<void> {
+export async function startMobileAuth(
+  provider: MobileAuthProvider,
+  browserOnly = false,
+): Promise<void> {
   if (!isNativeAndroid()) throw new Error('Mobile authentication requires Android');
   const plugins = nativePlugins();
+  const social = browserOnly ? undefined : plugins.SocialLogin;
+  const nativeClientId = (await social?.availability({ provider }))?.clientId;
   const codeVerifier = randomVerifier();
-  const attempt = await apiFetch<{ attemptId: string; expiresAt: string }>('/mobile/auth/attempt', {
+  const attempt = await apiFetch<{
+    attemptId: string;
+    expiresAt: string;
+    providerChallenge?: string;
+  }>('/mobile/auth/attempt', {
     method: 'POST',
     body: JSON.stringify({
       provider,
+      nativeClientId,
       codeChallenge: await challenge(codeVerifier),
       ...referralAuthFields(),
     }),
   });
   await plugins.SecureSession.save({
     slot: 'pendingAuth',
-    value: JSON.stringify({ codeVerifier, attemptId: attempt.attemptId, provider }),
+    value: JSON.stringify({ codeVerifier, attemptId: attempt.attemptId, provider, nativeClientId }),
   });
+  if (social && nativeClientId) {
+    if (!attempt.providerChallenge) throw new Error('Native login unavailable');
+    const result = await social.open({ provider, challenge: attempt.providerChallenge });
+    if (result.status === 'cancelled') {
+      await plugins.SecureSession.clear({ slot: 'pendingAuth' });
+    } else if (result.status === 'code') {
+      if (!(await finishNative(provider, attempt.attemptId, result.code, result.deviceId))) {
+        throw new Error('Invalid VK completion');
+      }
+    }
+    return;
+  }
   const url =
     provider === 'vk'
       ? `https://ultimatehockey.ru/api/mobile/auth/vk/start?attempt=${encodeURIComponent(attempt.attemptId)}`
       : `https://ultimatehockey.ru/mobile-auth/telegram?attempt=${encodeURIComponent(attempt.attemptId)}`;
   await plugins.Browser.open({ url });
+}
+
+async function finishNative(
+  provider: MobileAuthProvider,
+  attemptId: string,
+  code: string,
+  deviceId?: string,
+) {
+  const { redirectUrl } = await apiFetch<{ redirectUrl: string }>('/mobile/auth/native/complete', {
+    method: 'POST',
+    body: JSON.stringify({ provider, attemptId, code, deviceId }),
+  });
+  const pending = await nativePlugins().SecureSession.load({ slot: 'pendingAuth' });
+  if (!pending.value || JSON.parse(pending.value).attemptId !== attemptId) return false;
+  return handleMobileAuthDeepLink(redirectUrl);
+}
+
+function telegramCallback(raw: string) {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  const clientId = /^app([1-9][0-9]*)-login\.tg\.dev$/.exec(url.hostname)?.[1];
+  if (
+    !clientId ||
+    url.protocol !== 'https:' ||
+    url.port ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/tglogin'
+  )
+    return null;
+  return { clientId, params: url.searchParams };
+}
+
+async function receiveTelegram(callback: NonNullable<ReturnType<typeof telegramCallback>>) {
+  const plugins = nativePlugins();
+  const saved = await plugins.SecureSession.load({ slot: 'pendingAuth' });
+  if (!saved.value) return false;
+  const pending = JSON.parse(saved.value);
+  if (pending.provider !== 'telegram' || pending.nativeClientId !== callback.clientId) return false;
+  if (callback.params.has('error')) {
+    await plugins.SecureSession.clear({ slot: 'pendingAuth' });
+    reportMobileAuthError('Вход через Telegram отменён.');
+    navigateTo('/login');
+    return true;
+  }
+  const codes = callback.params.getAll('code');
+  if (codes.length !== 1 || !codes[0]) return false;
+  return finishNative('telegram', pending.attemptId, codes[0]);
 }
 
 function navigateTo(path = '/'): void {
@@ -160,10 +243,11 @@ export async function initializeMobileAuthDeepLinks(): Promise<void> {
   if (!app) return;
   let activeUrl: string | undefined;
   const receive = async (url: string) => {
-    if (activeUrl === url || !parseMobileCompletion(url)) return;
+    const telegram = telegramCallback(url);
+    if (activeUrl || (!telegram && !parseMobileCompletion(url))) return;
     activeUrl = url;
     try {
-      if (await handleMobileAuthDeepLink(url)) return;
+      if (await (telegram ? receiveTelegram(telegram) : handleMobileAuthDeepLink(url))) return;
     } catch {
       // A stale or interrupted exchange must not leave the login screen waiting.
     } finally {
