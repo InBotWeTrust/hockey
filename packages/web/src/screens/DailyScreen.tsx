@@ -1,3 +1,4 @@
+import { isTelegramMiniAppLaunch } from '../auth/telegramMiniApp.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
 import { CompletionComparison, completionButtonLabel, type CompletionComparisonData } from '../components/CompletionComparison.js';
 import {useCaretakerBreak} from '../game/useCaretakerBreak.js';
@@ -186,26 +187,25 @@ function isDevTrainingDebugHost(hostname: string): boolean {
   const normalizedHostname = hostname.trim().toLowerCase();
   return (
     normalizedHostname === 'dev.hockey.inbotwetrust.ru' ||
-    normalizedHostname === 'localhost' ||
-    normalizedHostname === '127.0.0.1' ||
-    normalizedHostname === '::1'
+    (import.meta.env.DEV && ['localhost', '127.0.0.1', '::1'].includes(normalizedHostname))
   );
 }
 
 export function trainingDebugSettingsForHost(
   hostname: string,
-  savedHitboxesVisible: boolean,
-  savedSpeedOverrides: SpeedOverrides | null,
+  savedHitboxesVisible?: boolean,
+  savedSpeedOverrides?: SpeedOverrides | null,
 ): {
   enabled: boolean;
   hitboxesVisible: boolean;
   speedOverrides: SpeedOverrides | null;
 } {
-  const enabled = isDevTrainingDebugHost(hostname);
+  const enabled = isDevTrainingDebugHost(hostname) && !isNativeAndroid() && !isTelegramMiniAppLaunch();
+  if (!enabled) return { enabled: false, hitboxesVisible: false, speedOverrides: null };
   return {
     enabled,
-    hitboxesVisible: enabled && savedHitboxesVisible,
-    speedOverrides: enabled ? savedSpeedOverrides : null,
+    hitboxesVisible: savedHitboxesVisible ?? readTrainingHitboxesVisible(),
+    speedOverrides: savedSpeedOverrides === undefined ? readTrainingSpeedOverrides() : savedSpeedOverrides,
   };
 }
 
@@ -7870,11 +7870,7 @@ function TrainingPlayView({
   const applyState = useTrainingSessionStore((s) => s.applyState);
   const refreshDaily = useDailyStore((s) => s.refresh);
   const [initialTrainingDebugSettings] = useState(() =>
-    trainingDebugSettingsForHost(
-      window.location.hostname,
-      readTrainingHitboxesVisible(),
-      readTrainingSpeedOverrides(),
-    ),
+    trainingDebugSettingsForHost(window.location.hostname),
   );
   const [hitboxesVisible, setHitboxesVisible] = useState(
     initialTrainingDebugSettings.hitboxesVisible,

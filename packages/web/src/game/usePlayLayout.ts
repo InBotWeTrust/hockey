@@ -7,7 +7,14 @@ function outerBlockHeight(el: HTMLElement | null): number {
   return rect.height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
 }
 
-export function usePlayLayout(rinkRatio: number, { active = true, reserveNav = true } = {}) {
+// The embedded scoreboard already sits inside the rink. Centering also contributes
+// half the spare height, so reserve only the missing clearance on compact displays.
+export function iceTopInset(statusBar: number, spare: number): number {
+  const minimum = Math.max(0, statusBar - 14);
+  return Math.min(minimum, Math.max(0, 2 * minimum - spare));
+}
+
+export function usePlayLayout(rinkRatio: number, { active = true, reserveNav = true, adaptIceTop = false } = {}) {
   const playRootRef = useRef<HTMLElement | null>(null);
   const scoreboardShellRef = useRef<HTMLDivElement | null>(null);
   const rinkAreaRef = useRef<HTMLDivElement | null>(null);
@@ -40,13 +47,27 @@ export function usePlayLayout(rinkRatio: number, { active = true, reserveNav = t
       const fixedHeight = outerBlockHeight(scoreboard) + outerBlockHeight(controls);
       const availableForRinkAndBottom = Math.max(0, rootRect.height - fixedHeight);
       const fullWidthRinkHeight = maxWidth / rinkRatio;
-      const spareAfterFullRink = availableForRinkAndBottom - fullWidthRinkHeight;
+      // Only use reclaimed status bar space for positioning. Size the ice
+      // against the same unobstructed viewport as the standalone PWA.
+      let reclaimedTop = 0;
+      if (adaptIceTop && document.documentElement.classList.contains('app-native-android')) {
+        const rootStyle = getComputedStyle(root);
+        const statusBar = parseFloat(rootStyle.getPropertyValue('--android-safe-top'));
+        const current = parseFloat(rootStyle.top) - 6;
+        if (Number.isFinite(statusBar) && Number.isFinite(current)) {
+          reclaimedTop = Math.max(0, statusBar - current);
+          const spareAfterFullRink = availableForRinkAndBottom - fullWidthRinkHeight;
+          const inset = Math.ceil(iceTopInset(statusBar, spareAfterFullRink + current - preferredBottomSpace));
+          if (Math.abs(current - inset) > 0.5) root.style.setProperty('--app-safe-top', inset + 'px');
+        }
+      }
+      const usableHeight = availableForRinkAndBottom - reclaimedTop;
       const bottomSpace = Math.min(
         preferredBottomSpace,
-        Math.max(minBottomSpace, spareAfterFullRink),
+        Math.max(minBottomSpace, usableHeight - fullWidthRinkHeight),
       );
       const rinkSlotHeight = Math.max(0, availableForRinkAndBottom - bottomSpace);
-      const rinkWidth = Math.min(maxWidth, rinkSlotHeight * rinkRatio);
+      const rinkWidth = Math.min(maxWidth, Math.max(0, usableHeight - bottomSpace) * rinkRatio);
       const rinkHeight = rinkWidth / rinkRatio;
 
       setPlayLayout((prev) => {
@@ -73,14 +94,21 @@ export function usePlayLayout(rinkRatio: number, { active = true, reserveNav = t
       if (scoreboard) observer.observe(scoreboard);
       observer.observe(controls);
     }
+    // A changed status bar can arrive after resize, even when the rink already uses zero top padding.
+    const insetObserver = adaptIceTop && document.documentElement.classList.contains('app-native-android')
+      ? new MutationObserver(updatePlayLayout)
+      : null;
+    insetObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     window.addEventListener('resize', updatePlayLayout);
     window.visualViewport?.addEventListener('resize', updatePlayLayout);
     return () => {
       observer?.disconnect();
+      insetObserver?.disconnect();
+      if (adaptIceTop) root.style.removeProperty('--app-safe-top');
       window.removeEventListener('resize', updatePlayLayout);
       window.visualViewport?.removeEventListener('resize', updatePlayLayout);
     };
-  }, [rinkRatio, active, reserveNav]);
+  }, [rinkRatio, active, reserveNav, adaptIceTop]);
 
   return { playRootRef, scoreboardShellRef, rinkAreaRef, controlsRef, playLayout };
 }

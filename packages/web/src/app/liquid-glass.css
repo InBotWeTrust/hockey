@@ -374,6 +374,10 @@
 }
 
 /* Keep gameplay controls readable against the bright ice and arena backdrop. */
+:root.app-native-android .app-shell main[data-game-interaction] .play-controls > button:is(.btn--cta, .icon-btn) {
+  box-shadow: none;
+}
+
 :where(:root:not([data-theme='light'])) .app-shell .play-controls :is(.btn--cta, .icon-btn) {
   background: rgba(30, 35, 40, 0.86);
   border-color: var(--liquid-border);

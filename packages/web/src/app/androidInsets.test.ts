@@ -17,3 +17,16 @@ it('keeps the map controls between the system bar and the bottom dock', () => {
     'max-height:calc(100%-var(--map-actions-bottom,200px)-var(--city-tour-safe-top,16px)-8px)',
   );
 });
+
+it('reserves the native navigation overlap on the rink and the map', () => {
+  const css = readFileSync('src/app/global.css', 'utf8');
+  expect(css).toContain('--app-play-safe-bottom: var(--android-safe-bottom');
+  expect(css).toContain('--navigation-safe-area: var(--android-safe-bottom');
+});
+
+it('uses the free space above the centered rink before adding Android padding', async () => {
+  const { iceTopInset } = await import('../game/usePlayLayout.js');
+  expect(iceTopInset(51, 140)).toBe(0);
+  expect(iceTopInset(42, -8)).toBe(28);
+  expect(iceTopInset(0, -50)).toBe(0);
+});
