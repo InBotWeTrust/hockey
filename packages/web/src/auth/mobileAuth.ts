@@ -160,9 +160,9 @@ function telegramCallback(raw: string) {
   } catch {
     return null;
   }
-  const clientId = /^app([1-9][0-9]*)-login\.tg\.dev$/.exec(url.hostname)?.[1];
+  // BotFather assigns the Android App URL independently of the bot's client ID.
   if (
-    !clientId ||
+    url.hostname !== 'app761665447-login.tg.dev' ||
     url.protocol !== 'https:' ||
     url.port ||
     url.username ||
@@ -170,7 +170,7 @@ function telegramCallback(raw: string) {
     url.pathname !== '/tglogin'
   )
     return null;
-  return { clientId, params: url.searchParams };
+  return { clientId: '8408047271', params: url.searchParams };
 }
 
 async function receiveTelegram(callback: NonNullable<ReturnType<typeof telegramCallback>>) {

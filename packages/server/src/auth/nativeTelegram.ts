@@ -1,17 +1,35 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { HttpsProxyAgent } from 'https-proxy-agent';
+import { createServiceProxyFetch } from '../network/serviceProxy.js';
 import { z } from 'zod';
 import type { TelegramLoginUser } from './telegram.js';
 
 const issuer = 'https://oauth.telegram.org';
 const keys = createRemoteJWKSet(new URL('/.well-known/jwks.json', issuer));
 
+export function createTelegramTransport(proxyUrl: string) {
+  const agent = new HttpsProxyAgent(proxyUrl, { timeout: 10000 });
+  const tunnel = createServiceProxyFetch(issuer, proxyUrl);
+  return {
+    keys: createRemoteJWKSet(new URL('/.well-known/jwks.json', issuer), { agent, timeoutDuration: 10000 }),
+    fetcher: tunnel.fetcher,
+    async close() {
+      agent.destroy();
+      await tunnel.close();
+    },
+  };
+}
+
+export type TelegramTransport = ReturnType<typeof createTelegramTransport>;
+
 export async function exchangeNativeTelegram(
   clientId: string,
   code: string,
   verifier: string,
   getKey: JWTVerifyGetKey = keys,
+  fetcher: typeof fetch = fetch,
 ): Promise<TelegramLoginUser> {
-  const response = await fetch(issuer + '/token', {
+  const response = await fetcher(issuer + '/token', {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
@@ -20,7 +38,7 @@ export async function exchangeNativeTelegram(
       client_id: clientId,
       code,
       code_verifier: verifier,
-      redirect_uri: `https://app${clientId}-login.tg.dev/tglogin`,
+      redirect_uri: 'https://app761665447-login.tg.dev/tglogin',
     }),
   });
   if (!response.ok) throw new Error('Telegram exchange failed');

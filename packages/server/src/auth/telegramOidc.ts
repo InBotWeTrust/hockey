@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { AppError } from '../plugins/errors.js';
-import { verifyTelegramIdToken } from './nativeTelegram.js';
+import { verifyTelegramIdToken, type TelegramTransport } from './nativeTelegram.js';
 
 export const oidcBody = z.object({
   idToken: z.string().min(1).max(16384),
@@ -31,11 +31,12 @@ export async function consumeTelegramOidc(
   clientId: string,
   body: z.infer<typeof oidcBody>,
   attemptId?: string,
+  transport?: TelegramTransport,
 ) {
   const nonce = await redis.getdel(key(body.proof, attemptId));
   if (!nonce) throw new AppError('unauthenticated', 'Telegram login expired', 401);
   try {
-    return await verifyTelegramIdToken(body.idToken, clientId, nonce);
+    return await verifyTelegramIdToken(body.idToken, clientId, nonce, transport?.keys);
   } catch {
     throw new AppError('unauthenticated', 'Invalid Telegram login', 401);
   }

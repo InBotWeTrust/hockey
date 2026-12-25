@@ -125,7 +125,7 @@ describe('Android mobile authentication', () => {
     async (provider) => {
       const attemptId = 'a'.repeat(43);
       const SocialLogin = {
-        availability: vi.fn().mockResolvedValue({ clientId: '123' }),
+        availability: vi.fn().mockResolvedValue({ clientId: provider === 'telegram' ? '8408047271' : '123' }),
         open: vi
           .fn()
           .mockResolvedValue(
@@ -138,7 +138,7 @@ describe('Android mobile authentication', () => {
         addListener: vi.fn(),
         getLaunchUrl: vi
           .fn()
-          .mockResolvedValue({ url: 'https://app123-login.tg.dev/tglogin?code=test' }),
+          .mockResolvedValue({ url: 'https://app761665447-login.tg.dev/tglogin?code=test' }),
       };
       vi.stubGlobal('Capacitor', {
         Plugins: { SecureSession: secureSession, Browser: browser, SocialLogin, App },
@@ -147,7 +147,7 @@ describe('Android mobile authentication', () => {
         value: JSON.stringify({
           provider,
           attemptId,
-          nativeClientId: '123',
+          nativeClientId: provider === 'telegram' ? '8408047271' : '123',
           codeVerifier: 'v'.repeat(64),
         }),
       });
@@ -184,18 +184,18 @@ describe('Android mobile authentication', () => {
     },
   );
 
-  it('does not exchange Telegram replies for another client', async () => {
+  it.each([['761665447', '123'], ['8408047271', '8408047271']])('rejects mismatched Telegram app %s and client %s', async (appId, clientId) => {
     const App = {
       addListener: vi.fn(),
       getLaunchUrl: vi
         .fn()
-        .mockResolvedValue({ url: 'https://app222-login.tg.dev/tglogin?code=test' }),
+        .mockResolvedValue({ url: `https://app${appId}-login.tg.dev/tglogin?code=test` }),
     };
     vi.stubGlobal('Capacitor', {
       Plugins: { SecureSession: secureSession, Browser: browser, App },
     });
     secureSession.load.mockResolvedValue({
-      value: JSON.stringify({ provider: 'telegram', nativeClientId: '123' }),
+      value: JSON.stringify({ provider: 'telegram', nativeClientId: clientId }),
     });
     const send = vi.spyOn(globalThis, 'fetch');
     await initializeMobileAuthDeepLinks();

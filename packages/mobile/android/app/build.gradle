@@ -27,6 +27,8 @@ if (releaseTaskRequested) {
 
 def vkId = System.getenv('ANDROID_VK_ID') ?: '54571497'
 def vkKey = System.getenv('ANDROID_VK_SDK_KEY') ?: ''
+// App URL assigned by BotFather for the signed Android package.
+def telegramLoginDomain = 'app761665447-login.tg.dev'
 def telegramId = System.getenv('ANDROID_TELEGRAM_ID') ?: '0'
 if (!(vkId ==~ /[1-9][0-9]{0,9}/) || !(telegramId ==~ /[0-9]{1,16}/)) {
     throw new GradleException('Invalid Android login client id')
@@ -40,7 +42,8 @@ android {
         applicationId "ru.ultimatehockey.app"
         manifestPlaceholders = [VKIDClientID: vkId, VKIDClientSecret: vkKey ?: 'unconfigured',
                                 VKIDRedirectScheme: "vk${vkId}", VKIDRedirectHost: 'vk.ru',
-                                telegramLoginHost: "app${telegramId}-login.tg.dev"]
+                                telegramLoginHost: telegramLoginDomain]
+        buildConfigField 'String', 'TELEGRAM_LOGIN_HOST', '"'+telegramLoginDomain+'"'
         buildConfigField 'String', 'TELEGRAM_ID', '"'+telegramId+'"'
         buildConfigField 'String', 'VK_ID', '"'+vkId+'"'
         buildConfigField 'boolean', 'VK_CONFIGURED', (!vkKey.isEmpty()).toString()
