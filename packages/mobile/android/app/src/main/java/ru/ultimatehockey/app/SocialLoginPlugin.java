@@ -40,6 +40,21 @@ public final class SocialLoginPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openMax(PluginCall call) {
+        String id = call.getString("attemptId", "");
+        if (!id.matches("[a-zA-Z0-9_-]{32}")) { call.reject("INVALID_ATTEMPT"); return; }
+        Uri target = Uri.parse("https://max.ru/id101602099457_2_bot?start=uh_" + id);
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startActivity(new Intent(Intent.ACTION_VIEW, target).setPackage("ru.oneme.app"));
+                call.resolve();
+            } catch (ActivityNotFoundException | SecurityException e) {
+                call.reject("MAX_UNAVAILABLE");
+            }
+        });
+    }
+
+    @PluginMethod
     public void availability(PluginCall call) {
         JSObject result = new JSObject();
         if ("telegram".equals(call.getString("provider")) && telegramPackage() != null) {

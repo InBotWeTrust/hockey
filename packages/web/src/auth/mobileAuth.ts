@@ -7,6 +7,7 @@ export type MobileAuthProvider = 'telegram' | 'vk';
 
 interface NativePlugins {
   SocialLogin?: {
+    openMax(options: { attemptId: string }): Promise<void>;
     availability(options: { provider: MobileAuthProvider }): Promise<{ clientId?: string }>;
     open(options: {
       provider: MobileAuthProvider;
@@ -43,6 +44,31 @@ function nativePlugins(): NativePlugins {
     throw new Error('Native authentication bridge is unavailable');
   }
   return plugins as NativePlugins;
+}
+
+export const androidMaxLogin = {
+  async load() {
+    return (await nativePlugins().SecureSession.load({ slot: 'pendingMax' })).value;
+  },
+  async save(value: string) {
+    await nativePlugins().SecureSession.save({ slot: 'pendingMax', value });
+  },
+  async clear() {
+    await nativePlugins().SecureSession.clear({ slot: 'pendingMax' });
+  },
+  async open(attemptId: string, browser: boolean) {
+    const plugins = nativePlugins();
+    if (browser) {
+      await plugins.Browser.open({ url: maxBotUrl(attemptId) });
+      return;
+    }
+    if (!plugins.SocialLogin) throw new Error('MAX unavailable');
+    await plugins.SocialLogin.openMax({ attemptId });
+  },
+};
+
+export function maxBotUrl(id: string) {
+  return 'https://max.ru/id101602099457_2_bot?start=uh_' + id;
 }
 
 function randomVerifier(): string {
