@@ -202,6 +202,27 @@ describe('Android mobile authentication', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('starts the available Telegram flow on the first tap when cross-app login is not configured', async () => {
+    const SocialLogin = {
+      availability: vi.fn().mockRejectedValue(new Error('NOT_CONFIGURED')),
+      open: vi.fn(),
+    };
+    vi.stubGlobal('Capacitor', {
+      Plugins: { SecureSession: secureSession, Browser: browser, SocialLogin },
+    });
+    const attemptId = 'a'.repeat(43);
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ attemptId }));
+    await startMobileAuth('telegram');
+    expect(send).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(send.mock.calls[0]![1]?.body))).not.toHaveProperty('nativeClientId');
+    expect(SocialLogin.open).not.toHaveBeenCalled();
+    expect(secureSession.save).toHaveBeenCalledWith(expect.objectContaining({ slot: 'pendingAuth' }));
+    expect(browser.open).toHaveBeenCalledOnce();
+    expect(browser.open).toHaveBeenCalledWith({
+      url: 'https://ultimatehockey.ru/mobile-auth/telegram?attempt=' + attemptId,
+    });
+  });
+
   it('does not open a browser after a native cancellation', async () => {
     const SocialLogin = {
       availability: vi.fn().mockResolvedValue({ clientId: '123' }),

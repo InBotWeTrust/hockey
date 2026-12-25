@@ -92,7 +92,15 @@ export async function startMobileAuth(
   if (!isNativeAndroid()) throw new Error('Mobile authentication requires Android');
   const plugins = nativePlugins();
   const social = browserOnly ? undefined : plugins.SocialLogin;
-  const nativeClientId = (await social?.availability({ provider }))?.clientId;
+  let nativeClientId: string | undefined;
+  try {
+    nativeClientId = (await social?.availability({ provider }))?.clientId;
+  } catch (error) {
+    // A build without a Telegram client ID uses the same flow as a phone without Telegram.
+    if (provider !== 'telegram' || !(error instanceof Error) || error.message !== 'NOT_CONFIGURED') {
+      throw error;
+    }
+  }
   const codeVerifier = randomVerifier();
   const attempt = await apiFetch<{
     attemptId: string;

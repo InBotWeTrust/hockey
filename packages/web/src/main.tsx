@@ -4,10 +4,14 @@ import ReactDOM from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
 import { App } from './app/App.js';
 import { initializeApplicationAuth } from './auth/bootstrap.js';
+import { AndroidStartup, installAndroidUuid } from './platform/AndroidStartup.js';
+import { isNativeAndroid } from './platform/runtime.js';
 import { installAppViewport } from './app/viewport.js';
 
 const LOCAL_DEV_CACHE_RESET_KEY = 'hockey.localDevCacheReset.v1';
 
+const android = isNativeAndroid();
+if (android) installAndroidUuid(window.crypto);
 initializeTheme();
 installAppViewport();
 
@@ -54,7 +58,13 @@ void initializeApplicationAuth().finally(() => {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <MotionConfig reducedMotion="user">
-        <App />
+        {android ? (
+          <AndroidStartup>
+            <App />
+          </AndroidStartup>
+        ) : (
+          <App />
+        )}
       </MotionConfig>
     </React.StrictMode>,
   );
