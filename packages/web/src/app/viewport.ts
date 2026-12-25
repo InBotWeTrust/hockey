@@ -1,3 +1,39 @@
+import { isNativeAndroid } from '../platform/runtime.js';
+import { isTelegramMiniAppLaunch, loadTelegramMiniAppScript } from '../auth/telegramMiniApp.js';
+
+function installEmbeddedInsets(root: HTMLElement): () => void {
+  if (isNativeAndroid()) {
+    root.classList.add('app-native-android');
+    return () => root.classList.remove('app-native-android');
+  }
+  if (!isTelegramMiniAppLaunch()) return () => {};
+  let disposed = false;
+  let unsubscribe: (() => void) | undefined;
+  void loadTelegramMiniAppScript().then((app) => {
+    if (!app || disposed) return;
+    const events = ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged', 'viewportChanged'];
+    const update = () => {
+      const safe = app.safeAreaInset;
+      const content = app.contentSafeAreaInset;
+      // Android can temporarily overlay the three-button bar without resizing the Mini App.
+      const transient = app.isFullscreen && app.platform === 'android' ? 48 : 0;
+      root.style.setProperty('--telegram-top', ((safe?.top ?? 0) + (content?.top ?? 0)) + 'px');
+      root.style.setProperty('--telegram-bottom', Math.max(transient, (safe?.bottom ?? 0) + (content?.bottom ?? 0)) + 'px');
+    };
+    root.classList.add('app-telegram');
+    update();
+    events.forEach(event => app.onEvent?.(event, update));
+    unsubscribe = () => events.forEach(event => app.offEvent?.(event, update));
+  });
+  return () => {
+    disposed = true;
+    unsubscribe?.();
+    root.classList.remove('app-telegram');
+    root.style.removeProperty('--telegram-top');
+    root.style.removeProperty('--telegram-bottom');
+  };
+}
+
 /** Safari can shrink innerHeight with the keyboard while its layout viewport stays tall. */
 export function isAppKeyboardOpen(): boolean {
   const visual = window.visualViewport;
@@ -10,6 +46,7 @@ export function isAppKeyboardOpen(): boolean {
 export function installAppViewport(): () => void {
   const visual = window.visualViewport;
   const root = document.documentElement;
+  const removeInsets = installEmbeddedInsets(root);
   const update = (): void => {
     // Safari's resting visual viewport may exclude browser/safe-area chrome.
     // Use CSS dynamic viewport units there, rather than freezing a shorter px value.
@@ -38,6 +75,7 @@ export function installAppViewport(): () => void {
   windowEvents.forEach((event) => window.addEventListener(event, update));
   documentEvents.forEach((event) => document.addEventListener(event, update));
   return () => {
+    removeInsets();
     visualEvents.forEach((event) => visual?.removeEventListener(event, update));
     windowEvents.forEach((event) => window.removeEventListener(event, update));
     documentEvents.forEach((event) => document.removeEventListener(event, update));

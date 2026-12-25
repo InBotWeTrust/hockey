@@ -122,6 +122,19 @@ body:has([data-game-interaction]) [contenteditable]:not([contenteditable="false"
   }
 }
 
+/* Only embedded clients supply these values. Browser viewports already exclude navigation. */
+:root.app-telegram {
+  --app-safe-top: max(var(--telegram-top, 0px), var(--app-safe-top-raw));
+  --app-safe-bottom: max(var(--telegram-bottom, 0px), var(--app-safe-bottom-raw));
+  --app-play-safe-bottom: var(--app-safe-bottom);
+  --navigation-safe-area: var(--app-safe-bottom);
+}
+:root.app-native-android {
+  --app-safe-bottom: var(--android-safe-bottom, var(--app-safe-bottom-raw));
+  --app-play-safe-bottom: var(--android-safe-bottom, var(--app-safe-bottom-raw));
+  --navigation-safe-area: var(--android-safe-bottom, var(--app-safe-bottom-raw));
+}
+
 :root:has(.app-shell:not(.app-shell--gameplay)) {
   --app-bg-top: #08182b !important;
   --app-bg-bottom: #08182b !important;

@@ -5,9 +5,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.WebViewListener;
 
-/** Feed only the part of the status bar or cutout overlapping the WebView to CSS. */
+/** Feed only the part of the system bars or cutout overlapping the WebView to CSS. */
 final class AndroidSafeArea extends WebViewListener {
     private int lastTop = -1;
+    private int lastBottom = -1;
     private final int[] location = new int[2];
 
     void attach(WebView view) {
@@ -34,11 +35,17 @@ final class AndroidSafeArea extends WebViewListener {
         if (insets == null) return;
         int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()
             | WindowInsetsCompat.Type.displayCutout()).top;
+        int bottom = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()
+            | WindowInsetsCompat.Type.displayCutout()).bottom;
         view.getLocationInWindow(location);
         int cssTop = cssOverlap(top, location[1], view.getResources().getDisplayMetrics().density);
-        if (cssTop == lastTop) return;
+        int belowView = Math.max(0, view.getRootView().getHeight() - location[1] - view.getHeight());
+        int cssBottom = cssOverlap(bottom, belowView, view.getResources().getDisplayMetrics().density);
+        if (cssTop == lastTop && cssBottom == lastBottom) return;
         lastTop = cssTop;
+        lastBottom = cssBottom;
         view.evaluateJavascript("document.documentElement?.style.setProperty('--android-safe-top','"
-            + cssTop + "px')", null);
+            + cssTop + "px');document.documentElement?.style.setProperty('--android-safe-bottom','"
+            + cssBottom + "px')", null);
     }
 }

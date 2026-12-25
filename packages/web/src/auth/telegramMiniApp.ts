@@ -7,6 +7,11 @@ export interface TelegramHapticFeedback {
 export interface TelegramMiniAppWebApp {
   initData?: string;
   platform?: string;
+  isFullscreen?: boolean;
+  safeAreaInset?: { top: number; bottom: number };
+  contentSafeAreaInset?: { top: number; bottom: number };
+  onEvent?: (event: string, handler: () => void) => void;
+  offEvent?: (event: string, handler: () => void) => void;
   HapticFeedback?: TelegramHapticFeedback;
   ready?: () => void;
   expand?: () => void;

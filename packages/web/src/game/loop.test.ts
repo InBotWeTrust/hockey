@@ -923,3 +923,29 @@ it('rocks slipping goals visibly by about eight degrees and clears rotation at t
   slipping=false;tick();expect(rotation).toHaveBeenLastCalledWith(0);
   loop.detach();now.mockRestore();
 });
+
+it('uses the Android frame timestamp despite uneven callback delays and never reverses after a rebase', () => {
+  vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+  const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  try {
+    const loop = makeLoop({ getGoalieId: () => 'rookie' });
+    const ticker = makeTicker();
+    loop.attach(ticker);
+    const tick = ticker.add.mock.calls[0]![0];
+    now.mockReturnValue(1023);
+    tick({lastTime: 1000, elapsedMS: 16});
+    expect(loop.getSceneT()).toBe(16);
+    now.mockReturnValue(1033);
+    tick({lastTime: 1016, elapsedMS: 16});
+    expect(loop.getSceneT()).toBe(32);
+    loop.resetTime(100);
+    tick({lastTime: 1016, elapsedMS: 16});
+    expect(loop.getSceneT()).toBe(100);
+    now.mockReturnValue(1090);
+    tick({lastTime: 1032, elapsedMS: 48});
+    expect(loop.getSceneT()).toBe(147);
+  } finally {
+    now.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

@@ -10166,3 +10166,14 @@ it('keeps training locked when the refreshed server snapshot still has an unfini
   expect(screen.getByText('Завершите ежедневную игру')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'НАЧАТЬ' })).not.toBeInTheDocument();
 });
+
+it('ignores saved developer controls in a native Android localhost training session', () => {
+  vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+  try {
+    expect(trainingDebugSettingsForHost('localhost', true, {
+      goalFreq: 1, goalieFreq: 2, shooterFreq: 3, puckSpeed: 4,
+    })).toEqual({enabled: false, hitboxesVisible: false, speedOverrides: null});
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

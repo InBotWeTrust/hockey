@@ -225,3 +225,25 @@ describe('PlayView rink availability visuals', () => {
     expect(screen.getByRole('button', { name: 'НАЧАТЬ' })).toBeEnabled();
   });
 });
+
+it('fires an active mobile shot on touch down only once and keeps keyboard clicks', async () => {
+  vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+  try {
+    const action = vi.fn();
+    render(<PlayView suppressedByModal={false} showIceCar={false} onBack={() => undefined} active seed="seed" goalieId="rookie"
+      periodNumber={1} periodSpeedPresets={[...DAILY_PERIOD_SPEED_PRESETS]}
+      goals={0} shots={0} shotsTotal={30} optimisticAddShot={() => undefined}
+      observationAction={action} submitShot={noopSubmit} applyState={() => undefined} />);
+    const button = await screen.findByRole('button', {name:'БРОСОК'});
+    const touch = new Event('pointerdown', { bubbles: true, cancelable: true });
+    Object.assign(touch, {pointerType:'touch', isPrimary:true, button:0});
+    fireEvent(button, touch);
+    expect(action).toHaveBeenCalledTimes(1);
+    fireEvent.click(button, {detail:1});
+    expect(action).toHaveBeenCalledTimes(1);
+    fireEvent.click(button, {detail:0});
+    expect(action).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

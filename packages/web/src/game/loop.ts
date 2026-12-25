@@ -1,3 +1,5 @@
+import { isNativeAndroid } from '../platform/runtime.js';
+import { isTelegramMiniAppLaunch } from '../auth/telegramMiniApp.js';
 import type { Ticker } from 'pixi.js';
 import {
   DUEL_STUMBLE_HOLD_MS,
@@ -200,8 +202,12 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     return offsets!;
   }
 
-  function advanceRenderClock(): number {
-    const realNow = performance.now();
+  const useFrameTime = isNativeAndroid() || isTelegramMiniAppLaunch();
+
+  function advanceRenderClock(ticker?: Ticker): number {
+    // Pixi updates lastTime after notifying listeners. elapsedMS is the unscaled RAF delta.
+    const frameTime = useFrameTime && ticker ? ticker.lastTime + ticker.elapsedMS : NaN;
+    const realNow = Number.isFinite(frameTime) ? Math.max(lastRealNowMs, frameTime) : performance.now();
     const realDelta = Math.max(0, realNow - lastRealNowMs);
     lastRealNowMs = realNow;
     const scale = Math.max(0, Math.min(1, opts.getTimeScale?.(sceneT(renderNowMs)) ?? 1));
@@ -211,12 +217,12 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     return renderNowMs;
   }
 
-  const renderFrame = (advanceClock: boolean): void => {
+  const renderFrame = (advanceClock: boolean, ticker?: Ticker): void => {
     const custom = opts.getGoalieConfig?.() ?? null;
     const id = opts.getGoalieId();
     const cfg = custom ?? (id ? getGoalie(id) : null);
     if (!cfg) return;
-    const now = advanceClock ? advanceRenderClock() : renderNowMs;
+    const now = advanceClock ? advanceRenderClock(ticker) : renderNowMs;
     const overrides = opts.getSpeedOverrides?.();
     const sf = overrides?.shooterFreq ?? 0.45;
     const o = getOffsets();
@@ -375,7 +381,7 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     }
   };
 
-  const onTick = (): void => renderFrame(true);
+  const onTick = (ticker: Ticker): void => renderFrame(true, ticker);
 
   let attachedTo: Ticker | null = null;
   let isAttached = false;

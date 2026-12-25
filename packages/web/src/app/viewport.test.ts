@@ -114,3 +114,27 @@ describe('application viewport', () => {
     expect(height()).toBe('400px');
   });
 });
+
+it('keeps space for transient Android navigation during Telegram fullscreen and tracks changes', async () => {
+  const handlers = new Map<string, () => void>();
+  const app = {
+    initData: 'fixture', platform: 'android', isFullscreen: true,
+    safeAreaInset: { top: 24, bottom: 0 }, contentSafeAreaInset: { top: 32, bottom: 0 },
+    onEvent: (name: string, fn: () => void) => handlers.set(name, fn),
+    offEvent: (name: string) => handlers.delete(name),
+  };
+  vi.stubGlobal('Telegram', { WebApp: app });
+  stop = installAppViewport();
+  await Promise.resolve();
+  const style = document.documentElement.style;
+  expect(style.getPropertyValue('--telegram-bottom')).toBe('48px');
+  expect(style.getPropertyValue('--telegram-top')).toBe('56px');
+  app.isFullscreen = false;
+  app.safeAreaInset.bottom = 20;
+  app.contentSafeAreaInset.bottom = 4;
+  handlers.get('safeAreaChanged')?.();
+  expect(style.getPropertyValue('--telegram-bottom')).toBe('24px');
+  stop();
+  expect(handlers.size).toBe(0);
+  expect(style.getPropertyValue('--telegram-bottom')).toBe('');
+});
