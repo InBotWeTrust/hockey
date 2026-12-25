@@ -251,3 +251,10 @@ describe('completed challenge history modal', () => {
     expect(css.match(/^\.section-label \{[^}]*\}/m)?.[0]).toContain('padding: 2px 0;');
   });
 });
+
+it('keeps the Android profile card in the scroll flow and only pins the update banner', () => {
+  const cardRules = css.match(/\.android-app-card\s*(?:,[^{]+)?\{[^}]*\}/g);
+  expect(cardRules).not.toBeNull();
+  expect(cardRules?.join('\n')).not.toMatch(/position:\s*(fixed|sticky|absolute)/);
+  expect(rule('.android-update-banner')).toContain('position: fixed');
+});

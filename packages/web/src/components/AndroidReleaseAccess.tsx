@@ -1,7 +1,7 @@
 import { useAuthStore } from '../auth/authStore.js';
 import { canAccessAndroidRelease } from '../mobileUpdate/access.js';
 
-export function AdminAndroidReleaseOnly({
+export function AndroidReleaseAccess({
   children,
 }: {
   children: JSX.Element;

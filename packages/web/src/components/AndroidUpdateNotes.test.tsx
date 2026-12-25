@@ -28,7 +28,7 @@ it.each(['optional', 'mandatory'] as const)('expands the signed release descript
   expect(screen.getByRole('button', { name: 'Обновить' })).toBeEnabled();
 });
 
-it('mounts the optional Android banner under the existing administrator access gate', () => {
+it('mounts the optional Android banner under the same access gate as the update checks', () => {
   const app = readFileSync('src/app/App.tsx', 'utf8');
   expect(app).toContain('{androidReleaseAccess && <AndroidUpdateBanner />}');
 });
