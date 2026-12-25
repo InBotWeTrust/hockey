@@ -50,6 +50,7 @@ const schema = z
     REFRESH_SECRET: z.string().min(16),
     ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(30 * 24 * 60 * 60).optional(),
     BONUS_DAILY_ATTEMPT_LIMIT: z.coerce.number().int().min(1).max(100).optional(),
+    TELEGRAM_OIDC_ENABLED: optionalBoolean,
     TELEGRAM_BOT_TOKEN: z.string().min(1),
     MAX_BOT_TOKEN: optionalNonEmptyString,
     MAX_WEBHOOK_SECRET: z.preprocess(

@@ -9,6 +9,7 @@ import {
   createMobileAuthAttempt,
 } from '../auth/mobileHandoff.js';
 import { saveRefresh } from '../auth/session.js';
+import { consumeTelegramOidc, oidcBody } from '../auth/telegramOidc.js';
 import { exchangeNativeTelegram } from '../auth/nativeTelegram.js';
 import { verifyTelegramLoginPayload, type TelegramLoginUser } from '../auth/telegram.js';
 import { findOrCreateTelegramUser, findOrLinkOrCreateVkUser } from '../auth/users.js';
@@ -20,6 +21,7 @@ export interface MobileAuthRoutesOptions {
   refreshSecret: string;
   accessTtlSec?: number;
   telegramBotToken: string;
+  telegramOidcEnabled?: boolean;
   vkAppId?: string;
   accountRecoveryTelegramProviderUids?: readonly string[];
 }
@@ -272,6 +274,13 @@ export const mobileAuthRoutes: FastifyPluginAsync<MobileAuthRoutesOptions> = asy
   }
 
   app.post('/mobile/auth/telegram/complete', async (req, reply) => {
+    if (opts.telegramOidcEnabled && telegramId) {
+      const body = oidcBody
+        .extend({ attemptId: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+        .parse(req.body);
+      const user = await consumeTelegramOidc(app.redis, telegramId, body, body.attemptId);
+      return reply.send({ redirectUrl: await finishTelegram(body.attemptId, user) });
+    }
     const body = telegramCompleteSchema.safeParse(req.body);
     if (!body.success) throw new AppError('bad_request', 'invalid Telegram payload', 400);
     const { attemptId, ...telegramPayload } = body.data;
