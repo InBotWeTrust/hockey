@@ -133,6 +133,20 @@
   --glass-bg: rgba(7, 28, 52, 0.86);
   --glass-border: rgba(221, 239, 255, 0.82)
 }
+:root[data-theme="light"] .app-shell--login::before {
+  background-image: url('/sprites/login-rink-journey-v9.webp');
+  opacity: 1
+}
+:root[data-theme="light"] .app-shell--login::after {
+  opacity: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(2, 10, 24, 0.48) 0%,
+    rgba(2, 10, 24, 0.22) 30%,
+    rgba(2, 10, 24, 0.08) 60%,
+    rgba(2, 10, 24, 0.1) 100%
+  )
+}
 :root[data-theme="light"] .tournament-duel-result__artwork {
   border: 1px solid rgba(255, 255, 255, 0.82);
   box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18)

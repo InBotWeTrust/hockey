@@ -198,13 +198,29 @@
   --glass-bg: rgba(7, 28, 52, 0.86);
   --glass-border: rgba(221, 239, 255, 0.82);
 }
-.app-shell--login::before,
+.app-shell--login::before {
+  background-image: url('/sprites/login-rink-journey-v9.webp');
+  background-position: 50% 50%;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+.app-shell--login::after {
+  opacity: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(2, 10, 24, 0.48) 0%,
+    rgba(2, 10, 24, 0.22) 30%,
+    rgba(2, 10, 24, 0.08) 60%,
+    rgba(2, 10, 24, 0.1) 100%
+  );
+}
+
 .mobile-auth {
   background: radial-gradient(ellipse at 50% 12%, #19436b, transparent 62%),
     linear-gradient(160deg, #0b233f, #041122 80%);
-  opacity: 1;
-}
-.mobile-auth {
   display: grid;
   place-items: center;
   height: 100dvh;
@@ -464,7 +480,6 @@
   color: #ffffff;
 }
 .login-screen__brand {
-  margin-top: auto;
   padding: clamp(12px, 2.4dvh, 24px) 16px 0;
 }
 .login-screen__logo {
@@ -516,11 +531,10 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
-.login-screen__spacer { max-height: clamp(32px, 7dvh, 68px); }
 .login-screen__actions {
   width: 100%;
   max-width: 360px;
-  margin: 0 auto auto;
+  margin: 0 auto;
   padding: 0;
   display: flex;
   flex-direction: column;

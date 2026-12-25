@@ -51,8 +51,15 @@ describe('LoginScreen', () => {
     vi.restoreAllMocks();
   });
 
-  it('does not paint retired rink backgrounds', () => {
-    expect(designSystemCss).not.toMatch(/app-arena-ice|arena-(beginner|amateur)-reference|login-rink-journey/);
+  it('keeps the winter illustration on login only, without retired arena artwork', () => {
+    const lightCss = readFileSync(resolve(process.cwd(), 'src/app/classic-light-theme.css'), 'utf8');
+    for (const css of [designSystemCss, lightCss]) {
+      expect(css).not.toMatch(/app-arena-ice|arena-(beginner|amateur)-reference/);
+      expect(css).toMatch(/\.app-shell--login::before\s*\{[^}]*login-rink-journey-v9\.webp/);
+      expect(css.match(/login-rink-journey/g)).toHaveLength(1);
+    }
+    expect(designSystemCss).not.toMatch(/\.login-screen__spacer\s*\{[^}]*max-height/);
+    expect(designSystemCss).toMatch(/\.login-screen__actions\s*\{[^}]*margin: 0 auto;/);
   });
 
   it('renders the Telegram button', () => {
