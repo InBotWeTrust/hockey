@@ -19,7 +19,7 @@ import { listStatRating, statRatingMetricSchema } from '../profile/statRating.js
 interface MeRow {
   id: string;
   created_at: Date;
-  registration_provider: 'telegram' | 'vk' | null;
+  registration_provider: 'telegram' | 'vk' | 'max' | null;
   registration_provider_id: string | null;
   display_name: string;
   bio: string;
@@ -159,7 +159,7 @@ async function getMe(app: Parameters<FastifyPluginAsync>[0], userId: string, opt
     customFirstName: row.custom_first_name,
     customLastName: row.custom_last_name,
     customAvatarUrl: row.custom_avatar_url,
-    linkedProviders: (row.linked_providers ?? []) as Array<'telegram' | 'vk'>,
+    linkedProviders: (row.linked_providers ?? []) as Array<'telegram' | 'vk' | 'max'>,
     ...(row.tg_id !== null ? { tgId: row.tg_id } : {}),
     ...(row.tg_username !== null ? { username: row.tg_username } : {}),
     tgFirstName: row.tg_first_name,

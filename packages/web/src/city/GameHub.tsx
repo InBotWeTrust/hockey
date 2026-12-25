@@ -21,7 +21,7 @@ import { useTrainingSessionStore } from "../stores/trainingSessionStore.js";
 import { UserAvatar } from "../chat/components/UserAvatar.js";
 import { AccessibleModal } from "../components/AccessibleModal.js";
 import type { TrainingStateResponse } from "../api/training.js";
-import { arenaCourtImage, arenaVideoCubeClass, arenaVideoCubeImage } from "../screens/lockerRoomBackground.js";
+import { arenaVideoCubeClass, arenaVideoCubeImage } from "../screens/lockerRoomBackground.js";
 import { ordinaryDuelLockCopy } from "../api/gameplayLock.js";
 import { useGameplayLockRefresh } from "../hooks/useGameplayLockRefresh.js";
 import { amateurAccessDetailsFromError, guardAmateurMutation } from "../amateur/amateurAccess.js";
@@ -949,7 +949,6 @@ export function GameHub({
           onActiveIndexChange={handleArenaActiveIndexChange}
           cubeImage={arenaVideoCubeImage(profileQuery.data?.competitionLevel)}
           cubeClass={arenaVideoCubeClass(profileQuery.data?.competitionLevel)}
-          backgroundImage={arenaCourtImage(profileQuery.data?.competitionLevel)}
         />
       </section>
       </>}
@@ -992,14 +991,12 @@ export function ArenaVideoCube({
   onActiveIndexChange,
   cubeImage,
   cubeClass,
-  backgroundImage,
 }: {
   entries: ArenaEntry[];
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
   cubeImage: string;
   cubeClass: string;
-  backgroundImage: string;
 }): JSX.Element {
   const activeEntry = entries[Math.min(entries.length - 1, Math.max(0, activeIndex))] ?? entries[0];
   const hasManyEntries = entries.length > 1;
@@ -1062,12 +1059,6 @@ export function ArenaVideoCube({
         background: '#06111d',
       }}
     >
-      <img
-        className="arena-video-cube__background"
-        src={backgroundImage}
-        alt=""
-        aria-hidden="true"
-      />
       <div className={`arena-video-cube__plate ${cubeClass}`}>
         <img className="arena-video-cube__cube" src={cubeImage} alt="" aria-hidden="true" />
         <div

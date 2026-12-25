@@ -164,7 +164,7 @@ export function ProfileSettingsScreen(): JSX.Element {
 
   const registrationProvider =
     data?.registrationProvider ?? (data?.displaySource === 'vk' ? 'vk' : 'telegram');
-  const providerLabel = registrationProvider === 'vk' ? 'ВКонтакте' : 'Telegram';
+  const providerLabel = registrationProvider === 'max' ? 'MAX' : registrationProvider === 'vk' ? 'ВКонтакте' : 'Telegram';
   const accountName =
     registrationProvider === 'vk'
       ? [data?.vkFirstName, data?.vkLastName].filter(Boolean).join(' ') || data?.displayName || '—'
@@ -174,7 +174,7 @@ export function ProfileSettingsScreen(): JSX.Element {
       ? (data?.vkAvatarUrl ?? data?.avatarUrl ?? null)
       : (data?.tgAvatarUrl ?? data?.avatarUrl ?? null);
   const accountId = data?.registrationProviderId ?? data?.id ?? '—';
-  const accountIdLabel = registrationProvider === 'vk' ? 'VK ID' : 'TG ID';
+  const accountIdLabel = registrationProvider === 'max' ? 'MAX ID' : registrationProvider === 'vk' ? 'VK ID' : 'TG ID';
   const bioChanged=bio.trim()!==(data?.bio??'');
   const savedFirstName = data?.customFirstName ?? data?.tgFirstName ?? data?.vkFirstName ?? '';
   const savedLastName = data?.customLastName ?? data?.tgLastName ?? data?.vkLastName ?? '';
@@ -221,7 +221,7 @@ export function ProfileSettingsScreen(): JSX.Element {
                 {accountIdLabel} {accountId}
               </span>
             </span>
-            {data?.displaySource === 'custom' && (
+            {registrationProvider !== 'max' && data?.displaySource === 'custom' && (
               <button
                 type="button"
                 className="icon-btn profile-registration-account__restore"
