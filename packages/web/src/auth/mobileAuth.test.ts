@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from './authStore.js';
-import { handleMobileAuthDeepLink, startMobileAuth } from './mobileAuth.js';
+import {
+  initializeMobileAuthDeepLinks,
+  handleMobileAuthDeepLink,
+  startMobileAuth,
+} from './mobileAuth.js';
 
 describe('Android mobile authentication', () => {
   const secureSession = { save: vi.fn(), load: vi.fn(), clear: vi.fn() };
@@ -9,6 +13,7 @@ describe('Android mobile authentication', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     useAuthStore.getState().clearSession();
     vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
     vi.stubGlobal('Capacitor', {
@@ -24,6 +29,76 @@ describe('Android mobile authentication', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('listens for Android returns even when launched from the home screen', async () => {
+    const app = { getLaunchUrl: vi.fn().mockResolvedValue(undefined), addListener: vi.fn() };
+    vi.stubGlobal('Capacitor', {
+      Plugins: { App: app, SecureSession: secureSession, Browser: browser },
+    });
+    await initializeMobileAuthDeepLinks();
+    expect(app.addListener).toHaveBeenCalledWith('appUrlOpen', expect.any(Function));
+  });
+
+  it.each(['launch', 'resume'])('exchanges the VK handoff once on %s', async (mode) => {
+    const url = 'https://ultimatehockey.ru/mobile/auth/complete?code=' + 'x'.repeat(43);
+    const app = {
+      getLaunchUrl: vi.fn().mockResolvedValue(mode === 'launch' ? { url } : undefined),
+      addListener: vi.fn(),
+    };
+    vi.stubGlobal('Capacitor', {
+      Plugins: { App: app, SecureSession: secureSession, Browser: browser },
+    });
+    secureSession.load.mockResolvedValue({
+      value: JSON.stringify({ provider: 'vk', codeVerifier: 'v'.repeat(64) }),
+    });
+    const exchange = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          accessToken: 'access',
+          refreshToken: 'refresh',
+          user: { id: 'user-1', displayName: 'Игрок' },
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    await initializeMobileAuthDeepLinks();
+    if (mode === 'resume') {
+      const receive = app.addListener.mock.calls[0]![1];
+      receive({ url });
+      receive({ url });
+    }
+    await vi.waitFor(() => expect(browser.close).toHaveBeenCalledOnce());
+    expect(exchange).toHaveBeenCalledOnce();
+    expect(exchange.mock.calls[0]![0]).toBe('https://ultimatehockey.ru/api/mobile/auth/exchange');
+    expect(useAuthStore.getState().accessToken).toBe('access');
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('lets the player retry an expired handoff', async () => {
+    const url = 'https://ultimatehockey.ru/mobile/auth/complete?code=' + 'x'.repeat(43);
+    const app = { getLaunchUrl: vi.fn().mockResolvedValue({ url }), addListener: vi.fn() };
+    vi.stubGlobal('Capacitor', {
+      Plugins: { App: app, SecureSession: secureSession, Browser: browser },
+    });
+    secureSession.load.mockResolvedValue({
+      value: JSON.stringify({ codeVerifier: 'v'.repeat(64) }),
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"error":{"code":"mobile_auth_used"}}', { status: 409 }),
+    );
+    await initializeMobileAuthDeepLinks();
+    expect(window.location.pathname).toBe('/login');
+    expect(sessionStorage.getItem('hockey.mobileAuthError')).toContain('ещё раз');
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it('handles a cancelled VK login without exchanging a code', async () => {
+    await expect(
+      handleMobileAuthDeepLink('https://ultimatehockey.ru/mobile/auth/complete?error=vk_cancelled'),
+    ).resolves.toBe(true);
+    expect(sessionStorage.getItem('hockey.mobileAuthError')).toContain('ВКонтакте');
+    expect(browser.close).toHaveBeenCalledOnce();
   });
 
   it('creates a PKCE attempt and opens Telegram in the system browser', async () => {
@@ -94,7 +169,9 @@ describe('Android mobile authentication', () => {
     sessionStorage.setItem('hockey.pendingReferral', 'WRONG');
 
     await expect(
-      handleMobileAuthDeepLink('https://ultimatehockey.ru/mobile/auth/complete?error=referral_code_invalid'),
+      handleMobileAuthDeepLink(
+        'https://ultimatehockey.ru/mobile/auth/complete?error=referral_code_invalid',
+      ),
     ).resolves.toBe(true);
 
     expect(sessionStorage.getItem('hockey.pendingReferral')).toBeNull();

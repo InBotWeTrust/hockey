@@ -3066,10 +3066,7 @@ describe('DailyScreen', () => {
     expect(
       screen.getByRole('article', { name: 'Ежедневная игра: 1-й период доступен' }),
     ).toHaveStyle({ padding: '0 clamp(38px, 11vw, 46px)' });
-    expect(document.querySelector('.arena-video-cube__background')).toHaveAttribute(
-      'src',
-      '/sprites/app-arena-ice.webp',
-    );
+    expect(document.querySelector('.arena-video-cube__background')).toBeNull();
     expect(document.querySelector('.arena-video-cube__cube')).toHaveAttribute(
       'src',
       '/sprites/app-arena-cube.webp',

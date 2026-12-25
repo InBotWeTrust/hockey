@@ -51,6 +51,10 @@ describe('LoginScreen', () => {
     vi.restoreAllMocks();
   });
 
+  it('does not paint retired rink backgrounds', () => {
+    expect(designSystemCss).not.toMatch(/app-arena-ice|arena-(beginner|amateur)-reference|login-rink-journey/);
+  });
+
   it('renders the Telegram button', () => {
     renderWith();
     const heading = screen.getByRole('heading', { name: 'Ультимейт Хоккей' });
@@ -200,6 +204,8 @@ describe('LoginScreen', () => {
     );
 
     renderWith();
+    expect(screen.getByRole('button', { name: 'Войти через ВКонтакте' })).toHaveClass('login-screen__auth-button--vk');
+    expect(screen.getByRole('button', { name: /войти через telegram/i })).toHaveStyle({background: '#229ed9'});
     fireEvent.click(screen.getByRole('button', { name: /войти через telegram/i }));
 
     await waitFor(() =>
@@ -210,7 +216,7 @@ describe('LoginScreen', () => {
     expect(screen.queryByTestId('telegram-login-container')).toBeNull();
   });
 
-  it('keeps the brand compact so benefit pills stay above the rink safety net', () => {
+  it('keeps the brand compact above the provider buttons', () => {
     expect(designSystemCss).toMatch(
       /\.login-screen__logo\s*{[^}]*width:\s*clamp\(64px,\s*10dvh,\s*80px\);[^}]*height:\s*clamp\(64px,\s*10dvh,\s*80px\);/s,
     );

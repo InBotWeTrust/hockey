@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { parseMobileCompletion } from '../auth/mobileAuth.js';
 import { apiFetch } from '../api/apiFetch.js';
 import { TelegramLoginButton, type TelegramAuthPayload } from '../auth/TelegramLoginButton.js';
 
@@ -7,28 +8,43 @@ export interface MobileTelegramAuthScreenProps {
   navigateTo?: (url: string) => void;
 }
 
-function isCompletionUrl(rawUrl: string): boolean {
-  try {
-    const url = new URL(rawUrl);
-    if (
-      url.origin !== 'https://ultimatehockey.ru' ||
-      url.pathname !== '/mobile/auth/complete'
-    ) {
-      return false;
-    }
-    const keys = [...url.searchParams.keys()];
-    if (keys.length !== 1) return false;
-    const code = url.searchParams.getAll('code');
-    if (code.length === 1) return /^[A-Za-z0-9_-]{43}$/.test(code[0] ?? '');
-    const error = url.searchParams.getAll('error');
-    return error.length === 1 && error[0] === 'referral_code_invalid';
-  } catch {
-    return false;
-  }
+export function MobileAuthPage(): JSX.Element {
+  const { pathname, search } = useLocation();
+  const result = parseMobileCompletion('https://ultimatehockey.ru/mobile/auth/complete' + search);
+  const query = result && ('code' in result ? 'code=' + result.code : 'error=' + result.error);
+  return (
+    <main className="mobile-auth">
+      <section>
+        <img src="/icons/app-logo.webp" width="72" height="72" alt="" />
+        <strong>Ультимейт Хоккей</strong>
+        {pathname === '/mobile-auth/telegram' ? (
+          <MobileTelegramAuthScreen />
+        ) : query ? (
+          <>
+            <h1>Вернуться в игру</h1>
+            <p>
+              {result && 'error' in result
+                ? result.error === 'vk_cancelled'
+                  ? 'Вход через ВКонтакте отменён.'
+                  : 'Проверьте код приглашения в игре.'
+                : 'Откройте приложение, чтобы завершить вход.'}
+            </p>
+            <a
+              href={`intent://ultimatehockey.ru/mobile/auth/complete?${query}#Intent;scheme=https;package=ru.ultimatehockey.app;end`}
+            >
+              Открыть игру
+            </a>
+          </>
+        ) : (
+          <p role="alert">Ссылка для входа устарела. Начните вход заново в приложении.</p>
+        )}
+      </section>
+    </main>
+  );
 }
 
 export function MobileTelegramAuthScreen({
-  navigateTo = (url) => window.location.assign(url),
+  navigateTo = (url) => window.location.replace(url),
 }: MobileTelegramAuthScreenProps): JSX.Element {
   const [searchParams] = useSearchParams();
   const attemptId = searchParams.get('attempt') ?? '';
@@ -47,7 +63,7 @@ export function MobileTelegramAuthScreen({
           method: 'POST',
           body: JSON.stringify({ attemptId, ...payload }),
         });
-        if (!isCompletionUrl(response.redirectUrl)) throw new Error('invalid completion URL');
+        if (!parseMobileCompletion(response.redirectUrl)) throw new Error('invalid completion URL');
         navigateTo(response.redirectUrl);
       } catch {
         setError('Не удалось завершить вход через Telegram. Попробуйте ещё раз.');
@@ -58,11 +74,9 @@ export function MobileTelegramAuthScreen({
   );
 
   return (
-    <main
-      className="screen login-screen"
-      style={{ alignItems: 'center', justifyContent: 'center' }}
-    >
-      <h1 className="login-screen__title">Вход через Telegram</h1>
+    <>
+      <h1>Вход через Telegram</h1>
+      {validAttempt && !pending && <p>Подтвердите аккаунт, чтобы вернуться в игру.</p>}
       {!validAttempt ? (
         <div role="alert">Ссылка для входа устарела. Вернитесь в приложение.</div>
       ) : pending ? (
@@ -74,6 +88,6 @@ export function MobileTelegramAuthScreen({
         />
       )}
       {error && <div role="alert">{error}</div>}
-    </main>
+    </>
   );
 }

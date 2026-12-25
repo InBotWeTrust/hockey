@@ -16,7 +16,7 @@ interface NativePlugins {
     close(): Promise<void>;
   };
   App?: {
-    getLaunchUrl(): Promise<{ url?: string }>;
+    getLaunchUrl(): Promise<{ url?: string } | undefined>;
     addListener(
       event: 'appUrlOpen',
       callback: (event: { url: string }) => void,
@@ -56,7 +56,11 @@ export async function startMobileAuth(provider: MobileAuthProvider): Promise<voi
   const codeVerifier = randomVerifier();
   const attempt = await apiFetch<{ attemptId: string; expiresAt: string }>('/mobile/auth/attempt', {
     method: 'POST',
-    body: JSON.stringify({ provider, codeChallenge: await challenge(codeVerifier), ...referralAuthFields() }),
+    body: JSON.stringify({
+      provider,
+      codeChallenge: await challenge(codeVerifier),
+      ...referralAuthFields(),
+    }),
   });
   await plugins.SecureSession.save({
     slot: 'pendingAuth',
@@ -74,36 +78,58 @@ function navigateTo(path = '/'): void {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-export async function handleMobileAuthDeepLink(
-  rawUrl: string,
-  navigateHome: () => void = () => navigateTo('/'),
-): Promise<boolean> {
+export function parseMobileCompletion(rawUrl: string) {
   let url: URL;
   try {
     url = new URL(rawUrl);
   } catch {
-    return false;
+    return null;
   }
   if (
     url.origin !== 'https://ultimatehockey.ru' ||
-    url.pathname !== '/mobile/auth/complete'
-  ) {
-    return false;
+    url.pathname !== '/mobile/auth/complete' ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    [...url.searchParams].length !== 1
+  )
+    return null;
+  const code = url.searchParams.get('code');
+  if (code && /^[A-Za-z0-9_-]{43}$/.test(code)) return { code } as const;
+  const error = url.searchParams.get('error');
+  if (error === 'referral_code_invalid' || error === 'vk_cancelled') return { error } as const;
+  return null;
+}
+
+function reportMobileAuthError(message: string): void {
+  try {
+    sessionStorage.setItem('hockey.mobileAuthError', message);
+  } catch {
+    /* Storage unavailable */
   }
-  const authError = url.searchParams.get('error');
-  if (authError === 'referral_code_invalid' && url.searchParams.getAll('error').length === 1) {
+  window.dispatchEvent(new Event('hockey.mobileAuthError'));
+}
+
+export async function handleMobileAuthDeepLink(
+  rawUrl: string,
+  navigateHome: () => void = () => navigateTo('/'),
+): Promise<boolean> {
+  const completion = parseMobileCompletion(rawUrl);
+  if (!completion) return false;
+  if ('error' in completion) {
     const plugins = nativePlugins();
-    clearPendingReferralCode();
-    try { sessionStorage.setItem('hockey.mobileAuthError', 'Код приглашения не найден. Проверьте код или оставьте поле пустым.'); } catch { /* noop */ }
+    if (completion.error === 'referral_code_invalid') clearPendingReferralCode();
+    reportMobileAuthError(
+      completion.error === 'vk_cancelled'
+        ? 'Вход через ВКонтакте отменён.'
+        : 'Код приглашения не найден. Проверьте код или оставьте поле пустым.',
+    );
     await plugins.SecureSession.clear({ slot: 'pendingAuth' });
     await plugins.Browser.close().catch(() => undefined);
     navigateTo('/login');
     return true;
   }
-  if (url.searchParams.getAll('code').length !== 1) return false;
-  const handoffCode = url.searchParams.get('code');
-  if (!handoffCode || !/^[A-Za-z0-9_-]{43}$/.test(handoffCode)) return false;
-
+  const handoffCode = completion.code;
   const plugins = nativePlugins();
   const pendingResult = await plugins.SecureSession.load({ slot: 'pendingAuth' });
   if (!pendingResult.value) return false;
@@ -132,9 +158,25 @@ export async function initializeMobileAuthDeepLinks(): Promise<void> {
   if (!isNativeAndroid()) return;
   const app = nativePlugins().App;
   if (!app) return;
-  const launch = await app.getLaunchUrl();
-  if (launch.url) await handleMobileAuthDeepLink(launch.url);
+  let activeUrl: string | undefined;
+  const receive = async (url: string) => {
+    if (activeUrl === url || !parseMobileCompletion(url)) return;
+    activeUrl = url;
+    try {
+      if (await handleMobileAuthDeepLink(url)) return;
+    } catch {
+      // A stale or interrupted exchange must not leave the login screen waiting.
+    } finally {
+      activeUrl = undefined;
+    }
+    if (!useAuthStore.getState().accessToken) {
+      reportMobileAuthError('Не удалось завершить вход. Попробуйте войти ещё раз.');
+      navigateTo('/login');
+    }
+  };
   await app.addListener('appUrlOpen', ({ url }) => {
-    void handleMobileAuthDeepLink(url);
+    void receive(url);
   });
+  const launch = await app.getLaunchUrl();
+  if (launch?.url) await receive(launch.url);
 }
