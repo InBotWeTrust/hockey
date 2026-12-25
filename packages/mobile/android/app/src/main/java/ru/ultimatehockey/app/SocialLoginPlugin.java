@@ -88,7 +88,7 @@ public final class SocialLoginPlugin extends Plugin {
             Uri endpoint = Uri.parse("https://oauth.telegram.org/crossapp").buildUpon()
                 .appendQueryParameter("client_id", id).appendQueryParameter("response_type", "code")
                 .appendQueryParameter("scope", "openid profile")
-                .appendQueryParameter("redirect_uri", "https://app" + id + "-login.tg.dev/tglogin")
+                .appendQueryParameter("redirect_uri", "https://" + BuildConfig.TELEGRAM_LOGIN_HOST + "/tglogin")
                 .appendQueryParameter("android_sdk", "1").appendQueryParameter("code_challenge", challenge)
                 .appendQueryParameter("code_challenge_method", "S256").build();
             connection = (HttpURLConnection) new URL(endpoint.toString()).openConnection();

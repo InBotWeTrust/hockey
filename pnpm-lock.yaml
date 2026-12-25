@@ -100,6 +100,9 @@ importers:
       google-auth-library:
         specifier: ^10.9.1
         version: 10.9.1
+      https-proxy-agent:
+        specifier: ^7.0.6
+        version: 7.0.6
       ioredis:
         specifier: ^5.4.1
         version: 5.10.1

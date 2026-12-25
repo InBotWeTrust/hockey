@@ -1,3 +1,4 @@
+import type { TelegramTransport } from '../auth/nativeTelegram.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
@@ -17,6 +18,7 @@ export interface AuthRoutesOptions {
   max?: MaxOptions;
   telegramBotToken: string;
   telegramOidcEnabled?: boolean;
+  telegramTransport?: TelegramTransport;
   vkAppId?: string;
   accountRecoveryTelegramProviderUids?: readonly string[];
   accessSecret: string;
@@ -217,7 +219,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     } = parsed.data;
     let tgUser;
     if (oidcEnabled && telegramId) {
-      tgUser = await consumeTelegramOidc(app.redis, telegramId, oidcBody.parse(tgPayload));
+      tgUser = await consumeTelegramOidc(app.redis, telegramId, oidcBody.parse(tgPayload), undefined, opts.telegramTransport);
     } else {
       try {
         tgUser = verifyTelegramLoginPayload(tgPayload, opts.telegramBotToken);

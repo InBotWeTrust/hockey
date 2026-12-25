@@ -30,7 +30,7 @@ describe('Android Telegram identity', () => {
     );
     expect(user).toMatchObject({ id: 123, username: 'player' });
     const form = send.mock.calls[0]![1].body as URLSearchParams;
-    expect(form.get('redirect_uri')).toBe('https://app111-login.tg.dev/tglogin');
+    expect(form.get('redirect_uri')).toBe('https://app761665447-login.tg.dev/tglogin');
     expect(form.get('code_verifier')).toBe('verifier');
   });
   it('rejects a token for another client', async () => {

@@ -1,3 +1,4 @@
+import type { TelegramTransport } from '../auth/nativeTelegram.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ export interface MobileAuthRoutesOptions {
   accessTtlSec?: number;
   telegramBotToken: string;
   telegramOidcEnabled?: boolean;
+  telegramTransport?: TelegramTransport;
   vkAppId?: string;
   accountRecoveryTelegramProviderUids?: readonly string[];
 }
@@ -278,7 +280,7 @@ export const mobileAuthRoutes: FastifyPluginAsync<MobileAuthRoutesOptions> = asy
       const body = oidcBody
         .extend({ attemptId: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
         .parse(req.body);
-      const user = await consumeTelegramOidc(app.redis, telegramId, body, body.attemptId);
+      const user = await consumeTelegramOidc(app.redis, telegramId, body, body.attemptId, opts.telegramTransport);
       return reply.send({ redirectUrl: await finishTelegram(body.attemptId, user) });
     }
     const body = telegramCompleteSchema.safeParse(req.body);
@@ -358,7 +360,7 @@ export const mobileAuthRoutes: FastifyPluginAsync<MobileAuthRoutesOptions> = asy
         );
         return reply.send({ redirectUrl });
       }
-      const user = await exchangeNativeTelegram(clientId, code, verifier);
+      const user = await exchangeNativeTelegram(clientId, code, verifier, opts.telegramTransport?.keys, opts.telegramTransport?.fetcher);
       return reply.send({ redirectUrl: await finishTelegram(attemptId, user) });
     } catch (error) {
       if (error instanceof AppError) throw error;
