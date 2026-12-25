@@ -39,6 +39,12 @@ Before testing native login, register the Android package `ru.ultimatehockey.app
 - Verify the updated server supports `POST /api/mobile/auth/native/complete` before distributing the APK. Without provider configuration, installed clients get a manual browser retry. With no supported provider installed the existing browser flow is used.
 - Test each installed provider with a real device. Confirm account identity, cancellation, switching back, process restart, invitation code, repeated link handling and session persistence. Test the fallback separately with the provider absent. A simulated provider response does not prove a real login.
 
+## MAX для Android и PWA
+
+- До выпуска отдельно перенесите из dev серверный вход MAX вместе с миграцией `287_max_login.sql` и проверьте её номер относительно актуальной ветки main. Для каждой среды проверьте настройки бота и секрета вебхука, доставку событий на `/api/auth/max/webhook` и ответ `max: true` от `GET /api/auth/providers`. Сохраните действующие подписки Кубка и dev. Одного APK для включения MAX недостаточно.
+- На экране входа проверьте один ряд иконок Telegram, VK и MAX. С установленным MAX кнопка «Открыть MAX» должна открыть бота в `ru.oneme.app`. Сверьте номер, подтвердите запрос и вернитесь в игру. Проверьте повторный запуск игры во время ожидания и отмену. Без приложения браузер открывается только по отдельному нажатию.
+- Проверьте существующую карьеру MAX и отдельное подтверждение для нового игрока. Вход через MAX не привязывает карьеру Telegram или VK.
+
 ## 1. Select versions
 
 Choose a unique `versionCode` greater than every APK ever published. Choose a filename-safe `versionName`. This workflow requires `minimumSupportedVersionCode` to remain at the currently active value (or `1` for the first release). Raising it requires a separate explicitly approved mandatory-update change after the replacement is public and accepted. Write concise Russian release notes.

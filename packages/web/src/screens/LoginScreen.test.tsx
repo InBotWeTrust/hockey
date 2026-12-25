@@ -246,6 +246,89 @@ describe('LoginScreen', () => {
     );
   });
 
+  it('opens the MAX bot directly from the Android icon row and resumes only once', async () => {
+    const openMax = vi.fn().mockResolvedValue(undefined);
+    const open = vi.fn();
+    const secure = { save: vi.fn(), clear: vi.fn(), load: vi.fn().mockResolvedValue({}) };
+    vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+    vi.stubGlobal('Capacitor', {
+      Plugins: { SocialLogin: { openMax }, Browser: { open }, SecureSession: secure },
+    });
+    const id = 'a'.repeat(32);
+    const proof = 'b'.repeat(43);
+    const send = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ max: true, telegramId: '123' }))
+      .mockResolvedValueOnce(Response.json({ id, proof }))
+      .mockResolvedValueOnce(
+        Response.json({
+          state: 'authenticated',
+          session: {
+            accessToken: 'token',
+            refreshToken: 'r',
+            user: { id: 'u', displayName: 'Игрок' },
+          },
+        }),
+      );
+    renderWith();
+    const max = await screen.findByRole('button', { name: 'Войти через MAX' });
+    expect(
+      Array.from(max.parentElement!.querySelectorAll('button'), (b) =>
+        b.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Войти через Telegram', 'Войти через ВКонтакте', 'Войти через MAX']);
+    await waitFor(() => expect(max).toBeEnabled());
+    fireEvent.click(max);
+    fireEvent.click(await screen.findByRole('button', { name: 'Открыть MAX' }));
+    expect(openMax).toHaveBeenCalledWith({ attemptId: id });
+    expect(open).not.toHaveBeenCalled();
+    expect(secure.save).toHaveBeenCalledWith({
+      slot: 'pendingMax',
+      value: expect.stringContaining(proof),
+    });
+    expect(sessionStorage.getItem('hockey.max.login')).toBeNull();
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(window, new Event('pageshow'));
+    await screen.findByText('home');
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(secure.clear).toHaveBeenCalledWith({ slot: 'pendingMax' });
+  });
+
+  it('restores a pending Android MAX login and offers a browser only on explicit request', async () => {
+    const id = 'c'.repeat(32);
+    const open = vi.fn();
+    const secure = {
+      clear: vi.fn(),
+      load: vi
+        .fn()
+        .mockResolvedValue({
+          value: JSON.stringify({ id, proof: 'd'.repeat(43), until: Date.now() + 60000 }),
+        }),
+    };
+    vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+    vi.stubGlobal('Capacitor', {
+      Plugins: {
+        SecureSession: secure,
+        Browser: { open },
+        SocialLogin: { openMax: vi.fn().mockRejectedValue(new Error('NOT_INSTALLED')) },
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({ max: true, telegramId: null }),
+    );
+    renderWith();
+    fireEvent.click(await screen.findByRole('button', { name: 'Открыть MAX' }));
+    const retry = await screen.findByRole('button', { name: 'Открыть MAX в браузере' });
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    expect(open).toHaveBeenCalledWith({
+      url: 'https://max.ru/id101602099457_2_bot?start=uh_' + id,
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Отмена' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(secure.clear).toHaveBeenCalledWith({ slot: 'pendingMax' });
+  });
+
   it('offers a browser retry without opening it automatically on native SDK failure', async () => {
     const open = vi.fn();
     vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
@@ -256,7 +339,7 @@ describe('LoginScreen', () => {
         SocialLogin: { availability: vi.fn().mockRejectedValue(new Error('NOT_CONFIGURED')) },
       },
     });
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ attemptId: 'retry' }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({max:false})).mockResolvedValue(Response.json({ attemptId: 'retry' }));
     renderWith();
     fireEvent.click(screen.getByRole('button', { name: 'Войти через ВКонтакте' }));
     const retry = await screen.findByRole('button', { name: 'Войти через браузер' });
@@ -277,7 +360,7 @@ describe('LoginScreen', () => {
         Browser: { open, close: vi.fn() },
       },
     });
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({max:false})).mockResolvedValue(
       new Response(JSON.stringify({ attemptId: 'native-attempt', expiresAt: 'soon' }), {
         status: 201,
         headers: { 'content-type': 'application/json' },
@@ -285,8 +368,8 @@ describe('LoginScreen', () => {
     );
 
     renderWith();
-    expect(screen.getByRole('button', { name: 'Войти через ВКонтакте' })).toHaveClass('login-screen__auth-button--vk');
-    expect(screen.getByRole('button', { name: /войти через telegram/i })).toHaveStyle({background: '#229ed9'});
+    expect(screen.getByRole('button', { name: 'Войти через ВКонтакте' })).toHaveClass('login-provider');
+    expect(screen.getByRole('button', { name: /войти через telegram/i })).toHaveClass('login-provider');
     fireEvent.click(screen.getByRole('button', { name: /войти через telegram/i }));
 
     await waitFor(() =>
