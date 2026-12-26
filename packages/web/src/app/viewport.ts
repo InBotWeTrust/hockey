@@ -1,3 +1,5 @@
+import { isNativeAndroid } from '../platform/runtime.js';
+
 /** Safari can shrink innerHeight with the keyboard while its layout viewport stays tall. */
 export function isAppKeyboardOpen(): boolean {
   const visual = window.visualViewport;
@@ -10,6 +12,8 @@ export function isAppKeyboardOpen(): boolean {
 export function installAppViewport(): () => void {
   const visual = window.visualViewport;
   const root = document.documentElement;
+  const android = isNativeAndroid();
+  if (android) root.classList.add('app-native-android');
   const update = (): void => {
     // Safari's resting visual viewport may exclude browser/safe-area chrome.
     // Use CSS dynamic viewport units there, rather than freezing a shorter px value.
@@ -38,6 +42,7 @@ export function installAppViewport(): () => void {
   windowEvents.forEach((event) => window.addEventListener(event, update));
   documentEvents.forEach((event) => document.addEventListener(event, update));
   return () => {
+    if (android) root.classList.remove('app-native-android');
     visualEvents.forEach((event) => visual?.removeEventListener(event, update));
     windowEvents.forEach((event) => window.removeEventListener(event, update));
     documentEvents.forEach((event) => document.removeEventListener(event, update));

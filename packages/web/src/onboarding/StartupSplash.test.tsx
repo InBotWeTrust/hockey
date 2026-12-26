@@ -10,7 +10,7 @@ it('places the loading screen outside the panorama and removes it when data is r
  expect(screen.getByTestId('page-panorama')).not.toContainElement(loading);
  expect(screen.getByTestId('page-panorama')).toHaveAttribute('inert');
  expect(screen.getByTestId('page-panorama')).toHaveAttribute('aria-hidden','true');
- expect(screen.getByRole('status')).toHaveTextContent('Идёт загрузка…');
+ expect(screen.getByRole('status')).toHaveAccessibleName('Загрузка приложения');
  view.rerender(<div id="root" data-testid="page-panorama">Page ready</div>);
  expect(screen.queryByLabelText('Загрузка приложения')).toBeNull();
  expect(screen.getByText('Page ready')).toBeVisible();

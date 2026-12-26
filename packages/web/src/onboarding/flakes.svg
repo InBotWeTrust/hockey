@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" viewBox="0 0 240 480">
+  <radialGradient id="flake">
+    <stop stop-color="#e4f6ff"/>
+    <stop offset="1" stop-color="#94ceff" stop-opacity="0"/>
+  </radialGradient>
+  <g id="drift" fill="url(#flake)" opacity=".68">
+    <ellipse rx="2.5" ry="5" transform="translate(16 47) rotate(34)"/>
+    <ellipse rx="1.5" ry="3" transform="translate(75 88) rotate(32)"/>
+    <ellipse rx="3" ry="6" transform="translate(93 192) rotate(38)" opacity=".46"/>
+    <ellipse rx="1.6" ry="3" transform="translate(38 173) rotate(31)"/>
+    <circle cx="69" cy="12" r="1.8"/><circle cx="107" cy="29" r="1.5"/>
+    <circle cx="50" cy="74" r="1.3"/><circle cx="26" cy="104" r="1.8"/>
+    <circle cx="94" cy="125" r="2"/><circle cx="58" cy="146" r="1.3"/>
+    <circle cx="9" cy="214" r="1.6"/><circle cx="64" cy="225" r="2"/>
+  </g>
+  <use href="#drift" transform="translate(239 232) rotate(180)" opacity=".65"/>
+  <use href="#drift" transform="translate(15 251) scale(.8 .92)" opacity=".8"/>
+  <use href="#drift" transform="translate(230 470) rotate(180) scale(.85 .9)"/>
+</svg>

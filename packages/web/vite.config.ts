@@ -64,6 +64,7 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: [
         'icons/icon-512.png',
+        'icons/app-logo.webp',
         'icons/icon-192.png',
         'icons/apple-touch-icon.png',
         'icons/notification-badge.png',

@@ -4476,6 +4476,14 @@
   --daily-stats-rate: rgba(15, 23, 42, 0.58);
   --daily-stats-empty: rgba(15, 23, 42, 0.32);
 }
+/* Keep text readable when Android WebView does not composite backdrop blur. */
+:root.app-native-android[data-theme="light"] {
+  --liquid-card-bg: rgba(226, 233, 241, 0.87);
+}
+:root.app-native-android[data-theme="light"] .app-shell--unified-glass {
+  --surface-card-bg: var(--liquid-card-bg);
+}
+
 /* Both message directions share the light card material. */
 :root[data-theme="light"] .chat-reading-surface {
   --liquid-ink: #0f172a;
