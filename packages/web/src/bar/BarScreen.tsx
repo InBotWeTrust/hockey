@@ -1,3 +1,4 @@
+import { AvatarImage } from '../components/AvatarImage.js';
 import { BarPanorama } from './BarPanorama.js';
 import './cards/durak.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -206,7 +207,7 @@ function PlayerBadge({
   return (
     <span className="bar-player">
       {player.avatarUrl ? (
-        <img src={player.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        <AvatarImage src={player.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
       ) : (
         <span className="bar-avatar-fallback" aria-hidden="true">
           {player.name.slice(0, 1)}

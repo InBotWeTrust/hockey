@@ -1,3 +1,4 @@
+import { AvatarImage } from '../components/AvatarImage.js';
 import { useTrophyHistory } from '../profile/useTrophyHistory.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import { useVenueNavigation } from '../components/VenuePanorama.js';
@@ -902,7 +903,7 @@ export function ProfileScreen(): JSX.Element {
                 onClick={() => navigate('/profile/marksmanship-constructor')}
               >
                 {profile.avatarUrl !== undefined && profile.avatarUrl !== null ? (
-                  <img src={profile.avatarUrl} alt="" />
+                  <AvatarImage src={profile.avatarUrl} alt="" />
                 ) : (
                   <span>{initial}</span>
                 )}
@@ -910,7 +911,7 @@ export function ProfileScreen(): JSX.Element {
             ) : (
               <div className="profile-identity__avatar">
                 {profile.avatarUrl !== undefined && profile.avatarUrl !== null ? (
-                  <img src={profile.avatarUrl} alt="" />
+                  <AvatarImage src={profile.avatarUrl} alt="" />
                 ) : (
                   <span>{initial}</span>
                 )}
