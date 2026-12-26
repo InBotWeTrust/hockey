@@ -40,6 +40,7 @@ const schema = z
     WEATHERAPI_KEY: optionalNonEmptyString,
     OPENAI_PROXY_URL: optionalProxyUrl,
     WEATHERAPI_PROXY_URL: optionalProxyUrl,
+    TELEGRAM_AVATAR_PROXY_URL: optionalProxyUrl,
     CLOSEROUTER_API_KEY: optionalNonEmptyString,
     BAR_CLOSEROUTER_PROVIDER: z.string().regex(/^(auto|provider-\d+)$/).default('auto'),
     BAR_CLOSEROUTER_MODEL: z.string().min(1).default('openai/gpt-5.6-terra'),

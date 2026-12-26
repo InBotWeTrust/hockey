@@ -4077,6 +4077,39 @@
     inset 0 -8px 18px rgba(3, 7, 18, 0.04);
 }
 
+/* Retry appears on both the startup backdrop and section surfaces. */
+:is(.section-loading, .onboarding-flow__startup)[role='alert'] > .btn.btn--cta {
+  min-height: 48px;
+  width: min(100%, 176px);
+  padding: 12px 24px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: #d7efff;
+  color: #102742;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: normal;
+  line-height: 1.25;
+  text-shadow: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-theme='light'] .app-shell:not(.app-shell--bar) .section-loading > .btn.btn--cta {
+  background: #102742;
+  color: #fff;
+}
+
+:is(.section-loading, .onboarding-flow__startup)[role='alert'] > .btn.btn--cta:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -6px;
+}
+
+:is(.section-loading, .onboarding-flow__startup)[role='alert'] > .btn.btn--cta:active {
+  opacity: .84;
+}
+
 .btn--cta.bonus-game-card__action--repeat,
 .btn--cta.bonus-game-card__action--repeat:disabled {
   opacity: 1;

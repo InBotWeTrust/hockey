@@ -226,8 +226,9 @@ describe('PlayView rink availability visuals', () => {
   });
 });
 
-it('fires an active mobile shot on touch down only once and keeps keyboard clicks', async () => {
-  vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+it.each(['android', 'telegram', 'web'])('fires on completed tap only and keeps keyboard clicks in %s', async (platform) => {
+  if (platform === 'android') vi.stubGlobal('__HOCKEY_NATIVE__', { platform });
+  if (platform === 'telegram') vi.stubGlobal('Telegram', { WebApp: { initData: 'fixture' } });
   try {
     const action = vi.fn();
     render(<PlayView suppressedByModal={false} showIceCar={false} onBack={() => undefined} active seed="seed" goalieId="rookie"
@@ -235,13 +236,21 @@ it('fires an active mobile shot on touch down only once and keeps keyboard click
       goals={0} shots={0} shotsTotal={30} optimisticAddShot={() => undefined}
       observationAction={action} submitShot={noopSubmit} applyState={() => undefined} />);
     const button = await screen.findByRole('button', {name:'БРОСОК'});
-    const touch = new Event('pointerdown', { bubbles: true, cancelable: true });
-    Object.assign(touch, {pointerType:'touch', isPrimary:true, button:0});
-    fireEvent(button, touch);
+    const touch = () => fireEvent(button, Object.assign(
+      new Event('pointerdown', { bubbles: true, cancelable: true }),
+      { pointerType: 'touch', isPrimary: true, button: 0 },
+    ));
+    touch();
+    expect(action).not.toHaveBeenCalled();
+    fireEvent.pointerCancel(button);
+    expect(action).not.toHaveBeenCalled();
+
+    touch();
+    fireEvent.pointerUp(button);
+    expect(action).not.toHaveBeenCalled();
+    fireEvent.click(button, { detail: 1 });
     expect(action).toHaveBeenCalledTimes(1);
-    fireEvent.click(button, {detail:1});
-    expect(action).toHaveBeenCalledTimes(1);
-    fireEvent.click(button, {detail:0});
+    fireEvent.click(button, { detail: 0 });
     expect(action).toHaveBeenCalledTimes(2);
   } finally {
     vi.unstubAllGlobals();

@@ -1,3 +1,4 @@
+import { telegramAvatarRoutes } from './telegramAvatar.js';
 import { Buffer } from 'node:buffer';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ type MediaPurpose = 'chat_attachment' | 'profile_avatar' | 'chat_avatar';
 type MediaKind = 'image' | 'voice' | 'file';
 
 interface MediaRoutesOptions {
+  telegramAvatarProxyUrl?: string;
   objectStorage?: ObjectStorageClient;
   mediaAccessSecret: string;
   systemUserId?: string;
@@ -222,6 +224,7 @@ function assertUploadBody(
 }
 
 export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, options) => {
+  await app.register(telegramAvatarRoutes, options.telegramAvatarProxyUrl ? { proxyUrl: options.telegramAvatarProxyUrl } : {});
   app.addContentTypeParser(
     /^(?:image\/(?:jpeg|png|webp|gif)|audio\/(?:mpeg|mp4|wav|ogg|webm)|application\/(?:pdf|zip|octet-stream)|text\/plain)$/i,
     {

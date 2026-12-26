@@ -1,5 +1,3 @@
-import { isNativeAndroid } from '../platform/runtime.js';
-import { isTelegramMiniAppLaunch } from '../auth/telegramMiniApp.js';
 import { usePlayLayout } from './usePlayLayout';
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { resolveCosmeticAppearance, type CosmeticAppearanceMode } from './cosmeticAppearance.js';
@@ -2222,7 +2220,6 @@ export function PlayView<TState>({
     startEntranceAnimation,
   ]);
 
-  const handledTouch = useRef(false);
   const handlePrimaryTap = useCallback((): void => {
     if (primaryActionBlocked) return;
     const cur = sessionRef.current;
@@ -2601,18 +2598,7 @@ export function PlayView<TState>({
         {hidePrimaryAction ? <span aria-hidden="true" /> : <button
           type="button"
           className={isDuelRestBlocked ? 'btn btn--cta btn--duel-blocked' : 'btn btn--cta'}
-          onPointerDown={(event) => {
-            if (!event.isPrimary) return;
-            handledTouch.current = active && event.pointerType === 'touch' &&
-              (isNativeAndroid() || isTelegramMiniAppLaunch());
-            if (handledTouch.current && !primaryButtonDisabled) handlePrimaryTap();
-          }}
-          onClick={(event) => {
-            // A touch also generates a compatibility click, sometimes after the shot has finished.
-            const duplicate = handledTouch.current && event.detail !== 0;
-            handledTouch.current = false;
-            if (!duplicate) handlePrimaryTap();
-          }}
+          onClick={handlePrimaryTap}
           disabled={primaryButtonDisabled}
           style={{
             gridColumn: 2,

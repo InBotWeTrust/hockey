@@ -308,12 +308,15 @@ describe('OnboardingFlow', () => {
     expect(onboardingCss).toMatch(/overflow-y:\s*auto/);
   });
 
-  it('keeps the web startup screen text-only after the native splash', () => {
+  it('uses the same snow and shield before and after authentication', () => {
     render(<StartupSplash />);
-
-    expect(screen.getByText('Идёт загрузка…')).toBeInTheDocument();
-    expect(document.querySelector('.onboarding-flow__startup-icon')).toBeNull();
-    expect(staticStartupHtml).not.toContain('<img src="/icons/icon-192.png"');
+    const initial = new DOMParser().parseFromString(staticStartupHtml, 'text/html');
+    for (const root of [initial, document]) {
+      const splash = root.querySelector('.snow-launch[role="status"]');
+      expect(splash?.querySelector('img')?.getAttribute('src')).toBe('/icons/app-logo.webp');
+      expect(splash?.querySelector('.snow-launch__track')).toBeTruthy();
+      expect(splash?.textContent?.trim()).toBe('');
+    }
   });
 
   it('splits a retryable startup error into sentences with space before the action', () => {
