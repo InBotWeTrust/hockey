@@ -114,3 +114,20 @@ describe('application viewport', () => {
     expect(height()).toBe('400px');
   });
 });
+
+it('marks only the native Android shell for platform-specific styles', () => {
+  const root = document.documentElement;
+  root.classList.add('app-standalone');
+  try {
+    stop = installAppViewport();
+    expect(root.classList.contains('app-native-android')).toBe(false);
+    stop();
+    vi.stubGlobal('__HOCKEY_NATIVE__', { platform: 'android' });
+    stop = installAppViewport();
+    expect(root.classList.contains('app-native-android')).toBe(true);
+    stop();
+    expect(root.classList.contains('app-native-android')).toBe(false);
+  } finally {
+    root.classList.remove('app-standalone');
+  }
+});
