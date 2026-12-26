@@ -126,6 +126,27 @@ describe('duel history calendar result rows', () => {
 });
 
 describe('demo completion', () => {
+  it('uses the Android login action without loading the widget after a demo', () => {
+    const onNativeTelegram = vi.fn();
+    render(
+      <DemoCompletionModal
+        goals={4}
+        shots={30}
+        botUsername="test_bot"
+        telegramPending={false}
+        telegramError={null}
+        vkPending={false}
+        vkError={null}
+        onNativeTelegram={onNativeTelegram}
+        onTelegramAuth={vi.fn()}
+        onVkLogin={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Войти через Telegram' }));
+    expect(onNativeTelegram).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('telegram-login-container')).toBeNull();
+  });
+
   it('keeps the final two words of the explanation together', () => {
     render(
       <DemoCompletionModal
@@ -3066,10 +3087,7 @@ describe('DailyScreen', () => {
     expect(
       screen.getByRole('article', { name: 'Ежедневная игра: 1-й период доступен' }),
     ).toHaveStyle({ padding: '0 clamp(38px, 11vw, 46px)' });
-    expect(document.querySelector('.arena-video-cube__background')).toHaveAttribute(
-      'src',
-      '/sprites/app-arena-ice.webp',
-    );
+    expect(document.querySelector('.arena-video-cube__background')).toBeNull();
     expect(document.querySelector('.arena-video-cube__cube')).toHaveAttribute(
       'src',
       '/sprites/app-arena-cube.webp',

@@ -1,35 +1,78 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '../api/apiFetch.js';
+import { androidMaxLogin, maxBotUrl } from './mobileAuth.js';
+import { isNativeAndroid } from '../platform/runtime.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import { clearPendingReferralCode, referralAuthFields } from './referral.js';
 import { detectTimezone } from './timezone.js';
 import { useAuthStore, type AuthSession } from './authStore.js';
 
 export function useProviders(enabled: boolean) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ['pwa-providers'],
     enabled,
     staleTime: 60000,
-    queryFn: () => apiFetch<{ max: boolean; telegramId: string | null }>('/auth/providers'),
-  }).data;
+    queryFn: () =>
+      apiFetch<{ max: boolean; telegramId: string | null; telegramOidc?: boolean }>(
+        '/auth/providers',
+      ),
+  });
+  return query.data
+    ? { ...query.data, retry: undefined }
+    : query.isError
+      ? { max: false, telegramId: null, telegramOidc: false, retry: () => void query.refetch() }
+      : undefined;
 }
 
 type Attempt = { id: string; proof: string; until: number };
 type Result = { state: 'pending' | 'new' } | { state: 'authenticated'; session: AuthSession };
-function restore(key: string): Attempt | null {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Attempt | null;
-    if (saved && saved.until > Date.now() && /^[\w-]{32}$/.test(saved.id)) return saved;
-    sessionStorage.removeItem(key);
-  } catch {
-    /* Storage is optional while the app stays open. */
-  }
-  return null;
+function parseAttempt(value: string | null | undefined): Attempt | null {
+  const saved = JSON.parse(value ?? 'null') as Attempt | null;
+  return saved &&
+    saved.until > Date.now() &&
+    /^[\w-]{32}$/.test(saved.id) &&
+    /^[\w-]{43}$/.test(saved.proof)
+    ? saved
+    : null;
 }
-export function MaxLogin({ onComplete }: { onComplete: () => void }) {
+
+function restore(key: string) {
+  try {
+    const saved = parseAttempt(sessionStorage.getItem(key));
+    if (!saved) sessionStorage.removeItem(key);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+export function MaxLogin({ onComplete, disabled }: { onComplete: () => void; disabled?: boolean }) {
   const key = 'hockey.max.login';
-  const [attempt, setAttempt] = useState(() => restore(key));
+  const android = isNativeAndroid();
+  const [attempt, setAttempt] = useState<Attempt | null>(() => (android ? null : restore(key)));
+  const [restoring, setRestoring] = useState(android);
+  const [browserRetry, setBrowserRetry] = useState(false);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!android) return;
+    let alive = true;
+    void androidMaxLogin
+      .load()
+      .then((value) => {
+        if (!alive) return;
+        const saved = parseAttempt(value);
+        if (saved) setAttempt(saved);
+        else if (value) void androidMaxLogin.clear().catch(() => undefined);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setRestoring(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [android]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [newPlayer, setNewPlayer] = useState(false);
@@ -55,10 +98,12 @@ export function MaxLogin({ onComplete }: { onComplete: () => void }) {
     active.current?.abort();
     active.current = null;
     try {
-      sessionStorage.removeItem(key);
+      if (android) void androidMaxLogin.clear().catch(() => undefined);
+      else sessionStorage.removeItem(key);
     } catch {
       /* optional */
     }
+    setBrowserRetry(false);
     setAttempt(null);
     setBusy(false);
     setError('');
@@ -85,10 +130,15 @@ export function MaxLogin({ onComplete }: { onComplete: () => void }) {
       });
       if (controller.signal.aborted) return;
       const next = { ...result, until: Date.now() + 300000 };
-      try {
-        sessionStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        /* optional */
+      if (android) {
+        await androidMaxLogin.save(JSON.stringify(next));
+        if (controller.signal.aborted) return;
+      } else {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(next));
+        } catch {
+          /* optional */
+        }
       }
       setAttempt(next);
     } catch {
@@ -97,6 +147,20 @@ export function MaxLogin({ onComplete }: { onComplete: () => void }) {
       finish();
     }
   }
+  async function openAndroid(id: string) {
+    if (busy || opening) return;
+    setOpening(true);
+    setError('');
+    try {
+      await androidMaxLogin.open(id, browserRetry);
+    } catch {
+      setBrowserRetry(true);
+      setError(browserRetry ? 'Не удалось открыть браузер.' : 'Не удалось открыть приложение MAX.');
+    } finally {
+      setOpening(false);
+    }
+  }
+
   async function exchange(current: Attempt, manual = false) {
     if (active.current || document.hidden) return;
     if (current.until <= Date.now()) {
@@ -166,7 +230,7 @@ export function MaxLogin({ onComplete }: { onComplete: () => void }) {
         type="button"
         aria-label="Войти через MAX"
         className="icon-btn login-provider login-provider--max"
-        disabled={busy}
+        disabled={disabled || busy || restoring || !!attempt}
         onClick={() => void start()}
       >
         <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
@@ -183,7 +247,7 @@ export function MaxLogin({ onComplete }: { onComplete: () => void }) {
         </div>
       )}
       {attempt && (
-        <AccessibleModal title="Вход через MAX" onClose={reset} closeBlocked={busy}>
+        <AccessibleModal title="Вход через MAX" onClose={reset} closeBlocked={busy || opening}>
           <div className="max-login">
             {newPlayer ? (
               <>
@@ -206,18 +270,29 @@ export function MaxLogin({ onComplete }: { onComplete: () => void }) {
                   В боте «Кубок Деда Мороза» сверьте номер, подтвердите вход и вернитесь в игру.
                 </p>
                 <strong>{attempt.id.slice(0, 6)}</strong>
-                <a
-                  className="btn btn--cta"
-                  href={'https://max.ru/id101602099457_2_bot?start=uh_' + attempt.id}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Открыть MAX
-                </a>
+                {android ? (
+                  <button
+                    type="button"
+                    className="btn btn--cta"
+                    disabled={busy || opening}
+                    onClick={() => void openAndroid(attempt.id)}
+                  >
+                    {browserRetry ? 'Открыть MAX в браузере' : 'Открыть MAX'}
+                  </button>
+                ) : (
+                  <a
+                    className="btn btn--cta"
+                    href={maxBotUrl(attempt.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Открыть MAX
+                  </a>
+                )}
               </>
             )}
             {error && <p role="alert">{error}</p>}
-            <button type="button" disabled={busy} className="btn btn--ghost" onClick={reset}>
+            <button type="button" disabled={busy || opening} className="btn btn--ghost" onClick={reset}>
               Отмена
             </button>
           </div>
