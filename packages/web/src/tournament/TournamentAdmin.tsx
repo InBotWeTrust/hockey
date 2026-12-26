@@ -1,3 +1,4 @@
+import { AvatarImage } from '../components/AvatarImage.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1683,7 +1684,7 @@ function TournamentPlayerPicker({
               onClick={() => onChange(selectedIds.filter((id) => id !== userId).join(','))}
             >
               {resultById.get(userId)?.avatarUrl && (
-                <img src={resultById.get(userId)!.avatarUrl!} alt="" />
+                <AvatarImage src={resultById.get(userId)!.avatarUrl!} alt="" />
               )}
               {resultById.get(userId)?.displayName ?? 'Загрузка игрока…'} ×
             </button>
@@ -1706,7 +1707,7 @@ function TournamentPlayerPicker({
                 disabled={unavailable}
                 onClick={() => onChange([...selectedIds, user.id].join(','))}
               >
-                {user.avatarUrl && <img src={user.avatarUrl} alt="" />}
+                {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
                 <span>{userLabel(user)}</span>
                 <small>Уровень {user.level}</small>
               </button>
