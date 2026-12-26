@@ -5,7 +5,7 @@ import './onboarding.css';
 
 
 export function StartupSplash({
-  message = 'Идёт загрузка…',
+  message,
   retry,
 }: {
   message?: string;
@@ -16,7 +16,16 @@ export function StartupSplash({
     if (!root) return;
     return lockBackground(root);
   }, []);
-  const messageLines = message.split('. ').map((line, index, lines) =>
+  if (!message && !retry) {
+    return createPortal(
+      <main className="snow-launch snow-launch--ready" role="status" aria-label="Загрузка приложения">
+        <div className="snow-launch__shield"><img src="/icons/app-logo.webp" alt="" /></div>
+        <div className="snow-launch__track" />
+      </main>,
+      document.body,
+    );
+  }
+  const messageLines = (message ?? 'Не удалось подготовить игру.').split('. ').map((line, index, lines) =>
     index < lines.length - 1 ? `${line}.` : line);
   return createPortal(
     <main className="onboarding-flow onboarding-flow--startup" aria-label="Загрузка приложения">
