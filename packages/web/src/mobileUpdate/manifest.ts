@@ -157,6 +157,7 @@ export async function fetchVerifiedManifest(
 ): Promise<SignedAndroidReleaseManifest> {
   const response = await fetch(url, {
     headers: { accept: 'application/json' },
+    cache: 'no-store',
     ...(signal === undefined ? {} : { signal }),
   });
   if (!response.ok) throw new Error('Release manifest unavailable');
