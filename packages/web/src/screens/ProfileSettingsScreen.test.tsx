@@ -210,6 +210,7 @@ describe('ProfileSettingsScreen', () => {
   });
 
   it.each(['player', 'admin'] as const)('shows Android downloads in settings for %s', async (role) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 15)');
     useAuthStore.getState().setSession({
       accessToken: 'a',
       refreshToken: 'r',

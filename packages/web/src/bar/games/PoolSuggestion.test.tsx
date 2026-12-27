@@ -9,7 +9,7 @@ const table = (): barPool.Game => ({...barPool.create(0),break:false,groups:['so
 beforeEach(()=>{vi.useFakeTimers();});
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.useRealTimers();});
 function field(game:barPool.Game, props:Partial<Parameters<typeof PoolField>[0]>={}) {
-  return <PoolField game={game} balls={game.balls} engineVersion={26} cueKind="carbon" disabled={false} send={()=>{}} {...props}/>;
+  return <PoolField againstVeronika game={game} balls={game.balls} engineVersion={26} cueKind="carbon" disabled={false} send={()=>{}} {...props}/>;
 }
 it('highlights a legal ball for two pulses once per settled position',()=>{
   const game=table(),view=render(field(game));
@@ -59,4 +59,11 @@ it('does not recalculate recommendations for frame and aim updates',()=>{
   view.rerender(field(game,{opponent:true,disabled:true}));
   view.rerender(field(game));
   expect(recommend).toHaveBeenCalledTimes(2);
+});
+
+it('does not compute a carbon recommendation in online matches',()=>{
+  const recommend=vi.spyOn(suggestion,'recommendedPoolBall');
+  render(<PoolField game={table()} balls={table().balls} engineVersion={26} cueKind="carbon" disabled={false} send={()=>{}}/>);
+  expect(screen.queryByTestId('pool-ball-hint')).toBeNull();
+  expect(recommend).not.toHaveBeenCalled();
 });

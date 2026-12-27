@@ -349,3 +349,36 @@ it('opens and reopens the amateur bar without waiting for unused profile images'
   expect(requested).not.toContain('/bar/unused-composition.webp');
  }finally{vi.stubGlobal('Image',image);}
 });
+
+it('shows the puck until both the room and the character are decoded',async()=>{
+  vi.stubEnv('VITE_BAR_MAP_ENABLED','true'); const original=HTMLImageElement.prototype.decode;
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  HTMLImageElement.prototype.decode=function(){return this.src.includes('veronika/neutral')?pending:Promise.resolve();};
+  try {
+    vi.mocked(fetchBarLayout).mockResolvedValue({layout:createDefaultBarLayout(),revision:1});
+    render(<MemoryRouter><BarPanorama/></MemoryRouter>);
+    await waitFor(()=>expect(document.querySelector('[data-bar-map-background]')).toBeTruthy());
+    expect(document.querySelector('.section-loading__puck')).toBeTruthy();
+    expect(document.querySelector('.bar-map-scene')).toHaveAttribute('aria-busy','true');
+    await act(async()=>{release();await pending;});
+    await waitFor(()=>expect(document.querySelector('.section-loading__puck')).toBeNull());
+  } finally { vi.unstubAllEnvs(); HTMLImageElement.prototype.decode=original; }
+});
+
+it('offers a retry when the room fails to decode', async () => {
+  vi.stubEnv('VITE_BAR_MAP_ENABLED', 'true');
+  const original = HTMLImageElement.prototype.decode;
+  let fail = true;
+  HTMLImageElement.prototype.decode = function () {
+    return fail && this.hasAttribute('data-bar-map-background') ? Promise.reject(new Error('offline')) : Promise.resolve();
+  };
+  try {
+    vi.mocked(fetchBarLayout).mockResolvedValue({ layout: createDefaultBarLayout(), revision: 1 });
+    render(<MemoryRouter><BarPanorama/></MemoryRouter>);
+    const retry = await screen.findByRole('button', { name: 'Повторить' });
+    fail = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(document.querySelector('.bar-map-scene')).toHaveAttribute('aria-busy', 'false'));
+  } finally { vi.unstubAllEnvs(); HTMLImageElement.prototype.decode = original; }
+});

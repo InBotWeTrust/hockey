@@ -179,3 +179,28 @@ it('auto-settles the fifth review and preserves four deals in online and legacy 
   expect(end.series.history).toHaveLength(5);
   expect(end.series.totals).toEqual(g.series.totals);
 });
+
+it('protects a 16 in new Grigory games while preserving old matches', async () => {
+  const { createMatch, advance } = await import('../../src/barGames/runtime.js');
+  const play = (version?: number) => {
+    for (let seed = 0; seed < 500; seed++) {
+      const match = createMatch('ochko', 0, 0, true, seed, version);
+      const game = match.game as series.State;
+      if (game.scores[1] !== 16) continue;
+      return advance(match, Math.max(match.botAt ?? 0, game.dealUntil[1])).game as series.State;
+    }
+    throw new Error('Missing fixture');
+  };
+  expect(play(26).hands[1]).toHaveLength(3);
+  expect(play().hands[1]).toHaveLength(2);
+  expect(play().done[1]).toBe(true);
+});
+
+it('varies bluff frequency only for new character matches', async () => {
+  const { createMatch } = await import('../../src/barGames/runtime.js');
+  const budget = (computer: boolean, version: number) =>
+    (createMatch('ochko', 0, 0, computer, 70, version).game as series.State).cheatBudget;
+  expect(budget(true, 26)).toBe(1);
+  expect(budget(false, 27)).toBe(1);
+  expect(budget(true, 27)).toBe(3);
+});

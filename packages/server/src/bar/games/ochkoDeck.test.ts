@@ -16,3 +16,9 @@ it('uses five deals only for new Grigory matches', () => {
   expect(createPrivateOchko(0, 20, false)).toHaveProperty('series.totalRounds', 4);
   expect(createPrivateOchko(0, 19, true)).toHaveProperty('series.totalRounds', 4);
 });
+
+it('only enables varied bluffs in new Grigory games', () => {
+  expect(createPrivateOchko(0)).toHaveProperty('variedBluffs', true);
+  expect(createPrivateOchko(0, 26)).not.toHaveProperty('variedBluffs');
+  expect(createPrivateOchko(0, 27, false)).not.toHaveProperty('variedBluffs');
+});
