@@ -217,3 +217,28 @@ describe('Android update checks on game entry', () => {
     expect(check).toHaveBeenCalledOnce();
   });
 });
+
+it('keeps installed version visible even if the release service is unavailable', async () => {
+  const store = createAndroidUpdateStore({
+    getInstalledVersion: async () => ({ versionName: '1.0.8', versionCode: 9 }),
+    fetchManifest: async () => {
+      throw new Error('offline');
+    },
+  });
+  await store.getState().check();
+  expect(store.getState()).toMatchObject({ status: 'error', installedVersionName: '1.0.8' });
+});
+
+it('preserves a completed download on resume for the same verified release only', async () => {
+  const store = createAndroidUpdateStore({
+    getInstalledVersion: async () => ({ versionName: '1.0', versionCode: 1 }),
+    fetchManifest: async () => manifest,
+  });
+  await store.getState().check();
+  store.setState({ status: 'downloaded' });
+  await store.getState().check();
+  expect(store.getState().status).toBe('downloaded');
+  store.setState({ manifest: { ...manifest, apkSha256: 'f'.repeat(64) } });
+  await store.getState().check();
+  expect(store.getState().status).toBe('ready');
+});

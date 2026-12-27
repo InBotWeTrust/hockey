@@ -68,17 +68,25 @@ export function createAndroidUpdateStore(dependencies: Dependencies): StoreApi<A
     installedVersionName: null,
     dismissedVersionCode: readDismissed(),
     async check() {
+      if (downloadInFlight !== null) return;
       if (inFlight !== null) return inFlight;
       inFlight = (async () => {
+        const downloaded = get().status === 'downloaded' ? get().manifest : null;
         set({ status: 'checking', error: null });
         try {
           const installed = await dependencies.getInstalledVersion();
+          set({
+            installedVersionCode: installed.versionCode,
+            installedVersionName: installed.versionName,
+          });
+          let stale = false;
           let manifest: SignedAndroidReleaseManifest;
           try {
             manifest = await dependencies.fetchManifest();
           } catch (networkError) {
             const cached = await dependencies.loadCachedManifest?.();
             if (cached === null || cached === undefined) throw networkError;
+            stale = true;
             manifest = cached;
           }
           const watermark = await dependencies.loadVersionWatermark?.();
@@ -87,11 +95,12 @@ export function createAndroidUpdateStore(dependencies: Dependencies): StoreApi<A
             if (cached === null || cached === undefined || isRollback(cached, watermark)) {
               throw new Error('Android release manifest rollback rejected');
             }
+            stale = true;
             manifest = cached;
           }
           const current = get().manifest;
           if (current !== null && manifest.latestVersionCode < current.latestVersionCode) {
-            set({ status: 'ready' });
+            set({ status: 'ready', error: 'Stale release' });
             return;
           }
           const policy = resolveUpdatePolicy(installed.versionCode, manifest);
@@ -116,15 +125,22 @@ export function createAndroidUpdateStore(dependencies: Dependencies): StoreApi<A
               : null;
           if (dismissedVersionCode === null) localStorage.removeItem(DISMISSED_KEY);
           set({
-            status: 'ready',
+            status:
+              policy !== 'current' &&
+              downloaded?.latestVersionCode === manifest.latestVersionCode &&
+              downloaded.apkSha256 === manifest.apkSha256
+                ? 'downloaded'
+                : 'ready',
+            error: stale ? 'Stale release' : null,
             manifest,
             policy,
-            installedVersionCode: installed.versionCode,
-            installedVersionName: installed.versionName,
             dismissedVersionCode,
           });
         } catch (error) {
-          set({ status: get().manifest === null ? 'error' : 'ready', error: String(error) });
+          set({
+            status: downloaded ? 'downloaded' : get().manifest === null ? 'error' : 'ready',
+            error: String(error),
+          });
         } finally {
           inFlight = null;
         }
@@ -200,10 +216,12 @@ interface SecureStorageBridge {
 
 function secureStorageBridge(): SecureStorageBridge | null {
   return (
-    globalThis as typeof globalThis & {
-      Capacitor?: { Plugins?: { SecureSession?: SecureStorageBridge } };
-    }
-  ).Capacitor?.Plugins?.SecureSession ?? null;
+    (
+      globalThis as typeof globalThis & {
+        Capacitor?: { Plugins?: { SecureSession?: SecureStorageBridge } };
+      }
+    ).Capacitor?.Plugins?.SecureSession ?? null
+  );
 }
 
 function parseVersionWatermark(value: string | null | undefined): VersionWatermark | null {
