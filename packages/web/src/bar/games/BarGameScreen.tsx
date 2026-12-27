@@ -302,6 +302,7 @@ export function GameTable({
           />
         ) : (
           <PoolField
+            againstVeronika={view.character === 'veronika'}
             engineVersion={m.engineVersion}
             cueKind={m.poolCues?.[game.turn]??'standard'}
             veronikaCue={view.character==='veronika'&&game.turn===1}

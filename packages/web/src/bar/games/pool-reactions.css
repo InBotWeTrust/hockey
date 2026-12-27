@@ -148,3 +148,8 @@
   position: relative;
   z-index: 40;
 }
+
+/* The cue may cross the scoreboard, but an open menu must still own input. */
+:root .bar-game-screen--playing[data-game='billiards'] > .bar-game-menu:has(.pool-reaction-picker) {
+  z-index: 42;
+}

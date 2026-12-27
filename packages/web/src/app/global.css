@@ -6,6 +6,7 @@
 
 /* Keep scrolling touch-friendly without ever reserving visible scrollbar space. */
 * {
+  -webkit-tap-highlight-color: transparent;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }

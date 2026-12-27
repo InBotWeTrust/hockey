@@ -1,3 +1,5 @@
+import {SectionLoading} from '../components/SectionLoading.js';
+import {useBarSceneReady} from './useBarSceneReady.js';
 import {MapExitLink} from '../components/MapExitLink.js';
 import {useEffect,useLayoutEffect,useRef,useState,Fragment,type CSSProperties} from 'react';
 import {barActionsFor,isBarAssetPath,type BarAction,type BarOccupantId} from '@hockey/game-core';
@@ -66,6 +68,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
  const lighting=useBarLighting('map',layered);
  const background=layered?barMapBackground(lighting.phase):'/bar/map-v29/day-v1.webp';
  const viewport=useRef<HTMLDivElement>(null),world=useRef<HTMLDivElement>(null);
+ const {scene, status, retry}=useBarSceneReady();
  const incident=useRef(onPhysicalIncident);incident.current=onPhysicalIncident;
  const gestureTarget=useRef<BarCharacter|null>(null);
  const [gesture]=useState(()=>new CharacterGesture(()=>{if(gestureTarget.current)incident.current?.(gestureTarget.current);}));
@@ -104,7 +107,13 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
   let width=el.clientWidth,height=el.clientHeight;
   const observer=new ResizeObserver(()=>{if(width===el.clientWidth&&height===el.clientHeight)return;width=el.clientWidth;height=el.clientHeight;gesture.cancel();if(active.current)focus(active.current,'auto');});observer.observe(el);return()=>observer.disconnect();
  },[]);
- return <main className="bar-space bar-map-scene" data-bar-map-preview={layered?'v30':'v29'} data-bar-lighting={lighting.phase}>
+ return <>
+ {status!=='ready' && <div className="bar-scene-loading">
+   {status==='failed'
+    ? <SectionLoading message="Не удалось загрузить бар." retry={retry}/>
+    : <SectionLoading message="Загружаем бар…"/>}
+ </div>}
+ <main ref={scene} aria-busy={status!=='ready'} className="bar-space bar-map-scene" data-bar-map-preview={layered?'v30':'v29'} data-bar-lighting={lighting.phase}>
   <div ref={viewport} className="bar-map-viewport" aria-label="Панорама бара" tabIndex={0} {...pan}
    onContextMenu={e=>{if((e.target as Element).closest('[data-bar-character]'))e.preventDefault();}}
    onPointerDown={e=>{
@@ -165,5 +174,5 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
     onAction={action=>{if(owner==='online')setTerminalOpen(true);else act(action,owner);}}/>}</section>
    <BarAvatarDock layout={dockLayout} activeSlotId={activeSlotId} activityCounts={activityCounts} onSelectSlot={id=>{const next=layout.slots.find(s=>s.id===id);if(next?.occupantId)select(next.occupantId);}}/>
   </div>}
- </main>;
+ </main></>;
 }

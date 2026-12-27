@@ -11,3 +11,25 @@
 .app-shell--bar .section-loading {
   color: #f4eadf;
 }
+
+/* Access check, lazy route and scene decoding can each be shorter than 250ms. */
+.app-shell--bar .section-loading__puck {
+  animation: none;
+}
+.app-shell--bar .section-loading__puck::before {
+  animation-delay: 0s;
+}
+.app-shell--bar > .section-loading,
+.bar-space > .section-loading,
+.bar-scene-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: #21160e;
+  color: #f4eadf;
+}
+.bar-map-scene[aria-busy='true'] {
+  visibility: hidden;
+  pointer-events: none;
+}
