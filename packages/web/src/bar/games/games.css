@@ -1659,7 +1659,7 @@
   visibility: hidden;
   pointer-events: none;
 }
-.bar-pool-table-stage > .bar-pool-cue-overlay { position:absolute; inset:0; z-index:20; overflow:visible; pointer-events:none; }
+.bar-pool-table-stage > .bar-pool-cue-overlay { position:absolute; inset:0; z-index:41; overflow:visible; pointer-events:none; }
 .bar-pool-cue-overlay * { pointer-events:none; }
 .bar-pool-cue-overlay .bar-pool-cue-handle { pointer-events:stroke; touch-action:none; }
 .bar-game-field--billiards .bar-pool-controls { position:relative; z-index:2; }
