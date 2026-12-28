@@ -2,6 +2,7 @@ import {lockBackground} from '../components/backgroundLock.js';
 import {useLayoutEffect} from 'react';
 import {createPortal} from 'react-dom';
 import './onboarding.css';
+import './launch.css';
 
 
 export function StartupSplash({
