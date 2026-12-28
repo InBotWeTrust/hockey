@@ -313,10 +313,20 @@ describe('OnboardingFlow', () => {
     const initial = new DOMParser().parseFromString(staticStartupHtml, 'text/html');
     for (const root of [initial, document]) {
       const splash = root.querySelector('.snow-launch[role="status"]');
-      expect(splash?.querySelector('img')?.getAttribute('src')).toBe('/icons/app-logo.webp');
+      const source = splash?.querySelector('img')?.getAttribute('src') ?? '';
+      expect(source).toMatch(root === initial ? /^data:image\/webp;base64,/ : /^\/icons\/app-logo\.webp$/);
       expect(splash?.querySelector('.snow-launch__track')).toBeTruthy();
       expect(splash?.textContent?.trim()).toBe('');
     }
+  });
+
+  it('renders the launch screen without waiting for the application stylesheet', () => {
+    expect(staticStartupHtml).not.toContain('href="/src/onboarding/launch.css"');
+    expect(staticStartupHtml).toMatch(/<style[^>]*>[^<]*\.snow-launch/s);
+    expect(staticStartupHtml).toMatch(/background:\s*radial-gradient/);
+    expect(staticStartupHtml).toMatch(/\.snow-launch__shield/);
+    expect(staticStartupHtml).toContain('name="hockey-startup-css" content="non-blocking"');
+    expect(staticStartupHtml).not.toContain('startup-style.js');
   });
 
   it('splits a retryable startup error into sentences with space before the action', () => {
