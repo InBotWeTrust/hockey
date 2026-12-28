@@ -155,6 +155,7 @@ describe('ChatListScreen — global search dropdown', () => {
     renderScreen('/chat', true);
     expect(await screen.findByText('Клуб 0')).toBeInTheDocument();
     expect(screen.getByText('Клуб 59')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-chat-list] > button')).toHaveLength(60);
   });
 
   it('does not render the dropdown when filter has fewer than 2 chars', async () => {
