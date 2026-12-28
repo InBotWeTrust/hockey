@@ -24,6 +24,7 @@ public final class SecureSessionPlugin extends Plugin {
     private static final String KEY_ALIAS = "ultimate_hockey_session_v1";
     private static final String PREFS_NAME = "ultimate_hockey_secure_session";
     private static final String PREF_VALUE = "encrypted_session";
+    private static final String PREF_PENDING_MAX = "encrypted_pending_max";
     private static final String PREF_PENDING_AUTH = "encrypted_pending_auth";
     private static final String PREF_UPDATE_WATERMARK = "encrypted_update_watermark";
     private static final int IV_BYTES = 12;
@@ -35,6 +36,7 @@ public final class SecureSessionPlugin extends Plugin {
     private String preferenceKey(PluginCall call) {
         String slot = call.getString("slot");
         if (slot == null || slot.equals("session")) return PREF_VALUE;
+        if (slot.equals("pendingMax")) return PREF_PENDING_MAX;
         if (slot.equals("pendingAuth")) return PREF_PENDING_AUTH;
         if (slot.equals("updateWatermark")) return PREF_UPDATE_WATERMARK;
         throw new IllegalArgumentException("Unknown secure storage slot");
@@ -99,11 +101,12 @@ public final class SecureSessionPlugin extends Plugin {
             result.put("value", new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8));
             call.resolve(result);
         } catch (Exception error) {
-            String slot = call.getString("slot");
-            String key = "pendingAuth".equals(slot)
-                    ? PREF_PENDING_AUTH
-                    : "updateWatermark".equals(slot) ? PREF_UPDATE_WATERMARK : PREF_VALUE;
-            preferences().edit().remove(key).apply();
+            try {
+                preferences().edit().remove(preferenceKey(call)).apply();
+            } catch (IllegalArgumentException unknownSlot) {
+                call.reject("Unknown secure storage slot");
+                return;
+            }
             call.resolve(new JSObject());
         }
     }

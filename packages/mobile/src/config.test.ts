@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -19,6 +20,13 @@ describe('Android application configuration', () => {
   it('embeds the production web build instead of a remote application URL', () => {
     expect(capacitorConfig.webDir).toBe('../web/dist');
     expect(capacitorConfig.server?.url).toBeUndefined();
+  });
+
+  it('ships the hockey goalie launcher asset used by the installer', () => {
+    const icon = readFileSync(`${mobileRoot}/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`);
+    expect(createHash('sha256').update(icon).digest('hex')).toBe(
+      'ba6d308fde036dab0418e6dd31193989b13df553fcff906c49e45852df3a6593',
+    );
   });
 
   it('locks the Android activity to portrait orientation', () => {

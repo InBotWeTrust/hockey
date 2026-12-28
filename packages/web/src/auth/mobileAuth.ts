@@ -6,6 +6,16 @@ import { clearPendingReferralCode, referralAuthFields } from './referral.js';
 export type MobileAuthProvider = 'telegram' | 'vk';
 
 interface NativePlugins {
+  SocialLogin?: {
+    openMax(options: { attemptId: string }): Promise<void>;
+    availability(options: { provider: MobileAuthProvider }): Promise<{ clientId?: string }>;
+    open(options: {
+      provider: MobileAuthProvider;
+      challenge: string;
+    }): Promise<
+      { status: 'opened' | 'cancelled' } | { status: 'code'; code: string; deviceId: string }
+    >;
+  };
   SecureSession: {
     save(options: { value: string; slot?: string }): Promise<void>;
     load(options?: { slot?: string }): Promise<{ value?: string }>;
@@ -16,7 +26,7 @@ interface NativePlugins {
     close(): Promise<void>;
   };
   App?: {
-    getLaunchUrl(): Promise<{ url?: string }>;
+    getLaunchUrl(): Promise<{ url?: string } | undefined>;
     addListener(
       event: 'appUrlOpen',
       callback: (event: { url: string }) => void,
@@ -36,6 +46,31 @@ function nativePlugins(): NativePlugins {
   return plugins as NativePlugins;
 }
 
+export const androidMaxLogin = {
+  async load() {
+    return (await nativePlugins().SecureSession.load({ slot: 'pendingMax' })).value;
+  },
+  async save(value: string) {
+    await nativePlugins().SecureSession.save({ slot: 'pendingMax', value });
+  },
+  async clear() {
+    await nativePlugins().SecureSession.clear({ slot: 'pendingMax' });
+  },
+  async open(attemptId: string, browser: boolean) {
+    const plugins = nativePlugins();
+    if (browser) {
+      await plugins.Browser.open({ url: maxBotUrl(attemptId) });
+      return;
+    }
+    if (!plugins.SocialLogin) throw new Error('MAX unavailable');
+    await plugins.SocialLogin.openMax({ attemptId });
+  },
+};
+
+export function maxBotUrl(id: string) {
+  return 'https://max.ru/id101602099457_2_bot?start=uh_' + id;
+}
+
 function randomVerifier(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(48));
   let binary = '';
@@ -50,18 +85,44 @@ async function challenge(verifier: string): Promise<string> {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export async function startMobileAuth(provider: MobileAuthProvider): Promise<void> {
+export async function startMobileAuth(
+  provider: MobileAuthProvider,
+  browserOnly = false,
+): Promise<void> {
   if (!isNativeAndroid()) throw new Error('Mobile authentication requires Android');
   const plugins = nativePlugins();
+  const social = browserOnly ? undefined : plugins.SocialLogin;
+  const nativeClientId = (await social?.availability({ provider }))?.clientId;
   const codeVerifier = randomVerifier();
-  const attempt = await apiFetch<{ attemptId: string; expiresAt: string }>('/mobile/auth/attempt', {
+  const attempt = await apiFetch<{
+    attemptId: string;
+    expiresAt: string;
+    providerChallenge?: string;
+  }>('/mobile/auth/attempt', {
     method: 'POST',
-    body: JSON.stringify({ provider, codeChallenge: await challenge(codeVerifier), ...referralAuthFields() }),
+    body: JSON.stringify({
+      provider,
+      nativeClientId,
+      codeChallenge: await challenge(codeVerifier),
+      ...referralAuthFields(),
+    }),
   });
   await plugins.SecureSession.save({
     slot: 'pendingAuth',
-    value: JSON.stringify({ codeVerifier, attemptId: attempt.attemptId, provider }),
+    value: JSON.stringify({ codeVerifier, attemptId: attempt.attemptId, provider, nativeClientId }),
   });
+  if (social && nativeClientId) {
+    if (!attempt.providerChallenge) throw new Error('Native login unavailable');
+    const result = await social.open({ provider, challenge: attempt.providerChallenge });
+    if (result.status === 'cancelled') {
+      await plugins.SecureSession.clear({ slot: 'pendingAuth' });
+    } else if (result.status === 'code') {
+      if (!(await finishNative(provider, attempt.attemptId, result.code, result.deviceId))) {
+        throw new Error('Invalid VK completion');
+      }
+    }
+    return;
+  }
   const url =
     provider === 'vk'
       ? `https://ultimatehockey.ru/api/mobile/auth/vk/start?attempt=${encodeURIComponent(attempt.attemptId)}`
@@ -69,41 +130,115 @@ export async function startMobileAuth(provider: MobileAuthProvider): Promise<voi
   await plugins.Browser.open({ url });
 }
 
+async function finishNative(
+  provider: MobileAuthProvider,
+  attemptId: string,
+  code: string,
+  deviceId?: string,
+) {
+  const { redirectUrl } = await apiFetch<{ redirectUrl: string }>('/mobile/auth/native/complete', {
+    method: 'POST',
+    body: JSON.stringify({ provider, attemptId, code, deviceId }),
+  });
+  const pending = await nativePlugins().SecureSession.load({ slot: 'pendingAuth' });
+  if (!pending.value || JSON.parse(pending.value).attemptId !== attemptId) return false;
+  return handleMobileAuthDeepLink(redirectUrl);
+}
+
+function telegramCallback(raw: string) {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  const clientId = /^app([1-9][0-9]*)-login\.tg\.dev$/.exec(url.hostname)?.[1];
+  if (
+    !clientId ||
+    url.protocol !== 'https:' ||
+    url.port ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/tglogin'
+  )
+    return null;
+  return { clientId, params: url.searchParams };
+}
+
+async function receiveTelegram(callback: NonNullable<ReturnType<typeof telegramCallback>>) {
+  const plugins = nativePlugins();
+  const saved = await plugins.SecureSession.load({ slot: 'pendingAuth' });
+  if (!saved.value) return false;
+  const pending = JSON.parse(saved.value);
+  if (pending.provider !== 'telegram' || pending.nativeClientId !== callback.clientId) return false;
+  if (callback.params.has('error')) {
+    await plugins.SecureSession.clear({ slot: 'pendingAuth' });
+    reportMobileAuthError('Вход через Telegram отменён.');
+    navigateTo('/login');
+    return true;
+  }
+  const codes = callback.params.getAll('code');
+  if (codes.length !== 1 || !codes[0]) return false;
+  return finishNative('telegram', pending.attemptId, codes[0]);
+}
+
 function navigateTo(path = '/'): void {
   window.history.replaceState({}, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+export function parseMobileCompletion(rawUrl: string) {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (
+    url.origin !== 'https://ultimatehockey.ru' ||
+    url.pathname !== '/mobile/auth/complete' ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    [...url.searchParams].length !== 1
+  )
+    return null;
+  const code = url.searchParams.get('code');
+  if (code && /^[A-Za-z0-9_-]{43}$/.test(code)) return { code } as const;
+  const error = url.searchParams.get('error');
+  if (error === 'referral_code_invalid' || error === 'vk_cancelled') return { error } as const;
+  return null;
+}
+
+function reportMobileAuthError(message: string): void {
+  try {
+    sessionStorage.setItem('hockey.mobileAuthError', message);
+  } catch {
+    /* Storage unavailable */
+  }
+  window.dispatchEvent(new Event('hockey.mobileAuthError'));
 }
 
 export async function handleMobileAuthDeepLink(
   rawUrl: string,
   navigateHome: () => void = () => navigateTo('/'),
 ): Promise<boolean> {
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return false;
-  }
-  if (
-    url.origin !== 'https://ultimatehockey.ru' ||
-    url.pathname !== '/mobile/auth/complete'
-  ) {
-    return false;
-  }
-  const authError = url.searchParams.get('error');
-  if (authError === 'referral_code_invalid' && url.searchParams.getAll('error').length === 1) {
+  const completion = parseMobileCompletion(rawUrl);
+  if (!completion) return false;
+  if ('error' in completion) {
     const plugins = nativePlugins();
-    clearPendingReferralCode();
-    try { sessionStorage.setItem('hockey.mobileAuthError', 'Код приглашения не найден. Проверьте код или оставьте поле пустым.'); } catch { /* noop */ }
+    if (completion.error === 'referral_code_invalid') clearPendingReferralCode();
+    reportMobileAuthError(
+      completion.error === 'vk_cancelled'
+        ? 'Вход через ВКонтакте отменён.'
+        : 'Код приглашения не найден. Проверьте код или оставьте поле пустым.',
+    );
     await plugins.SecureSession.clear({ slot: 'pendingAuth' });
     await plugins.Browser.close().catch(() => undefined);
     navigateTo('/login');
     return true;
   }
-  if (url.searchParams.getAll('code').length !== 1) return false;
-  const handoffCode = url.searchParams.get('code');
-  if (!handoffCode || !/^[A-Za-z0-9_-]{43}$/.test(handoffCode)) return false;
-
+  const handoffCode = completion.code;
   const plugins = nativePlugins();
   const pendingResult = await plugins.SecureSession.load({ slot: 'pendingAuth' });
   if (!pendingResult.value) return false;
@@ -132,9 +267,26 @@ export async function initializeMobileAuthDeepLinks(): Promise<void> {
   if (!isNativeAndroid()) return;
   const app = nativePlugins().App;
   if (!app) return;
-  const launch = await app.getLaunchUrl();
-  if (launch.url) await handleMobileAuthDeepLink(launch.url);
+  let activeUrl: string | undefined;
+  const receive = async (url: string) => {
+    const telegram = telegramCallback(url);
+    if (activeUrl || (!telegram && !parseMobileCompletion(url))) return;
+    activeUrl = url;
+    try {
+      if (await (telegram ? receiveTelegram(telegram) : handleMobileAuthDeepLink(url))) return;
+    } catch {
+      // A stale or interrupted exchange must not leave the login screen waiting.
+    } finally {
+      activeUrl = undefined;
+    }
+    if (!useAuthStore.getState().accessToken) {
+      reportMobileAuthError('Не удалось завершить вход. Попробуйте войти ещё раз.');
+      navigateTo('/login');
+    }
+  };
   await app.addListener('appUrlOpen', ({ url }) => {
-    void handleMobileAuthDeepLink(url);
+    void receive(url);
   });
+  const launch = await app.getLaunchUrl();
+  if (launch?.url) await receive(launch.url);
 }

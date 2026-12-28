@@ -170,20 +170,15 @@ describe('preloadArtwork', () => {
     expect([...cache.keys()]).toEqual(['/background.webp', '/profile.webp']);
   });
 
-  it('uses the signed-in player level for the first arena background and cube', () => {
+  it('uses the signed-in player level for the cube and court artwork', () => {
     expect(startupArtworkUrls('beginner')).toEqual([
-      '/backgrounds/arena-beginner-reference-v8.webp',
       '/sprites/app-arena-cube-beginner.webp',
-      '/sprites/app-arena-ice.webp',
     ]);
     expect(startupArtworkUrls('amateur')).toEqual([
-      '/backgrounds/arena-amateur-reference-v6.webp',
       '/sprites/app-arena-cube-amateur.webp',
-      '/sprites/app-arena-ice.webp',
       '/sprites/amateur-central-empty-2ef71ce6f102.webp',
     ]);
     expect(startupArtworkUrls('professional')).toEqual([
-      '/sprites/app-arena-ice.webp',
       '/sprites/app-arena-cube.webp',
       '/sprites/amateur-central-empty-2ef71ce6f102.webp',
     ]);
@@ -203,8 +198,8 @@ describe('preloadArtwork', () => {
 
     const preloading = preloadStartupArtwork('amateur', new Map(), createImage);
 
-    expect(createImage).toHaveBeenCalledTimes(4);
-    expect(decode).toHaveBeenCalledTimes(4);
+    expect(createImage).toHaveBeenCalledTimes(2);
+    expect(decode).toHaveBeenCalledTimes(2);
     resolveDecodes.forEach((resolve) => resolve());
     await preloading;
   });

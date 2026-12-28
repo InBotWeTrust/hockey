@@ -140,6 +140,7 @@ jobs:
           pnpm --filter @hockey/mobile test
           pnpm --filter @hockey/web test
           pnpm --filter @hockey/server exec vitest run \
+            src/auth/nativeTelegram.test.ts \
             src/auth/mobileHandoff.test.ts \
             src/mobileRelease/build-manifest-cli.test.ts \
             src/mobileRelease/downloadPage.test.ts \
@@ -174,6 +175,9 @@ jobs:
 
       - name: Build signed release candidate
         env:
+          ANDROID_TELEGRAM_ID: ${{ vars.ANDROID_TELEGRAM_ID }}
+          ANDROID_VK_ID: ${{ vars.ANDROID_VK_ID }}
+          ANDROID_VK_SDK_KEY: ${{ secrets.ANDROID_VK_SDK_KEY }}
           ANDROID_VERSION_NAME: ${{ inputs.versionName }}
           ANDROID_VERSION_CODE: ${{ inputs.versionCode }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/ultimate-hockey-release.keystore

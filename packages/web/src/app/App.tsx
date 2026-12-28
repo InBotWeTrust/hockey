@@ -38,7 +38,6 @@ import { WeeklyChallengeStartModal } from '../components/WeeklyChallengeStartMod
 import { OfflineBanner } from '../chat/components/OfflineBanner.js';
 import { useChatSocket } from '../chat/useChatSocket.js';
 import { OnboardingGate } from '../onboarding/OnboardingGate.js';
-import { arenaBackgroundClass } from '../screens/lockerRoomBackground.js';
 import { queryClient } from './queryClient.js';
 import { isNativeAndroid } from '../platform/runtime.js';
 import { initializeNativeNotifications } from '../platform/nativeNotifications.js';
@@ -199,9 +198,9 @@ const VkAuthCallbackScreen = lazy(() =>
     default: module.VkAuthCallbackScreen,
   })),
 );
-const MobileTelegramAuthScreen = lazy(() =>
+const MobileAuthPage = lazy(() =>
   import('../screens/MobileTelegramAuthScreen.js').then((module) => ({
-    default: module.MobileTelegramAuthScreen,
+    default: module.MobileAuthPage,
   })),
 );
 const AdminScreen = lazy(() =>
@@ -384,10 +383,6 @@ function AppScene(): JSX.Element {
     ].includes(location.pathname);
   const hasArenaBackdrop = backdropClassName.split(' ').includes('app-shell--arena');
   const profileQuery = useOwnProfileSummary(user !== null && hasArenaBackdrop);
-  const showArena = hasArenaBackdrop && !backdropClassName.includes('app-shell--venue');
-  const levelBackdropClassName = showArena
-    ? arenaBackgroundClass(profileQuery.data?.competitionLevel)
-    : '';
 
   return (
     <>
@@ -402,7 +397,7 @@ function AppScene(): JSX.Element {
       {androidReleaseAccess && <MandatoryAndroidUpdateModal />}
       {androidReleaseAccess && <AndroidUpdateBanner />}
       <div
-        className={`app-shell ${surfaceClassName}${appThemeColor(location.pathname,location.search)==='#9cbfdf' ? ' app-shell--gameplay' : ''}${backdropClassName ? ` ${backdropClassName}` : ''}${levelBackdropClassName ? ` ${levelBackdropClassName}` : ''}`}
+        className={`app-shell ${surfaceClassName}${appThemeColor(location.pathname,location.search)==='#9cbfdf' ? ' app-shell--gameplay' : ''}${backdropClassName ? ` ${backdropClassName}` : ''}`}
         style={{
           maxWidth: 430,
           margin: '0 auto',
@@ -416,17 +411,6 @@ function AppScene(): JSX.Element {
           boxShadow: '0 0 0 1px rgba(15,23,42,0.08), 0 8px 48px rgba(15,23,42,0.14)',
         }}
       >
-        {showArena && (
-          <div
-            className="arena-ambient-lights"
-            data-testid="arena-ambient-lights"
-            aria-hidden="true"
-          >
-            {Array.from({ length: 10 }, (_, index) => (
-              <span key={index} />
-            ))}
-          </div>
-        )}
         <div className="app-content">
           <VenuePanorama level={user ? profileQuery.data?.competitionLevel ?? user.competitionLevel ?? null : null} owner={user?.id ?? null}>
           <ChunkLoadBoundary><Suspense fallback={<RouteLoading />}>
@@ -474,7 +458,6 @@ function AppScene(): JSX.Element {
                 }
               />
               <Route path="/auth/vk/callback" element={<VkAuthCallbackScreen />} />
-              <Route path="/mobile-auth/telegram" element={<MobileTelegramAuthScreen />} />
               <Route
                 path="/"
                 element={
@@ -713,8 +696,7 @@ function AppFrame(): JSX.Element {
     location.pathname === '/prices' ||
     location.pathname === '/demo' ||
     (import.meta.env.DEV && location.pathname === '/dev/monthly-rating-reward-preview') ||
-    location.pathname === '/auth/vk/callback' ||
-    location.pathname === '/mobile-auth/telegram';
+    location.pathname === '/auth/vk/callback';
 
   if (BarAchievementsPreviewScreen && location.pathname === '/dev/bar-achievements') {
     return <Suspense fallback={<RouteLoading />}><BarAchievementsPreviewScreen /></Suspense>;
@@ -739,13 +721,20 @@ function AppFrame(): JSX.Element {
   );
 }
 
+function AppEntry(): JSX.Element {
+  const { pathname } = useLocation();
+  if (pathname === '/mobile-auth/telegram' || pathname === '/mobile/auth/complete') {
+    return <Suspense fallback={<main className="mobile-auth">Загрузка…</main>}><MobileAuthPage /></Suspense>;
+  }
+  return <><AppFrame />{!isNativeAndroid() && <UpdatePrompt />}</>;
+}
+
 export function App(): JSX.Element {
   useApplicationTheme();
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <AppFrame />
-        {!isNativeAndroid() && <UpdatePrompt />}
+        <AppEntry />
       </BrowserRouter>
     </QueryClientProvider>
   );

@@ -19,6 +19,10 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
+        maven {
+            url = uri('https://nexus-external.vkteam.ru/repository/maven/')
+            content { includeGroupByRegex 'com[.]vk([.].*)?' }
+        }
         google()
         mavenCentral()
     }

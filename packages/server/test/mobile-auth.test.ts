@@ -1,9 +1,21 @@
 import { createHash } from 'node:crypto';
 import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { errorsPlugin } from '../src/plugins/errors.js';
 import { mobileAuthRoutes } from '../src/routes/mobileAuth.js';
 import { completeMobileAuthAttempt, type MobileAuthRedis } from '../src/auth/mobileHandoff.js';
+
+vi.mock('../src/auth/nativeTelegram.js', () => ({
+  exchangeNativeTelegram: async () => ({ id: 123, firstName: 'Test' }),
+}));
+vi.mock('../src/auth/vk.js', () => ({
+  exchangeVkCode: async () => ({ accessToken: 'test', vkUserId: '123' }),
+  fetchVkProfile: async () => ({ firstName: 'Test' }),
+}));
+vi.mock('../src/auth/users.js', () => ({
+  findOrCreateTelegramUser: async () => ({ id: '11111111-1111-4111-8111-111111111111' }),
+  findOrLinkOrCreateVkUser: async () => ({ id: '11111111-1111-4111-8111-111111111111' }),
+}));
 
 const VERIFIER = 'route-verifier-with-at-least-forty-three-characters-12345';
 const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
@@ -79,6 +91,51 @@ async function buildTestApp() {
 }
 
 describe('mobile auth HTTP contract', () => {
+  it.each(['telegram', 'vk'])(
+    'completes native %s once with a separate provider challenge',
+    async (provider) => {
+      const { app } = await buildTestApp();
+      const start = await app.inject({
+        method: 'POST',
+        url: '/mobile/auth/attempt',
+        payload: {
+          provider,
+          codeChallenge: CHALLENGE,
+          nativeClientId: provider === 'vk' ? '777' : '111',
+        },
+      });
+      const { attemptId, providerChallenge } = start.json();
+      expect(providerChallenge).toMatch(/^[a-zA-Z0-9_-]{43}$/);
+      expect(providerChallenge).not.toBe(CHALLENGE);
+      const complete = (providerName: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/mobile/auth/native/complete',
+          payload: {
+            provider: providerName,
+            attemptId,
+            code: 'test',
+            deviceId: 'device',
+          },
+        });
+      expect((await complete(provider === 'vk' ? 'telegram' : 'vk')).statusCode).toBe(409);
+      const result = await complete(provider);
+      expect(result.statusCode).toBe(200);
+      expect((await complete(provider)).statusCode).toBe(404);
+      const handoffCode = new URL(result.json().redirectUrl).searchParams.get('code');
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/mobile/auth/exchange',
+            payload: { handoffCode, codeVerifier: VERIFIER },
+          })
+        ).statusCode,
+      ).toBe(200);
+      await app.close();
+    },
+  );
+
   it('creates a provider-bound PKCE attempt', async () => {
     const { app } = await buildTestApp();
     const response = await app.inject({
@@ -152,6 +209,43 @@ describe('mobile auth HTTP contract', () => {
       'https://ultimatehockey.ru/api/mobile/auth/vk/callback',
     );
     expect(location.searchParams.get('code_challenge_method')).toBe('s256');
+    const callback =
+      '/mobile/auth/vk/callback?code=test&device_id=device&state=' +
+      location.searchParams.get('state');
+    const completed = await app.inject({ method: 'GET', url: callback });
+    expect(completed.statusCode).toBe(302);
+    const target = new URL(completed.headers.location!);
+    expect(target.origin + target.pathname).toBe('https://ultimatehockey.ru/mobile/auth/complete');
+    const handoffCode = target.searchParams.get('code');
+    expect(handoffCode).toMatch(/^[a-zA-Z0-9_-]{43}$/);
+    const exchanged = await app.inject({
+      method: 'POST',
+      url: '/mobile/auth/exchange',
+      payload: { handoffCode, codeVerifier: VERIFIER },
+    });
+    expect(exchanged.statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: callback })).statusCode).toBe(401);
+    await app.close();
+  });
+
+  it('returns a cancelled VK sign-in to Android only for a valid state', async () => {
+    const { app } = await buildTestApp();
+    const attempt = await app.inject({
+      method: 'POST',
+      url: '/mobile/auth/attempt',
+      payload: { provider: 'vk', codeChallenge: CHALLENGE },
+    });
+    const start = await app.inject({
+      method: 'GET',
+      url: '/mobile/auth/vk/start?attempt=' + attempt.json().attemptId,
+    });
+    const state = new URL(start.headers.location!).searchParams.get('state');
+    const url = '/mobile/auth/vk/callback?error=access_denied&state=' + state;
+    const cancelled = await app.inject({ method: 'GET', url });
+    expect(cancelled.headers.location).toBe(
+      'https://ultimatehockey.ru/mobile/auth/complete?error=vk_cancelled',
+    );
+    expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
     await app.close();
   });
 

@@ -30,6 +30,21 @@ Current production identities (verify them against GitHub Variables before every
 - APK signing certificate SHA-256: `2893c7191ca877b0e71f16cf4e839d31db0d11c23ba9e9d2a8d751997c0b497f`
 - manifest key id: `android-manifest-554cef5a349b36e9`
 
+## Android provider registration
+
+Before testing native login, register the Android package `ru.ultimatehockey.app` and the certificate for the exact build with both providers. Keep debug and release registrations separate. Use the existing game bot and VK ID application so the server can resolve the same accounts. Do not change the bot webhook or existing browser callbacks.
+
+- [Telegram Android login](https://github.com/TelegramMessenger/telegram-login-android) uses BotFather → Bot Settings → Login Widget. Set the GitHub variable `ANDROID_TELEGRAM_ID` to the numeric client ID matching the bot. Register the Android SHA-256 fingerprint. The return link is `https://app<client_id>-login.tg.dev/tglogin`. The app uses Telegram's cross-app protocol with a server-held PKCE verifier. The server needs outbound HTTPS access to Telegram OAuth and its public signing keys.
+- [VK ID Android SDK](https://github.com/VKCOM/vkid-android-sdk) uses the Android platform for the game’s existing VK ID project. Set `ANDROID_VK_ID` to the server's VK_APP_ID (defaults to 54571497) and `ANDROID_VK_SDK_KEY` in android-signing to the mobile SDK key intended for inclusion in the APK. Never supply a privileged server secret. Check `vk<client_id>://vk.ru/blank.html` and register the signing fingerprint required by VK ID.
+- Verify the updated server supports `POST /api/mobile/auth/native/complete` before distributing the APK. Without provider configuration, installed clients get a manual browser retry. With no supported provider installed the existing browser flow is used.
+- Test each installed provider with a real device. Confirm account identity, cancellation, switching back, process restart, invitation code, repeated link handling and session persistence. Test the fallback separately with the provider absent. A simulated provider response does not prove a real login.
+
+## MAX для Android и PWA
+
+- До выпуска отдельно перенесите из dev серверный вход MAX вместе с миграцией `287_max_login.sql` и проверьте её номер относительно актуальной ветки main. Для каждой среды проверьте настройки бота и секрета вебхука, доставку событий на `/api/auth/max/webhook` и ответ `max: true` от `GET /api/auth/providers`. Сохраните действующие подписки Кубка и dev. Одного APK для включения MAX недостаточно.
+- На экране входа проверьте один ряд иконок Telegram, VK и MAX. С установленным MAX кнопка «Открыть MAX» должна открыть бота в `ru.oneme.app`. Сверьте номер, подтвердите запрос и вернитесь в игру. Проверьте повторный запуск игры во время ожидания и отмену. Без приложения браузер открывается только по отдельному нажатию.
+- Проверьте существующую карьеру MAX и отдельное подтверждение для нового игрока. Вход через MAX не привязывает карьеру Telegram или VK.
+
 ## 1. Select versions
 
 Choose a unique `versionCode` greater than every APK ever published. Choose a filename-safe `versionName`. This workflow requires `minimumSupportedVersionCode` to remain at the currently active value (or `1` for the first release). Raising it requires a separate explicitly approved mandatory-update change after the replacement is public and accepted. Write concise Russian release notes.
@@ -89,3 +104,13 @@ Only after this read-back and repeat device acceptance may a later higher releas
 Stop without activation when signing identity, extracted package/version/minimum SDK, candidate hash, physical-device acceptance, public APK bytes, App Link association, or protected approval is missing or mismatched. Preserve evidence and diagnose; do not bypass checks.
 
 If an activated release is bad, publish a corrected APK with a higher `versionCode`. Do not rotate the keystore, overwrite the old APK, build on the server, lower the public artifact in place, or attempt an Android downgrade rollback.
+
+## Переход Telegram на OpenID Connect
+
+Переключение Login Widget в BotFather затрагивает весь бот. Сначала проверьте переход на отдельном тестовом боте и тестовой базе. Убедитесь, что dev и прод используют разные токены. Смена вебхука, адресов VK и настроек Mini App для этого перехода не требуется.
+
+1. Выложите согласованную версию клиента и сервера с выключенным флагом. Проверьте прежний вход и обновление установленной PWA. Старая открытая вкладка может потребовать перезагрузки.
+2. На тестовом боте в BotFather откройте Bot Settings → Login Widget → Switch to OpenID Connect Login. В Allowed URLs добавьте фактический HTTPS-адрес тестовой PWA. Проверьте все точки входа SDK на этом домене — `/login`, `/demo` и `/mobile-auth/telegram`. SDK передаёт текущий путь без параметров. Заголовок Cross-Origin-Opener-Policy: same-origin блокирует связь с окном Telegram.
+3. Для dev задайте `STAGING_TELEGRAM_OIDC_ENABLED=true` и пересоздайте сервер в рамках согласованного релиза. Проверьте `GET /api/auth/providers` — `telegramOidc: true`, числовой `telegramId` соответствует Client ID бота. Секреты Telegram в клиент не передаются. Для Android отдельно зарегистрируйте пакет и сертификат соответствующей сборки, как указано выше.
+4. На прежнем игроке сверьте ID и прогресс, проверьте отмену, повторный вход, вход после демо, возврат на телефоне и запасной путь через браузер. Отдельно проверьте Mini App, VK и MAX. При отсутствии подписанного поля `id` вход должен завершиться ошибкой. Использовать `sub` вместо Telegram ID нельзя.
+5. Только после приёмки и согласования переключите рабочего бота и `TELEGRAM_OIDC_ENABLED=true` в одном окне обслуживания. Зарегистрируйте `https://ultimatehockey.ru` и каждый дополнительный рабочий домен PWA по результатам проверки. Между переключениями возможен перерыв во входе через Telegram. Заранее проверьте на тестовом боте доступность возврата к старому виджету. Для отката требуется восстановить режим бота и выключить серверный флаг. Если BotFather не позволяет вернуться, сохраняйте OIDC и исправляйте конфигурацию, оставив доступными остальные способы входа.

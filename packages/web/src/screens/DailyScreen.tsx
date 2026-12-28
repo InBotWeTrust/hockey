@@ -29,6 +29,10 @@ import { ArrowLeft, ChevronRight, Crosshair, Info, Search, SlidersHorizontal, X 
 import { DEFAULT_DUEL_INVENTORY_TIMING, SHOOTER_AMPLITUDE, createDuelStumbleRandomness, getDuelPlayerCondition, getTimedDuelPlayerCondition, type DailyPeriodSpeedPreset, type DuelInventoryLoadoutSnapshot, type DuelPlayerCondition, type DuelPlayerConditionInput } from "@hockey/game-core";
 import type { SpeedOverrides } from "../game/loop.js";
 import { PlayView, TRAINING_AMATEUR_GOALIE_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, clampPuckSpeed, computeInitialElapsedMs, formatMs, periodSpeedPresetFor, speedOverridesForPeriod, type ReadyPresence } from "../game/PlayView.js";
+import { isNativeAndroid } from '../platform/runtime.js';
+import { startMobileAuth } from '../auth/mobileAuth.js';
+import { useProviders } from '../auth/MaxLogin.js';
+import { TelegramOidcButton } from '../auth/TelegramOidcButton.js';
 import { TelegramLoginButton, type TelegramAuthPayload } from "../auth/TelegramLoginButton.js";
 import { useAuthStore, type AuthSession } from "../auth/authStore.js";
 import { DuelEarnedRewards } from "../components/duel/DuelEarnedRewards.js";
@@ -8115,6 +8119,7 @@ export function DemoScreen(): JSX.Element {
   const [demoState, setDemoState] = useState<DemoSessionState>(() => createDemoSessionState());
   const demoStateRef = useRef(demoState);
   const [completionOpen, setCompletionOpen] = useState(false);
+  const providers = useProviders(completionOpen && !isNativeAndroid());
   const [vkError, setVkError] = useState<string | null>(null);
   const [vkPending, setVkPending] = useState(false);
   demoStateRef.current = demoState;
@@ -8152,14 +8157,16 @@ export function DemoScreen(): JSX.Element {
     if (next.status === 'finished') setCompletionOpen(true);
   }, []);
 
-  const handleVkLogin = useCallback(async (): Promise<void> => {
+  const handleDemoLogin = useCallback(async (provider: "vk" | "telegram"): Promise<void> => {
     setVkError(null);
     setVkPending(true);
     try {
-      await startVkOAuth();
+      if (isNativeAndroid()) await startMobileAuth(provider);
+      else await startVkOAuth();
     } catch (err) {
+      setVkError(isNativeAndroid() ? 'Не удалось открыть вход. Попробуйте ещё раз.' : err instanceof Error ? err.message : 'Ошибка входа через ВКонтакте');
+    } finally {
       setVkPending(false);
-      setVkError(err instanceof Error ? err.message : 'Ошибка входа через ВКонтакте');
     }
   }, []);
 
@@ -8193,12 +8200,15 @@ export function DemoScreen(): JSX.Element {
           goals={demoState.goals}
           shots={demoState.shotsTaken}
           botUsername={botUsername}
+          providers={providers}
           telegramPending={telegramMutation.isPending}
           telegramError={telegramMutation.error}
           vkPending={vkPending}
           vkError={vkError}
           onTelegramAuth={(payload) => telegramMutation.mutate(payload)}
-          onVkLogin={() => void handleVkLogin()}
+          onVkLogin={() => void handleDemoLogin("vk")}
+          onNativeTelegram={isNativeAndroid() ? () => void handleDemoLogin("telegram") : undefined}
+          submittedAt={telegramMutation.submittedAt}
         />
       )}
     </>
@@ -8216,20 +8226,26 @@ export function DemoCompletionModal({
   goals,
   shots,
   botUsername,
+  providers,
   telegramPending,
   telegramError,
   vkPending,
   vkError,
+  onNativeTelegram,
+  submittedAt,
   onTelegramAuth,
   onVkLogin,
 }: {
   goals: number;
   shots: number;
   botUsername: string;
+  providers?: ReturnType<typeof useProviders>;
   telegramPending: boolean;
   telegramError: Error | null;
   vkPending: boolean;
   vkError: string | null;
+  onNativeTelegram?: (() => void) | undefined;
+  submittedAt?: number;
   onTelegramAuth: (payload: TelegramAuthPayload) => void;
   onVkLogin: () => void;
 }): JSX.Element {
@@ -8296,7 +8312,13 @@ export function DemoCompletionModal({
             Войти через ВКонтакте
           </button>
 
-          <TelegramLoginButton botUsername={botUsername} onAuth={onTelegramAuth} />
+          {onNativeTelegram ? (
+            <button type="button" className="btn login-screen__auth-button" style={{background:"#229ed9",color:"#fff",justifyContent:"center"}} disabled={vkPending} onClick={onNativeTelegram}>Войти через Telegram</button>
+          ) : providers?.retry ? (
+            <button type="button" className="btn" onClick={providers.retry}>Обновить способы входа</button>
+          ) : providers?.telegramOidc && providers.telegramId ? (
+            <TelegramOidcButton key={submittedAt} clientId={providers.telegramId} disabled={telegramPending} onAuth={onTelegramAuth} />
+          ) : providers && <TelegramLoginButton botUsername={botUsername} onAuth={onTelegramAuth} />}
 
           {(telegramPending || telegramError || vkError) && (
             <div
