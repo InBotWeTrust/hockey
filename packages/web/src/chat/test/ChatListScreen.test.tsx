@@ -108,6 +108,55 @@ describe('ChatListScreen — global search dropdown', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 
+  it('renders a window of a large chat history and reaches the last conversation on scroll', async () => {
+    const chats = Array.from({ length: 3000 }, (_, index) => ({
+      id: `chat-${index}`,
+      type: 'group' as const,
+      name: `Клуб ${index}`,
+      entityType: null,
+      entityId: null,
+      lastMessageAt: '2026-12-28T00:00:00.000Z',
+      unreadCount: 0,
+      lastMessage: null,
+      lastMessageSenderName: null,
+      dmCounterpart: null,
+      memberCount: 2,
+      pinnedAt: null,
+    }));
+    vi.mocked(api.fetchChatList).mockResolvedValue(chats);
+    renderScreen('/chat', true);
+    await screen.findByText('Клуб 0');
+    expect(screen.queryByText('Клуб 2999')).not.toBeInTheDocument();
+    const list = document.querySelector('[data-chat-list]') as HTMLDivElement;
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: -3000 * 78, top: -3000 * 78, bottom: -3000 * 78 + 740,
+      left: 0, right: 360, width: 360, height: 234000, toJSON: () => ({}),
+    });
+    fireEvent.scroll(list);
+    expect(await screen.findByText('Клуб 2999')).toBeInTheDocument();
+  });
+
+  it('keeps ordinary-sized lists fully mounted for native keyboard navigation', async () => {
+    const chats = Array.from({ length: 60 }, (_, index) => ({
+      id: `chat-${index}`,
+      type: 'group' as const,
+      name: `Клуб ${index}`,
+      entityType: null,
+      entityId: null,
+      lastMessageAt: '2026-12-28T00:00:00.000Z',
+      unreadCount: 0,
+      lastMessage: null,
+      lastMessageSenderName: null,
+      dmCounterpart: null,
+      memberCount: 2,
+      pinnedAt: null,
+    }));
+    vi.mocked(api.fetchChatList).mockResolvedValue(chats);
+    renderScreen('/chat', true);
+    expect(await screen.findByText('Клуб 0')).toBeInTheDocument();
+    expect(screen.getByText('Клуб 59')).toBeInTheDocument();
+  });
+
   it('does not render the dropdown when filter has fewer than 2 chars', async () => {
     renderScreen();
     const input = await screen.findByLabelText(/Поиск чатов/);
