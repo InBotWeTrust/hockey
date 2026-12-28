@@ -21,6 +21,21 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: 'hockey-non-blocking-startup-css',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          if (!html.includes('name="hockey-startup-css" content="non-blocking"')) return html;
+          return html
+            .replace(/\s*<meta name="hockey-startup-css" content="non-blocking" \/>/, '')
+            .replace(
+              /<link rel="stylesheet" crossorigin href="([^"]+\.css)">/,
+              `<link id="hockey-app-styles" rel="stylesheet" crossorigin href="$1" media="print">`,
+            );
+        },
+      },
+    },
+    {
       name: 'hockey-exclude-local-artwork',
       writeBundle(options) {
         const output = options.dir ?? 'dist';
