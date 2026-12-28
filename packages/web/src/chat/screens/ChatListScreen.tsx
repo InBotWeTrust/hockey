@@ -1,5 +1,5 @@
 import {SectionLoading} from '../../components/SectionLoading.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
@@ -36,6 +36,68 @@ import '../components/chat-section-dock.css';
 import { SocialFeed } from '../../social/SocialFeed.js';
 
 const PUSH_PREFERENCES_QUERY_KEY = ['push', 'preferences'] as const;
+const CHAT_ROW_HEIGHT = 78;
+const CHAT_LIST_OVERSCAN = 8;
+const CHAT_VIRTUALIZATION_THRESHOLD = 60;
+
+function useVisibleChatRange(
+  count: number,
+  container: RefObject<HTMLDivElement>,
+): { start: number; end: number; ensureIndexVisible: (index: number) => void } {
+  const [range, setRange] = useState({ start: 0, end: Math.min(count, CHAT_LIST_OVERSCAN * 2) });
+
+  const setRangeIfChanged = useCallback((nextStart: number, nextEnd: number) => {
+    setRange((current) =>
+      current.start === nextStart && current.end === nextEnd
+        ? current
+        : { start: nextStart, end: nextEnd },
+    );
+  }, []);
+
+  const update = useCallback(() => {
+    const element = container.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const top = Math.max(0, -rect.top);
+    const start = Math.max(0, Math.floor(top / CHAT_ROW_HEIGHT) - CHAT_LIST_OVERSCAN);
+    const end = Math.min(
+      count,
+      Math.ceil((top + window.innerHeight) / CHAT_ROW_HEIGHT) + CHAT_LIST_OVERSCAN,
+    );
+    setRangeIfChanged(start, Math.max(start, end));
+  }, [container, count, setRangeIfChanged]);
+
+  useEffect(() => {
+    if (count <= CHAT_VIRTUALIZATION_THRESHOLD) return;
+    update();
+    // `scroll` does not bubble. Capture sees both document scrolling and the
+    // nested scroller used by the embedded chat sheet.
+    document.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      document.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [count, update]);
+
+  const ensureIndexVisible = useCallback(
+    (index: number) => {
+      if (count <= CHAT_VIRTUALIZATION_THRESHOLD) return;
+      const start = Math.max(0, Math.min(index - CHAT_LIST_OVERSCAN, count - CHAT_LIST_OVERSCAN * 2));
+      const end = Math.min(count, Math.max(index + CHAT_LIST_OVERSCAN + 1, start + CHAT_LIST_OVERSCAN * 2));
+      setRangeIfChanged(start, end);
+    },
+    [count, setRangeIfChanged],
+  );
+
+  if (count <= CHAT_VIRTUALIZATION_THRESHOLD) {
+    return { start: 0, end: count, ensureIndexVisible };
+  }
+  if (range.start >= count || range.end === 0) {
+    return { start: 0, end: CHAT_LIST_OVERSCAN * 2, ensureIndexVisible };
+  }
+  return { start: range.start, end: Math.min(count, range.end), ensureIndexVisible };
+}
 
 function chatHaystack(chat: ChatDTO): string {
   const parts: string[] = [];
@@ -201,6 +263,13 @@ export function ChatListScreen({embedded=false}:{embedded?:boolean}): JSX.Elemen
     return data.filter((c) => chatHaystack(c).includes(q));
   }, [data, filter]);
   const dropdownOpen = filter.trim().length >= 2;
+  const chatListRef = useRef<HTMLDivElement>(null);
+  const { start: visibleStart, end: visibleEnd, ensureIndexVisible } = useVisibleChatRange(
+    dropdownOpen || activeTab !== 'chat' ? 0 : filteredChats.length,
+    chatListRef,
+  );
+  const virtual = filteredChats.length > CHAT_VIRTUALIZATION_THRESHOLD;
+  const visibleChats = virtual ? filteredChats.slice(visibleStart, visibleEnd) : filteredChats;
 
   const pickerOpen = searchParams.get('new') === '1';
   const groupPickerOpen = searchParams.get('group') === '1';
@@ -311,14 +380,24 @@ export function ChatListScreen({embedded=false}:{embedded?:boolean}): JSX.Elemen
 
       {!dropdownOpen && (
         <div
+          ref={chatListRef}
+          data-chat-list
+          onFocus={virtual ? (event) => {
+            const row = event.target.closest('button');
+            if (!row || row.parentElement !== event.currentTarget) return;
+            const offset = Array.prototype.indexOf.call(event.currentTarget.children, row);
+            if (offset >= 0) ensureIndexVisible(visibleStart + offset);
+          } : undefined}
           style={{
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
-            padding: '4px 14px 14px',
+            padding: virtual
+              ? `${4 + visibleStart * CHAT_ROW_HEIGHT}px 14px ${14 + (filteredChats.length - visibleEnd) * CHAT_ROW_HEIGHT}px`
+              : '4px 14px 14px',
           }}
         >
-          {filteredChats.map((chat) => (
+          {visibleChats.map((chat) => (
             <ChatListItem
               key={chat.id}
               chat={chat}
