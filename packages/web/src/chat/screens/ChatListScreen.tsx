@@ -68,6 +68,7 @@ function useVisibleChatRange(
   }, [container, count, setRangeIfChanged]);
 
   useEffect(() => {
+    if (count <= CHAT_VIRTUALIZATION_THRESHOLD) return;
     update();
     // `scroll` does not bubble. Capture sees both document scrolling and the
     // nested scroller used by the embedded chat sheet.
@@ -77,7 +78,7 @@ function useVisibleChatRange(
       document.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
     };
-  }, [update]);
+  }, [count, update]);
 
   const ensureIndexVisible = useCallback(
     (index: number) => {
@@ -92,7 +93,10 @@ function useVisibleChatRange(
   if (count <= CHAT_VIRTUALIZATION_THRESHOLD) {
     return { start: 0, end: count, ensureIndexVisible };
   }
-  return { ...range, ensureIndexVisible };
+  if (range.start >= count || range.end === 0) {
+    return { start: 0, end: CHAT_LIST_OVERSCAN * 2, ensureIndexVisible };
+  }
+  return { start: range.start, end: Math.min(count, range.end), ensureIndexVisible };
 }
 
 function chatHaystack(chat: ChatDTO): string {
@@ -258,13 +262,14 @@ export function ChatListScreen({embedded=false}:{embedded?:boolean}): JSX.Elemen
     if (!q) return data;
     return data.filter((c) => chatHaystack(c).includes(q));
   }, [data, filter]);
+  const dropdownOpen = filter.trim().length >= 2;
   const chatListRef = useRef<HTMLDivElement>(null);
   const { start: visibleStart, end: visibleEnd, ensureIndexVisible } = useVisibleChatRange(
-    filteredChats.length,
+    dropdownOpen || activeTab !== 'chat' ? 0 : filteredChats.length,
     chatListRef,
   );
-  const visibleChats = filteredChats.slice(visibleStart, visibleEnd);
-  const dropdownOpen = filter.trim().length >= 2;
+  const virtual = filteredChats.length > CHAT_VIRTUALIZATION_THRESHOLD;
+  const visibleChats = virtual ? filteredChats.slice(visibleStart, visibleEnd) : filteredChats;
 
   const pickerOpen = searchParams.get('new') === '1';
   const groupPickerOpen = searchParams.get('group') === '1';
@@ -377,28 +382,30 @@ export function ChatListScreen({embedded=false}:{embedded?:boolean}): JSX.Elemen
         <div
           ref={chatListRef}
           data-chat-list
+          onFocus={virtual ? (event) => {
+            const row = event.target.closest('button');
+            if (!row || row.parentElement !== event.currentTarget) return;
+            const offset = Array.prototype.indexOf.call(event.currentTarget.children, row);
+            if (offset >= 0) ensureIndexVisible(visibleStart + offset);
+          } : undefined}
           style={{
             display: 'flex',
             flexDirection: 'column',
-            padding: '4px 14px 14px',
+            gap: 12,
+            padding: virtual
+              ? `${4 + visibleStart * CHAT_ROW_HEIGHT}px 14px ${14 + (filteredChats.length - visibleEnd) * CHAT_ROW_HEIGHT}px`
+              : '4px 14px 14px',
           }}
         >
-          <div style={{ height: visibleStart * CHAT_ROW_HEIGHT }} aria-hidden />
-          {visibleChats.map((chat, offset) => (
-            <div
+          {visibleChats.map((chat) => (
+            <ChatListItem
               key={chat.id}
-              style={{ height: CHAT_ROW_HEIGHT, paddingBottom: 12 }}
-              onFocus={() => ensureIndexVisible(visibleStart + offset)}
-            >
-              <ChatListItem
-                chat={chat}
-                onOpen={openChat}
-                onRequestActions={onRequestActions}
-                notificationsMuted={chat.type === 'channel' && pushPreferences?.gameNews === false}
-              />
-            </div>
+              chat={chat}
+              onOpen={openChat}
+              onRequestActions={onRequestActions}
+              notificationsMuted={chat.type === 'channel' && pushPreferences?.gameNews === false}
+            />
           ))}
-          <div style={{ height: (filteredChats.length - visibleEnd) * CHAT_ROW_HEIGHT }} aria-hidden />
         </div>
       )}
 
