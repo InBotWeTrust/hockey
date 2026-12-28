@@ -1,5 +1,5 @@
 import {SectionLoading} from '../../components/SectionLoading.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
@@ -36,6 +36,64 @@ import '../components/chat-section-dock.css';
 import { SocialFeed } from '../../social/SocialFeed.js';
 
 const PUSH_PREFERENCES_QUERY_KEY = ['push', 'preferences'] as const;
+const CHAT_ROW_HEIGHT = 78;
+const CHAT_LIST_OVERSCAN = 8;
+const CHAT_VIRTUALIZATION_THRESHOLD = 60;
+
+function useVisibleChatRange(
+  count: number,
+  container: RefObject<HTMLDivElement>,
+): { start: number; end: number; ensureIndexVisible: (index: number) => void } {
+  const [range, setRange] = useState({ start: 0, end: Math.min(count, CHAT_LIST_OVERSCAN * 2) });
+
+  const setRangeIfChanged = useCallback((nextStart: number, nextEnd: number) => {
+    setRange((current) =>
+      current.start === nextStart && current.end === nextEnd
+        ? current
+        : { start: nextStart, end: nextEnd },
+    );
+  }, []);
+
+  const update = useCallback(() => {
+    const element = container.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const top = Math.max(0, -rect.top);
+    const start = Math.max(0, Math.floor(top / CHAT_ROW_HEIGHT) - CHAT_LIST_OVERSCAN);
+    const end = Math.min(
+      count,
+      Math.ceil((top + window.innerHeight) / CHAT_ROW_HEIGHT) + CHAT_LIST_OVERSCAN,
+    );
+    setRangeIfChanged(start, Math.max(start, end));
+  }, [container, count, setRangeIfChanged]);
+
+  useEffect(() => {
+    update();
+    // `scroll` does not bubble. Capture sees both document scrolling and the
+    // nested scroller used by the embedded chat sheet.
+    document.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      document.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [update]);
+
+  const ensureIndexVisible = useCallback(
+    (index: number) => {
+      if (count <= CHAT_VIRTUALIZATION_THRESHOLD) return;
+      const start = Math.max(0, Math.min(index - CHAT_LIST_OVERSCAN, count - CHAT_LIST_OVERSCAN * 2));
+      const end = Math.min(count, Math.max(index + CHAT_LIST_OVERSCAN + 1, start + CHAT_LIST_OVERSCAN * 2));
+      setRangeIfChanged(start, end);
+    },
+    [count, setRangeIfChanged],
+  );
+
+  if (count <= CHAT_VIRTUALIZATION_THRESHOLD) {
+    return { start: 0, end: count, ensureIndexVisible };
+  }
+  return { ...range, ensureIndexVisible };
+}
 
 function chatHaystack(chat: ChatDTO): string {
   const parts: string[] = [];
@@ -200,6 +258,12 @@ export function ChatListScreen({embedded=false}:{embedded?:boolean}): JSX.Elemen
     if (!q) return data;
     return data.filter((c) => chatHaystack(c).includes(q));
   }, [data, filter]);
+  const chatListRef = useRef<HTMLDivElement>(null);
+  const { start: visibleStart, end: visibleEnd, ensureIndexVisible } = useVisibleChatRange(
+    filteredChats.length,
+    chatListRef,
+  );
+  const visibleChats = filteredChats.slice(visibleStart, visibleEnd);
   const dropdownOpen = filter.trim().length >= 2;
 
   const pickerOpen = searchParams.get('new') === '1';
@@ -311,22 +375,30 @@ export function ChatListScreen({embedded=false}:{embedded?:boolean}): JSX.Elemen
 
       {!dropdownOpen && (
         <div
+          ref={chatListRef}
+          data-chat-list
           style={{
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
             padding: '4px 14px 14px',
           }}
         >
-          {filteredChats.map((chat) => (
-            <ChatListItem
+          <div style={{ height: visibleStart * CHAT_ROW_HEIGHT }} aria-hidden />
+          {visibleChats.map((chat, offset) => (
+            <div
               key={chat.id}
-              chat={chat}
-              onOpen={openChat}
-              onRequestActions={onRequestActions}
-              notificationsMuted={chat.type === 'channel' && pushPreferences?.gameNews === false}
-            />
+              style={{ height: CHAT_ROW_HEIGHT, paddingBottom: 12 }}
+              onFocus={() => ensureIndexVisible(visibleStart + offset)}
+            >
+              <ChatListItem
+                chat={chat}
+                onOpen={openChat}
+                onRequestActions={onRequestActions}
+                notificationsMuted={chat.type === 'channel' && pushPreferences?.gameNews === false}
+              />
+            </div>
           ))}
+          <div style={{ height: (filteredChats.length - visibleEnd) * CHAT_ROW_HEIGHT }} aria-hidden />
         </div>
       )}
 
