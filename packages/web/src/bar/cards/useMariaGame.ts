@@ -5,6 +5,7 @@ import { mariaApi, mariaViewToGame, type MariaMatchView } from './mariaApi.js';
 
 const POLL_INTERVAL_MS = 1_000;
 const POLL_TIMEOUT_MS = 12_000;
+const POLL_RECOVERY_TIMEOUT_MS = 30_000;
 const POLL_MAX_RETRY_DELAY_MS = 8_000;
 
 export function useMariaGame(): {
@@ -37,6 +38,7 @@ export function useMariaGame(): {
     let reading = false;
     let retryDelay = POLL_INTERVAL_MS;
     let nextPollAt = 0;
+    let pollTimeoutMs = POLL_TIMEOUT_MS;
 
     const start = () => {
       const requestEpoch = ++epoch.current;
@@ -64,9 +66,13 @@ export function useMariaGame(): {
       const requestEpoch = epoch.current;
       const request = new AbortController();
       pollRequest.current = request;
+      let timedOut = false;
       const stop = () => request.abort();
       controller.signal.addEventListener('abort', stop, { once: true });
-      const timeout = window.setTimeout(stop, POLL_TIMEOUT_MS);
+      const timeout = window.setTimeout(() => {
+        timedOut = true;
+        stop();
+      }, pollTimeoutMs);
       void mariaApi
         .read(active.id, request.signal)
         .then((next) => {
@@ -77,6 +83,7 @@ export function useMariaGame(): {
         .catch(() => {
           if (requestEpoch === epoch.current && mounted.current && !controller.signal.aborted && !document.hidden) {
             setError('Связь потеряна. Обновляем стол…');
+            if (timedOut) pollTimeoutMs = POLL_RECOVERY_TIMEOUT_MS;
             nextPollAt = Date.now() + retryDelay;
             retryDelay = Math.min(retryDelay * 2, POLL_MAX_RETRY_DELAY_MS);
           }
