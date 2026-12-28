@@ -92,6 +92,45 @@ it('aborts a hung poll and backs off after a disconnected request', async () => 
   expect(mariaApi.read).toHaveBeenCalledTimes(2);
 });
 
+it('allows a stable 18 second response after the first timed out poll', async () => {
+  vi.useFakeTimers();
+  vi.mocked(mariaApi.start).mockResolvedValue(view(0));
+  let firstSignal: AbortSignal | undefined;
+  vi.mocked(mariaApi.read)
+    .mockImplementationOnce((_id, signal) => new Promise((_resolve, reject) => {
+      firstSignal = signal;
+      signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }))
+    .mockImplementationOnce((_id, signal) => new Promise((resolve, reject) => {
+      const finish = window.setTimeout(() => resolve(view(2)), 18_000);
+      signal?.addEventListener('abort', () => {
+        window.clearTimeout(finish);
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+    }))
+    .mockImplementationOnce((_id, signal) => new Promise((resolve, reject) => {
+      const finish = window.setTimeout(() => resolve(view(3)), 18_000);
+      signal?.addEventListener('abort', () => {
+        window.clearTimeout(finish);
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+    }));
+
+  const { result } = renderHook(() => useMariaGame());
+  await act(async () => {});
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
+  expect(firstSignal?.aborted).toBe(true);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  expect(mariaApi.read).toHaveBeenCalledTimes(2);
+  await act(async () => { await vi.advanceTimersByTimeAsync(18_000); });
+  expect(result.current.controller?.game.revision).toBe(2);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  expect(mariaApi.read).toHaveBeenCalledTimes(3);
+  await act(async () => { await vi.advanceTimersByTimeAsync(18_000); });
+  expect(result.current.controller?.game.revision).toBe(3);
+});
+
 it('pauses polling while hidden and refreshes immediately when the app returns', async () => {
   vi.useFakeTimers();
   vi.mocked(mariaApi.start).mockResolvedValue(view(0));
