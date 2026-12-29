@@ -235,8 +235,13 @@ export function PartyLobby({
             Изменить состав
           </button>
         )}
-        <button className="party-exit" disabled={busy} onClick={() => send({ type: 'leave' })}>
-          <LogOut size={17} aria-hidden />
+        <button
+          type="button"
+          className="profile-logout-btn profile-logout-btn--danger"
+          disabled={busy}
+          onClick={() => send({ type: 'leave' })}
+        >
+          <LogOut size={16} aria-hidden />
           Покинуть стол
         </button>
       </section>

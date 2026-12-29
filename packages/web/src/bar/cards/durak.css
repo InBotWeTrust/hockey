@@ -1255,7 +1255,8 @@
   margin: 0 0 12px;
   padding: 0 8px;
 }
-.durak-room-lobby .profile-logout-btn--danger {
+.durak-room-lobby .profile-logout-btn--danger,
+:root .app-shell .party-lobby .profile-logout-btn--danger {
   border: 1px solid rgba(104, 35, 35, 0.34);
   background: rgba(211, 115, 115, 0.9);
   color: #34202a;

@@ -150,6 +150,23 @@ it('shows the price in the start action and submits a manual character choice', 
   expect(screen.queryByText(/При старте каждый/)).toBeNull();
 });
 
+it('uses the full-width profile logout style for leaving a custom table', async () => {
+  vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, open: true, free: 3 });
+  vi.mocked(api.roomCommand).mockResolvedValue({ ...room, left: true });
+  renderRoom();
+  const leave = await screen.findByRole('button', { name: 'Покинуть стол' });
+  expect(leave).toHaveClass('profile-logout-btn', 'profile-logout-btn--danger');
+  await act(async () => {
+    fireEvent.click(leave);
+  });
+  expect(api.roomCommand).toHaveBeenCalledWith(
+    'table',
+    1,
+    { type: 'leave' },
+    expect.any(AbortSignal),
+  );
+});
+
 it('pairs the replace and remove icons and keeps their actions distinct', async () => {
   vi.mocked(api.readRoom).mockResolvedValue({
     ...room,

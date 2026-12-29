@@ -274,12 +274,10 @@ button.party-avatar {
   gap: 0;
   border-radius: 20px;
 }
-.party-toolbar button,
-.party-exit {
+.party-toolbar button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -288,8 +286,6 @@ button.party-avatar {
   font-weight: 700;
   letter-spacing: 0;
   cursor: pointer;
-}
-.party-toolbar button {
   min-width: 0;
   min-height: 50px;
   padding: 2px 1px;
@@ -325,16 +321,6 @@ button.party-avatar {
   justify-content: center;
   gap: 8px;
   letter-spacing: 0.01em;
-}
-.party-lobby .party-exit {
-  align-self: center;
-  min-height: 42px;
-  padding: 8px 18px;
-  border-radius: 22px;
-  background: #160e10a8;
-  color: #ffcbc5;
-  font-size: 14px;
-  text-shadow: 0 1px 4px #000;
 }
 .party-toolbar button:active,
 .party-text:active {
