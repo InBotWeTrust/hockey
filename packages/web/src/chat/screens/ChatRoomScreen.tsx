@@ -1813,7 +1813,7 @@ export function ChatRoomScreen(): JSX.Element {
                 ),
             }
           : {})}
-        {...(actionMessage && !actionMessage.metadata?.forwardedAuthor && !tableId(actionMessage)
+        {...(actionMessage && !actionMessage.metadata?.forwardedAuthor && !['bar_game_invite','bar_game_invite_status','bar_duel_result'].includes(String(actionMessage.metadata?.type)) && !tableId(actionMessage)
           ? { onEdit: () => onEditMessage(actionMessage) }
           : {})}
         onDelete={() => actionMessage && onDeleteId(actionMessage.id)}

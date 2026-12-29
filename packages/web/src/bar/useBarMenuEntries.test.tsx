@@ -9,6 +9,7 @@ import { useBarMenuEntries } from './useBarMenuEntries.js';
 import { useGameInvites } from './games/gameInviteStore.js';
 import { useCardInvites } from './cards/cardInvites.js';
 import { useBarMenuStore } from './barMenuStore.js';
+import { ArenaCubeFace } from '../city/GameHub.js';
 import { gameNotifications } from '../city/gameNotifications.js';
 
 function Probe() {
@@ -38,3 +39,29 @@ it.each(['/profile', '/sections', '/bar/games/match/current'])(
     expect(JSON.parse(screen.getByLabelText('notifications').textContent!)).toEqual({ ids: [], count: 0, urgent: false });
   },
 );
+
+it.each([50, 0])('separates the game invitation and its optional stake of %i', stars => {
+  useAuthStore.setState({ user: { id: 'owner' } as NonNullable<ReturnType<typeof useAuthStore.getState>['user']> });
+  useGameInvites.getState().reset('owner');
+  useGameInvites.getState().replace('owner', [{
+    id: 'game', receiverId: 'owner', senderId: 'other', senderName: 'Opponent',
+    kind: 'darts', status: 'pending', expiresAt: Date.now() + 60000, stars,
+  } as BarGameInvite], useGameInvites.getState().revision);
+  function Invitation() {
+    const [entry] = useBarMenuEntries();
+    return entry ? <ArenaCubeFace entry={entry} /> : null;
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter><Invitation /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const copy = screen.getByText('Вас приглашают на игру');
+  if (stars) {
+    expect(copy.querySelector('br')).toBeInTheDocument();
+    expect(copy).toHaveTextContent('Ставка 50 ★');
+    expect(screen.getByText('★')).toHaveStyle({ color: '#ffcb32' });
+  } else {
+    expect(copy).not.toHaveTextContent(/Ставка|★/);
+  }
+});

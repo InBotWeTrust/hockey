@@ -1,3 +1,4 @@
+import { starText } from '../../components/starText.js';
 interface ReplyPreviewProps {
   senderName: string;
   content: string;
@@ -67,7 +68,7 @@ export function ReplyPreview({
             color: contentColor,
           }}
         >
-          {content || '...'}
+          {starText(content || '...')}
         </div>
       </div>
       {onClear && (

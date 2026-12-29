@@ -605,6 +605,7 @@ export async function getMessages(
 }
 
 export interface SendMessageOpts {
+  automatic?: boolean;
   chatId: string;
   senderId: string;
   content: string;
@@ -651,7 +652,7 @@ export async function sendMessage(pool: Pool, opts: SendMessageOpts, transaction
       ],
     );
     const row = r.rows[0]!;
-    await client.query(
+    if (!opts.automatic) await client.query(
       `insert into chat_members (chat_id, user_id, last_read_at)
        select $1, $2, created_at
          from messages

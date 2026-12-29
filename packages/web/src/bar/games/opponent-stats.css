@@ -184,3 +184,7 @@
 .bar-vs__clock [role='alert'] {
   flex-basis: 100%;
 }
+
+.bar-vs__stakes {display:grid;gap:3px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;}
+.bar-vs__stakes strong {color:#168858;}
+.bar-vs__stakes strong[data-loss=true] {color:#d34f52;}

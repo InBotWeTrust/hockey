@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { starText } from '../../components/starText.js';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isNativeAndroid } from '../../platform/runtime.js';
 import { copyText } from '../../platform/clipboard.js';
@@ -81,11 +82,11 @@ export function ChatLinks({ text }: { text: string }) {
       continue;
     }
     parts.push(
-      text.slice(cursor, match.index),
+      <Fragment key={'text-' + cursor}>{starText(text.slice(cursor, match.index))}</Fragment>,
       <ChatLink key={match.index} text={raw} url={url} />,
     );
     cursor = match.index! + raw.length;
   }
-  parts.push(text.slice(cursor));
+  parts.push(<Fragment key={'text-' + cursor}>{starText(text.slice(cursor))}</Fragment>);
   return <>{parts}</>;
 }

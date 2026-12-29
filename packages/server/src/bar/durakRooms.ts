@@ -3,7 +3,7 @@ import { resetCardReactions } from './cardReactionState.js';
 import {createDurakAchievementTelemetry,observeDurakTableTransition,qualifiersForDurakPlayer,type DurakAchievementTelemetry} from './durakAchievementAdapter.js';
 import {observeBarFeats,recordBarGameResult} from '../achievements/barProgress.js';
 import {BAR_INVITATION_MS} from './invitationDeadline.js';
-import { createBarInviteMessage } from './inviteChat.js';
+import { createBarInviteMessage, queueDuelResult } from './inviteChat.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { type durak, durakTable } from '@hockey/game-core';
@@ -127,6 +127,10 @@ function setFormats(room: Room, formats: number[]) {
 }
 async function observeRoom(client:PoolClient,id:string,data:Room,before:durakTable.TableGame,after:durakTable.TableGame,actor:number,action:durakTable.TableAction|null,now:number) {
   recordTurn(data, before, after, actor, action, now);
+  if(before.phase!=='ended'&&after.phase==='ended'&&data.seats.length===2&&!cost(data)){
+    const winner=after.status.every(status=>status==='won')?'draw':after.status[0]==='won'?0:1;
+    queueDuelResult(client,{id,kind:'cards',a:data.seats[0]!,b:data.seats[1]!,winner,stars:0});
+  }
   if(before.turn!==after.turn)await resetCardReactions(client,'room',id);
   const telemetry=data.achievementTelemetry;
   if(!telemetry||data.achievementStartedAt===undefined)return;
@@ -748,10 +752,9 @@ async function inviteToRoomInTransaction(pool: Pool, client: PoolClient, user: s
     if (data.status !== 'waiting' || data.proposed)
       throw new AppError('card_not_waiting', 'Стол уже готов к игре.', 409);
     if (replace && !data.party) throw unavailable();
-    if (data.party) {
-      if (!data.party.open) throw unavailable();
-      await assertBarGameAccess(client, target, 'cards');
-    }
+    if (data.party && !data.party.open) throw unavailable();
+    await assertBarGameAccess(client, user, 'cards');
+    await assertBarGameAccess(client, target, 'cards', 'recipient');
     if (data.seats.includes(target)) throw new AppError('card_self', 'Игрок уже за столом.', 400);
     const existing = await client.query<{ id: string }>(
       "select id from bar_card_invites where room_id=$1 and receiver_id=$2 and status='pending'",

@@ -241,3 +241,4 @@ export * from './caretaker/game.js';
 
 export * from './barGames/poolCue.js';
 export * from './barGames/poolReactions.js';
+export { maxDuelStake, type DuelView } from './barGames/duelStake.js';

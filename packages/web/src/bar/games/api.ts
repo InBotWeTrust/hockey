@@ -29,7 +29,7 @@ export const gameApi = {
       '/bar/games/computer',
       post({ character, requestId, ...(previousId ? { previousId } : {}) }),
     ),
-  read: (id: string, signal?: AbortSignal) => apiFetch<BarGameSnapshot>(`/bar/games/matches/${id}`, { ...(signal ? { signal } : {}) }),
+  read: (id: string, signal?: AbortSignal,preview=false) => apiFetch<BarGameSnapshot>(`/bar/games/matches/${id}${preview?'?preview=1':''}`, { ...(signal ? { signal } : {}) }),
   command: (id: string, input: BarGameCommand, signal?: AbortSignal) =>
     apiFetch<BarGameSnapshot>(`/bar/games/matches/${id}`, {
       ...post(input),
@@ -40,11 +40,11 @@ export const gameApi = {
       '/bar/games/queue',
       cancel ? { method: 'DELETE' } : post({ kind }),
     ),
-  invite: (kind: BarGameId, userId: string) =>
-    apiFetch('/bar/games/invites', post({ kind, userId })),
-  respond: async (id: string, action: 'accept' | 'decline' | 'cancel') => {
+  invite: (kind: BarGameId, userId: string,stars=0) =>
+    apiFetch('/bar/games/invites', post({ kind, userId,...(stars?{stars}:{}) })),
+  respond: async (id: string, action: 'accept' | 'decline' | 'cancel',stars=0) => {
     const owner = useGameInvites.getState().owner;
-    const result = await apiFetch<{ matchId: string | null }>(`/bar/games/invites/${id}`, post({ action }));
+    const result = await apiFetch<{ matchId: string | null }>(`/bar/games/invites/${id}`, post({ action,...(action==='accept'&&stars?{stars}:{}) }));
     if (owner) useGameInvites.getState().remove(owner, id);
     return result;
   },
