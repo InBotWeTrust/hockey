@@ -15,8 +15,6 @@ import {GameEntryRoute} from './GameEntryRoute.js';
 import { useApplicationTheme } from './theme.js';
 import { BarAccessGate } from '../bar/BarAccessGate.js';
 import { useCardInvites } from '../bar/cards/cardInvites.js';
-import {GameInvites} from '../bar/games/GameInvites.js';
-import { CardInviteToast } from '../bar/cards/CardInviteToast.js';
 import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -53,6 +51,7 @@ function loadDailyScreen() {
   return import('../screens/DailyScreen.js');
 }
 
+const BarInvitations = lazy(() => import('../bar/BarInvitations.js'));
 const DailyScreen = lazy(() => loadDailyScreen().then((module) => ({ default: module.DailyScreen })));
 const DemoScreen = lazy(() =>
   import('../screens/DailyScreen.js').then((module) => ({ default: module.DemoScreen })),
@@ -394,8 +393,11 @@ function AppScene(): JSX.Element {
       <NativeNotificationBridge />
       <NativeUpdateBridge enabled={androidReleaseAccess} />
       <DuelInviteToast suppressed={isOpenRinkRoute(location) || hasCardInvite} />
-      <GameInvites suppressed={location.pathname==='/sections'}/>
-      <CardInviteToast suppressed={isOpenRinkRoute(location)||location.pathname==='/sections'} />
+      <ChunkLoadBoundary>
+        <Suspense fallback={null}>
+          <BarInvitations />
+        </Suspense>
+      </ChunkLoadBoundary>
       <AmateurAccessToast />
       <WeeklyChallengeStartModal enabled={weeklyStartModalEnabled} />
       {androidReleaseAccess && <MandatoryAndroidUpdateModal />}
