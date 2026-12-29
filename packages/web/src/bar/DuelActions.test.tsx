@@ -14,6 +14,23 @@ afterEach(() => {
 });
 const balance = { balance: 100, limit: 20, allowed: true };
 const click = (s: string) => fireEvent.click(screen.getByRole('button', { name: s }));
+it('shows the stake only on the final accept button below the secondary actions', async () => {
+  fetchMock.mockResolvedValue({ balance: 250, limit: 50, allowed: true });
+  const answer = vi.fn();
+  const { container } = render(
+    <StakeAnswer id="test" cards={false} stars={50} busy={false} answer={answer} />,
+  );
+  const accept = await screen.findByRole('button', { name: 'Принять за 50 ★' });
+  expect(container).not.toHaveTextContent(/По 50|Банк/);
+  expect(screen.getAllByRole('button')).toEqual([
+    screen.getByRole('button', { name: 'Изменить ставку' }),
+    screen.getByRole('button', { name: 'Отклонить' }),
+    accept,
+  ]);
+  expect(screen.getByText('★')).toHaveStyle({ color: '#ffcb32' });
+  fireEvent.click(accept);
+  expect(answer).toHaveBeenCalledWith('accept');
+});
 it('keeps the original counter editable on a server refusal and sends only the new amount', async () => {
   fetchMock
     .mockResolvedValueOnce(balance)
@@ -23,6 +40,7 @@ it('keeps the original counter editable on a server refusal and sends only the n
   const answer = vi.fn();
   render(<StakeAnswer id="test" cards stars={35} busy={false} answer={answer} />);
   expect(await screen.findByText('Твой максимум — 20')).toBeVisible();
+  expect(screen.getByText('Ставка 35')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Принять за 35 ★' })).toBeNull();
   click('Предложить 20 ★');
   expect(await screen.findByLabelText('Моя ставка')).toHaveValue('20');

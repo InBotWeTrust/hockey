@@ -83,18 +83,12 @@ export function StakeAnswer({
   if (sent) return <small role="status">Встречное предложение отправлено</small>;
   return (
     <div className="duel-answer">
-      {stars > 0 && (
-        <div className="duel-answer__summary">
-          {starText(`По ${stars} ★ · Банк ${stars * 2} ★`)}
-        </div>
+      {over && (
+        <small>
+          {starText(`Ставка ${stars} ★`)} · {starText(`Твой максимум — ${limit.limit} ★`)}
+        </small>
       )}
-      {over && <small>{starText(`Твой максимум — ${limit.limit} ★`)}</small>}
-      {!over && (
-        <button className="btn btn--cta" disabled={busy} onClick={() => answer('accept')}>
-          {stars ? starText('Принять за ' + stars + ' ★') : 'Принять'}
-        </button>
-      )}
-      <div>
+      <div className="duel-answer__actions">
         <button className="btn btn--ghost" disabled={busy} onClick={() => setOpen(true)}>
           {over && limit.limit ? starText('Предложить ' + limit.limit + ' ★') : 'Изменить ставку'}
         </button>
@@ -102,6 +96,11 @@ export function StakeAnswer({
           Отклонить
         </button>
       </div>
+      {!over && (
+        <button className="btn btn--cta" disabled={busy} onClick={() => answer('accept')}>
+          {stars ? starText('Принять за ' + stars + ' ★') : 'Принять'}
+        </button>
+      )}
       {open && (
         <StakePicker
           mode="counter"
