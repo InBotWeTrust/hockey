@@ -10,6 +10,7 @@ import {FloatingChatShortcut} from '../components/FloatingChatShortcut.js';
 import {useChatUnreadActivity} from '../components/useChatUnreadActivity.js';
 import { SectionLoading } from '../components/SectionLoading.js';
 import { VenuePanorama } from '../components/VenuePanorama.js';
+import {InitialMapGate} from '../city/InitialMapGate.js';
 import {GameEntryRoute} from './GameEntryRoute.js';
 import { useApplicationTheme } from './theme.js';
 import { BarAccessGate } from '../bar/BarAccessGate.js';
@@ -428,8 +429,9 @@ function AppScene(): JSX.Element {
           </div>
         )}
         <div className="app-content">
+          <ChunkLoadBoundary><InitialMapGate authenticated={Boolean(user)}>
           <VenuePanorama level={user ? profileQuery.data?.competitionLevel ?? user.competitionLevel ?? null : null} owner={user?.id ?? null}>
-          <ChunkLoadBoundary><Suspense fallback={<RouteLoading />}>
+          <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/profile/friends" element={<PrivateRoute><ProfileFriendsScreen /></PrivateRoute>} />
               <Route path="/locker-room" element={<PrivateRoute><LockerRoomScreen /></PrivateRoute>} />
@@ -685,8 +687,9 @@ function AppScene(): JSX.Element {
                 }
               />
             </Routes>
-          </Suspense></ChunkLoadBoundary>
+          </Suspense>
           </VenuePanorama>
+          </InitialMapGate></ChunkLoadBoundary>
         </div>
         {user&&<GlobalGames/>}
         {user&&<FloatingChatShortcut owner={user.id} unreadCount={unreadMessageCount}/>}

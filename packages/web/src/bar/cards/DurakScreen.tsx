@@ -2,7 +2,7 @@ import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
 import { useCardReactions } from './useCardReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
-import { gameInteractionProps } from '../../game/gameInteraction.js';
+import { BarGameSurface, BarGameLoading } from '../games/BarGameSurface.js';
 import { FittedNotice } from '../../game/FittedNotice.js';
 import { ArrowLeft, LogOut, X } from 'lucide-react';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
@@ -48,7 +48,7 @@ export function DurakScreen({
 }
 function MariaGame() {
   const { controller, error, opponent } = useMariaGame();
-  if (!controller) return <main className="screen durak-screen"><p role={error ? 'alert' : 'status'}>{error ?? 'Готовим карточный стол…'}</p></main>;
+  if (!controller) return <BarGameLoading error={error}/>;
   return <DurakTable controller={controller} {...(opponent ? { opponent } : {})} error={error} />;
 }
 function ComputerGame({
@@ -169,7 +169,7 @@ export function DurakTable({
                   : 'Нажми «Бито»'
                 : 'Твой ход')));
   return (
-    <main {...gameInteractionProps} className={`screen durak-screen${online ? ' durak-screen--online' : ''}`}>
+    <BarGameSurface className={`screen durak-screen${online ? ' durak-screen--online' : ''}`}>
       {error && (
         <p className="durak-network-error" role="alert">
           {error}
@@ -499,6 +499,6 @@ export function DurakTable({
           </div>
         </AccessibleModal>
       )}
-    </main>
+    </BarGameSurface>
   );
 }

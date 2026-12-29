@@ -1,3 +1,4 @@
+import { BarGameLoading } from '../games/BarGameSurface.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -77,15 +78,7 @@ export function OnlineDurakScreen() {
       if (generation.current === ticket) setPending(false);
     }
   };
-  if (!view)
-    return (
-      <main className="screen bar-screen">
-        <p role="status">{error ?? 'Загружаем партию…'}</p>
-        <button className="btn btn--ghost" onClick={() => navigate('/bar', { replace: true })}>
-          Вернуться
-        </button>
-      </main>
-    );
+  if (!view || view.id !== id) return <BarGameLoading error={error}/>;
   if (view.readiness) {
     const r = view.readiness;
     const seconds = Math.max(
@@ -93,7 +86,7 @@ export function OnlineDurakScreen() {
       Math.ceil(((r.startsAt ?? r.expiresAt) - now - offset.current) / 1000),
     );
     return (
-      <DurakTable
+      <DurakTable key="ready"
         online
         opponent={view.opponent}
         error={error}
@@ -126,7 +119,7 @@ export function OnlineDurakScreen() {
   }
   const game = tableState(view);
   return (
-    <DurakTable
+    <DurakTable key="playing"
       online
       opponent={view.opponent}
       error={error}
