@@ -7,12 +7,14 @@ export function InvitationCard({
   avatarUrl,
   description,
   stakeStars,
+  detail,
   children,
 }: {
   name: string;
   avatarUrl: string | null | undefined;
   description: string;
   stakeStars?: number | undefined;
+  detail?: ReactNode;
   children: ReactNode;
 }) {
   return <div className="glass" style={{borderRadius:22,padding:12,display:'grid',gap:10}}>
@@ -28,6 +30,7 @@ export function InvitationCard({
           marginTop: 2,
         }}>
           {description}{stakeStars ? starText(` на\u00a0${stakeStars.toLocaleString('ru-RU')}\u00a0★`) : null}
+          {detail && <div style={{ marginTop: 2 }}>{detail}</div>}
         </div>
       </div>
     </div>

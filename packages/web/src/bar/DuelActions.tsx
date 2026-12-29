@@ -1,5 +1,5 @@
 import { starText } from '../components/starText.js';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { BarGameId, DuelView } from '@hockey/game-core';
 import { apiFetch } from '../api/apiFetch.js';
 import { useGameInvites } from './games/gameInviteStore.js';
@@ -68,7 +68,7 @@ export function StakeAnswer({
   busy,
   answer,
   done,
-  showBalance = false,
+  renderToast,
   inGamePanel = false,
 }: {
   id: string;
@@ -77,48 +77,56 @@ export function StakeAnswer({
   busy: boolean;
   answer: (action: 'accept' | 'decline') => void;
   done?: () => void;
-  showBalance?: boolean;
+  renderToast?: (actions: ReactNode, detail?: ReactNode) => ReactNode;
   inGamePanel?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const { limit, failed, refresh } = useStakeLimit(!!stars);
-  const balanceVisible = showBalance && stars > 0;
+  const balanceVisible = !!renderToast && stars > 0;
   const over = limit && limit.limit < stars;
-  if (sent) return <small role="status">Встречное предложение отправлено</small>;
-  return (
+  const detail =
+    balanceVisible &&
+    (failed ? (
+      <button className="btn btn--ghost" onClick={refresh}>
+        Обновить баланс
+      </button>
+    ) : limit ? (
+      starText(`Баланс: ${limit.balance.toLocaleString('ru-RU')} ★`)
+    ) : (
+      'Баланс: …'
+    ));
+  const offer = over && limit.limit > 0;
+  const actions = sent ? (
+    <small role="status">Встречное предложение отправлено</small>
+  ) : (
     <div className="duel-answer">
-      {balanceVisible &&
-        (failed ? (
-          <button className="btn btn--ghost" onClick={refresh}>
-            Обновить баланс
-          </button>
-        ) : (
-          <small>
-            {limit ? starText(`Баланс: ${limit.balance.toLocaleString('ru-RU')} ★`) : 'Баланс: …'}
-          </small>
-        ))}
-      {!balanceVisible && over && (
-        <small>
-          {!inGamePanel && <>{starText(`Ставка ${stars} ★`)} · </>}
-          {starText(`Твой максимум — ${limit.limit} ★`)}
-        </small>
+      {!balanceVisible && !inGamePanel && over && (
+        <small>{starText(`Ставка ${stars} ★`)}</small>
       )}
       <div className="duel-answer__actions">
-        <button className="btn btn--ghost" disabled={busy} onClick={() => setOpen(true)}>
-          {over && limit.limit
+        <button
+          className={renderToast && offer ? 'btn stake-toast-offer' : 'btn btn--ghost'}
+          disabled={busy}
+          onClick={() => setOpen(true)}
+        >
+          {offer
             ? starText('Предложить ' + limit.limit + ' ★')
             : inGamePanel
               ? 'Изменить'
               : 'Изменить ставку'}
         </button>
-        <button className="btn btn--ghost" disabled={busy} onClick={() => answer('decline')}>
+        <button
+          className={renderToast ? 'btn stake-toast-decline' : 'btn btn--ghost'}
+          disabled={busy}
+          onClick={() => answer('decline')}
+        >
           Отклонить
         </button>
       </div>
       {!over && (
         <button
-          className="btn btn--cta"
+          className={renderToast ? 'btn stake-toast-accept' : 'btn btn--cta'}
           disabled={busy || (balanceVisible && !limit)}
           onClick={() => answer('accept')}
         >
@@ -146,6 +154,7 @@ export function StakeAnswer({
       )}
     </div>
   );
+  return renderToast ? renderToast(actions, detail) : actions;
 }
 
 export function duelNotice(d?: DuelView) {

@@ -100,17 +100,25 @@ export function CardInviteToast({
   const description = invitation.counter
     ? 'Встречное предложение · Дурак'
     : 'Приглашает сыграть в карты' + (!stakeStars && capacity ? ` · стол на ${capacity}` : '');
+  const toast = {
+    onDismiss: () => dismiss(list => [...list.slice(-29), invitation.id]),
+    name: invitation.sender_name,
+    avatarUrl: invitation.sender_avatar_url,
+    description,
+    stakeStars,
+  };
+  const notices = <>
+    {invitation.cost != null && <small>{price(invitation.cost)}</small>}
+    {error && <p role="alert">{error}</p>}
+  </>;
+  if (stakeStars !== undefined) return (
+    <LazyStakeAnswer key={invitation.id} id={invitation.id} stars={stakeStars} cards
+      answer={answer} busy={busy} toast={{ ...toast, children: notices }} />
+  );
   return (
-    <InvitationToast
-      onDismiss={() => dismiss(list => [...list.slice(-29), invitation.id])}
-      name={invitation.sender_name}
-      avatarUrl={invitation.sender_avatar_url}
-      description={description}
-      stakeStars={stakeStars}
-    >
-        {invitation.cost != null && <small>{price(invitation.cost)}</small>}
-        {error && <p role="alert">{error}</p>}
-        {stakeStars!==undefined?<LazyStakeAnswer showBalance key={invitation.id} id={invitation.id} stars={stakeStars} cards={true} answer={answer} busy={busy}/>: <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+    <InvitationToast {...toast}>
+        {notices}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button
             className="btn"
             disabled={busy}
@@ -127,7 +135,7 @@ export function CardInviteToast({
           >
             Принять
           </button>
-        </div>}
+        </div>
     </InvitationToast>
   );
 }

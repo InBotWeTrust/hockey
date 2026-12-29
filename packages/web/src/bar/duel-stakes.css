@@ -110,6 +110,10 @@ button.duel-stakes-choice {
   width: 100%;
   min-width: 0;
 }
+.duel-answer > small,
+.duel-answer .btn > span {
+  white-space: nowrap;
+}
 .duel-answer__actions {
   display: flex;
   gap: 5px;
@@ -150,4 +154,26 @@ button.duel-stakes-choice {
 }
 .online-durak-invite__actions > .duel-answer {
   grid-column: 1 / -1;
+}
+.duel-answer .btn.stake-toast-accept {
+  background: #15803d;
+  border-color: #22c55e;
+  color: #fff;
+}
+.duel-answer .btn.stake-toast-decline {
+  background: #dc2626;
+  border-color: #ef4444;
+  color: #fff;
+}
+.duel-answer .btn.stake-toast-offer {
+  background: #ffcf46;
+  border-color: #ffe193;
+  color: #302006;
+}
+.duel-answer .stake-toast-offer .currency-star {
+  -webkit-text-stroke: 2px #4c3204;
+  paint-order: stroke fill;
+  font-size: 1.15em;
+  line-height: 1;
+  vertical-align: -0.05em;
 }

@@ -164,5 +164,6 @@ it.each([
   await screen.findByRole('button', { name: 'Принять за 35 ★' });
   const toast = screen.getByRole('status');
   expect(toast).toHaveTextContent(description);
-  expect(toast).toHaveTextContent('Баланс: 500 ★');
+  expect(screen.getByText(/Приглашает сыграть в карты|Встречное предложение/)).toHaveTextContent('Баланс: 500 ★');
+  expect(screen.getByRole('button', { name: 'Принять за 35 ★' })).toHaveClass('stake-toast-accept');
 });

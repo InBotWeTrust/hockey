@@ -39,7 +39,8 @@ it('keeps the original counter editable on a server refusal and sends only the n
     .mockResolvedValue(balance);
   const answer = vi.fn();
   render(<StakeAnswer id="test" cards stars={35} busy={false} answer={answer} />);
-  expect(await screen.findByText('Твой максимум — 20')).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Предложить 20 ★' })).toBeVisible();
+  expect(screen.queryByText(/Твой максимум/)).toBeNull();
   expect(screen.getByText('Ставка 35')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Принять за 35 ★' })).toBeNull();
   click('Предложить 20 ★');
@@ -137,12 +138,13 @@ it('keeps the currency star yellow even when the loss amount is red', () => {
   expect(star.parentElement).toHaveTextContent('−15 ★');
 });
 
-it('keeps only the limit warning when the panel already lists the stake', async () => {
+it('omits duplicate details when the panel already lists the stake', async () => {
   fetchMock.mockResolvedValue(balance);
   const { container } = render(
     <StakeAnswer id="panel" cards={false} stars={50} busy={false} answer={vi.fn()} inGamePanel />,
   );
-  expect(await screen.findByText('Твой максимум — 20')).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Предложить 20 ★' })).toBeVisible();
+  expect(screen.queryByText(/Твой максимум/)).toBeNull();
   expect(container).not.toHaveTextContent('Ставка 50');
   expect(screen.getByRole('button', { name: 'Предложить 20 ★' })).toBeEnabled();
 });
