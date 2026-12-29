@@ -67,6 +67,14 @@ it('does not silently accept the stale amount from a chat card', async () => {
   });
   expect(screen.queryByText('Перейти в игру')).toBeNull();
 });
+it('keeps the stake field free of currency icons', async () => {
+  fetchMock.mockResolvedValue(balance);
+  render(<StakePicker initial={15} mode="counter" apply={vi.fn()} close={vi.fn()} />);
+  const field = (await screen.findByLabelText('Моя ставка')).closest('label');
+  expect(field).toBeInTheDocument();
+  expect(field?.querySelector('svg')).toBeNull();
+  expect(field).not.toHaveTextContent('★');
+});
 it('prevents a second submit and keeps one star available on a balance of three', async () => {
   fetchMock.mockResolvedValue({ balance: 3, limit: 1, allowed: true });
   const apply = vi.fn();

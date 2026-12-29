@@ -1,6 +1,6 @@
-import { currencyStarColor, starText } from '../components/starText.js';
+import { starText } from '../components/starText.js';
 import { useEffect, useRef, useState } from 'react';
-import { X, Star } from 'lucide-react';
+import { X } from 'lucide-react';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import { apiFetch } from '../api/apiFetch.js';
 import './duel-stakes.css';
@@ -113,12 +113,6 @@ export function StakePicker({
                   onChange={(e) => {
                     if (/^\d{0,10}$/.test(e.target.value)) setAmount(e.target.value);
                   }}
-                />
-                <Star
-                  style={{ color: currencyStarColor }}
-                  aria-hidden="true"
-                  size={20}
-                  fill="currentColor"
                 />
               </label>
               <div className="duel-stakes__presets">
