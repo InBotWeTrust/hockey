@@ -156,3 +156,27 @@ it('keeps the empty online card table and return control offscreen during the fi
   expect(screen.getByRole('status').querySelector('.section-loading__puck')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it.each([
+  { duel: { stars: 50 }, text: 'Твой ход' },
+  { duel: { stars: 50, reconnectMs: 18000 }, text: 'Ждём возвращения · 18 с' },
+])('shows only the relevant online card notice: $text', async ({ duel, text }) => {
+  vi.mocked(api.snapshot).mockResolvedValue({ ...view, duel });
+  mount();
+  await screen.findByRole('region', { name: 'Меню игры' });
+  expect(screen.getByRole('status').textContent).toBe(text);
+});
+
+it.each([50, 0])('keeps the draw explanation and any refund in the same paragraph for %i stars', async (stars) => {
+  vi.mocked(api.snapshot).mockResolvedValue({ ...view, phase: 'ended', result: 'draw', duel: { stars } });
+  render(<MemoryRouter initialEntries={['/bar/cards/match/match']}><Routes>
+    <Route path="/bar/cards/match/:id" element={<OnlineDurakScreen />} />
+  </Routes></MemoryRouter>);
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Вы завершили игру одновременно.');
+  if (stars) {
+    expect(screen.getByText('Ставка возвращена').closest('p')).toHaveTextContent('Вы завершили игру одновременно.');
+  } else {
+    expect(dialog).not.toHaveTextContent('Ставка возвращена');
+  }
+});

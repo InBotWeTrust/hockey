@@ -75,3 +75,28 @@
 
 .district-game-anchor:has(.city-game-minimized) { left:12px; transform:none; width:56px; }
 .district .city-game-minimized .city-game-restore { color:inherit; }
+
+.city-game-actions > .bar-invite-answer {
+  width: 100%;
+  min-width: 0;
+}
+.city-game-actions .duel-answer__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.city-game-actions .duel-answer .btn.btn--ghost {
+  font-size: 11px;
+  padding-inline: 10px;
+  text-wrap: balance;
+}
+.city-game-actions .duel-answer > small {
+  text-align: center;
+  font-size: 12px;
+}
+.city-game-panel .currency-star {
+  font-family: var(--font-sans);
+  font-size: 1.25em;
+  line-height: 1;
+  vertical-align: -0.05em;
+}

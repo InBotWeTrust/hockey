@@ -1108,4 +1108,84 @@ describe.skipIf(!hasIntegrationEnv)('chat routes', () => {
       (await post(tokenB, '/bar/cards/invites/' + invite.id, { action: 'accept' })).statusCode,
     ).toBe(200);
   });
+  it('authenticates both stake participants and closes superseded offers on the real API', async () => {
+    const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+    const { rows } = await app.pg.query(
+      "insert into users(id,display_name,timezone,amateur_access_preserved,xp) values(gen_random_uuid(),'Test1','UTC',true,105),(gen_random_uuid(),'Test2','UTC',true,99) returning id",
+    );
+    const a = await jwt.issueAccessToken({ sub: rows[0].id });
+    const b = await jwt.issueAccessToken({ sub: rows[1].id });
+    const post = (token: string, url: string, payload: Record<string, unknown>) =>
+      app.inject({ method: 'POST', url, headers: { authorization: 'Bearer ' + token }, payload });
+    const root = '/bar/games/invites';
+    const limit = await app.inject({
+      method: 'GET',
+      url: '/bar/games/stake-limit',
+      headers: { authorization: 'Bearer ' + a },
+    });
+    expect(limit.json()).toMatchObject({ balance: 105, limit: 21 });
+    const body = { kind: 'darts', userId: rows[1].id };
+    for (const stars of [-1, 0.5, '1', null])
+      expect((await post(a, root, { ...body, stars })).statusCode).toBe(400);
+    expect((await post(a, root, { ...body, stars: 22 })).statusCode).toBe(409);
+    const offer = await post(a, root, { ...body, stars: 21 });
+    expect(offer.statusCode).toBe(200);
+    const target = root + '/' + offer.json().id;
+    expect((await post(b, target, { action: 'accept', stars: 21 })).statusCode).toBe(409);
+    expect((await post(tokenC, target + '/counter', { cards: false, stars: 2 })).statusCode).toBe(
+      404,
+    );
+    const next = await post(b, target + '/counter', { cards: false, stars: 10 });
+    expect(next.statusCode).toBe(200);
+    expect((await post(b, target, { action: 'accept', stars: 21 })).statusCode).toBe(409);
+    const url = root + '/' + next.json().id;
+    expect((await post(a, url, { action: 'accept' })).statusCode).toBe(409);
+    const match = await post(a, url, { action: 'accept', stars: 10 });
+    expect(match.json().matchId).toBeTruthy();
+    const card = await app.pg.query(
+      "select id,metadata from messages where metadata->>'inviteId'=$1 and metadata->>'type'='bar_game_invite'",
+      [next.json().id],
+    );
+    expect(card.rows[0].metadata).toMatchObject({ status: 'accepted', stars: 10, counter: true });
+    const edit = await app.inject({
+      method: 'PATCH',
+      url: '/chat/messages/' + card.rows[0].id,
+      headers: { authorization: 'Bearer ' + b },
+      payload: { content: 'other amount' },
+    });
+    expect(edit.statusCode).toBe(400);
+  });
+
+  it('blocks locked games and direct table shares before sending messages to a novice', async () => {
+    const { rows } = await app.pg.query(
+      `insert into users(id,display_name,timezone,amateur_onboarding_completed,amateur_access_preserved,xp)
+       values(gen_random_uuid(),'Test host','UTC',true,false,100),
+             (gen_random_uuid(),'Test guest','UTC',false,false,100) returning id`,
+    );
+    const [host, guest] = rows.map(r => r.id);
+    const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+    const token = await jwt.issueAccessToken({ sub: host });
+    const post = (url: string, payload: object) =>
+      app.inject({ method: 'POST', url, headers: { authorization: 'Bearer ' + token }, payload });
+    for (const stars of [0, 10]) {
+      for (const kind of ['checkers', 'battleship', 'cards']) {
+        const response = kind === 'cards'
+          ? await post('/bar/cards/invites', { userId: guest, stars })
+          : await post('/bar/games/invites', { userId: guest, kind, stars });
+        expect(response.statusCode).toBe(403);
+        expect(response.json().error.code).toBe('bar_recipient_game_locked');
+      }
+    }
+    const { roomId } = await createParty(app.pg, host, 3);
+    const { chatId } = (await post('/chat/dm', { otherUserId: guest })).json();
+    expect(chatId).toBeTruthy();
+    for (const target of [{ userId: guest }, { chatId }]) {
+      const response = await post('/chat/share', {
+        requestId: crypto.randomUUID(), source: { roomId }, targets: [target],
+      });
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe('bar_recipient_game_locked');
+    }
+    expect((await app.pg.query('select 1 from messages where chat_id=$1', [chatId])).rowCount).toBe(0);
+  });
 });

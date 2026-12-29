@@ -1,3 +1,4 @@
+import { starText } from '../../components/starText.js';
 import { memo, useCallback, useRef } from 'react';
 import { Megaphone, MegaphoneOff, MessageSquareMore, Pin } from 'lucide-react';
 import type { ChatDTO } from '../api.js';
@@ -204,7 +205,7 @@ function ChatListItemImpl({
             textOverflow: 'ellipsis',
           }}
         >
-          {lastMessagePreview(chat, meId)}
+          {starText(lastMessagePreview(chat, meId))}
         </div>
       </div>
 

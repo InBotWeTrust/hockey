@@ -1,3 +1,4 @@
+import {StakeAnswer} from '../../bar/DuelActions.js';
 import type { BarInviteMetadata } from '../../bar/inviteMetadata.js';
 export type { BarInviteMetadata } from '../../bar/inviteMetadata.js';
 import { useBarMenuStore } from '../../bar/barMenuStore.js';
@@ -7,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { gameApi } from '../../bar/games/api.js';
 import { respond as respondCards } from '../../bar/cards/onlineApi.js';
 import { chatKeys } from '../../lib/queryKeys.js';
-const statusCopy = { pending: 'Ожидаем ответа', accepted: 'Приглашение принято', declined: 'Приглашение отклонено', cancelled: 'Приглашение отменено', expired: 'Срок приглашения истёк' };
+const statusCopy = { countered:'Получено встречное предложение', pending: 'Ожидаем ответа', accepted: 'Приглашение принято', declined: 'Приглашение отклонено', cancelled: 'Приглашение отменено', expired: 'Срок приглашения истёк' };
 export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata; isOwn: boolean }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -45,7 +46,7 @@ export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata;
     if (lock.current || status !== 'pending' || Date.now() >= Date.parse(invite.expiresAt)) return;
     lock.current = true; setBusy(true); setError(null);
     try {
-      const result = invite.kind === 'cards' ? await respondCards(invite.inviteId, action) : await gameApi.respond(invite.inviteId, action);
+      const result = invite.kind === 'cards' ? await respondCards(invite.inviteId, action,...(invite.stars?[invite.stars]:[])) : await gameApi.respond(invite.inviteId, action,...(invite.stars?[invite.stars]:[]));
       setLocal({ ...invite, lobbyAtResponse: useBarMenuStore.getState()[lobbyKey], status: action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'cancelled', matchId: result.matchId, roomId: 'roomId' in result && typeof result.roomId === 'string' ? result.roomId : null });
       void qc.invalidateQueries({ queryKey: chatKeys.all });
     } catch (e) {
@@ -61,7 +62,7 @@ export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata;
     {status === 'pending' ? <>
       <div style={{fontSize:12,opacity:.8}}>{isOwn ? 'Ожидаем ответа' : 'Приглашение в игру'} · {remaining}</div>
       <div style={{display:'flex',gap:8}}>
-        {isOwn ? <button className="btn btn--ghost" style={buttonStyle} disabled={busy} onClick={() => void answer('cancel')}>Отменить приглашение</button> : <>
+        {isOwn ? <button className="btn btn--ghost" style={buttonStyle} disabled={busy} onClick={() => void answer('cancel')}>Отменить приглашение</button> : invite.stars!==undefined&&!invite.roomId?<StakeAnswer id={invite.inviteId} cards={invite.kind==='cards'} stars={invite.stars} busy={busy} answer={action=>void answer(action)} done={()=>setLocal({...invite,status:'countered',lobbyAtResponse:null})}/>:<>
           <button className="btn btn--ghost" style={buttonStyle} disabled={busy} onClick={() => void answer('decline')}>Отклонить</button>
           <button className="btn btn--cta" style={buttonStyle} disabled={busy} onClick={() => void answer('accept')}>Принять</button>
         </>}

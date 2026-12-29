@@ -1,3 +1,4 @@
+import { duelNotice } from '../DuelActions.js';
 import { OpponentStats } from './OpponentStats.js';
 import { PoolReactionBubble } from './PoolReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
@@ -400,7 +401,7 @@ export function GameMenu({
           data-tone={notice ? 'warning' : tone}
           className="duel-fatigue-notice initial-training-feedback-notice--scoreboard durak-turn-notice"
         >
-          {notice ?? feedback}
+          {notice ?? duelNotice(view.duel) ?? feedback}
           {notice && onRetry && (
             <button className="bar-game-notice-retry" onClick={onRetry}>
               Повторить отправку

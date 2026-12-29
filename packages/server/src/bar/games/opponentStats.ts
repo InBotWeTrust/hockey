@@ -1,3 +1,4 @@
+import {stakeStats} from '../duelStakes.js';
 import type { Pool } from 'pg';
 import { visitorCharacters } from '@hockey/game-core';
 import { matchHistory, roomHistory } from '../durakHistory.js';
@@ -63,23 +64,27 @@ export async function readOpponentStats(
     );
     if (!match) throw missing();
     const filter = match.character ? 'player_a=$1 and player_b is null and character=$2' : pair;
-    return summarize(
+    const totals = await summarize(
       pool,
       `${headToHead} from (
       select id,ended_at,data#>>'{runtime,game,winner}' as winner,
              case when player_a=$1 then '0' else '1' end as side
       from bar_game_matches where ended_at is not null and ${filter} and kind=$3
         and data#>>'{ready,cancelled}' is distinct from 'true'
-        and data#>>'{runtime,reason}' is distinct from 'technical'
+        and (data#>>'{runtime,reason}' is distinct from 'technical'
+          or ((data#>>'{duel,stars}')::int > 0 and
+            (data#>>'{runtime,game,winner}' in ('0','1') or data#>>'{duel,disconnected}'='true')))
     ) games where winner in ('0','1','draw')`,
       [user, match.character ?? match.opponent!, match.kind],
     );
+    return match.opponent ? {...totals,...await stakeStats(pool,user,match.opponent,match.kind)} : totals;
   }
 
   const history = query.source === 'room'
     ? await roomHistory(pool, user, id, query.opponentId)
     : await matchHistory(pool, user, id, query.source === 'maria');
   return {
+    ...('stakes' in history?{stakes:history.stakes}:{}),
     played: history.wins + history.losses + history.draws,
     wins: history.wins,
     opponentWins: history.losses,

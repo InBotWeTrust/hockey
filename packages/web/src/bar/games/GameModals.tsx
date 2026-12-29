@@ -1,3 +1,5 @@
+import { currencyStarColor } from '../../components/starText.js';
+import {DuelOutcome,Rematch} from '../DuelActions.js';
 import { VisitorGameGate } from '../VisitorGameGate.js';
 import { NavalResult } from './NavalResult.js';
 import { Star, X } from 'lucide-react';
@@ -20,7 +22,7 @@ export function GameHelp({ kind, close, engineVersion = ENGINE_VERSION, notice, 
     'Григорий может приписать себе 1–3 очка, не меняя карты и не скрывая перебор. После вскрытия можно один раз проверить счёт. Верное обвинение исправляет сумму, ошибочное отнимает 3 очка у тебя. Общий счёт может быть отрицательным.',
     'С Григорием на проверку и кнопку «Дальше» есть три минуты после вскрытия. Между раздачами опоздание означает поражение. После четвёртой раздачи кнопка «Результат», а по окончании срока результат фиксируется автоматически. Закрытие приложения не продлевает срок.',
     'Одна ставка на весь матч: списывается перед первой раздачей. Победа возвращает двойную ставку, ничья — исходную, поражение — ничего.',
-    'Онлайн игра бесплатная, без обмана. Между раздачами оба подтверждают продолжение за 30 секунд, затем отсчёт 5 секунд. Готов только один — его техническая победа 21:0; никто — ничья 0:0. После четвёртой раздачи подтверждать продолжение не нужно.',
+    'Онлайн можно договориться о ставке при вызове. Соперник не может изменить счёт. Между раздачами оба подтверждают продолжение за 30 секунд, затем отсчёт 5 секунд. Готов только один — его техническая победа 21:0; никто — ничья 0:0. После четвёртой раздачи подтверждать продолжение не нужно.',
   ] : kind === 'darts' && engineVersion >= 9 && engineVersion <= 10
     ? dartsDoubleOutRules
     : kind === 'darts' && engineVersion < 9
@@ -78,9 +80,10 @@ export function GameResult({
   const winner = game.winner;
   const outcome = winner === 'draw' ? 'draw' : winner === view.player ? 'win' : 'loss';
   const title = outcome === 'draw' ? 'Ничья' : outcome === 'win' ? 'Победа' : 'Поражение';
-  const reason =
+  const reason = view.duel?.disconnected?(outcome==='draw'?'Оба игрока потеряли связь.':'Игрок не вернулся за 60 секунд.'):
     view.runtime.reason === 'technical'
-      ? view.stake ? 'Партию пришлось завершить. Ставка возвращена.' : 'Матч завершён по подтверждению продолжения.'
+      ? view.duel?.stars && outcome === 'draw' ? 'Партия прервана из-за технической ошибки.'
+        : view.stake ? 'Партию пришлось завершить. Ставка возвращена.' : 'Матч завершён по подтверждению продолжения.'
       : view.runtime.reason === 'inactivity'
         ? view.kind === 'armwrestling'
           ? 'Схватка завершена после 10 секунд бездействия.'
@@ -104,17 +107,19 @@ export function GameResult({
         )}
         alt={`${title}: ${view.character ? characterNames[view.character] : gameNames[view.kind]}`}
       />
+      {!!view.duel?.stars&&outcome!=='win'&&<DuelOutcome stars={view.duel.stars} won={winner === 'draw' ? null : false}/>}
       {reason && <p className="modal-copy">{reason}</p>}
       {!view.character && <p className="modal-copy">
         {outcome === 'draw'
             ? 'Партия закончилась вничью.'
             : outcome === 'win'
               ? 'Ты выиграл эту партию.'
-              : 'Соперник выиграл эту партию.'}
+              : 'Соперник выиграл эту партию.'}{' '}
+        {outcome === 'win' && !!view.duel?.stars && <DuelOutcome stars={view.duel.stars} won />}
       </p>}
       {outcome !== 'draw' && view.stake && view.stake.payout !== null && (
         <div className="bar-ochko-earned" data-loss={view.stake.payout < view.stake.amount} aria-label="Изменение баланса звёзд">
-          <Star size={24} fill="currentColor" aria-hidden="true" />
+          <Star style={{ color: currencyStarColor }} size={24} fill="currentColor" aria-hidden="true" />
           <strong>{view.stake.payout > view.stake.amount ? '+' : view.stake.payout < view.stake.amount ? '−' : ''}{Math.abs(view.stake.payout - view.stake.amount)}</strong>
         </div>
       )}
@@ -128,6 +133,7 @@ export function GameResult({
           <button className="btn btn--ghost" onClick={back}>Вернуться в бар</button>
         </div>
       </VisitorGameGate> : <div className="modal-actions">
+          {view.participants[1-view.player]?.userId&&<Rematch userId={view.participants[1-view.player]!.userId} kind={view.kind} stars={view.duel?.stars??0}/>}
           <button className="modal-primary btn btn--cta" onClick={back}>
             Понятно
           </button>

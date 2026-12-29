@@ -37,8 +37,8 @@ export function useGameMatch(id: string | undefined) {
       offset.current = next.serverNow - Date.now();
       setNow(next.rulesPaused ? next.serverNow : Date.now() + offset.current);
       current.current = mergeGameSnapshot(current.current, next);
-      if (current.current === next && next.stake) {
-        const key = `${next.id}:${next.stake.amount}:${next.stake.payout}`;
+      if (current.current === next && (next.stake||next.duel?.stars)) {
+        const key = next.stake?`${next.id}:${next.stake.amount}:${next.stake.payout}`:`${next.id}:${next.ready?.startsAt===null?'pending':next.runtime.game.winner??'funded'}`;
         if (!seenStakes.current.has(key)) {
           seenStakes.current.add(key);
           void queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -89,7 +89,7 @@ export function useGameMatch(id: string | undefined) {
     };
     void refresh();
     const timer = setInterval(() => void refresh(), 500),
-      clock = setInterval(() => setNow(current.current?.rulesPaused ? current.current.serverNow : Date.now() + offset.current), 100);
+      clock = setInterval(() => setNow(current.current?.rulesPaused || current.current?.duel?.reconnectMs!==undefined ? current.current.serverNow : Date.now() + offset.current), 100);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       generation.current++;

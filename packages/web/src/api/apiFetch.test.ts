@@ -58,6 +58,17 @@ describe('apiFetch', () => {
     },
   );
 
+  it('explains why the opponent cannot receive a bar invitation', async () => {
+    const code = 'bar_recipient_game_locked';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockJson({ error: { code, message: 'not localized' } }, { status: 403 }),
+    );
+    await expect(apiFetch('/bar/games/invites', { method: 'POST' })).rejects.toMatchObject({
+      code,
+      message: 'Приглашение не отправлено. Игра откроется сопернику, когда он получит статус «Любитель».',
+    });
+  });
+
   it('uses the canonical production API origin inside the Android shell', async () => {
     Object.defineProperty(globalThis, '__HOCKEY_NATIVE__', {
       configurable: true,

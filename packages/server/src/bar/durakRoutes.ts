@@ -1,3 +1,4 @@
+import {answerSchema,stakeSchema} from './duelStakes.js';
 import { searchBarPlayers } from './playerSearch.js';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -166,23 +167,16 @@ export const durakRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolean 
     const { q } = z.object({ q: z.string().trim().max(100).default('') }).parse(req.query);
     return searchBarPlayers(app.pg, req.user.id, q);
   });
-  app.post('/bar/cards/invites', auth, (req) =>
-    inviteCards(
-      app.pg,
-      req.user.id,
-      z.object({ userId: z.string().uuid() }).parse(req.body).userId,
-    ),
-  );
-  app.post('/bar/cards/invites/:id', auth, (req) =>
-    respondCards(
-      app.pg,
-      req.user.id,
-      idSchema.parse(req.params).id,
-      z.object({ action: z.enum(['accept', 'decline', 'cancel']) }).parse(req.body).action,
-    ),
-  );
+  app.post('/bar/cards/invites', auth, (req) => {
+    const b=z.object({userId:z.string().uuid(),stars:stakeSchema.optional()}).strict().parse(req.body);
+    return inviteCards(app.pg,req.user.id,b.userId,b.stars);
+  });
+  app.post('/bar/cards/invites/:id', auth, (req) => {
+    const b=answerSchema.parse(req.body);
+    return respondCards(app.pg,req.user.id,idSchema.parse(req.params).id,b.action,b.stars);
+  });
   app.get('/bar/cards/matches/:id', auth, (req) =>
-    getCardMatch(app.pg, req.user.id, idSchema.parse(req.params).id),
+    getCardMatch(app.pg, req.user.id, idSchema.parse(req.params).id,undefined,z.object({preview:z.literal('1').optional()}).parse(req.query).preview==='1'),
   );
   app.post('/bar/cards/matches/:id', auth, (req) =>
     getCardMatch(

@@ -398,6 +398,7 @@ export const chatRoutes: FastifyPluginAsync<ChatRoutesOptions> = async (app, opt
     await assertCanAccessChat(app.pg, req.user.id, message.chat_id);
     if (
       message.metadata?.forwardedAuthor ||
+      ['bar_duel_result','bar_game_invite','bar_game_invite_status'].includes(String(message.metadata?.type)) ||
       message.metadata?.type === 'durak_table' ||
       message.metadata?.party === true
     )
