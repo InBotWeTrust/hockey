@@ -1,13 +1,9 @@
+import { price } from './partyPrice.js';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { inspectParty, joinParty } from './roomApi.js';
 import './party.css';
-
-export const price = (cost: number) =>
-  cost
-    ? 'При старте каждый игрок потратит 1 попытку «Дурака» из лимита Марии.'
-    : 'Без персонажей · бесплатно';
 
 export function PartyInvite({ id, personal = false }: { id: string; personal?: boolean }) {
   const navigate = useNavigate();

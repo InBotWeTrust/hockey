@@ -1,4 +1,4 @@
-import { price } from './PartyInvite.js';
+import { price } from './partyPrice.js';
 import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
 import { AppToast } from '../../components/AppToast.js';
 import { DuelKindPreferenceButton } from '../../components/DuelKindPreferenceButton.js';

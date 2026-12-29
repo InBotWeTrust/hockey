@@ -1,5 +1,5 @@
 import type { ChatMessageDTO } from '../chat/api.js';
-import { parseBarInvite, type BarInviteMetadata } from '../chat/components/BarInviteActions.js';
+import { parseBarInvite, type BarInviteMetadata } from './inviteMetadata.js';
 import { incomingGameInvites, useGameInvites } from './games/gameInviteStore.js';
 import { incomingInvites, useCardInvites } from './cards/cardInvites.js';
 let owner: string | null = null;
