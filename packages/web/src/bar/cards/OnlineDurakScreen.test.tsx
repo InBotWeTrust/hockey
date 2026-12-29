@@ -156,3 +156,13 @@ it('keeps the empty online card table and return control offscreen during the fi
   expect(screen.getByRole('status').querySelector('.section-loading__puck')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it.each([
+  { duel: { stars: 50 }, text: 'Твой ход' },
+  { duel: { stars: 50, reconnectMs: 18000 }, text: 'Ждём возвращения · 18 с' },
+])('shows only the relevant online card notice: $text', async ({ duel, text }) => {
+  vi.mocked(api.snapshot).mockResolvedValue({ ...view, duel });
+  mount();
+  await screen.findByRole('region', { name: 'Меню игры' });
+  expect(screen.getByRole('status').textContent).toBe(text);
+});

@@ -141,12 +141,12 @@ export function StakeAnswer({
   );
 }
 
-export function bankLabel(d?: DuelView) {
-  if (!d?.stars) return '';
+export function duelNotice(d?: DuelView) {
+  if (!d?.stars) return null;
   if (d.cancelled) return 'Лимит изменился. Списаний нет.';
   if (d.reconnectMs !== undefined)
     return 'Ждём возвращения · ' + Math.ceil(d.reconnectMs / 1000) + ' с';
-  return starText('Банк ' + 2 * d.stars + ' ★');
+  return null;
 }
 export function DuelOutcome({ stars, won }: { stars: number; won: boolean | null }) {
   if (!stars) return null;

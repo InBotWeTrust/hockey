@@ -1,5 +1,5 @@
 import type {DuelView} from '@hockey/game-core';
-import {bankLabel,DuelOutcome,Rematch} from '../DuelActions.js';
+import { duelNotice, DuelOutcome, Rematch } from '../DuelActions.js';
 import { PersonalHistory } from './PartyDialogs.js';
 import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
@@ -254,9 +254,7 @@ export function DurakTable({
           }
           className="duel-fatigue-notice initial-training-feedback-notice--scoreboard durak-turn-notice"
         >
-          {!duel?.stars ? status : duel.cancelled || duel.reconnectMs !== undefined
-            ? bankLabel(duel)
-            : <>{status} · {bankLabel(duel)}</>}
+          {duelNotice(duel) ?? status}
         </FittedNotice>
         {!pregame && (
         <button className="icon-btn durak-tool" aria-label="Правила" onClick={() => setHelp(true)}>
