@@ -836,10 +836,19 @@ export function BonusGamePlayScreen(): JSX.Element {
       const deadlineElapsed =
         authoritativeClock.totalRemainingMs === 0 ||
         (!enduranceGoalTimerPaused && authoritativeClock.goalRemainingMs === 0);
-      if (!enduranceElapsedRequestedRef.current && deadlineElapsed) {
-        enduranceElapsedRequestedRef.current = true;
-        void refreshAttempt();
-      }
+      if (!deadlineElapsed || enduranceElapsedRequestedRef.current) return;
+      // A shot can lock reads between ticks. Recheck the live snapshot before consuming
+      // the deadline: applying a miss can keep both timestamps unchanged.
+      const current = useBonusGameStore.getState();
+      if (
+        current.attempt !== activeEnduranceAttempt ||
+        current.inFlight ||
+        current.pendingShot !== null ||
+        current.needsReconcile ||
+        current.loading
+      ) return;
+      enduranceElapsedRequestedRef.current = true;
+      void refreshAttempt();
     };
     update();
     const intervalId = window.setInterval(update, 100);
