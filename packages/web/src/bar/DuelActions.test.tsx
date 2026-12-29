@@ -136,3 +136,13 @@ it('keeps the currency star yellow even when the loss amount is red', () => {
   expect(star).toHaveStyle({ color: '#ffcb32' });
   expect(star.parentElement).toHaveTextContent('−15 ★');
 });
+
+it('keeps only the limit warning when the panel already lists the stake', async () => {
+  fetchMock.mockResolvedValue(balance);
+  const { container } = render(
+    <StakeAnswer id="panel" cards={false} stars={50} busy={false} answer={vi.fn()} stakeInTitle />,
+  );
+  expect(await screen.findByText('Твой максимум — 20')).toBeVisible();
+  expect(container).not.toHaveTextContent('Ставка 50');
+  expect(screen.getByRole('button', { name: 'Предложить 20 ★' })).toBeEnabled();
+});

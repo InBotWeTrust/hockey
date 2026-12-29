@@ -33,7 +33,19 @@ export function useBarMenuEntries(){
  const add=(id:string,kind:'cards'|'games',label:string,name:string,avatar:string|null|undefined,expires:number,incoming:boolean,stars?:number)=>{
  const entryId=kind==='cards'?`bar-card-invite-${id}`:`bar-invite-${id}`;
  const previous=entries.findIndex(e=>e.id===entryId);if(previous>=0)entries.splice(previous,1);
- entries.push({id:entryId,kind:'bar',eyebrow:label,title:name,opponentName:name,opponentAvatarUrl:avatar??null,subtitle:(incoming?'Вас вызывают на игру':'Ждём ответ соперника')+(stars?' · по '+stars+' ★':''),meta:'',dockState:'ready',attention:incoming,deadlineAt:expires,mapExpiresAt:expires,ctaLabel:'',onEnter:()=>{},secondaryActions:createElement(BarMapInviteActions,{id,kind,owner,incoming,...(stars===undefined?{}:{stars})})} satisfies ArenaEntry);
+ const message = incoming ? 'Вас приглашают на игру' : 'Ждём ответ соперника';
+ const stake = stars ? `Ставка ${stars.toLocaleString('ru-RU')} ★` : '';
+ entries.push({
+   id: entryId, kind: 'bar', eyebrow: label, title: name,
+   opponentName: name, opponentAvatarUrl: avatar ?? null,
+   subtitle: stake ? `${message}. ${stake}` : message,
+   ...(stake ? { subtitleLines: [message, stake] as [string, string] } : {}),
+   meta: '', dockState: 'ready', attention: incoming, deadlineAt: expires, mapExpiresAt: expires,
+   ctaLabel: '', onEnter: () => {},
+   secondaryActions: createElement(BarMapInviteActions, {
+     id, kind, owner, incoming, ...(stars === undefined ? {} : { stars }),
+   }),
+ } satisfies ArenaEntry);
  const added=entries.at(-1)!;
  added.mapLabel=`${incoming?'Ответ':'Ждём'} ${Math.floor(Math.max(0,expires-now)/60000)}:${String(Math.floor(Math.max(0,expires-now)/1000)%60).padStart(2,'0')}`;
  added.meta=added.mapLabel;

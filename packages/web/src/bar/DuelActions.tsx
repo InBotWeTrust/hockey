@@ -69,6 +69,7 @@ export function StakeAnswer({
   answer,
   done,
   showBalance = false,
+  stakeInTitle = false,
 }: {
   id: string;
   cards: boolean;
@@ -77,6 +78,7 @@ export function StakeAnswer({
   answer: (action: 'accept' | 'decline') => void;
   done?: () => void;
   showBalance?: boolean;
+  stakeInTitle?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
@@ -98,7 +100,8 @@ export function StakeAnswer({
         ))}
       {!balanceVisible && over && (
         <small>
-          {starText(`Ставка ${stars} ★`)} · {starText(`Твой максимум — ${limit.limit} ★`)}
+          {!stakeInTitle && <>{starText(`Ставка ${stars} ★`)} · </>}
+          {starText(`Твой максимум — ${limit.limit} ★`)}
         </small>
       )}
       <div className="duel-answer__actions">

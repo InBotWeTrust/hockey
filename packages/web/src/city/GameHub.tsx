@@ -1247,6 +1247,7 @@ export function ArenaTableauNavButton({
 }
 
 export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
+  const barInvitation = entry.kind === 'bar' && Boolean(entry.secondaryActions);
   const showDuelIdentity = (entry.kind === 'duel' || entry.kind === 'bar') && Boolean(entry.opponentName);
 
   return (
@@ -1314,7 +1315,9 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
             className="arena-duel-identity"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'clamp(38px, 6vh, 54px) minmax(0, 1fr)',
+              gridTemplateColumns: barInvitation
+                ? 'auto minmax(0, 1fr)'
+                : 'clamp(38px, 6vh, 54px) minmax(0, 1fr)',
               alignItems: 'center',
               gap: 'clamp(5px, 1vh, 8px)',
               textAlign: 'left',
@@ -1387,7 +1390,9 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
         {entry.subtitle&&<div
           className={entry.compactSubtitle ? 'arena-cube-subtitle--compact' : undefined}
           style={{
-            maxWidth: entry.compactSubtitle ? 'min(84%, 300px)' : 'min(72%, 280px)',
+            maxWidth: barInvitation
+              ? '100%'
+              : entry.compactSubtitle ? 'min(84%, 300px)' : 'min(72%, 280px)',
             margin: '0 auto',
             color: 'var(--arena-cube-copy, rgba(234, 246, 255, 0.9))',
             fontSize: entry.compactSubtitle
@@ -1402,7 +1407,7 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
             <span aria-label={entry.subtitle}>
               {entry.subtitleLines[0]}
               <br />
-              {entry.subtitleLines[1]}
+              {starText(entry.subtitleLines[1])}
             </span>
           ) : (
             starText(entry.subtitle)

@@ -16,7 +16,12 @@ export function starText(text: string) {
         ) : (
           <Fragment key={index}>
             {part}
-            <span style={{ color: currencyStarColor, textShadow: '0 1px 2px #56380066' }}>★</span>
+            <span
+              className="currency-star"
+              style={{ color: currencyStarColor, textShadow: '0 1px 2px #56380066' }}
+            >
+              ★
+            </span>
           </Fragment>
         ),
       )}
