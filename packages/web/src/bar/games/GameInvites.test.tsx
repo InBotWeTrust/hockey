@@ -115,7 +115,8 @@ it.each([
   expect(description).toHaveTextContent(`Баланс: ${balance} ★`);
   expect(screen.getByRole('button', { name: 'Отклонить' })).toHaveClass('stake-toast-decline');
   if (limit >= 50) expect(screen.getByRole('button', { name: action })).toHaveClass('stake-toast-accept');
-  if (limit > 0 && limit < 50) expect(screen.getByRole('button', { name: action })).toHaveClass('stake-toast-offer');
+  const edit = limit > 0 && limit < 50 ? action : 'Изменить ставку';
+  expect(screen.getByRole('button', { name: edit })).toHaveClass('stake-toast-offer');
   expect(toast).not.toHaveTextContent(/Банк|Твой максимум/);
   if (limit < 50) expect(screen.queryByRole('button', { name: /Принять/ })).toBeNull();
   for (const star of screen.getAllByText('★')) expect(star).toHaveStyle({ color: '#ffcb32' });

@@ -106,7 +106,7 @@ export function StakeAnswer({
       )}
       <div className="duel-answer__actions">
         <button
-          className={renderToast && offer ? 'btn stake-toast-offer' : 'btn btn--ghost'}
+          className={renderToast ? 'btn stake-toast-offer' : 'btn btn--ghost'}
           disabled={busy}
           onClick={() => setOpen(true)}
         >
