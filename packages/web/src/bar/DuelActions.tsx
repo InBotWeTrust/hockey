@@ -166,9 +166,10 @@ export function duelNotice(d?: DuelView) {
 }
 export function DuelOutcome({ stars, won }: { stars: number; won: boolean | null }) {
   if (!stars) return null;
+  if (won) return <strong className="duel-reward">{starText('+' + stars + ' ★')}</strong>;
   return (
     <p className="duel-stakes-outcome" data-loss={won === false}>
-      {won === null ? 'Ставка возвращена' : starText((won ? '+' : '−') + stars + ' ★')}
+      {won === null ? 'Ставка возвращена' : starText('−' + stars + ' ★')}
     </p>
   );
 }

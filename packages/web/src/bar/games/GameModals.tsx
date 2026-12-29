@@ -107,14 +107,15 @@ export function GameResult({
         )}
         alt={`${title}: ${view.character ? characterNames[view.character] : gameNames[view.kind]}`}
       />
-      {!!view.duel?.stars&&<DuelOutcome stars={view.duel.stars} won={winner==='draw'?null:winner===view.player}/>}
+      {!!view.duel?.stars&&outcome!=='win'&&<DuelOutcome stars={view.duel.stars} won={winner === 'draw' ? null : false}/>}
       {reason && <p className="modal-copy">{reason}</p>}
       {!view.character && <p className="modal-copy">
         {outcome === 'draw'
             ? 'Партия закончилась вничью.'
             : outcome === 'win'
               ? 'Ты выиграл эту партию.'
-              : 'Соперник выиграл эту партию.'}
+              : 'Соперник выиграл эту партию.'}{' '}
+        {outcome === 'win' && !!view.duel?.stars && <DuelOutcome stars={view.duel.stars} won />}
       </p>}
       {outcome !== 'draw' && view.stake && view.stake.payout !== null && (
         <div className="bar-ochko-earned" data-loss={view.stake.payout < view.stake.amount} aria-label="Изменение баланса звёзд">

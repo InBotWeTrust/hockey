@@ -177,3 +177,18 @@ button.duel-stakes-choice {
   line-height: 1;
   vertical-align: -0.05em;
 }
+.modal-copy:has(> .duel-reward) {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  font-size: clamp(13px, 4vw, 15px);
+}
+.duel-reward {
+  color: #4ade80;
+  font-size: 1.15em;
+  white-space: nowrap;
+}
+:root[data-theme='light'] .duel-reward {
+  color: #11733b;
+}
