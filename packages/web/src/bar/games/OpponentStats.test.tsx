@@ -133,6 +133,9 @@ it('displays the net personal star result separately from the bank', async () =>
   vi.mocked(apiFetch).mockResolvedValueOnce({ ...stats, stakes: { played: 3, won: 50, lost: 70 } });
   render(<GameMenu view={snapshot('darts')} now={0} />);
   fireEvent.click(screen.getByRole('button', { name: /Личные встречи/ }));
-  expect(await screen.findByText('Итого -20 ★')).toBeVisible();
-  expect(screen.getByText('На звёзды · 3')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('На звёзды · 3')).toBeVisible());
+  const net = screen.getByText('Итого -20');
+  expect(net).toBeVisible();
+  expect(net).toHaveTextContent('Итого -20 ★');
+  expect(within(net).getByText('★')).toHaveStyle({ color: '#ffcb32' });
 });

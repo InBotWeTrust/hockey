@@ -1,3 +1,4 @@
+import { starText } from '../../components/starText.js';
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { BarGameId } from '@hockey/game-core';
@@ -44,8 +45,8 @@ function Comparison({ stats }: { stats: Stats }) {
       </div>
       {stats.stakes&&<div className="bar-vs__stakes">
         <span>На звёзды · {stats.stakes.played}</span>
-        <span>Выиграно {stats.stakes.won} ★ · Проиграно {stats.stakes.lost} ★</span>
-        <strong data-loss={stats.stakes.won<stats.stakes.lost}>Итого {stats.stakes.won>stats.stakes.lost?'+':''}{stats.stakes.won-stats.stakes.lost} ★</strong>
+        <span>{starText(`Выиграно ${stats.stakes.won} ★ · Проиграно ${stats.stakes.lost} ★`)}</span>
+        <strong data-loss={stats.stakes.won<stats.stakes.lost}>{starText(`Итого ${stats.stakes.won>stats.stakes.lost?'+':''}${stats.stakes.won-stats.stakes.lost} ★`)}</strong>
       </div>}
       <div className="bar-vs__rates">
         <b>{percent(stats.wins)}%</b>

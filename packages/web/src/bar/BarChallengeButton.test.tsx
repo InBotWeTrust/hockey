@@ -106,9 +106,9 @@ it('clears the stake when a direct card invitation becomes a multi-seat invitati
   fireEvent.click(screen.getByRole('button', { name: /Без ставки/ }));
   fireEvent.click(await screen.findByRole('button', { name: /20%/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Выбрать по 20 ★' }));
-  expect(screen.getByText('Предложить по 20 ★')).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Предложить по 20 ★' })).toBeEnabled();
   fireEvent.click(await screen.findByRole('button', { name: '3 игрока' }));
-  expect(screen.queryByText('Предложить по 20 ★')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Предложить по 20 ★' })).toBeNull();
   fireEvent.click(screen.getByText('Предложить'));
   await waitFor(() =>
     expect(apiFetch).toHaveBeenLastCalledWith('/bar/cards/profile-invites', {

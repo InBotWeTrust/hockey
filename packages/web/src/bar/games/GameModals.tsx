@@ -1,3 +1,4 @@
+import { currencyStarColor } from '../../components/starText.js';
 import {DuelOutcome,Rematch} from '../DuelActions.js';
 import { VisitorGameGate } from '../VisitorGameGate.js';
 import { NavalResult } from './NavalResult.js';
@@ -117,7 +118,7 @@ export function GameResult({
       </p>}
       {outcome !== 'draw' && view.stake && view.stake.payout !== null && (
         <div className="bar-ochko-earned" data-loss={view.stake.payout < view.stake.amount} aria-label="Изменение баланса звёзд">
-          <Star size={24} fill="currentColor" aria-hidden="true" />
+          <Star style={{ color: currencyStarColor }} size={24} fill="currentColor" aria-hidden="true" />
           <strong>{view.stake.payout > view.stake.amount ? '+' : view.stake.payout < view.stake.amount ? '−' : ''}{Math.abs(view.stake.payout - view.stake.amount)}</strong>
         </div>
       )}

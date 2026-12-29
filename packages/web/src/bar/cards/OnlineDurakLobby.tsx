@@ -1,3 +1,4 @@
+import { starText } from '../../components/starText.js';
 import {StakeChoice,StakeAnswer} from '../DuelActions.js';
 import { price } from './partyPrice.js';
 import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
@@ -297,7 +298,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     fontSize={16}
                   />
                   <div className="online-durak-invite__identity">
-                    {i.stars&&i.sender_id===userId?<small>Ставка {i.stars} ★</small>:null}<div className="duel-card-heading"><div className="duel-card-opponent-name">
+                    {i.stars&&i.sender_id===userId?<small>{starText('Ставка ' + i.stars + ' ★')}</small>:null}<div className="duel-card-heading"><div className="duel-card-opponent-name">
                       {i.sender_id === userId ? i.receiver_name : i.sender_name}
                     </div>{i.sender_id === userId && <span className="duel-card-status">Ждём ответ</span>}</div>
                     <div className="duel-card-meta">
@@ -596,7 +597,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     })
                   }
                 >
-                  {selectedPlayer&&stars&&capacity===2?'Вызвать на '+stars+' ★':selectedPlayer ? `Вызвать: ${selectedPlayer.displayName}` : 'Выберите соперника'}
+                  {selectedPlayer&&stars&&capacity===2?starText('Вызвать на '+stars+' ★'):selectedPlayer ? `Вызвать: ${selectedPlayer.displayName}` : 'Выберите соперника'}
                 </button>
               </section>
             )}

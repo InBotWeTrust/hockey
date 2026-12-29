@@ -1,3 +1,4 @@
+import { starText } from '../components/starText.js';
 import { useState } from 'react';
 import type { BarGameId, DuelView } from '@hockey/game-core';
 import { apiFetch } from '../api/apiFetch.js';
@@ -14,7 +15,7 @@ export function StakeChoice({ stars, change }: { stars: number; change: (n: numb
   return (
     <>
       <button type="button" className="glass duel-stakes-choice" onClick={() => setOpen(true)}>
-        Ставка <b>{stars ? stars + ' ★' : 'Без ставки'} ›</b>
+        Ставка <b>{stars ? starText(stars + ' ★') : 'Без ставки'} ›</b>
       </button>
       {open && (
         <StakePicker mode="offer" initial={stars} apply={change} close={() => setOpen(false)} />
@@ -84,18 +85,18 @@ export function StakeAnswer({
     <div className="duel-answer">
       {stars > 0 && (
         <div className="duel-answer__summary">
-          По {stars} ★ · Банк {stars * 2} ★
+          {starText(`По ${stars} ★ · Банк ${stars * 2} ★`)}
         </div>
       )}
-      {over && <small>Твой максимум — {limit.limit} ★</small>}
+      {over && <small>{starText(`Твой максимум — ${limit.limit} ★`)}</small>}
       {!over && (
         <button className="btn btn--cta" disabled={busy} onClick={() => answer('accept')}>
-          {stars ? 'Принять за ' + stars + ' ★' : 'Принять'}
+          {stars ? starText('Принять за ' + stars + ' ★') : 'Принять'}
         </button>
       )}
       <div>
         <button className="btn btn--ghost" disabled={busy} onClick={() => setOpen(true)}>
-          {over && limit.limit ? 'Предложить ' + limit.limit + ' ★' : 'Изменить ставку'}
+          {over && limit.limit ? starText('Предложить ' + limit.limit + ' ★') : 'Изменить ставку'}
         </button>
         <button className="btn btn--ghost" disabled={busy} onClick={() => answer('decline')}>
           Отклонить
@@ -129,13 +130,13 @@ export function bankLabel(d?: DuelView) {
   if (d.cancelled) return 'Лимит изменился. Списаний нет.';
   if (d.reconnectMs !== undefined)
     return 'Ждём возвращения · ' + Math.ceil(d.reconnectMs / 1000) + ' с';
-  return 'Банк ' + 2 * d.stars + ' ★';
+  return starText('Банк ' + 2 * d.stars + ' ★');
 }
 export function DuelOutcome({ stars, won }: { stars: number; won: boolean | null }) {
   if (!stars) return null;
   return (
     <p className="duel-stakes-outcome" data-loss={won === false}>
-      {won === null ? 'Ставка возвращена' : (won ? '+' : '−') + stars + ' ★'}
+      {won === null ? 'Ставка возвращена' : starText((won ? '+' : '−') + stars + ' ★')}
     </p>
   );
 }

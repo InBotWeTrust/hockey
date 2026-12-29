@@ -1,3 +1,4 @@
+import { starText } from '../components/starText.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { useAmateurAccess } from "../amateur/useAmateurAccess.js";
 import { prioritizeGameEntries } from "./gameNotifications.js";
@@ -1404,7 +1405,7 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
               {entry.subtitleLines[1]}
             </span>
           ) : (
-            entry.subtitle
+            starText(entry.subtitle)
           )}
         </div>}
         <div

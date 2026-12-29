@@ -67,7 +67,6 @@ button.duel-stakes-choice {
   border: 1px solid var(--liquid-border);
   border-radius: 16px;
   padding: 10px;
-  color: #df9d21;
 }
 .duel-stakes__input input {
   background: transparent;

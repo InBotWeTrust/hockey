@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiFetch } from '../api/apiFetch.js';
 import { BarInviteActions } from '../chat/components/BarInviteActions.js';
-import { Rematch, StakeAnswer } from './DuelActions.js';
+import { DuelOutcome, Rematch, StakeAnswer } from './DuelActions.js';
 import { StakePicker } from './StakePicker.js';
 
 vi.mock('../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
@@ -22,8 +22,8 @@ it('keeps the original counter editable on a server refusal and sends only the n
     .mockResolvedValue(balance);
   const answer = vi.fn();
   render(<StakeAnswer id="test" cards stars={35} busy={false} answer={answer} />);
-  expect(await screen.findByText('Твой максимум — 20 ★')).toBeVisible();
-  expect(screen.queryByText('Принять за 35 ★')).toBeNull();
+  expect(await screen.findByText('Твой максимум — 20')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Принять за 35 ★' })).toBeNull();
   click('Предложить 20 ★');
   expect(await screen.findByLabelText('Моя ставка')).toHaveValue('20');
   click('Предложить по 20 ★');
@@ -75,7 +75,7 @@ it('prevents a second submit and keeps one star available on a balance of three'
   fireEvent.change(input, { target: { value: '2' } });
   expect(screen.getByText('Проверь сумму')).toBeDisabled();
   fireEvent.change(input, { target: { value: '1' } });
-  const button = screen.getByText('Выбрать по 1 ★');
+  const button = screen.getByRole('button', { name: 'Выбрать по 1 ★' });
   fireEvent.click(button);
   fireEvent.click(button);
   await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
@@ -92,4 +92,11 @@ it('starts rematch negotiation from a result, never starts a match without accep
     method: 'POST',
     body: JSON.stringify({ kind: 'darts', userId: 'other', stars: 8 }),
   });
+});
+
+it('keeps the currency star yellow even when the loss amount is red', () => {
+  render(<DuelOutcome won={false} stars={15} />);
+  const star = screen.getByText('★');
+  expect(star).toHaveStyle({ color: '#ffcb32' });
+  expect(star.parentElement).toHaveTextContent('−15 ★');
 });

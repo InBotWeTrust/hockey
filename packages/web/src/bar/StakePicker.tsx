@@ -1,3 +1,4 @@
+import { currencyStarColor, starText } from '../components/starText.js';
 import { useEffect, useRef, useState } from 'react';
 import { X, Star } from 'lucide-react';
 import { AccessibleModal } from '../components/AccessibleModal.js';
@@ -87,7 +88,7 @@ export function StakePicker({
       {mode === 'counter' && (
         <p className="modal-copy">
           {initial
-            ? 'Соперник предлагает по ' + initial + ' ★'
+            ? starText('Соперник предлагает по ' + initial + ' ★')
             : 'Соперник предлагает игру без ставки'}
         </p>
       )}
@@ -98,7 +99,7 @@ export function StakePicker({
       ) : limit ? (
         <>
           <div className="duel-stakes__balance">
-            Баланс <strong>{limit.balance.toLocaleString('ru-RU')} ★</strong>
+            Баланс <strong>{starText(limit.balance.toLocaleString('ru-RU') + ' ★')}</strong>
           </div>
           {max > 0 ? (
             <>
@@ -113,7 +114,12 @@ export function StakePicker({
                     if (/^\d{0,10}$/.test(e.target.value)) setAmount(e.target.value);
                   }}
                 />
-                <Star aria-hidden="true" size={20} fill="currentColor" />
+                <Star
+                  style={{ color: currencyStarColor }}
+                  aria-hidden="true"
+                  size={20}
+                  fill="currentColor"
+                />
               </label>
               <div className="duel-stakes__presets">
                 {[5, 10, 20]
@@ -133,15 +139,17 @@ export function StakePicker({
                         aria-pressed={stars === value}
                         onClick={() => setAmount(String(value))}
                       >
-                        {percent}%<b>{value} ★</b>
+                        {percent}%<b>{starText(value + ' ★')}</b>
                       </button>
                     );
                   })}
               </div>
               <div className="duel-stakes__detail">
-                {valid && stars > 0
-                  ? 'Банк ' + 2 * stars + ' ★ · выигрыш +' + stars + ' ★'
-                  : 'Максимум ' + max + ' ★'}
+                {starText(
+                  valid && stars > 0
+                    ? 'Банк ' + 2 * stars + ' ★ · выигрыш +' + stars + ' ★'
+                    : 'Максимум ' + max + ' ★',
+                )}
               </div>
             </>
           ) : (
@@ -176,8 +184,10 @@ export function StakePicker({
               ? 'Измени сумму'
               : !valid
                 ? 'Проверь сумму'
-                : (mode === 'offer' ? 'Выбрать' : 'Предложить') +
-                  (stars ? ' по ' + stars + ' ★' : ' без ставки')}
+                : starText(
+                    (mode === 'offer' ? 'Выбрать' : 'Предложить') +
+                      (stars ? ' по ' + stars + ' ★' : ' без ставки'),
+                  )}
         </button>
       </div>
     </AccessibleModal>

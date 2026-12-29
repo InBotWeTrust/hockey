@@ -1,3 +1,4 @@
+import { starText } from '../../components/starText.js';
 import {StakeChoice,StakeAnswer} from '../DuelActions.js';
 import {PoolCueControl} from './PoolCueControl.js';
 import { useBarNovice, isRestrictedBarGame } from '../useBarNovice.js';
@@ -248,7 +249,7 @@ export function NewGameLobby({
             >
               <UserAvatar avatarUrl={null} name={name} size={42} fontSize={16} />
               <div className="online-durak-invite__identity">
-                {i.stars&&outgoing?<small>Ставка {i.stars} ★</small>:null}<div className="duel-card-heading">
+                {i.stars&&outgoing?<small>{starText('Ставка ' + i.stars + ' ★')}</small>:null}<div className="duel-card-heading">
                   <div className="duel-card-opponent-name">{name}</div>
                   {outgoing && <span className="duel-card-status">Ждём ответ</span>}
                 </div>
@@ -411,7 +412,7 @@ export function NewGameLobby({
               }
               onClick={() => selected && void run(() => gameApi.invite(kind, selected.userId,...(stars?[stars]:[])))}
             >
-              {selected&&stars?'Вызвать на '+stars+' ★':selected ? `Вызвать: ${selected.displayName}` : 'Выберите соперника'}
+              {selected&&stars?starText('Вызвать на '+stars+' ★'):selected ? `Вызвать: ${selected.displayName}` : 'Выберите соперника'}
             </button>
           </section>
         )}
