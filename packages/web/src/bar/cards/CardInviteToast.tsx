@@ -1,4 +1,4 @@
-import { price } from './PartyInvite.js';
+import { price } from './partyPrice.js';
 import {useBarMenuStore} from '../barMenuStore.js';
 import { InvitationToast } from '../../components/InvitationToast.js';
 import { useEffect, useRef, useState } from 'react';

@@ -1,7 +1,8 @@
 import { ChatLinks } from './ChatLinks.js';
 import { PartyInvite } from '../../bar/cards/PartyInvite.js';
 import { tableId } from './SharePicker.js';
-import { BarInviteActions, parseBarInvite } from './BarInviteActions.js';
+import { parseBarInvite } from '../../bar/inviteMetadata.js';
+import { BarInviteActions } from './BarInviteActions.js';
 import { memo, useState, type ReactNode } from 'react';
 import { Check, CheckCheck, FileText } from 'lucide-react';
 import type { ChatAttachmentDTO, ChatMessageDTO } from '../api.js';
