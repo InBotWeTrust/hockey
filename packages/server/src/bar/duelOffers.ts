@@ -36,7 +36,7 @@ export function counterOffer(
     if (stars === old.stars) throw new AppError('same_stake', 'Выбери другую сумму.', 409);
     const kind = cards ? 'cards' : old.kind;
     await assertBarGameAccess(c, user, kind);
-    await assertBarGameAccess(c, old.sender_id, kind);
+    await assertBarGameAccess(c, old.sender_id, kind, 'recipient');
     await checkOffer(c, user, stars);
     await assertFree(c, user, now);
     await assertFree(c, old.sender_id, now);

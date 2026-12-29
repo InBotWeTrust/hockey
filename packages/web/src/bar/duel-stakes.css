@@ -18,6 +18,16 @@
 .bar-duel-challenge > div:last-child > * {
   flex-shrink: 0;
 }
+.bar-duel-challenge__error {
+  margin: 0;
+  color: #ff8585;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+:root[data-theme='light'] .bar-duel-challenge__error {
+  color: #b91c1c;
+}
 .bar-duel-challenge .modal-actions {
   margin-top: 4px;
 }

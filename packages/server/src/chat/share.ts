@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { assertBarGameAccess } from '../bar/gameAccess.js';
 import { AppError } from '../plugins/errors.js';
 import { assertCanAccessChat } from './guards.js';
 import { InvalidInputError, MessageNotFoundError } from './errors.js';
@@ -101,6 +102,14 @@ export async function shareMessages(
       } else chatId = target.chatId;
       const chat = await assertCanAccessChat(client, user, chatId);
       if (chat.type === 'channel') throw new InvalidInputError('В канал пересылать нельзя.');
+      if (payload.metadata.type === 'durak_table' && chat.type === 'direct') {
+        const { rows } = await client.query<{ user_id: string }>(
+          'select user_id from chat_members where chat_id=$1 and user_id<>$2',
+          [chatId, user],
+        );
+        for (const recipient of rows)
+          await assertBarGameAccess(client, recipient.user_id, 'cards', 'recipient');
+      }
       destinations.set(chatId, chat.type);
     }
     for (const [chatId, type] of destinations) {

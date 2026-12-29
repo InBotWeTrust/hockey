@@ -5,7 +5,7 @@ import { AccessibleModal } from '../components/AccessibleModal.js';
 import { apiFetch } from '../api/apiFetch.js';
 import './duel-stakes.css';
 
-type Limit = { balance: number; limit: number; allowed: boolean };
+type Limit = { balance: number; limit: number };
 export function useStakeLimit(enabled: boolean) {
   const [limit, setLimit] = useState<Limit | null>(null);
   const [failed, setFailed] = useState(false);
@@ -144,9 +144,7 @@ export function StakePicker({
             </>
           ) : (
             <p className="modal-copy">
-              {limit.allowed
-                ? 'Для ставки нужна хотя бы одна звезда.'
-                : 'Ставки доступны со статуса «Любитель».'}
+              Для ставки нужна хотя бы одна звезда.
             </p>
           )}
           <button

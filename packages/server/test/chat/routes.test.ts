@@ -1155,4 +1155,37 @@ describe.skipIf(!hasIntegrationEnv)('chat routes', () => {
     });
     expect(edit.statusCode).toBe(400);
   });
+
+  it('blocks locked games and direct table shares before sending messages to a novice', async () => {
+    const { rows } = await app.pg.query(
+      `insert into users(id,display_name,timezone,amateur_onboarding_completed,amateur_access_preserved,xp)
+       values(gen_random_uuid(),'Test host','UTC',true,false,100),
+             (gen_random_uuid(),'Test guest','UTC',false,false,100) returning id`,
+    );
+    const [host, guest] = rows.map(r => r.id);
+    const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+    const token = await jwt.issueAccessToken({ sub: host });
+    const post = (url: string, payload: object) =>
+      app.inject({ method: 'POST', url, headers: { authorization: 'Bearer ' + token }, payload });
+    for (const stars of [0, 10]) {
+      for (const kind of ['checkers', 'battleship', 'cards']) {
+        const response = kind === 'cards'
+          ? await post('/bar/cards/invites', { userId: guest, stars })
+          : await post('/bar/games/invites', { userId: guest, kind, stars });
+        expect(response.statusCode).toBe(403);
+        expect(response.json().error.code).toBe('bar_recipient_game_locked');
+      }
+    }
+    const { roomId } = await createParty(app.pg, host, 3);
+    const { chatId } = (await post('/chat/dm', { otherUserId: guest })).json();
+    expect(chatId).toBeTruthy();
+    for (const target of [{ userId: guest }, { chatId }]) {
+      const response = await post('/chat/share', {
+        requestId: crypto.randomUUID(), source: { roomId }, targets: [target],
+      });
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe('bar_recipient_game_locked');
+    }
+    expect((await app.pg.query('select 1 from messages where chat_id=$1', [chatId])).rowCount).toBe(0);
+  });
 });

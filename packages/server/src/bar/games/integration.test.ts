@@ -4,7 +4,7 @@ import { createCharacterReactionPlan } from '../characterReactions.js';
 import { createDurakAchievementTelemetry } from '../durakAchievementAdapter.js';
 import { cardReactions } from '../cardReactions.js';
 import { tickCardMatches, inviteCards, respondCards, getCardMatch, getMariaMatch } from '../durakService.js';
-import { readCardRoom, commandCardRoom } from '../durakRooms.js';
+import { inviteCardsFromProfile, readCardRoom, commandCardRoom } from '../durakRooms.js';
 import { durak, durakTable } from '@hockey/game-core';
 import { sendPoolReaction } from './service.js';
 import {purchaseVisitorProduct,readVisitorSettings} from '../visitorService.js';
@@ -301,13 +301,40 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       });
     },
   );
-  it('rejects a novice or empty balance, and keeps the pending invite for a cheaper counter', async () => {
+  it.each(['checkers', 'battleship', 'cards'] as const)('blocks free and paid %s invites before creating chat or lobby activity', async (kind) => {
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1', [b]);
+    const denied = { statusCode: 403, message: expect.stringContaining('сопернику') };
+    for (const stars of [0, 10]) {
+      const offer = kind === 'cards' ? inviteCards(pool, a, b, stars) : inviteGame(pool, a, b, kind, stars);
+      await expect(offer).rejects.toMatchObject(denied);
+    }
+    if (kind === 'cards') {
+      await expect(inviteCardsFromProfile(pool, a, b, [2,3])).rejects.toMatchObject(denied);
+    }
+    for (const table of ['bar_game_invites','bar_card_invites','bar_card_rooms','messages','chats','currency_ledger'])
+      expect((await pool.query('select 1 from ' + table)).rows).toHaveLength(0);
+  });
+  it.each(['darts','billiards','ochko','armwrestling'] as const)('lets a novice offer and counter in %s', async (kind) => {
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1', [b]);
+    await expect(inviteGame(pool,b,a,kind,21)).rejects.toMatchObject({code:'stake_limit'});
+    const offer = await inviteGame(pool,b,a,kind,20);
+    const counter = await counterOffer(pool,a,offer.id,false,10);
+    const reply = await counterOffer(pool,b,counter.id,false,5);
+    expect((await gameLobby(pool,a)).invites[0]).toMatchObject({id:reply.id,stars:5});
+  });
+  it('funds an open game for a novice only after both players are ready', async () => {
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1', [b]);
+    const {id,ready} = await duel(20);
+    expect(await balances()).toEqual([100,100]);
+    await actGame(pool,b,id,ready);
+    expect(await balances()).toEqual([80,80]);
+  });
+  it('rejects an empty balance and keeps the pending invite for a free counter', async () => {
     await pool.query('update users set xp=0 where id=$1', [b]);
     await expect(inviteGame(pool, b, a, 'darts', 1)).rejects.toMatchObject({ statusCode: 409 });
     const { id } = await inviteGame(pool, a, b, 'darts', 10);
     await expect(respondGame(pool, b, id, 'accept', 10)).rejects.toMatchObject({ statusCode: 409 });
-    await pool.query('update users set xp=100,amateur_onboarding_completed=false where id=$1', [b]);
-    await expect(counterOffer(pool, b, id, false, 12)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(counterOffer(pool, b, id, false, 12)).rejects.toMatchObject({ statusCode: 409 });
     const free = await counterOffer(pool, b, id, false, 0);
     expect((await gameLobby(pool, a)).invites[0]?.id).toBe(free.id);
     expect(await receipts()).toHaveLength(0);

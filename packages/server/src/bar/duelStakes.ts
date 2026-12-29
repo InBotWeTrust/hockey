@@ -25,12 +25,12 @@ type Winner = 0 | 1 | 'draw';
 export async function stakeBalance(c: Pool | PoolClient, user: string) {
   const {
     rows: [r],
-  } = await c.query<{ balance: number; allowed: boolean }>(
-    "select xp as balance, (amateur_onboarding_completed or amateur_access_preserved) as allowed from users where id=$1 and account_kind='player' and blocked_at is null",
+  } = await c.query<{ balance: number }>(
+    "select xp as balance from users where id=$1 and account_kind='player' and blocked_at is null",
     [user],
   );
   if (!r) throw new AppError('not_found', 'Игрок недоступен.', 404);
-  return { ...r, limit: r.allowed ? maxDuelStake(r.balance) : 0 };
+  return { ...r, allowed: true, limit: maxDuelStake(r.balance) };
 }
 export function changed(): never {
   throw new AppError(
@@ -43,8 +43,6 @@ export async function checkOffer(c: PoolClient, user: string, stars: number) {
   stakeSchema.parse(stars);
   if (!stars) return;
   const balance = await stakeBalance(c, user);
-  if (!balance.allowed)
-    throw new AppError('stake_access', 'Игра на звёзды доступна со статуса «Любитель».', 403);
   if (stars > balance.limit || balance.balance + stars > 2147483647)
     throw new AppError('stake_limit', 'Сумма превышает доступный лимит. Измени ставку.', 409);
 }
@@ -95,7 +93,7 @@ export async function fund(c: PoolClient, pair: Pair, kind: DuelKind, d: Duel, n
   const players = [pair.player_a, pair.player_b].sort();
   const { rows } = await c.query<{ id: string; xp: number }>(
     `select id,xp from users where id=any($1::uuid[]) and
-  account_kind='player' and blocked_at is null and (amateur_onboarding_completed or amateur_access_preserved)
+  account_kind='player' and blocked_at is null
   order by id for update`,
     [players],
   );

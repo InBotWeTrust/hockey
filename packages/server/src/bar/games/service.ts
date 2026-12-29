@@ -428,6 +428,8 @@ export const inviteGame = (pool: Pool, user: string, target: string, kind: BarGa
       [target],
     );
     if (!targetRow.rows.length) throw new AppError('not_found', 'Игрок не найден.', 404);
+    await assertBarGameAccess(c, user, kind);
+    await assertBarGameAccess(c, target, kind, 'recipient');
     await assertFree(c, user, now);
     await assertFree(c, target, now);
     const duplicate = await c.query<{ id: string;stars:number;sender_id:string }>(

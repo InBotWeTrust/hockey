@@ -117,3 +117,26 @@ it('clears the stake when a direct card invitation becomes a multi-seat invitati
     }),
   );
 });
+
+it('lets a novice choose a stake for an unlocked game', async () => {
+  vi.mocked(barNovice.useBarNovice).mockReturnValue(true);
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Дартс' }));
+  vi.mocked(apiFetch).mockResolvedValueOnce({ balance: 100, limit: 20, allowed: true });
+  fireEvent.click(screen.getByRole('button', { name: /Без ставки/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /20%/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Выбрать по 20 ★' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Предложить по 20 ★' }));
+  await waitFor(() => expect(gameApi.invite).toHaveBeenCalledWith('darts', 'other', 20));
+});
+
+it('tells the sender when the selected opponent cannot play', async () => {
+  const reason = 'Приглашение не отправлено. Игра откроется сопернику, когда он получит статус «Любитель».';
+  vi.mocked(gameApi.invite).mockRejectedValueOnce(new Error(reason));
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Шашки' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Предложить' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+  expect(screen.queryByText('Приглашение отправлено')).toBeNull();
+  expect(screen.queryByText('Приглашение придёт в личный чат.')).toBeNull();
+});

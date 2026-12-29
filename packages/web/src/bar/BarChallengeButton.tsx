@@ -72,9 +72,12 @@ export function BarChallengeButton({ userId, name, avatarUrl }: { userId: string
           </div>}
         </div>)}
       </div>
-      {direct&&!novice&&<StakeChoice stars={stars} change={setStars}/>}
-      <p className="modal-copy" style={{margin:0,fontSize:12}}>Приглашение придёт в личный чат.</p>
-      {error && <p role="alert" className="modal-copy">{error}</p>}
+      {direct&&<StakeChoice stars={stars} change={setStars}/>}
+      {error ? (
+        <p role="alert" className="bar-duel-challenge__error">{error}</p>
+      ) : (
+        <p className="modal-copy" style={{margin:0,fontSize:12}}>Приглашение придёт в личный чат.</p>
+      )}
       <div className="modal-actions"><button className="modal-primary btn btn--cta" style={{fontSize:14,letterSpacing:0}} disabled={busy||!selected||(selected==='cards'&&!capacities.length)} onClick={()=>{if(selected)void send(selected);}}>{busy?'Отправляем…':direct&&stars?starText('Предложить по '+stars+' ★'):'Предложить'}</button></div>
     </AccessibleModal>}
     {sent && <AppToast message="Приглашение отправлено" onDismiss={()=>setSent(false)} variant="reward" status="Игры бара"/>}

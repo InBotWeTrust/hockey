@@ -307,6 +307,8 @@ export async function inviteCards(pool: Pool, user: string, receiver: string,sta
       [receiver],
     );
     if (!target.rowCount) throw new AppError('not_found', 'Игрок не найден.', 404);
+    await assertBarGameAccess(client, user, 'cards');
+    await assertBarGameAccess(client, receiver, 'cards', 'recipient');
     await assertFree(client, user, now);
     await assertFree(client, receiver, now);
     const pending = await client.query<{ id: string; receiver_id: string; stars:number; room_id:string|null }>(
