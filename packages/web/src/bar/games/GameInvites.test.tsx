@@ -1,3 +1,4 @@
+import { apiFetch } from '../../api/apiFetch.js';
 import {useChatStore} from '../../chat/chatStore.js';
 import { useGameInvites } from './gameInviteStore.js';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -6,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { GameInvites } from './GameInvites.js';
 import { gameApi } from './api.js';
 import { useAuthStore } from '../../auth/authStore.js';
+vi.mock('../../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
 vi.mock('./api.js',()=>({gameApi:{lobby:vi.fn(),respond:vi.fn()}}));
 afterEach(()=>{cleanup();vi.clearAllMocks();vi.useRealTimers();useGameInvites.getState().reset(null);useAuthStore.setState({user:null});});
 it('shows the card-style invitation and accepts directly onto the table',async()=>{
@@ -94,4 +96,47 @@ it('suppresses an invitation in its open DM and keeps it pending after swiping i
   } finally {
     useChatStore.getState().setActive(null);
   }
+});
+
+it.each([
+  { balance: 250, limit: 50, action: 'Принять за 50 ★' },
+  { balance: 100, limit: 20, action: 'Предложить 20 ★' },
+  { balance: 20, limit: 4, action: 'Предложить 4 ★' },
+  { balance: 0, limit: 0, action: 'Изменить ставку' },
+])('shows the offered stake and actual balance of $balance in the toast', async ({ balance, limit, action }) => {
+  const live = { ...invitation, stars: 50, expiresAt: Date.now() + 60000 };
+  vi.mocked(gameApi.lobby).mockResolvedValue(lobbyWith([live]));
+  vi.mocked(apiFetch).mockResolvedValue({ balance, limit, allowed: true });
+  mountInvites();
+  await screen.findByRole('button', { name: action });
+  const toast = screen.getByRole('status');
+  expect(toast).toHaveTextContent('Приглашает сыграть в дартс на 50 ★');
+  expect(toast).toHaveTextContent(`Баланс: ${balance} ★`);
+  expect(toast).not.toHaveTextContent(/Банк|Твой максимум/);
+  if (limit < 50) expect(screen.queryByRole('button', { name: /Принять/ })).toBeNull();
+  for (const star of screen.getAllByText('★')) expect(star).toHaveStyle({ color: '#ffcb32' });
+});
+
+it('keeps free invitations free of balance and stake amounts', async () => {
+  const live = { ...invitation, stars: 0, expiresAt: Date.now() + 60000 };
+  vi.mocked(gameApi.lobby).mockResolvedValue(lobbyWith([live]));
+  mountInvites();
+  await screen.findByRole('button', { name: 'Принять' });
+  expect(screen.getByRole('status')).not.toHaveTextContent(/Баланс|★/);
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+
+it('allows retrying a failed balance lookup before accepting a stake', async () => {
+  const live = { ...invitation, stars: 50, expiresAt: Date.now() + 60000 };
+  vi.mocked(gameApi.lobby).mockResolvedValue(lobbyWith([live]));
+  vi.mocked(apiFetch)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ balance: 250, limit: 50, allowed: true });
+  mountInvites();
+  const retry = await screen.findByRole('button', { name: 'Обновить баланс' });
+  const accept = screen.getByRole('button', { name: 'Принять за 50 ★' });
+  expect(accept).toBeDisabled();
+  fireEvent.click(retry);
+  await screen.findByText('Баланс: 250');
+  expect(accept).toBeEnabled();
 });

@@ -68,6 +68,7 @@ export function StakeAnswer({
   busy,
   answer,
   done,
+  showBalance = false,
 }: {
   id: string;
   cards: boolean;
@@ -75,15 +76,27 @@ export function StakeAnswer({
   busy: boolean;
   answer: (action: 'accept' | 'decline') => void;
   done?: () => void;
+  showBalance?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
-  const { limit } = useStakeLimit(!!stars);
+  const { limit, failed, refresh } = useStakeLimit(!!stars);
+  const balanceVisible = showBalance && stars > 0;
   const over = limit && limit.limit < stars;
   if (sent) return <small role="status">Встречное предложение отправлено</small>;
   return (
     <div className="duel-answer">
-      {over && (
+      {balanceVisible &&
+        (failed ? (
+          <button className="btn btn--ghost" onClick={refresh}>
+            Обновить баланс
+          </button>
+        ) : (
+          <small>
+            {limit ? starText(`Баланс: ${limit.balance.toLocaleString('ru-RU')} ★`) : 'Баланс: …'}
+          </small>
+        ))}
+      {!balanceVisible && over && (
         <small>
           {starText(`Ставка ${stars} ★`)} · {starText(`Твой максимум — ${limit.limit} ★`)}
         </small>
@@ -97,7 +110,11 @@ export function StakeAnswer({
         </button>
       </div>
       {!over && (
-        <button className="btn btn--cta" disabled={busy} onClick={() => answer('accept')}>
+        <button
+          className="btn btn--cta"
+          disabled={busy || (balanceVisible && !limit)}
+          onClick={() => answer('accept')}
+        >
           {stars ? starText('Принять за ' + stars + ' ★') : 'Принять'}
         </button>
       )}

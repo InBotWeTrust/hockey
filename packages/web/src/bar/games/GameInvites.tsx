@@ -77,9 +77,9 @@ export function GameInvites({suppressed=false}:{suppressed?:boolean}) {
   if (blocked || !invite) return null;
   const label = {battleship:'морской бой',billiards:'бильярд',darts:'дартс',armwrestling:'армрестлинг',ochko:'очко',checkers:'шашки'}[invite.kind];
   return (
-    <InvitationToast onDismiss={()=>dismiss(list=>[...list.slice(-29),invite.id])} name={invite.senderName} avatarUrl={invite.senderAvatarUrl} description={invite.counter?'Встречное предложение · '+ label:`Приглашает сыграть в ${label}`}>
+    <InvitationToast onDismiss={()=>dismiss(list=>[...list.slice(-29),invite.id])} name={invite.senderName} avatarUrl={invite.senderAvatarUrl} stakeStars={invite.stars} description={invite.counter?'Встречное предложение · '+ label:`Приглашает сыграть в ${label}`}>
         {error && <p role="alert">{error}</p>}
-        {invite.stars!==undefined?<LazyStakeAnswer key={invite.id} id={invite.id} stars={invite.stars} cards={false} answer={respond} busy={busy}/>: <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        {invite.stars!==undefined?<LazyStakeAnswer showBalance key={invite.id} id={invite.id} stars={invite.stars} cards={false} answer={respond} busy={busy}/>: <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button
             className="btn"
             disabled={busy}
