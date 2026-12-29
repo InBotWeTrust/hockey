@@ -75,6 +75,16 @@ it('keeps the stake field free of currency icons', async () => {
   expect(field?.querySelector('svg')).toBeNull();
   expect(field).not.toHaveTextContent('★');
 });
+it('omits the bank and winnings row while editing a counteroffer', async () => {
+  fetchMock.mockResolvedValue(balance);
+  render(<StakePicker initial={15} mode="counter" apply={vi.fn()} close={vi.fn()} />);
+  const input = await screen.findByLabelText('Моя ставка');
+  fireEvent.change(input, { target: { value: '10' } });
+  expect(screen.getByRole('dialog')).not.toHaveTextContent(/Банк|выигрыш/);
+  expect(screen.getByRole('button', { name: 'Предложить по 10 ★' })).toBeEnabled();
+  fireEvent.change(input, { target: { value: '21' } });
+  expect(screen.getByRole('dialog')).toHaveTextContent('Максимум 20 ★');
+});
 it('prevents a second submit and keeps one star available on a balance of three', async () => {
   fetchMock.mockResolvedValue({ balance: 3, limit: 1, allowed: true });
   const apply = vi.fn();

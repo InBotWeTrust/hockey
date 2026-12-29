@@ -138,13 +138,9 @@ export function StakePicker({
                     );
                   })}
               </div>
-              <div className="duel-stakes__detail">
-                {starText(
-                  valid && stars > 0
-                    ? 'Банк ' + 2 * stars + ' ★ · выигрыш +' + stars + ' ★'
-                    : 'Максимум ' + max + ' ★',
-                )}
-              </div>
+              {stars > max && (
+                <div className="duel-stakes__detail">{starText('Максимум ' + max + ' ★')}</div>
+              )}
             </>
           ) : (
             <p className="modal-copy">
