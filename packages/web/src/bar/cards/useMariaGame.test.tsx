@@ -250,15 +250,15 @@ it('shows the head-to-head control in a server-backed game against Maria', async
 it('uses the confirmed Maria revision to resume a paused table', async () => {
   vi.mocked(mariaApi.start).mockResolvedValue(view(0));
   vi.mocked(mariaApi.move)
-    .mockResolvedValueOnce({...view(1),statsPaused:true,deadline:null})
+    .mockResolvedValueOnce({...view(1),paused:true,deadline:null})
     .mockResolvedValueOnce(view(2));
   const {result}=renderHook(()=>useMariaGame());
   await waitFor(()=>expect(result.current.controller).not.toBeNull());
-  await act(async()=>result.current.controller!.statsPause!.change(true));
-  expect(result.current.controller?.statsPause?.paused).toBe(true);
-  await act(async()=>result.current.controller!.statsPause!.change(false));
-  expect(result.current.controller?.statsPause?.paused).toBe(false);
+  await act(async()=>result.current.controller!.setPaused!(true));
+  expect(result.current.controller?.paused).toBe(true);
+  await act(async()=>result.current.controller!.setPaused!(false));
+  expect(result.current.controller?.paused).toBe(false);
   expect(vi.mocked(mariaApi.move).mock.calls.map(call=>call.slice(0,3))).toEqual([
-    ['match',0,'stats-pause'],['match',1,'stats-resume'],
+    ['match',0,'pause'],['match',1,'resume'],
   ]);
 });

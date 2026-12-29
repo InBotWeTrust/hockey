@@ -445,7 +445,9 @@ export function DurakTable({
         <PersonalHistory
           view={{ id: match.id, paused: !!controller.paused }}
           kind={match.kind}
-          opponent={{ userId: '', displayName: opponent?.displayName ?? computer.name }}
+          me={{ displayName: user?.displayName ?? 'Игрок', avatarUrl: user?.avatarUrl }}
+          opponent={{ userId: '', displayName: opponent?.displayName ?? computer.name,
+            avatarUrl: online ? opponent?.avatarUrl : opponentArt(opponentId, 'avatar') }}
           remaining={remainingSeconds}
           busy={false}
           error={error ?? null}

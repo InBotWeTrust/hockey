@@ -438,6 +438,7 @@ export function MultiDurakTable({
       {selectedOpponent && (!view.solo || view.paused) && g.result === null && (
         <PersonalHistory
           view={view}
+          me={self}
           opponent={selectedOpponent}
           close={closeStats}
           remaining={remaining}

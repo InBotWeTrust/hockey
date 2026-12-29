@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, waitFor, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMatch, publicRuntime, type BarGameSnapshot } from '@hockey/game-core';
 import { GameMenu } from './GameMenu.js';
@@ -47,7 +47,7 @@ it.each(['billiards', 'darts', 'armwrestling', 'ochko', 'checkers', 'battleship'
     fireEvent.click(button);
     page.rerender(<GameMenu view={{ ...view }} now={1500} />);
     const dialog = within(await screen.findByRole('dialog'));
-    expect(await dialog.findByText('50%')).toBeVisible();
+    await waitFor(() => expect(dialog.getByText('50%')).toBeVisible());
     expect(dialog.getByText('25%')).toBeVisible();
     expect(dialog.getByText('Ничьи · 1')).toBeVisible();
     expect(dialog.getByText('2:1')).toBeVisible();
@@ -70,7 +70,7 @@ it('retries a failed character lookup and discards requests after changing match
   const button = screen.getByRole('button', { name: /Личные встречи/ });
   fireEvent.click(button);
   fireEvent.click(await screen.findByText('Повторить'));
-  expect(await screen.findByText('Первая встреча')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('Первая встреча')).toBeVisible());
   fireEvent.click(screen.getByText('К игре'));
   vi.mocked(apiFetch).mockReturnValueOnce(new Promise(() => {}));
   fireEvent.click(button);
@@ -109,11 +109,23 @@ it('opens character stats after server confirmation and keeps the modal until re
   expect(change).toHaveBeenCalledWith(true);
   expect(apiFetch).not.toHaveBeenCalled();
   page.rerender(menu(true));
-  expect(await screen.findByText('2:1')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('2:1')).toBeVisible());
   expect(screen.getByText('Игра на паузе')).toBeVisible();
   fireEvent.click(screen.getByText('К игре'));
   expect(change).toHaveBeenLastCalledWith(false);
   expect(screen.getByRole('dialog')).toBeVisible();
   page.rerender(menu(false));
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('uses the same comparison and live timer at a mixed card table', async () => {
+  const { PersonalHistory } = await import('../cards/PartyDialogs.js');
+  vi.mocked(apiFetch).mockResolvedValueOnce(stats);
+  render(<PersonalHistory view={{id:'room'}} kind="room"
+    me={{displayName:'Игрок'}} opponent={{userId:'bot:maria',displayName:'Мария'}}
+    close={vi.fn()} remaining={12} busy={false} error={null} />);
+  expect(await screen.findByLabelText('Счёт по победам 2:1')).toBeInTheDocument();
+  expect(screen.getByRole('timer')).toHaveTextContent('0:12');
+  expect(screen.getByLabelText('Ничья')).toHaveAttribute('data-result','draw');
+  expect(vi.mocked(apiFetch).mock.calls.at(-1)?.[0]).toBe('/bar/games/stats/room?source=room&opponentId=bot%3Amaria');
 });

@@ -63,14 +63,12 @@ function Comparison({ stats }: { stats: Stats }) {
           ))}
         </div>
       </div>
-      {stats.multi > 0 && (
-        <p className="modal-copy">За общим столом оба игрока могут победить в одной партии.</p>
-      )}
     </>
   );
 }
 
-function StatsModal({
+export function StatsModal({
+  busy = false,
   url,
   me,
   opponent,
@@ -80,6 +78,7 @@ function StatsModal({
   clockLabel,
   pause,
 }: Pick<Props, 'seconds' | 'clockLabel' | 'pause'> & {
+  busy?: boolean;
   url: string;
   me: Side;
   opponent: Side;
@@ -113,9 +112,10 @@ function StatsModal({
     <AccessibleModal
       title="Личные встречи"
       cardClassName="bar-vs"
+      closeBlocked={busy}
       onClose={close}
       headerAction={
-        <button type="button" className="icon-btn" aria-label="Закрыть" onClick={close}>
+        <button type="button" className="icon-btn" aria-label="Закрыть" disabled={busy} onClick={close}>
           <X size={18} />
         </button>
       }
@@ -164,7 +164,7 @@ function StatsModal({
         <div className="bar-vs__clock">Ждём соперника</div>
       )}
       <div className="modal-actions">
-        <button type="button" className="modal-primary btn--cta" onClick={close}>
+        <button type="button" className="modal-primary btn--cta" disabled={busy} onClick={close}>
           К игре
         </button>
       </div>
@@ -217,7 +217,7 @@ function StatsTrigger({
   );
 }
 
-function statsUrl(match: Match, opponentId?: string) {
+export function statsUrl(match: Match, opponentId?: string) {
   const params = new URLSearchParams({ source: match.kind });
   if (opponentId) params.set('opponentId', opponentId);
   return '/bar/games/stats/' + encodeURIComponent(match.id) + '?' + params;

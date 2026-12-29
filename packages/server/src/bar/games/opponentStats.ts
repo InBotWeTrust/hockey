@@ -1,10 +1,15 @@
 import type { Pool } from 'pg';
+import { visitorCharacters } from '@hockey/game-core';
+import { matchHistory, roomHistory } from '../durakHistory.js';
 import { z } from 'zod';
 import { AppError } from '../../plugins/errors.js';
 
 export const statsQuery = z.union([
   z.object({ source: z.enum(['game', 'online', 'maria']) }).strict(),
-  z.object({ source: z.literal('room'), opponentId: z.string().uuid() }).strict(),
+  z.object({ source: z.literal('room'), opponentId: z.union([
+    z.string().uuid(),
+    z.string().refine((id) => visitorCharacters.some((character) => id === 'bot:' + character)),
+  ]) }).strict(),
 ]);
 
 type Stats = {
@@ -71,62 +76,15 @@ export async function readOpponentStats(
     );
   }
 
-  if (query.source === 'maria') {
-    const match = await pool.query('select 1 from bar_maria_matches where id=$1 and user_id=$2', [
-      id,
-      user,
-    ]);
-    if (!match.rowCount) throw missing();
-    // The server also writes Maria's finished matches to this history. Count them only once.
-    return summarize(
-      pool,
-      `
-      select id,ended_at,result='win' as won,result='loss' as opponent_won,result='draw' as draw,false as multi
-      from bar_computer_card_history where user_id=$1 and character_id='maria'`,
-      [user],
-    );
-  }
-
-  let opponent: string;
-  if (query.source === 'room') {
-    opponent = query.opponentId;
-    if (user === opponent) throw missing();
-    const room = await pool.query(
-      `select 1 from bar_card_rooms where id=$1 and (data->'seats') ?& array[$2,$3]::text[]
-         and data->>'status' in ('confirming','countdown','playing','ended')`,
-      [id, user, opponent],
-    );
-    if (!room.rowCount) throw missing();
-  } else {
-    const {
-      rows: [match],
-    } = await pool.query<{ opponent: string }>(
-      `select case when player_a=$1 then player_b else player_a end as opponent
-       from bar_card_matches where id=$2 and (player_a=$1 or player_b=$1)`,
-      [user, id],
-    );
-    if (!match) throw missing();
-    opponent = match.opponent;
-  }
-
-  // At a shared table both people can win. Read their own final statuses independently.
-  return summarize(
-    pool,
-    `${headToHead} from (
-      select id,ended_at,state->>'result' as winner,case when player_a=$1 then '0' else '1' end as side
-      from bar_card_matches where ended_at is not null and ${pair}
-        and state#>>'{readiness,cancelled}' is distinct from 'true'
-    ) cards where winner in ('0','1','draw')
-    union all
-    select id,ended_at,mine='won',theirs='won',false,multi or (mine='won' and theirs='won') from (
-      select id,ended_at,jsonb_array_length(data->'seats')>2 as multi,
-             data#>'{game,status}' ->> (array_position(seats,$1::uuid::text)-1) as mine,
-             data#>'{game,status}' ->> (array_position(seats,$2::uuid::text)-1) as theirs
-      from bar_card_rooms
-      cross join lateral (select array(select jsonb_array_elements_text(data->'seats')) as seats) s
-      where ended_at is not null and data#>>'{game,phase}'='ended'
-        and (data->'seats') ?& array[$1::uuid::text,$2::uuid::text]
-    ) rooms where mine in ('won','lost','left') and theirs in ('won','lost','left')`,
-    [user, opponent],
-  );
+  const history = query.source === 'room'
+    ? await roomHistory(pool, user, id, query.opponentId)
+    : await matchHistory(pool, user, id, query.source === 'maria');
+  return {
+    played: history.wins + history.losses + history.draws,
+    wins: history.wins,
+    opponentWins: history.losses,
+    draws: history.draws,
+    multi: 0,
+    recent: history.recent.slice().reverse(),
+  };
 }

@@ -105,16 +105,3 @@ export type PartyInfo = {
 export const inspectParty = (id: string) => apiFetch<PartyInfo>('/bar/cards/parties/' + id);
 export const joinParty = (id: string) =>
   apiFetch<{ roomId: string }>('/bar/cards/parties/' + id + '/join', { method: 'POST' });
-export const roomHistory = (
-  id: string,
-  opponent: string,
-  kind: 'room' | 'online' | 'maria' = 'room',
-) =>
-  apiFetch<{ wins: number; losses: number; draws: number; recent: string[] }>(
-    '/bar/cards/' +
-      (kind === 'room' ? 'rooms' : kind === 'maria' ? 'maria' : 'matches') +
-      '/' +
-      id +
-      '/history?opponent=' +
-      encodeURIComponent(opponent),
-  );

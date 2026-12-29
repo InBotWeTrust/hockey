@@ -120,27 +120,16 @@
   padding: 18px;
   width: min(100%, 400px);
 }
-.party-score,
-.party-history,
 .party-results li {
   display: flex;
   align-items: center;
   gap: 8px;
   justify-content: center;
 }
-.party-score span,
 .party-results span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.party-score {
-  text-align: center;
-  font-weight: 700;
-  font-size: 15px;
-}
-.party-score strong {
-  font-size: 24px;
 }
 .party-results {
   list-style: none;
@@ -151,22 +140,6 @@
 .party-results li {
   padding: 7px;
   border-bottom: 1px solid #8799b33d;
-}
-.party-history {
-  gap: 3px;
-  margin: 8px 0;
-}
-.party-history span {
-  font-size: 12px;
-  padding: 5px;
-  background: #eeb83b55;
-  border-radius: 8px;
-}
-.party-history [data-result='win'] {
-  background: #44bf8166;
-}
-.party-history [data-result='loss'] {
-  background: #ed716866;
 }
 button.party-avatar {
   display: block;

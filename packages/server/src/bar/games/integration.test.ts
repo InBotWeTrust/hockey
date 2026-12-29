@@ -123,7 +123,7 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     expect(await read(a,other)).toMatchObject({played:0});
   });
 
-  it('keeps Maria and online cards separate and counts each seat at shared tables', async () => {
+  it('keeps Maria and online cards separate and excludes shared tables from personal results', async () => {
     const maria=randomUUID(), online=randomUUID(), room=randomUUID();
     await pool.query("insert into bar_maria_matches(id,user_id) values($1,$2)",[maria,a]);
     await pool.query(`insert into bar_computer_card_history values
@@ -134,12 +134,13 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       (gen_random_uuid(),$2,$3,'{"readiness":{"cancelled":true}}',now())`,[online,a,b]);
     await pool.query(`insert into bar_card_rooms(id,data,ended_at) values
       ($1,$2,null),(gen_random_uuid(),$3,now()),(gen_random_uuid(),$4,now())`,[room,
-      JSON.stringify({seats:[a,b,c],status:'playing'}),JSON.stringify({seats:[c,b,a],game:{phase:'ended',status:['lost','won','won']}}),
+      JSON.stringify({seats:[a,b,c,'bot:grigory'],status:'playing'}),JSON.stringify({seats:[c,b,a],game:{phase:'ended',status:['lost','won','won']}}),
       JSON.stringify({seats:[a,b],game:null})]);
     expect(await readOpponentStats(pool,a,maria,{source:'maria'})).toMatchObject({played:1,wins:1});
     await expect(readOpponentStats(pool,b,maria,{source:'maria'})).rejects.toMatchObject({statusCode:404});
-    expect(await readOpponentStats(pool,a,online,{source:'online'})).toMatchObject({played:2,wins:1,opponentWins:2,multi:1});
-    expect(await readOpponentStats(pool,a,room,{source:'room',opponentId:c})).toMatchObject({played:1,wins:1,opponentWins:0});
+    expect(await readOpponentStats(pool,a,online,{source:'online'})).toMatchObject({played:1,wins:0,opponentWins:1,multi:0});
+    expect(await readOpponentStats(pool,a,room,{source:'room',opponentId:c})).toMatchObject({played:0,wins:0,opponentWins:0});
+    expect(await readOpponentStats(pool,a,room,{source:'room',opponentId:'bot:grigory'})).toMatchObject({played:1,wins:0,opponentWins:1});
     for(const opponentId of [a,randomUUID()]) await expect(readOpponentStats(pool,a,room,{source:'room',opponentId})).rejects.toMatchObject({statusCode:404});
   });
   it('rolls back cue resource and payment together when the purchase ledger fails',async()=>{
@@ -227,17 +228,17 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       const id=randomUUID(),game={...durak.createGame(()=>.4),attacker:0 as const};
       const state={game,telemetry:createDurakAchievementTelemetry(game)};
       await pool.query('insert into bar_maria_matches(id,user_id,state,deadline_at,started_at) values($1,$2,$3,$4,$5)',[id,a,JSON.stringify(state),new Date(now+7234),new Date(now)]);
-      const pause={revision:game.revision,action:'stats-pause'} as const;
+      const pause={revision:game.revision,action:'pause'} as const;
       await expect(getMariaMatch(pool,b,id,pause)).rejects.toMatchObject({statusCode:404});
       const frozen=await getMariaMatch(pool,a,id,pause);
-      expect(frozen).toMatchObject({statsPaused:true,deadline:null});
+      expect(frozen).toMatchObject({paused:true,deadline:null});
       now+=120_000;
       expect(await getMariaMatch(pool,a,id)).toEqual({...frozen,serverNow:now});
-      const blocked=await getMariaMatch(pool,a,id,{revision:frozen.revision,action:durak.legalActions(game,0)[0]!});
-      expect(blocked.revision).toBe(frozen.revision);
-      const resume={revision:frozen.revision,action:'stats-resume'} as const;
+      await expect(getMariaMatch(pool,a,id,{revision:frozen.revision,action:durak.legalActions(game,0)[0]!}))
+        .rejects.toMatchObject({code:'card_paused',statusCode:409});
+      const resume={revision:frozen.revision,action:'resume'} as const;
       const resumed=await getMariaMatch(pool,a,id,resume);
-      expect(resumed.statsPaused).toBeFalsy();
+      expect(resumed.paused).toBeFalsy();
       expect(resumed.deadline).toBe(now+7234);
       now+=1000;
       expect((await getMariaMatch(pool,a,id,resume)).deadline).toBe(resumed.deadline);
