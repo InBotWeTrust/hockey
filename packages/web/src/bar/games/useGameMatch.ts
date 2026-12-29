@@ -224,7 +224,7 @@ export function useGameMatch(id: string | undefined) {
     void deliver();
   };
   return {
-    view,
+    view: view?.id === id ? view : null,
     react: async (emoji:PoolReaction) => {
       if(!id) return;
       const attempt=reactionPending.current?.emoji===emoji && reactionPending.current.matchId===id ? reactionPending.current : {id:crypto.randomUUID(),emoji,matchId:id};

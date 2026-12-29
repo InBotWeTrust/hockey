@@ -1,3 +1,4 @@
+import { BarGameLoading } from '../games/BarGameSurface.js';
 import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
@@ -137,15 +138,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
       }
     }
   };
-  if (!view)
-    return (
-      <main className="screen bar-screen">
-        <p role="status">{error ?? 'Загружаем стол…'}</p>
-        <button className="btn btn--ghost" onClick={() => navigate('/bar', { replace: true })}>
-          Вернуться
-        </button>
-      </main>
-    );
+  if (!view || view.id !== id) return <BarGameLoading error={error}/>;
   const serverNow = now + offset.current;
   const cancelInvitation = (invitationId: string) => {
     if (sending.current) return;
@@ -318,7 +311,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     (view.seats.length > 2 && ['confirming', 'countdown', 'ended'].includes(view.status))
   )
     return (
-      <MultiDurakTable
+      <MultiDurakTable key={view.game ? "playing" : "ready"}
         view={view}
         {...(userId ? { userId } : {})}
         busy={busy}

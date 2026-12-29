@@ -149,3 +149,10 @@ it('a stalled readiness request releases the online card control',async()=>{
  expect(api.move).toHaveBeenCalledTimes(1);
  expect(screen.getByRole('button',{name:'Готов'})).toBeEnabled();
 });
+
+it('keeps the empty online card table and return control offscreen during the first read',()=>{
+  vi.mocked(api.snapshot).mockReturnValueOnce(new Promise(()=>{}));
+  mount();
+  expect(screen.getByRole('status').querySelector('.section-loading__puck')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+});

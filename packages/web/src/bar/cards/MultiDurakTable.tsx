@@ -3,7 +3,7 @@ import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
 import { useCardReactions } from './useCardReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
-import { gameInteractionProps } from '../../game/gameInteraction.js';
+import { BarGameSurface } from '../games/BarGameSurface.js';
 import { FittedNotice } from '../../game/FittedNotice.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, LogOut, X } from 'lucide-react';
@@ -132,7 +132,7 @@ export function MultiDurakTable({
             : `Нажми «${finishLabel}»`
           : 'Твой ход');
   return (
-    <main {...gameInteractionProps} className="screen durak-screen durak-screen--online durak-screen--multi">
+    <BarGameSurface className="screen durak-screen durak-screen--online durak-screen--multi">
       {error && (
         <p className="durak-network-error" role="alert">
           {error}
@@ -511,6 +511,6 @@ export function MultiDurakTable({
           </div>
         </AccessibleModal>
       )}
-    </main>
+    </BarGameSurface>
   );
 }

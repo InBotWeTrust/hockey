@@ -20,9 +20,11 @@
   animation-delay: 0s;
 }
 .app-shell--bar > .section-loading,
+.app-shell--bar .app-content > .section-loading,
 .bar-space > .section-loading,
 .bar-scene-loading {
   position: fixed;
+  z-index: 120;
   inset: 0;
   display: grid;
   place-content: center;
@@ -32,4 +34,13 @@
 .bar-map-scene[aria-busy='true'] {
   visibility: hidden;
   pointer-events: none;
+}
+
+.app-shell--bar:has(.app-content > :is(.bar-scene-loading, .section-loading)) .floating-shortcut {
+  visibility: hidden;
+}
+/* The first-use shortcut hint lives in a body portal above the app shell. */
+body:has(.app-shell--bar .app-content > :is(.bar-scene-loading, .section-loading))
+  :is(.window-handle-hint, .window-handle-hint__arrow) {
+  visibility: hidden;
 }
