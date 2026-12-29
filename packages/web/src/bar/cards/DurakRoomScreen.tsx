@@ -1,4 +1,3 @@
-import { PartyLobby } from './PartyLobby.js';
 import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
@@ -12,6 +11,7 @@ import { readRoom, roomCommand, roomInvite, type RoomView, type RoomCommand } fr
 import { DurakTable } from './DurakScreen.js';
 import { createGame } from './rules.js';
 import { MultiDurakTable } from './MultiDurakTable.js';
+import { PartyLobby } from './PartyLobby.js';
 import '../bar.css';
 import './durak.css';
 

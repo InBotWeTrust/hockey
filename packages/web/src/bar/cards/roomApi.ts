@@ -1,5 +1,5 @@
 import { apiFetch } from '../../api/apiFetch.js';
-import type { durakTable } from '@hockey/game-core';
+import type { BarCharacterId, durakTable } from '@hockey/game-core';
 import type { Card, Suit, Pair } from './rules.js';
 export type RoomView = {
   party?: boolean;
@@ -27,7 +27,7 @@ export type RoomView = {
   invitations?: { id: string; userId: string; displayName: string; avatarUrl?: string | null }[];
   left?: boolean;
   seats: {
-    character?: string;
+    character?: BarCharacterId;
     place?: number;
     computer?: boolean;
     reserved?: boolean;

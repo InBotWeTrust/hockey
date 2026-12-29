@@ -172,3 +172,26 @@ it('pairs the replace and remove icons and keeps their actions distinct', async 
   await waitFor(() => expect(screen.getByText('Пригласить игрока')).toBeVisible());
   expect(api.roomCommand).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['maria', 'Официантка'],
+  ['grigory', 'Заливщик льда'],
+  ['arsenich', 'Работник стадиона'],
+  ['daria', 'Официантка'],
+  ['veronika', 'Управляющая баром'],
+  ['timofey', 'Руководитель службы стадиона'],
+  ['oleg', 'Охранник'],
+] as const)('shows the bar role for %s in the roster', async (character, role) => {
+  vi.mocked(api.readRoom).mockResolvedValue({
+    ...room,
+    party: true,
+    open: true,
+    capacity: 2,
+    free: 0,
+    seats: [room.seats[0]!, { ...room.seats[1]!, character, userId: 'bot:' + character }],
+  });
+  renderRoom();
+  await screen.findByText('Создатель стола');
+  expect(screen.getByText(role)).toBeVisible();
+  expect(screen.queryByText('Персонаж')).toBeNull();
+});

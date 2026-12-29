@@ -67,6 +67,8 @@
   overflow: hidden;
 }
 .party-seat small {
+  white-space: normal;
+  line-height: 1.18;
   margin-top: 3px;
   opacity: 0.78;
   font-size: 12px;
@@ -300,14 +302,18 @@ button.party-avatar {
   height: 32px;
   padding: 6px;
   border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.52);
-  background: rgba(255,255,255,.11);
-  box-shadow: inset 0 1px 0 #ffffff35,0 1px 4px #0e192510;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 #ffffff35,
+    0 1px 4px #0e192510;
 }
 [data-theme='light'] .party-toolbar button > svg {
   border-color: #50607845;
   background: #ffffff52;
-  box-shadow: inset 0 1px 0 #ffffffc0,0 1px 4px #0e19250d;
+  box-shadow:
+    inset 0 1px 0 #ffffffc0,
+    0 1px 4px #0e19250d;
 }
 .party-toolbar button + button {
   border-left: 1px solid #8695ab5c;

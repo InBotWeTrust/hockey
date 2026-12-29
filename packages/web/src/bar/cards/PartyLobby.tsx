@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createDefaultBarLayout } from '@hockey/game-core';
 import {
   ArrowRightLeft,
   Check,
@@ -20,6 +21,7 @@ import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import type { RoomCommand, RoomView } from './roomApi.js';
 import './party.css';
 
+const { profiles } = createDefaultBarLayout();
 export const characters = [
   ['maria', 'Мария', 'Играет расчётливо'],
   ['grigory', 'Григорий', 'Подкидывает до последнего'],
@@ -92,7 +94,7 @@ export function PartyLobby({
                   {s.reserved
                     ? 'Ждём ответ игрока'
                     : s.character
-                      ? 'Персонаж'
+                      ? profiles[s.character].role
                       : view.ready.includes(s.userId)
                         ? 'Готов'
                         : s.userId === view.owner
