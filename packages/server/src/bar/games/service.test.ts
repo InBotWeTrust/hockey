@@ -4,6 +4,11 @@ import { barBattleship as sea } from '@hockey/game-core';
 import { ENGINE_VERSION, createMatch, type BarGameId } from '@hockey/game-core';
 import { readGame, actGame, startComputer, searchGamePlayers } from './service.js';
 import { defaultVisitorSettings } from '../visitorRules.js';
+// The in-memory match fixture has no chat schema. Real deliveries are covered in integration.test.
+vi.mock('../../chat/service.js',()=>({
+  findOrCreateDM:vi.fn(async()=>({chatId:'dm'})),
+  sendMessage:vi.fn(async()=>({id:'result',chatId:'dm'})),
+}));
 afterEach(() => {
   vi.useRealTimers();
 });

@@ -1,3 +1,5 @@
+import { counterOffer } from '../duelOffers.js';
+import { answerSchema,stakeBalance,stakeSchema } from '../duelStakes.js';
 import { readOpponentStats, statsQuery } from './opponentStats.js';
 import { cardReactions } from '../cardReactions.js';
 import { POOL_REACTIONS } from '@hockey/game-core';
@@ -163,18 +165,22 @@ export const barGameRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolea
   app.delete('/bar/games/queue', auth, (req) =>
     service.queueGame(app.pg, req.user.id, 'darts', true),
   );
-  app.post('/bar/games/invites', auth, (req) => {
-    const b = z.object({ userId: z.string().uuid(), kind }).parse(req.body);
-    return service.inviteGame(app.pg, req.user.id, b.userId, b.kind);
+  app.get('/bar/games/stake-limit',auth,(req,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    return stakeBalance(app.pg,req.user.id);
   });
-  app.post('/bar/games/invites/:id', auth, (req) =>
-    service.respondGame(
-      app.pg,
-      req.user.id,
-      id.parse(req.params).id,
-      z.object({ action: z.enum(['accept', 'decline', 'cancel']) }).parse(req.body).action,
-    ),
-  );
+  app.post('/bar/games/invites/:id/counter',auth,req=>{
+    const b=z.object({cards:z.boolean(),stars:stakeSchema}).strict().parse(req.body);
+    return counterOffer(app.pg,req.user.id,id.parse(req.params).id,b.cards,b.stars);
+  });
+  app.post('/bar/games/invites', auth, (req) => {
+    const b = z.object({ userId: z.string().uuid(), kind,stars:stakeSchema.optional() }).strict().parse(req.body);
+    return service.inviteGame(app.pg, req.user.id, b.userId, b.kind,b.stars);
+  });
+  app.post('/bar/games/invites/:id', auth, (req) => {
+    const b=answerSchema.parse(req.body);
+    return service.respondGame(app.pg,req.user.id,id.parse(req.params).id,b.action,b.stars);
+  });
   const cardReactionParams=z.object({kind:z.enum(['online','maria','room']),id:z.string().uuid()});
   app.get('/bar/games/cards/:kind/:id/reactions',auth,req=>{
     const p=cardReactionParams.parse(req.params);return cardReactions(app.pg,req.user.id,p.kind,p.id);
@@ -185,7 +191,7 @@ export const barGameRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolea
     return cardReactions(app.pg,req.user.id,p.kind,p.id,input);
   });
   app.get('/bar/games/matches/:id', auth, (req) =>
-    service.readGame(app.pg, req.user.id, id.parse(req.params).id),
+    service.readGame(app.pg, req.user.id, id.parse(req.params).id,z.object({preview:z.literal('1').optional()}).parse(req.query).preview==='1'),
   );
   app.post('/bar/games/matches/:id/reactions', auth, (req) => {
     const body = z.object({requestId:z.string().uuid(),emoji:z.enum(POOL_REACTIONS)}).strict().parse(req.body);

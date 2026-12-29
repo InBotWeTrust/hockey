@@ -1108,4 +1108,51 @@ describe.skipIf(!hasIntegrationEnv)('chat routes', () => {
       (await post(tokenB, '/bar/cards/invites/' + invite.id, { action: 'accept' })).statusCode,
     ).toBe(200);
   });
+  it('authenticates both stake participants and closes superseded offers on the real API', async () => {
+    const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+    const { rows } = await app.pg.query(
+      "insert into users(id,display_name,timezone,amateur_access_preserved,xp) values(gen_random_uuid(),'Test1','UTC',true,105),(gen_random_uuid(),'Test2','UTC',true,99) returning id",
+    );
+    const a = await jwt.issueAccessToken({ sub: rows[0].id });
+    const b = await jwt.issueAccessToken({ sub: rows[1].id });
+    const post = (token: string, url: string, payload: Record<string, unknown>) =>
+      app.inject({ method: 'POST', url, headers: { authorization: 'Bearer ' + token }, payload });
+    const root = '/bar/games/invites';
+    const limit = await app.inject({
+      method: 'GET',
+      url: '/bar/games/stake-limit',
+      headers: { authorization: 'Bearer ' + a },
+    });
+    expect(limit.json()).toMatchObject({ balance: 105, limit: 21 });
+    const body = { kind: 'darts', userId: rows[1].id };
+    for (const stars of [-1, 0.5, '1', null])
+      expect((await post(a, root, { ...body, stars })).statusCode).toBe(400);
+    expect((await post(a, root, { ...body, stars: 22 })).statusCode).toBe(409);
+    const offer = await post(a, root, { ...body, stars: 21 });
+    expect(offer.statusCode).toBe(200);
+    const target = root + '/' + offer.json().id;
+    expect((await post(b, target, { action: 'accept', stars: 21 })).statusCode).toBe(409);
+    expect((await post(tokenC, target + '/counter', { cards: false, stars: 2 })).statusCode).toBe(
+      404,
+    );
+    const next = await post(b, target + '/counter', { cards: false, stars: 10 });
+    expect(next.statusCode).toBe(200);
+    expect((await post(b, target, { action: 'accept', stars: 21 })).statusCode).toBe(409);
+    const url = root + '/' + next.json().id;
+    expect((await post(a, url, { action: 'accept' })).statusCode).toBe(409);
+    const match = await post(a, url, { action: 'accept', stars: 10 });
+    expect(match.json().matchId).toBeTruthy();
+    const card = await app.pg.query(
+      "select id,metadata from messages where metadata->>'inviteId'=$1 and metadata->>'type'='bar_game_invite'",
+      [next.json().id],
+    );
+    expect(card.rows[0].metadata).toMatchObject({ status: 'accepted', stars: 10, counter: true });
+    const edit = await app.inject({
+      method: 'PATCH',
+      url: '/chat/messages/' + card.rows[0].id,
+      headers: { authorization: 'Bearer ' + b },
+      payload: { content: 'other amount' },
+    });
+    expect(edit.statusCode).toBe(400);
+  });
 });

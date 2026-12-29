@@ -1,3 +1,5 @@
+import {useChatStore} from '../../chat/chatStore.js';
+import {LazyStakeAnswer} from '../LazyStakeAnswer.js';
 import { price } from './partyPrice.js';
 import {useBarMenuStore} from '../barMenuStore.js';
 import { InvitationToast } from '../../components/InvitationToast.js';
@@ -19,6 +21,8 @@ export function CardInviteToast({
   const incoming = useCardInvites((s) => s.incoming);
   const navigate = useNavigate();
   const location = useLocation();
+  const activeChat=useChatStore(state=>state.activeChatId);
+  const [dismissed,dismiss]=useState<string[]>([]);
   const blocked = suppressed || isOpenRinkRoute(location) || location.pathname.startsWith('/duel/');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +71,7 @@ export function CardInviteToast({
       if (generation.current === epoch) generation.current++;
     };
   }, [userId, blocked]);
-  const invitation = incoming[0];
+  const invitation = incoming.find(i=>!dismissed.includes(i.id)&&(!i.chatId||i.chatId!==activeChat));
   const answer = async (action: 'accept' | 'decline') => {
     if (!invitation || pending.current) return;
     pending.current = true;
@@ -75,7 +79,7 @@ export function CardInviteToast({
     setBusy(true);
     setError(null);
     try {
-      const result = await respond(invitation.id, action);
+      const result = await respond(invitation.id, action,...(invitation.stars?[invitation.stars]:[]));
       if (!previewUserId && useAuthStore.getState().user?.id !== userId) return;
       useCardInvites.getState().remove(invitation.id);
       if (action === 'accept' && result.roomId) navigate(`/bar/cards/room/${result.roomId}`);
@@ -90,10 +94,10 @@ export function CardInviteToast({
   };
   if (blocked || !invitation) return null;
   return (
-    <InvitationToast name={invitation.sender_name} avatarUrl={invitation.sender_avatar_url} description={`Приглашает сыграть в карты${invitation.capacities?.length ? ` · стол на ${invitation.capacities.join(' / ')}` : invitation.capacity ? ` · стол на ${invitation.capacity}` : ''}`}>
+    <InvitationToast onDismiss={()=>dismiss(list=>[...list.slice(-29),invitation.id])} name={invitation.sender_name} avatarUrl={invitation.sender_avatar_url} description={invitation.counter?'Встречное предложение · Дурак':`Приглашает сыграть в карты${invitation.capacities?.length ? ` · стол на ${invitation.capacities.join(' / ')}` : invitation.capacity ? ` · стол на ${invitation.capacity}` : ''}`}>
         {invitation.cost != null && <small>{price(invitation.cost)}</small>}
         {error && <p role="alert">{error}</p>}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        {invitation.stars!==undefined&&!invitation.room_id?<LazyStakeAnswer key={invitation.id} id={invitation.id} stars={invitation.stars} cards={true} answer={answer} busy={busy}/>: <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button
             className="btn"
             disabled={busy}
@@ -110,7 +114,7 @@ export function CardInviteToast({
           >
             Принять
           </button>
-        </div>
+        </div>}
     </InvitationToast>
   );
 }

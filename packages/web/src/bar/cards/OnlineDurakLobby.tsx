@@ -1,3 +1,4 @@
+import {StakeChoice,StakeAnswer} from '../DuelActions.js';
 import { price } from './partyPrice.js';
 import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
 import { AppToast } from '../../components/AppToast.js';
@@ -52,6 +53,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [quick, setQuick] = useState<PickerPlayer[]>([]);
+  const [stars,setStars]=useState(0);
   const [selectedPlayer, setSelectedPlayer] = useState<PickerPlayer | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchingPlayers, setSearchingPlayers] = useState(false);
@@ -295,7 +297,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     fontSize={16}
                   />
                   <div className="online-durak-invite__identity">
-                    <div className="duel-card-heading"><div className="duel-card-opponent-name">
+                    {i.stars&&i.sender_id===userId?<small>Ставка {i.stars} ★</small>:null}<div className="duel-card-heading"><div className="duel-card-opponent-name">
                       {i.sender_id === userId ? i.receiver_name : i.sender_name}
                     </div>{i.sender_id === userId && <span className="duel-card-status">Ждём ответ</span>}</div>
                     <div className="duel-card-meta">
@@ -314,7 +316,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                         <X size={18} aria-hidden="true"/>
                       </button>
                     ) : (
-                      <>
+                      i.stars!==undefined&&!i.room_id?<StakeAnswer stars={i.stars} cards={true} id={i.id} busy={busy} answer={action=>void run(()=>respond(i.id,action,i.stars))}/>: <>
                         <button
                           className="btn duel-invite-action duel-invite-action--decline"
                           disabled={busy}
@@ -416,7 +418,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     active={tab === 'find' ? formats.includes(n) : capacity === n}
                     disabled={busy || searchActive}
                     onClick={() => {
-                      if (tab === 'challenge') setCapacity(n);
+                      if (tab === 'challenge') {setStars(0);setCapacity(n);}
                       else
                         setFormats((current) =>
                           current.includes(n)
@@ -572,7 +574,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     type="button"
                     className="glass online-durak-player"
                     key={player.userId}
-                    onClick={() => setSelectedPlayer(player)}
+                    onClick={() => {setStars(0);setSelectedPlayer(player)}}
                     disabled={player.busy}
                     aria-label={opponentLabel(player)}
                   >
@@ -580,20 +582,21 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     <strong>{player.displayName}</strong>
                   </button>
                 ))}
-                <button
+                {selectedPlayer&&capacity===2&&<StakeChoice stars={stars} change={setStars}/>}
+            <button
                   className="btn btn--cta"
                   disabled={busy || !selectedPlayer || !!outgoing || !!state?.searching}
                   onClick={() =>
                     selectedPlayer &&
                     void run(async () => {
-                      if (capacity === 2) return invite(selectedPlayer.userId);
+                      if (capacity === 2) return invite(selectedPlayer.userId,...(stars?[stars]:[]));
                       const result = await joinRoom(capacity, false);
                       await roomInvite(result.roomId, selectedPlayer.userId);
                       return result;
                     })
                   }
                 >
-                  {selectedPlayer ? `Вызвать: ${selectedPlayer.displayName}` : 'Выберите соперника'}
+                  {selectedPlayer&&stars&&capacity===2?'Вызвать на '+stars+' ★':selectedPlayer ? `Вызвать: ${selectedPlayer.displayName}` : 'Выберите соперника'}
                 </button>
               </section>
             )}

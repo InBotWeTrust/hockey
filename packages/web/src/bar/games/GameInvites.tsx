@@ -1,3 +1,5 @@
+import {useChatStore} from '../../chat/chatStore.js';
+import {LazyStakeAnswer} from '../LazyStakeAnswer.js';
 import {useBarMenuStore} from '../barMenuStore.js';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -10,8 +12,10 @@ export function GameInvites({suppressed=false}:{suppressed?:boolean}) {
   const user = useAuthStore((s) => s.user?.id);
   const navigate = useNavigate();
   const location = useLocation();
+  const activeChat=useChatStore(state=>state.activeChatId);
+  const [dismissed,dismiss]=useState<string[]>([]);
   const blocked = suppressed || isOpenRinkRoute(location) || location.pathname.startsWith('/duel/');
-  const invite = useGameInvites(state => state.owner === user ? state.incoming[0] ?? null : null);
+  const invite = useGameInvites(state => state.owner === user ? state.incoming.find(i=>!dismissed.includes(i.id)&&(!i.chatId||i.chatId!==activeChat)) ?? null : null);
   const [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -58,7 +62,7 @@ export function GameInvites({suppressed=false}:{suppressed?:boolean}) {
     setBusy(true);
     setError(null);
     try {
-      const r = await gameApi.respond(invite.id, action);
+      const r = await gameApi.respond(invite.id, action,...(invite.stars?[invite.stars]:[]));
       if (useAuthStore.getState().user?.id !== user) return;
       useGameInvites.getState().remove(user, invite.id);
       if (r.matchId) navigate(`/bar/games/match/${r.matchId}`);
@@ -73,9 +77,9 @@ export function GameInvites({suppressed=false}:{suppressed?:boolean}) {
   if (blocked || !invite) return null;
   const label = {battleship:'морской бой',billiards:'бильярд',darts:'дартс',armwrestling:'армрестлинг',ochko:'очко',checkers:'шашки'}[invite.kind];
   return (
-    <InvitationToast name={invite.senderName} avatarUrl={invite.senderAvatarUrl} description={`Приглашает сыграть в ${label}`}>
+    <InvitationToast onDismiss={()=>dismiss(list=>[...list.slice(-29),invite.id])} name={invite.senderName} avatarUrl={invite.senderAvatarUrl} description={invite.counter?'Встречное предложение · '+ label:`Приглашает сыграть в ${label}`}>
         {error && <p role="alert">{error}</p>}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        {invite.stars!==undefined?<LazyStakeAnswer key={invite.id} id={invite.id} stars={invite.stars} cards={false} answer={respond} busy={busy}/>: <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button
             className="btn"
             disabled={busy}
@@ -92,7 +96,7 @@ export function GameInvites({suppressed=false}:{suppressed?:boolean}) {
           >
             Принять
           </button>
-        </div>
+        </div>}
     </InvitationToast>
   );
 }

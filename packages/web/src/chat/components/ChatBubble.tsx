@@ -1,3 +1,5 @@
+import type {BarGameId} from '@hockey/game-core';
+import { Rematch } from '../../bar/DuelActions.js';
 import { ChatLinks } from './ChatLinks.js';
 import { PartyInvite } from '../../bar/cards/PartyInvite.js';
 import { tableId } from './SharePicker.js';
@@ -129,6 +131,7 @@ function ChatBubbleImpl({
   const align = isOwn ? 'flex-end' : 'flex-start';
   const radius = isOwn ? '20px 20px 4px 20px' : '20px 20px 20px 4px';
   const table = message.isDeleted ? null : tableId(message);
+  const final=message.isDeleted||message.metadata?.type!=='bar_duel_result'?null:message.metadata;
   const barInvite = message.isDeleted ? null : parseBarInvite(message.metadata);
   const attachments = message.isDeleted ? [] : messageAttachments(message.metadata);
   const text = message.isDeleted
@@ -377,6 +380,7 @@ function ChatBubbleImpl({
           onToggle={(emoji) => onReact(message.id, emoji)}
         />
         {!message.isDeleted && <TournamentAnnouncementAction metadata={message.metadata} />}
+        {final&&<Rematch userId={String(isOwn?final.playerB:final.playerA)} kind={final.kind as BarGameId|'cards'} stars={Number(final.stars)}/>}
         {table&&<PartyInvite id={table} personal={!!barInvite}/>}
         {barInvite && <div style={{ marginTop: 12 }}><BarInviteActions key={barInvite.inviteId} invite={barInvite} isOwn={isOwn}/></div>}
         {actionSlot && <div style={{ marginTop: 8 }}>{actionSlot}</div>}

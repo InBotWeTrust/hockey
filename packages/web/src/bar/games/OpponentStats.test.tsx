@@ -129,3 +129,10 @@ it('uses the same comparison and live timer at a mixed card table', async () => 
   expect(screen.getByLabelText('Ничья')).toHaveAttribute('data-result','draw');
   expect(vi.mocked(apiFetch).mock.calls.at(-1)?.[0]).toBe('/bar/games/stats/room?source=room&opponentId=bot%3Amaria');
 });
+it('displays the net personal star result separately from the bank', async () => {
+  vi.mocked(apiFetch).mockResolvedValueOnce({ ...stats, stakes: { played: 3, won: 50, lost: 70 } });
+  render(<GameMenu view={snapshot('darts')} now={0} />);
+  fireEvent.click(screen.getByRole('button', { name: /Личные встречи/ }));
+  expect(await screen.findByText('Итого -20 ★')).toBeVisible();
+  expect(screen.getByText('На звёзды · 3')).toBeVisible();
+});

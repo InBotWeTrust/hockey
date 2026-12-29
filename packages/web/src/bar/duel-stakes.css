@@ -1,0 +1,154 @@
+.modal-card.bar-duel-challenge {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 16px;
+}
+.bar-duel-challenge > div:last-child {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 6px;
+}
+.bar-duel-challenge > div:last-child > div[role='group'] {
+  flex: 1 1 auto;
+  min-height: 95px;
+  overscroll-behavior: contain;
+}
+.bar-duel-challenge > div:last-child > * {
+  flex-shrink: 0;
+}
+.bar-duel-challenge .modal-actions {
+  margin-top: 4px;
+}
+.bar-duel-challenge > div:last-child > div:first-child {
+  margin-bottom: 4px !important;
+}
+.modal-card.duel-stakes > div:last-child {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.duel-stakes__input:focus-within {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.duel-stakes__input input:focus {
+  outline: none;
+}
+.modal-card.duel-stakes {
+  max-height: calc(100dvh - 56px - var(--app-safe-top) - var(--app-safe-bottom));
+  overflow: auto;
+}
+.duel-stakes .modal-copy,
+.duel-stakes .modal-actions {
+  margin: 0;
+}
+.duel-stakes__balance,
+.duel-stakes-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  gap: 6px;
+  color: var(--ink);
+}
+button.duel-stakes-choice {
+  width: 100%;
+  border-radius: 16px;
+  min-height: 44px;
+  padding: 8px 14px;
+  margin: 6px 0;
+}
+.duel-stakes__input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--liquid-border);
+  border-radius: 16px;
+  padding: 10px;
+  color: #df9d21;
+}
+.duel-stakes__input input {
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 850;
+  font-size: 24px;
+  width: 10ch;
+  text-align: center;
+  border: 0;
+}
+.duel-stakes__presets {
+  display: grid;
+  gap: 6px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.duel-stakes__presets button {
+  display: grid;
+  gap: 3px;
+  min-height: 48px;
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 6px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+}
+.duel-stakes button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.duel-stakes__detail,
+.duel-answer__summary,
+.duel-stakes-outcome {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 750;
+}
+.duel-answer {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.duel-answer > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.duel-answer .btn,
+.btn.duel-rematch,
+.duel-stakes .btn {
+  font-size: 13px;
+  letter-spacing: 0;
+  min-height: 40px;
+  padding: 8px 9px;
+  white-space: normal;
+  flex: auto;
+  width: auto;
+}
+.duel-answer .btn.btn--ghost {
+  font-size: 12px;
+  flex: 1 0 auto;
+}
+.btn.duel-rematch {
+  margin-top: 8px;
+  width: 100%;
+}
+.duel-stakes-outcome {
+  font-size: 20px;
+  color: var(--ink);
+  margin: 10px 0;
+}
+.duel-stakes-outcome[data-loss='true'] {
+  color: #ce5454;
+}
+.online-durak-invite:has(.duel-answer) {
+  flex-wrap: wrap;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.online-durak-invite:has(.duel-answer) .online-durak-invite__actions {
+  grid-column: 1/-1;
+  width: 100%;
+}

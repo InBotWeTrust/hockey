@@ -380,6 +380,8 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     await expect(joinCardRoom(pool, users[5]!, 3)).rejects.toMatchObject({ statusCode: 409 });
     const ended = await commandCardRoom(pool, users[5]!, id, room.revision, { type: 'leave' });
     expect(ended.status).toBe('ended');
+    const resultMessages=await pool.query("select metadata from messages where metadata->>'type'='bar_duel_result' and metadata->>'matchId'=$1",[id]);
+    expect(resultMessages.rows).toMatchObject([{metadata:{kind:'cards',stars:0}}]);
   });
   it('room invitations reuse notification responses and reserve available seats', async () => {
     const id = (await joinCardRoom(pool, users[5]!, 3, false)).roomId;

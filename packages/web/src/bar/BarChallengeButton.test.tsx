@@ -98,3 +98,22 @@ it('conceals locked game names and artwork for a novice', () => {
   for (const name of ['Карты', 'Шашки', 'Морской бой'])
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
 });
+it('clears the stake when a direct card invitation becomes a multi-seat invitation', async () => {
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Карты' }));
+  fireEvent.click(screen.getByRole('button', { name: '2 игрока' }));
+  vi.mocked(apiFetch).mockResolvedValueOnce({ balance: 100, limit: 20, allowed: true });
+  fireEvent.click(screen.getByRole('button', { name: /Без ставки/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /20%/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Выбрать по 20 ★' }));
+  expect(screen.getByText('Предложить по 20 ★')).toBeEnabled();
+  fireEvent.click(await screen.findByRole('button', { name: '3 игрока' }));
+  expect(screen.queryByText('Предложить по 20 ★')).toBeNull();
+  fireEvent.click(screen.getByText('Предложить'));
+  await waitFor(() =>
+    expect(apiFetch).toHaveBeenLastCalledWith('/bar/cards/profile-invites', {
+      method: 'POST',
+      body: JSON.stringify({ userId: 'other', capacity: [2, 3] }),
+    }),
+  );
+});

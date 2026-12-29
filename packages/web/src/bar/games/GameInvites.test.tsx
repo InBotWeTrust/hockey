@@ -1,3 +1,4 @@
+import {useChatStore} from '../../chat/chatStore.js';
 import { useGameInvites } from './gameInviteStore.js';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
@@ -74,4 +75,23 @@ it('revalidates deferred invitations before showing them after a game', async ()
  vi.mocked(gameApi.lobby).mockResolvedValue(lobbyWith([]));
  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Выйти из игры'})));
  expect(screen.queryByRole('button',{name:'Принять'})).not.toBeInTheDocument();
+});
+it('suppresses an invitation in its open DM and keeps it pending after swiping it away', async () => {
+  useChatStore.getState().setActive('dm');
+  const live = { ...invitation, expiresAt: Date.now() + 60000, chatId: 'dm' };
+  vi.mocked(gameApi.lobby).mockResolvedValue(lobbyWith([live]));
+  try {
+    mountInvites();
+    await act(async () => {});
+    expect(screen.queryByText('Приглашает сыграть в дартс')).toBeNull();
+    act(() => useChatStore.getState().setActive(null));
+    const toast = await screen.findByRole('status');
+    fireEvent.touchStart(toast, { touches: [{ clientY: 120 }] });
+    fireEvent.touchEnd(toast, { changedTouches: [{ clientY: 60 }] });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(useGameInvites.getState().incoming).toHaveLength(1);
+    expect(gameApi.respond).not.toHaveBeenCalled();
+  } finally {
+    useChatStore.getState().setActive(null);
+  }
 });
