@@ -22,6 +22,8 @@ export function useGameMatch(id: string | undefined) {
     armQueued = useRef<Extract<BarGameAction, { type: 'arm-input' }> | null>(null);
   const seenStakes = useRef(new Set<string>());
   const recovering = useRef(false);
+  // A stats pause must follow the player's pending shot or cue selection, never replace it.
+  const queuedStats = useRef<boolean | null>(null);
   const queued = useRef<BarGameCommand['action'] | null>(null);
   const current = useRef(view);
   current.current = view;
@@ -51,6 +53,7 @@ export function useGameMatch(id: string | undefined) {
     const token = ++generation.current;
     pending.current = null;
     queued.current = null;
+    queuedStats.current = null;
     armAbort.current?.abort();
     armAbort.current = null;
     armSending.current = false;
@@ -136,6 +139,11 @@ export function useGameMatch(id: string | undefined) {
           const action = queued.current;
           queued.current = null;
           send(action);
+        } else if (!pending.current && queuedStats.current !== null) {
+          const paused = queuedStats.current;
+          queuedStats.current = null;
+          if (current.current?.runtime.game.winner === null && !!current.current.statsPaused !== paused)
+            send({type: 'rules-pause', stats: true, paused});
         }
       }
     }
@@ -193,6 +201,10 @@ export function useGameMatch(id: string | undefined) {
       return;
     }
     if (pending.current) {
+      if (action.type === 'rules-pause' && action.stats) {
+        queuedStats.current = action.paused;
+        return;
+      }
       if (
         action.type === 'rules-pause' || (pending.current.action.type === 'aim' &&
         action.type !== 'ready' &&

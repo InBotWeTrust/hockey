@@ -74,6 +74,12 @@ it('keeps newer server state when an older poll arrives after a move', async () 
   expect(screen.getByRole('img', { name: 'Соперник с картами' })).toBeInTheDocument();
   expect(screen.queryByText('Олег (6)')).not.toBeInTheDocument();
 });
+it('offers head-to-head stats on the online opponent avatar',async()=>{
+  vi.mocked(api.snapshot).mockResolvedValue(view);
+  mount();
+  expect(await screen.findByRole('button',{name:'Личные встречи · Олег'})).toBeEnabled();
+});
+
 it('restores the persisted hand after a transient connection failure', async () => {
   vi.useFakeTimers();
   vi.mocked(api.snapshot).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(view);

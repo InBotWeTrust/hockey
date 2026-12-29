@@ -33,7 +33,7 @@ export const durakRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolean 
   app.post('/bar/cards/maria', mariaAccess, req => startMariaMatch(app.pg, req.user.id));
   app.get('/bar/cards/maria/:id', mariaAccess, req => getMariaMatch(app.pg, req.user.id, idSchema.parse(req.params).id));
   app.post('/bar/cards/maria/:id', mariaAccess, req => getMariaMatch(app.pg, req.user.id, idSchema.parse(req.params).id,
-    z.object({ revision:z.number().int().nonnegative(), action:z.union([action,z.literal('surrender')]) }).parse(req.body)));
+    z.object({ revision:z.number().int().nonnegative(), action:z.union([action,z.enum(['surrender','stats-pause','stats-resume'])]) }).parse(req.body)));
   app.post('/bar/cards/profile-invites', auth, (req) => {
     const body = z.object({ userId: z.string().uuid(), capacity: z.union([z.number().int().min(2).max(6), z.array(z.number().int().min(2).max(6)).min(1).max(5)]) }).strict().parse(req.body);
     return inviteCardsFromProfile(app.pg, req.user.id, body.userId, body.capacity);

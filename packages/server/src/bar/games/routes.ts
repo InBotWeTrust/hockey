@@ -1,3 +1,4 @@
+import { readOpponentStats, statsQuery } from './opponentStats.js';
 import { cardReactions } from '../cardReactions.js';
 import { POOL_REACTIONS } from '@hockey/game-core';
 import type { FastifyPluginAsync } from 'fastify';
@@ -114,7 +115,7 @@ export const gameAction = z.discriminatedUnion('type', [
     .strict(),
   z.object({ type: z.literal('surrender') }).strict(),
   z.object({ type: z.literal('ready') }).strict(),
-  z.object({ type: z.literal('rules-pause'), paused: z.boolean() }).strict(),
+  z.object({ type: z.literal('rules-pause'), paused: z.boolean(), stats: z.boolean().optional() }).strict(),
 ]);
 export const barGameRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolean }> = async (app, options) => {
   const auth = { preHandler: [app.authenticate] };
@@ -133,6 +134,10 @@ export const barGameRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolea
         .parse(req.body),
     ),
   );
+  app.get('/bar/games/stats/:id', auth, (req,reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return readOpponentStats(app.pg, req.user.id, id.parse(req.params).id, statsQuery.parse(req.query));
+  });
   app.get('/bar/games/lobby', auth, (req) => service.gameLobby(app.pg, req.user.id));
   app.get('/bar/games/players', auth, (req) =>
     service.searchGamePlayers(

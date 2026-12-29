@@ -1,3 +1,4 @@
+import { OpponentStats } from '../games/OpponentStats.js';
 import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
 import { useCardReactions } from './useCardReactions.js';
@@ -80,6 +81,12 @@ export function MultiDurakTable({
   const own = g.player;
   const self = view.seats[own]!;
   const opponent = view.seats.length === 2 ? view.seats[(own + 1) % 2]! : null;
+  const statsFor = (seat:RoomView['seats'][number]) =>
+    seat !== self && view.status !== 'ended' && !g.result && (
+      <OpponentStats game="durak" match={{kind:'room',id:view.id}} me={self}
+        seconds={remaining} clockLabel={pregame ? 'До старта' : myTurn ? 'Твой ход' : 'Ход · ' + turn.displayName}
+        opponent={seat} opponentId={seat.userId}/>
+    );
   const turn = view.seats[g.turn]!;
   const myTurn = !pregame && g.turn === own && g.result === null;
   const deadline = pregame ? (view.countdownAt ?? view.readyUntil ?? null) : g.deadline;
@@ -154,7 +161,7 @@ export function MultiDurakTable({
                     name={opponent.displayName}
                     avatarUrl={opponent.avatarUrl}
                     size={28}
-                  /><PoolReactionBubble event={reactions.state.events[view.seats.findIndex(seat=>seat.userId===opponent.userId)]} serverNow={reactions.state.serverNow}/></div>
+                  />{statsFor(opponent)}<PoolReactionBubble event={reactions.state.events[view.seats.findIndex(seat=>seat.userId===opponent.userId)]} serverNow={reactions.state.serverNow}/></div>
                 </div>
               ) : (
                 <FittedMenuLabel>{`${pregame ? `${view.seats.filter((s) => view.ready.includes(s.userId)).length} из ${view.seats.length}` : view.seats.filter((s) => s.status === 'playing').length} за столом`}</FittedMenuLabel>
@@ -231,6 +238,7 @@ export function MultiDurakTable({
             const seat = view.seats[p]!;
             return (
               <DurakOpponentSeat
+                stats={statsFor(seat)}
                 reaction={p===player ? null : <PoolReactionBubble event={reactions.state.events[p]} serverNow={reactions.state.serverNow}/>}
                 avatarSize={view.seats.length <= 4 ? 64 : 56}
                 seatLabel={String(p + 1)}

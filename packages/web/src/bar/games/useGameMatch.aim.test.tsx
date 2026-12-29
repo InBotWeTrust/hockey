@@ -38,3 +38,26 @@ it('serializes a shot behind an in-flight aim using the confirmed revision', asy
   });
   unmount();
 });
+
+it('never replaces a queued shot with the character stats pause', async () => {
+  vi.clearAllMocks();
+  const view: BarGameSnapshot = {
+    id: 'm', kind: 'billiards', player: 0, character: 'veronika', participants: [],
+    ready: null, serverNow: Date.now(), runtime: createMatch('billiards', 0, Date.now(), true, 1),
+  };
+  vi.mocked(gameApi.read).mockResolvedValue(view);
+  let resolveAim!: (v: BarGameSnapshot) => void;
+  vi.mocked(gameApi.command)
+    .mockImplementationOnce(() => new Promise(resolve => {resolveAim = resolve;}))
+    .mockResolvedValue({...view,runtime:{...view.runtime,revision:2}});
+  const {result,unmount}=renderHook(()=>useGameMatch('m'));
+  await waitFor(()=>expect(result.current.view).not.toBeNull());
+  act(()=>{
+    result.current.send({type:'aim',angle:1,power:0.5});
+    result.current.send({type:'shot',angle:1,power:0.8});
+    result.current.send({type:'rules-pause',paused:true,stats:true});
+  });
+  await act(async()=>resolveAim({...view,runtime:{...view.runtime,revision:1}}));
+  expect(vi.mocked(gameApi.command).mock.calls.map(call=>call[1].action.type)).toEqual(['aim','shot','rules-pause']);
+  unmount();
+});

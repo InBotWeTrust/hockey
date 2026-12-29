@@ -647,6 +647,7 @@ export interface BarGameSnapshot {
   ready: GameReady | null;
   serverNow: number;
   rulesPaused?: boolean;
+  statsPaused?: boolean;
   poolCue?: PoolCueInventory;
   poolReactions?: PoolReactions & { serverNow: number };
   stake?: { amount: number; payout: number | null };
@@ -654,7 +655,7 @@ export interface BarGameSnapshot {
 export interface BarGameCommand {
   requestId: string;
   revision: number;
-  action: BarGameAction | { type: 'ready' } | { type: 'rules-pause'; paused: boolean };
+  action: BarGameAction | { type: 'ready' } | { type: 'rules-pause'; paused: boolean; stats?: boolean | undefined };
 }
 export interface BarGameInvite {
   id: string;

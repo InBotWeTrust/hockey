@@ -4,6 +4,7 @@ import { CardPlayerName } from './FittedMenuLabel.js';
 
 export function DurakOpponentSeat({
   reaction,
+  stats,
   name,
   avatarUrl,
   count,
@@ -17,6 +18,7 @@ export function DurakOpponentSeat({
   taking = false,
 }: {
   reaction?: ReactNode;
+  stats?: ReactNode;
   name: string;
   avatarUrl: string | null;
   count: number;
@@ -38,7 +40,7 @@ export function DurakOpponentSeat({
       data-taking={taking}
     >
       {seatLabel && <span className="durak-seat-position">{seatLabel}</span>}
-      <div className="pool-reaction-avatar"><UserAvatar name={name} avatarUrl={avatarUrl} size={avatarSize} />{reaction}</div>
+      <div className="pool-reaction-avatar"><UserAvatar name={name} avatarUrl={avatarUrl} size={avatarSize} />{stats}{reaction}</div>
       <CardPlayerName name={name} count={showCount ? count : undefined} />
       <span>{description}</span>
     </div>

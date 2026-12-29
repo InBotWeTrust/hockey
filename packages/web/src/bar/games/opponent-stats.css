@@ -1,0 +1,198 @@
+:root .pool-reaction-avatar .icon-btn.bar-vs-trigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #ffffff85;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.bar-vs-trigger::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+.bar-vs-trigger:focus-visible {
+  outline: 2px solid #e1b273;
+  outline-offset: 2px;
+}
+.modal-card.bar-vs {
+  width: min(100%, 398px);
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+:root[data-theme='light'] .modal-card.bar-vs {
+  background: linear-gradient(140deg, #fff5e5f7, #f3e2caf5);
+  color: #372319;
+  border-color: #ffedd5;
+}
+:root[data-theme='dark'] .modal-card.bar-vs {
+  background: linear-gradient(140deg, #35231df7, #1d1511f5);
+  color: #fff5e6;
+  border-color: #c8985e77;
+}
+.modal-card.bar-vs .modal-primary {
+  background: linear-gradient(#714221, #502b17);
+  color: #fff5e6;
+  border: 1px solid #efbc794d;
+}
+.bar-vs__banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(98px, 34%) minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  margin: 0 -16px;
+  padding: 18px 8px;
+  background:
+    linear-gradient(to top, #190d08eb, transparent 70%),
+    linear-gradient(105deg, #6d370f7a, #271309cc 50%, #41201075),
+    url('/bar/bar-card-v4.webp') center 45% / cover;
+  text-shadow: 0 1px 5px #130704cc;
+  color: #fff;
+}
+.bar-vs__side,
+.bar-vs__total {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bar-vs__side:nth-child(2) {
+  grid-column: 3;
+}
+.bar-vs__side .user-avatar {
+  box-shadow:
+    0 0 0 2px #ffdaa1,
+    0 5px 15px #16070080;
+}
+.bar-vs__side strong {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.bar-vs__total {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+  font-weight: 700;
+  font-size: 12px;
+}
+.bar-vs__total strong {
+  color: #ffda96;
+  font-size: clamp(26px, 8.3vw, 34px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.bar-vs__total strong[data-long='true'] {
+  font-size: 20px;
+}
+.bar-vs__summary,
+.bar-vs__rates,
+.bar-vs__bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bar-vs__summary {
+  padding: 14px 0;
+  font-weight: 700;
+  border-bottom: 1px solid var(--liquid-border);
+}
+.bar-vs__rates {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+.bar-vs__rates b {
+  font-size: 17px;
+}
+.bar-vs__bars {
+  gap: 5px;
+}
+.bar-vs__bars div {
+  flex: 1;
+  background: var(--liquid-inset-bg);
+  border-radius: 6px;
+}
+.bar-vs__bars i {
+  display: block;
+  height: 6px;
+  border-radius: 6px;
+  background: #cb852b;
+}
+.bar-vs__bars div:last-child i {
+  margin-left: auto;
+  background: #a35234;
+}
+.bar-vs__form {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 18px 0;
+  font-size: 13px;
+}
+.bar-vs__form > div {
+  display: flex;
+  gap: 4px;
+}
+.bar-vs__form [data-result] {
+  display: grid;
+  place-items: center;
+  width: clamp(18px, 6vw, 25px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #64748b;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+}
+.bar-vs__form [data-result='win'] {
+  background: #15805a;
+}
+.bar-vs__form [data-result='loss'] {
+  background: #c73b51;
+}
+.bar-vs__empty {
+  font-weight: 700;
+  text-align: center;
+  margin: 24px 0;
+}
+.bar-vs__clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 12px;
+  min-height: 32px;
+}
+.bar-vs__clock strong {
+  font-size: 18px;
+  background: #422715;
+  color: #ffdda0;
+  padding: 4px 11px;
+  border-radius: 10px;
+}
+.bar-vs__clock[data-urgent='true'] strong {
+  color: white;
+  background: #ab3121;
+}
+.bar-vs__clock [role='alert'] {
+  flex-basis: 100%;
+}

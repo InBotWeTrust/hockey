@@ -150,6 +150,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     const empty = { ...createGame(() => 0.4), hands: [[], []] as [never[], never[]], deck: [] };
     return (
       <DurakTable
+        {...(opponent ? {roomStats:{id:view.id,opponentId:opponent.userId}} : {})}
         online
         opponent={{
           displayName: opponent?.displayName ?? 'Соперник',
