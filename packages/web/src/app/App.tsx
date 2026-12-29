@@ -168,6 +168,9 @@ const ProfileStorySeriesScreen = lazy(() =>
 );
 const BarGameScreen = lazy(()=>import('../bar/games/BarGameScreen.js').then(m=>({default:m.BarGameScreen})));
 const BarGamesPage = lazy(()=>import('../bar/games/CharacterLaunch.js').then(m=>({default:m.BarGamesPage})));
+const PartyInviteScreen = lazy(() =>
+  import('../bar/cards/PartyInvite.js').then((m) => ({ default: m.PartyInviteScreen })),
+);
 const DurakRoomScreen = lazy(() => import('../bar/cards/DurakRoomScreen.js').then(m => ({default:m.DurakRoomScreen})));
 const OnlineDurakScreen = lazy(() => import('../bar/cards/OnlineDurakScreen.js').then(m => ({default:m.OnlineDurakScreen})));
 const DurakScreen = lazy(() => import('../bar/cards/DurakScreen.js').then((m) => ({ default: m.DurakScreen })));
@@ -437,6 +440,7 @@ function AppScene(): JSX.Element {
               <Route path="/bar/games" element={<PrivateRoute><BarAccessGate><BarGamesPage/></BarAccessGate></PrivateRoute>}/>
               <Route path="/bar/games/match/:id" element={<PrivateRoute><BarAccessGate><BarGameScreen/></BarAccessGate></PrivateRoute>}/>
               <Route path="/bar/cards/online" element={<PrivateRoute><BarAccessGate><Navigate to="/bar" replace /></BarAccessGate></PrivateRoute>} />
+              <Route path="/bar/cards/join/:id" element={<PrivateRoute><BarAccessGate><PartyInviteScreen /></BarAccessGate></PrivateRoute>} />
               <Route path="/bar/cards/room/:id" element={<PrivateRoute><BarAccessGate><DurakRoomScreen /></BarAccessGate></PrivateRoute>} />
               <Route path="/bar/cards/match/:id" element={<PrivateRoute><BarAccessGate><OnlineDurakScreen /></BarAccessGate></PrivateRoute>} />
               <Route path="/bar/cards/computer/:opponentId" element={<PrivateRoute><BarAccessGate><BarRevealedCharacterGate><DurakScreen /></BarRevealedCharacterGate></BarAccessGate></PrivateRoute>} />

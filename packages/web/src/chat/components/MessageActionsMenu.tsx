@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Pencil, Reply, Trash2, SmilePlus } from 'lucide-react';
+import { Copy, Forward, Pencil, Reply, Trash2, SmilePlus } from 'lucide-react';
 import { FAVORITE_EMOJI } from '../reactions.js';
 
 interface Props {
@@ -8,6 +8,8 @@ interface Props {
   anchorRect: DOMRect | null;
   isOwn: boolean;
   onReply: () => void;
+  onForward?: () => void;
+  onCopy?: () => void;
   onEdit?: () => void;
   onDelete: () => void;
   onPickEmoji?: (emoji: string) => void;
@@ -41,6 +43,8 @@ export function MessageActionsMenu({
   anchorRect,
   isOwn,
   onReply,
+  onForward,
+  onCopy,
   onEdit,
   onDelete,
   onPickEmoji,
@@ -58,7 +62,10 @@ export function MessageActionsMenu({
 
   if (!open || !anchorRect) return null;
 
-  const height = isOwn ? (onEdit ? PANEL_HEIGHT_OWN : 140) : PANEL_HEIGHT_OTHER;
+  const height =
+    (isOwn ? (onEdit ? PANEL_HEIGHT_OWN : 140) : PANEL_HEIGHT_OTHER) +
+    (onForward ? 44 : 0) +
+    (onCopy ? 44 : 0);
   const pos = panelPosition(anchorRect, height);
 
   return createPortal(
@@ -81,7 +88,9 @@ export function MessageActionsMenu({
           position: 'fixed',
           top: pos.top,
           left: pos.left,
-          width: PANEL_WIDTH,
+          width: 'min(320px,calc(100vw - 24px))',
+          maxHeight: 'calc(100dvh - 24px)',
+          overflowY: 'auto',
           padding: 6,
           borderRadius: 16,
           display: 'flex',
@@ -170,6 +179,34 @@ export function MessageActionsMenu({
           <Reply size={16} />
           Ответить
         </button>
+        {onForward && (
+          <button
+            type="button"
+            className="chat-extra-action"
+            role="menuitem"
+            onClick={() => {
+              onForward();
+              onClose();
+            }}
+          >
+            <Forward size={16} />
+            Переслать
+          </button>
+        )}
+        {onCopy && (
+          <button
+            type="button"
+            className="chat-extra-action"
+            role="menuitem"
+            onClick={() => {
+              onCopy();
+              onClose();
+            }}
+          >
+            <Copy size={16} />
+            Копировать
+          </button>
+        )}
         {isOwn && (
           <>
             {onEdit && (

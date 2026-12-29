@@ -1,4 +1,3 @@
-import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { activePlayer, type Action } from './rules.js';
 import type { DurakController } from './useDurakGame.js';
@@ -128,21 +127,18 @@ export function useMariaGame(): {
     };
   }, [receive]);
   const send = useCallback(
-    (action: Action | 'surrender' | 'stats-pause' | 'stats-resume') => {
+    (action: Action | 'surrender' | 'pause' | 'resume') => {
       const active = current.current;
       if (!active || pending.current) return;
       pending.current = true;
       pollRequest.current?.abort();
       const requestEpoch = ++epoch.current;
-      const changingPause = action === 'stats-pause' || action === 'stats-resume';
-      const request = changingPause
-        ? withGameRequestTimeout(signal => mariaApi.move(active.id, active.revision, action, signal))
-        : mariaApi.move(active.id, active.revision, action);
-      void request
+      void mariaApi
+        .move(active.id, active.revision, action)
         .then((next) => receive(next, false, requestEpoch))
         .catch((reason: unknown) => {
           if (mounted.current)
-            setError(changingPause ? 'Не удалось изменить паузу. Попробуй ещё раз.' : reason instanceof Error ? reason.message : 'Ход не подтверждён.');
+            setError(reason instanceof Error ? reason.message : 'Ход не подтверждён.');
         })
         .finally(() => {
           pending.current = false;
@@ -157,7 +153,8 @@ export function useMariaGame(): {
     error,
     controller: {
       reactionMatch: {kind:"maria",id:view.id},
-      statsPause: {paused: !!view.statsPaused, change: paused => send(paused ? 'stats-pause' : 'stats-resume')},
+      paused:!!view.paused,
+      setPaused:paused=>send(paused?'pause':'resume'),
       game,
       dispatch: send,
       surrender: () => send('surrender'),

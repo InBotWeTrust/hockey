@@ -6,11 +6,11 @@ export type MariaMatchView = Pick<
   'trump' | 'trumpCard' | 'table' | 'limit' | 'phase' | 'revision' | 'result'
 > & {
   id: string;
-  statsPaused?: boolean;
   hand: Card[];
   opponentCount: number;
   deckCount: number;
   attacker: 0 | 1;
+  paused?: boolean;
   deadline: number | null;
   serverNow: number;
   opponent: { displayName: string; avatarUrl: string | null };
@@ -20,11 +20,10 @@ export const mariaApi = {
   start: () => apiFetch<MariaMatchView>('/bar/cards/maria', { method: 'POST', body: '{}' }),
   read: (id: string, signal?: AbortSignal) =>
     apiFetch<MariaMatchView>(`/bar/cards/maria/${id}`, { ...(signal ? { signal } : {}) }),
-  move: (id: string, revision: number, action: Action | 'surrender' | 'stats-pause' | 'stats-resume', signal?: AbortSignal) =>
+  move: (id: string, revision: number, action: Action | 'surrender' | 'pause' | 'resume') =>
     apiFetch<MariaMatchView>(`/bar/cards/maria/${id}`, {
       method: 'POST',
       body: JSON.stringify({ revision, action }),
-      ...(signal ? {signal} : {}),
     }),
 };
 

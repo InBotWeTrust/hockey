@@ -128,7 +128,9 @@ export function OnlineDurakScreen() {
   return (
     <DurakTable
       online
-      opponent={view.opponent}
+      opponent={
+        view.opponent.computer ? { ...view.opponent, displayName: 'Компьютер' } : view.opponent
+      }
       error={error}
       controller={{
           reactionMatch:{kind:"online",id:view.id},
