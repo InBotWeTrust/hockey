@@ -166,3 +166,17 @@ it.each([
   await screen.findByRole('region', { name: 'Меню игры' });
   expect(screen.getByRole('status').textContent).toBe(text);
 });
+
+it.each([50, 0])('keeps the draw explanation and any refund in the same paragraph for %i stars', async (stars) => {
+  vi.mocked(api.snapshot).mockResolvedValue({ ...view, phase: 'ended', result: 'draw', duel: { stars } });
+  render(<MemoryRouter initialEntries={['/bar/cards/match/match']}><Routes>
+    <Route path="/bar/cards/match/:id" element={<OnlineDurakScreen />} />
+  </Routes></MemoryRouter>);
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Вы завершили игру одновременно.');
+  if (stars) {
+    expect(screen.getByText('Ставка возвращена').closest('p')).toHaveTextContent('Вы завершили игру одновременно.');
+  } else {
+    expect(dialog).not.toHaveTextContent('Ставка возвращена');
+  }
+});

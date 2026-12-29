@@ -423,11 +423,14 @@ export function DurakTable({
               {duel?.disconnected?(game.result==='draw'?'Оба игрока потеряли связь.':'Игрок не вернулся за 60 секунд.'):game.result === 0
                 ? 'Ты выиграл эту партию.'
                 : game.result === 'draw'
-                  ? 'Вы закончили одновременно.'
+                  ? 'Вы завершили игру одновременно.'
                   : 'Соперник выиграл эту партию.'}{' '}
+              {game.result === 'draw' && !!duel?.stars && (
+                <><br /><span>Ставка возвращена</span></>
+              )}
               {game.result === 0 && !!duel?.stars && <DuelOutcome stars={duel.stars} won />}
             </p>
-            {!!duel?.stars&&game.result!==0&&<DuelOutcome stars={duel.stars} won={game.result === 'draw' ? null : false}/>}
+            {!!duel?.stars && game.result === 1 && <DuelOutcome stars={duel.stars} won={false} />}
             <div className="modal-actions">
               {opponent?.userId&&<Rematch userId={opponent.userId} kind="cards" stars={duel?.stars??0}/>}
               <button className="btn btn--cta" onClick={back}>
