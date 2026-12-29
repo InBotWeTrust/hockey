@@ -34,7 +34,7 @@ export function BarMapInviteActions({id,kind,owner,incoming,stars}:{stars?:numbe
  if (incoming && stars !== undefined) return (
    <div className="bar-invite-answer">
      {error && <p role="alert">{error}</p>}
-     <LazyStakeAnswer id={id} stars={stars} cards={kind === 'cards'} busy={busy} answer={answer} stakeInTitle />
+     <LazyStakeAnswer id={id} stars={stars} cards={kind === 'cards'} busy={busy} answer={answer} inGamePanel />
    </div>
  );
  return <div style={{width:'78%',margin:'0 auto'}}>{error&&<p role="alert">{error}</p>}<div style={{display:'grid',gridTemplateColumns:incoming?'1fr 1fr':'1fr',gap:8}}><button className="btn arena-duel-invite-action arena-duel-invite-action--decline" disabled={busy} onClick={()=>void answer(incoming?'decline':'cancel')}>{incoming?'Отклонить':'Отменить вызов'}</button>{incoming&&<button className="btn arena-duel-invite-action arena-duel-invite-action--accept" disabled={busy} onClick={()=>void answer('accept')}>Принять</button>}</div></div>;

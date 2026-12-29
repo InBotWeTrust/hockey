@@ -69,7 +69,7 @@ export function StakeAnswer({
   answer,
   done,
   showBalance = false,
-  stakeInTitle = false,
+  inGamePanel = false,
 }: {
   id: string;
   cards: boolean;
@@ -78,7 +78,7 @@ export function StakeAnswer({
   answer: (action: 'accept' | 'decline') => void;
   done?: () => void;
   showBalance?: boolean;
-  stakeInTitle?: boolean;
+  inGamePanel?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
@@ -100,13 +100,17 @@ export function StakeAnswer({
         ))}
       {!balanceVisible && over && (
         <small>
-          {!stakeInTitle && <>{starText(`Ставка ${stars} ★`)} · </>}
+          {!inGamePanel && <>{starText(`Ставка ${stars} ★`)} · </>}
           {starText(`Твой максимум — ${limit.limit} ★`)}
         </small>
       )}
       <div className="duel-answer__actions">
         <button className="btn btn--ghost" disabled={busy} onClick={() => setOpen(true)}>
-          {over && limit.limit ? starText('Предложить ' + limit.limit + ' ★') : 'Изменить ставку'}
+          {over && limit.limit
+            ? starText('Предложить ' + limit.limit + ' ★')
+            : inGamePanel
+              ? 'Изменить'
+              : 'Изменить ставку'}
         </button>
         <button className="btn btn--ghost" disabled={busy} onClick={() => answer('decline')}>
           Отклонить

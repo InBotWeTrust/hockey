@@ -140,9 +140,18 @@ it('keeps the currency star yellow even when the loss amount is red', () => {
 it('keeps only the limit warning when the panel already lists the stake', async () => {
   fetchMock.mockResolvedValue(balance);
   const { container } = render(
-    <StakeAnswer id="panel" cards={false} stars={50} busy={false} answer={vi.fn()} stakeInTitle />,
+    <StakeAnswer id="panel" cards={false} stars={50} busy={false} answer={vi.fn()} inGamePanel />,
   );
   expect(await screen.findByText('Твой максимум — 20')).toBeVisible();
   expect(container).not.toHaveTextContent('Ставка 50');
   expect(screen.getByRole('button', { name: 'Предложить 20 ★' })).toBeEnabled();
+});
+
+it('opens a counteroffer from the short edit label in the game panel', async () => {
+  fetchMock.mockResolvedValue(balance);
+  render(
+    <StakeAnswer id="panel" cards={false} stars={15} busy={false} answer={vi.fn()} inGamePanel />,
+  );
+  click('Изменить');
+  expect(await screen.findByLabelText('Моя ставка')).toHaveValue('15');
 });
