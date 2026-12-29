@@ -202,3 +202,10 @@ it('allows scrolling the hand while card actions are disabled', () => {
   expect(hand.scrollLeft).toBe(48);
   expect(send).not.toHaveBeenCalled();
 });
+
+it('opens personal results only for other seats at a shared table', () => {
+  render(<MemoryRouter><MultiDurakTable userId="a" view={base} busy={false} error={null} now={1000} onCommand={vi.fn()} /></MemoryRouter>);
+  expect(screen.getAllByRole('button',{name:/Личные встречи/})).toHaveLength(2);
+  expect(screen.getByRole('button',{name:'Личные встречи · Егор'})).toBeEnabled();
+  expect(screen.queryByRole('button',{name:/встречи.*Александр/})).toBeNull();
+});

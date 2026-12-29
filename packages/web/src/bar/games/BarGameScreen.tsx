@@ -6,7 +6,7 @@ import { gameInteractionProps } from '../../game/gameInteraction.js';
 import { POOL_STROKE_MS } from '@hockey/game-core';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { BarGameSnapshot, BarGameAction } from '@hockey/game-core';
+import type { BarGameSnapshot, BarGameCommand } from '@hockey/game-core';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { ArmwrestlingField } from './ArmwrestlingField.js';
 import { BattleshipField } from './BattleshipField.js';
@@ -31,7 +31,7 @@ export function BarGameScreen() {
   const [replayRequest, setReplayRequest] = useState(() => crypto.randomUUID());
   const back = () => navigate('/bar', { replace: true });
   const view = match.view;
-  const rulesOpen = help || !!view?.rulesPaused;
+  const rulesOpen = help || (!!view?.rulesPaused && !view.statsPaused);
   const closeHelp = () => {
     if (match.uncertain) { match.retry(); return; }
     if (view?.character && view.runtime.game.winner === null) match.send({ type: 'rules-pause', paused: false });
@@ -175,7 +175,7 @@ export function GameTable({
   onReaction,
   view,
   now,
-  disabled,
+  disabled: controlsDisabled,
   send,
   onExit,
   onRules,
@@ -187,12 +187,13 @@ export function GameTable({
   view: BarGameSnapshot;
   now: number;
   disabled: boolean;
-  send: (a: BarGameAction | { type: 'ready' }) => void;
+  send: (a: BarGameCommand['action']) => void;
   onExit?: (() => void) | undefined;
   onRules?: (() => void) | undefined;
   notice?: string | null | undefined;
   onRetry?: (() => void) | undefined;
 }) {
+  const disabled = controlsDisabled || !!view.statsPaused;
   const [navalHint, setNavalHint] = useState<string | null>(null);
   const { runtime: m, player } = view;
   const game = m.game;
@@ -236,6 +237,10 @@ export function GameTable({
         now={now}
         onExit={onExit}
         onRules={onRules}
+        onStatsPause={view.character ? (paused) => {
+          send({ type: 'rules-pause', paused, stats: true });
+          if (!paused) onRetry?.();
+        } : undefined}
         equipmentControl={<div className="pool-equipment-controls">
           {game.kind==='billiards' && m.engineVersion>=26 && view.poolCue && <PoolCueControl compact inventory={view.poolCue} disabled={disabled||!!view.rulesPaused||game.winner!==null||(view.ready?view.ready.startsAt!==null:game.turn!==player||animation||now>=m.deadline)} onSelect={cue=>send({type:'pool-cue',cue})}/>}
           {view.poolReactions && onReaction ? <PoolReactionButton key={view.participants[player]!.userId} owner={view.participants[player]!.userId} state={view.poolReactions} player={player} onSend={onReaction} disabled={!!view.ready||!!view.rulesPaused||game.winner!==null}/> : <span className="icon-btn pool-equipment-placeholder" aria-hidden="true" />}

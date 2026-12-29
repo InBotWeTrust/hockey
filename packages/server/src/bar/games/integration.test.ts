@@ -1,3 +1,4 @@
+import { readOpponentStats } from './opponentStats.js';
 import { createCharacterReactionPlan } from '../characterReactions.js';
 import { createDurakAchievementTelemetry } from '../durakAchievementAdapter.js';
 import { cardReactions } from '../cardReactions.js';
@@ -71,6 +72,9 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       await pool.query(
         await readFile(new URL('../../../db/migrations/' + file, import.meta.url), 'utf8'),
       );
+    const indexes = await readFile(new URL('../../../db/migrations/300_bar_opponent_history.sql',import.meta.url),'utf8');
+    for (const statement of indexes.split('-- hockey:migration-statement')) await pool.query(statement);
+    await pool.query('create table bar_computer_card_history(id uuid,user_id uuid,character_id text,result text,ended_at timestamptz)');
     await installBarInviteSchema(pool);
     await installInactiveBarAchievementSchema(pool);
     for (const [id, name] of [
@@ -92,8 +96,51 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     vi.spyOn(ochkoDeck, 'createPrivateOchko').mockImplementation((now,version=12,character=true) => version>=12?barOchkoSeries.create(Array.from({length:36},(_,i)=>35-i),now,character,0):barOchko.createOchko(1, now));
     await pool.query('update users set xp=100,amateur_onboarding_completed=true,amateur_access_preserved=false');
     await pool.query(
-      'truncate bar_card_reaction_receipts,bar_card_reactions,bar_maria_matches,game_settings,user_currency_account,bar_pool_cue_accounts,message_reactions,messages,chat_members,chats,bar_visitor_receipts,bar_visitor_accounts,currency_ledger,bar_game_stakes,bar_ochko_offers,bar_game_commands,bar_game_queue,bar_game_invites,bar_game_matches,bar_local_card_sessions,bar_card_queue,bar_card_invites,bar_card_room_players,bar_card_rooms,bar_card_matches',
+      'truncate bar_computer_card_history,bar_card_reaction_receipts,bar_card_reactions,bar_maria_matches,game_settings,user_currency_account,bar_pool_cue_accounts,message_reactions,messages,chat_members,chats,bar_visitor_receipts,bar_visitor_accounts,currency_ledger,bar_game_stakes,bar_ochko_offers,bar_game_commands,bar_game_queue,bar_game_invites,bar_game_matches,bar_local_card_sessions,bar_card_queue,bar_card_invites,bar_card_room_players,bar_card_rooms,bar_card_matches',
     );
+  });
+  it('counts completed head-to-head games by kind, perspective and authorized seat only', async () => {
+    const id = randomUUID(), bot = randomUUID(), other = randomUUID();
+    await pool.query(`insert into bar_game_matches(id,kind,player_a,player_b,character,data) values
+      ($1,'billiards',$2,$3,null,'{}'),($4,'billiards',$2,null,'veronika','{}'),
+      ($5,'billiards',$2,$6,null,'{}')`,[id,a,b,bot,other,c]);
+    const read = (user:string, match=id) => readOpponentStats(pool,user,match,{source:'game'});
+    expect(await read(a)).toMatchObject({played:0,recent:[]});
+    await expect(read(c)).rejects.toMatchObject({statusCode:404});
+    await pool.query(`insert into bar_game_matches(id,kind,player_a,player_b,character,data,ended_at)
+      select gen_random_uuid(),'billiards',$1,$2,null,
+        jsonb_build_object('runtime',jsonb_build_object('game',jsonb_build_object('winner',case when n<=50 then 0 else 1 end))),
+        now() - n*interval '1 minute' from generate_series(1,90) n`,[a,b]);
+    await pool.query(`insert into bar_game_matches(id,kind,player_a,player_b,character,data,ended_at) values
+      (gen_random_uuid(),'darts',$1,$2,null,'{"runtime":{"game":{"winner":1}}}',now()),
+      (gen_random_uuid(),'billiards',$1,$2,null,'{"runtime":{"reason":"technical","game":{"winner":"draw"}}}',now()),
+      (gen_random_uuid(),'billiards',$1,$2,null,'{"ready":{"cancelled":true},"runtime":{"game":{"winner":0}}}',now()),
+      (gen_random_uuid(),'billiards',$2,$1,null,'{"runtime":{"game":{"winner":"draw"}}}',now()),
+      (gen_random_uuid(),'billiards',$1,null,'veronika','{"runtime":{"game":{"winner":1}}}',now())`,[a,b]);
+    expect(await read(a)).toEqual({played:91,wins:50,opponentWins:40,draws:1,multi:0,recent:[...Array(9).fill('win'),'draw']});
+    expect(await read(b)).toMatchObject({wins:40,opponentWins:50});
+    expect(await read(a,bot)).toMatchObject({played:1,wins:0,opponentWins:1});
+    expect(await read(a,other)).toMatchObject({played:0});
+  });
+
+  it('keeps Maria and online cards separate and counts each seat at shared tables', async () => {
+    const maria=randomUUID(), online=randomUUID(), room=randomUUID();
+    await pool.query("insert into bar_maria_matches(id,user_id) values($1,$2)",[maria,a]);
+    await pool.query(`insert into bar_computer_card_history values
+      (gen_random_uuid(),$1,'maria','win',now()),(gen_random_uuid(),$2,'maria','loss',now()),
+      (gen_random_uuid(),$1,'grigory','loss',now())`,[a,b]);
+    await pool.query(`insert into bar_card_matches(id,player_a,player_b,state,ended_at) values
+      ($1,$2,$3,'{}',null),(gen_random_uuid(),$3,$2,'{"result":0}',now()),
+      (gen_random_uuid(),$2,$3,'{"readiness":{"cancelled":true}}',now())`,[online,a,b]);
+    await pool.query(`insert into bar_card_rooms(id,data,ended_at) values
+      ($1,$2,null),(gen_random_uuid(),$3,now()),(gen_random_uuid(),$4,now())`,[room,
+      JSON.stringify({seats:[a,b,c],status:'playing'}),JSON.stringify({seats:[c,b,a],game:{phase:'ended',status:['lost','won','won']}}),
+      JSON.stringify({seats:[a,b],game:null})]);
+    expect(await readOpponentStats(pool,a,maria,{source:'maria'})).toMatchObject({played:1,wins:1});
+    await expect(readOpponentStats(pool,b,maria,{source:'maria'})).rejects.toMatchObject({statusCode:404});
+    expect(await readOpponentStats(pool,a,online,{source:'online'})).toMatchObject({played:2,wins:1,opponentWins:2,multi:1});
+    expect(await readOpponentStats(pool,a,room,{source:'room',opponentId:c})).toMatchObject({played:1,wins:1,opponentWins:0});
+    for(const opponentId of [a,randomUUID()]) await expect(readOpponentStats(pool,a,room,{source:'room',opponentId})).rejects.toMatchObject({statusCode:404});
   });
   it('rolls back cue resource and payment together when the purchase ledger fails',async()=>{
     await pool.query('insert into user_currency_account(user_id,balance) values($1,20000)',[a]);
@@ -172,6 +219,29 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     const action=view.game!.actions[0]!;
     await commandCardRoom(pool,[a,b,c][game.turn]!,id,view.revision,{type:'move',action});
     expect((await cardReactions(pool,c,'room',id)).state.used).toEqual([0,0,0]);
+  });
+  it('saves the exact remaining time against Maria across a pause, reread and duplicate resume',async()=>{
+    let now=Date.now();
+    const clock=vi.spyOn(Date,'now').mockImplementation(()=>now);
+    try {
+      const id=randomUUID(),game={...durak.createGame(()=>.4),attacker:0 as const};
+      const state={game,telemetry:createDurakAchievementTelemetry(game)};
+      await pool.query('insert into bar_maria_matches(id,user_id,state,deadline_at,started_at) values($1,$2,$3,$4,$5)',[id,a,JSON.stringify(state),new Date(now+7234),new Date(now)]);
+      const pause={revision:game.revision,action:'stats-pause'} as const;
+      await expect(getMariaMatch(pool,b,id,pause)).rejects.toMatchObject({statusCode:404});
+      const frozen=await getMariaMatch(pool,a,id,pause);
+      expect(frozen).toMatchObject({statsPaused:true,deadline:null});
+      now+=120_000;
+      expect(await getMariaMatch(pool,a,id)).toEqual({...frozen,serverNow:now});
+      const blocked=await getMariaMatch(pool,a,id,{revision:frozen.revision,action:durak.legalActions(game,0)[0]!});
+      expect(blocked.revision).toBe(frozen.revision);
+      const resume={revision:frozen.revision,action:'stats-resume'} as const;
+      const resumed=await getMariaMatch(pool,a,id,resume);
+      expect(resumed.statsPaused).toBeFalsy();
+      expect(resumed.deadline).toBe(now+7234);
+      now+=1000;
+      expect((await getMariaMatch(pool,a,id,resume)).deadline).toBe(resumed.deadline);
+    } finally {clock.mockRestore();}
   });
   it('allows reactions during a Maria game and preserves her game revision',async()=>{
     const id=randomUUID(),game={...durak.createGame(()=>.4),attacker:0 as const};

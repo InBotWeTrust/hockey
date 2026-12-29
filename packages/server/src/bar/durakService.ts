@@ -28,7 +28,7 @@ type Match = {
   ended_at: Date | null;
   created_at: Date;
 };
-type MariaMatch = { id:string; user_id:string; state:{ game: durak.Game; strategy?: 2; telemetry: DurakAchievementTelemetry; characterReactions?: CharacterReactionPlan }; deadline_at:Date|null; ended_at:Date|null; started_at:Date };
+type MariaMatch = { id:string; user_id:string; state:{ game: durak.Game; statsRemainingMs?: number; strategy?: 2; telemetry: DurakAchievementTelemetry; characterReactions?: CharacterReactionPlan }; deadline_at:Date|null; ended_at:Date|null; started_at:Date };
 export async function cardTransaction<T>(
   pool: Pool,
   run: (client: PoolClient, now: number) => Promise<T>,
@@ -418,7 +418,7 @@ export async function tickCardMatches(pool: Pool) {
 }
 
 function mariaView(row: MariaMatch, now: number) {
-  return { id: row.id, ...projectGame(row.state.game, 0), deadline: row.deadline_at?.getTime() ?? null, serverNow: now,
+  return { id: row.id, ...(row.state.statsRemainingMs != null ? {statsPaused:true} : {}), ...projectGame(row.state.game, 0), deadline: row.deadline_at?.getTime() ?? null, serverNow: now,
     opponent: { displayName: 'Мария', avatarUrl: '/bar/cards/avatar-v2.webp' } };
 }
 function mariaDuration(game:durak.Game) {return durak.activePlayer(game)===1?900:durak.turnDuration(game);}
@@ -453,6 +453,7 @@ async function tickMariaReactions(client:PoolClient,row:MariaMatch,now:number,be
   if(changed)await client.query('update bar_maria_matches set state=$2 where id=$1',[row.id,JSON.stringify(row.state)]);
 }
 async function reconcileMaria(client: PoolClient, row: MariaMatch, now: number) {
+  if (row.state.statsRemainingMs != null) return row;
   if (row.ended_at || !row.deadline_at) {await tickMariaReactions(client,row,now);return row;}
   let game = row.state.game;
   let deadline = row.deadline_at.getTime();
@@ -493,12 +494,28 @@ export async function startMariaMatch(pool: Pool, user: string) {
     return mariaView({id,user_id:user,state,deadline_at:deadline,ended_at:null,started_at:new Date(now)}, now);
   });
 }
-export async function getMariaMatch(pool: Pool, user: string, id: string, command?: {revision:number; action:durak.Action|'surrender'}) {
+export async function getMariaMatch(pool: Pool, user: string, id: string, command?: {revision:number; action:durak.Action|'surrender'|'stats-pause'|'stats-resume'}) {
   return cardTransaction(pool, async (client, now) => {
     const result = await client.query<MariaMatch>('select * from bar_maria_matches where id=$1 and user_id=$2 for update',[id,user]);
     let row=result.rows[0]; if(!row) throw new AppError('not_found','Партия не найдена.',404);
     row=await reconcileMaria(client,row,now);
     if(command && !row.ended_at && command.revision===row.state.game.revision) {
+      // Removing the deadline also keeps background workers from advancing this table.
+      if (command.action === 'stats-pause' || command.action === 'stats-resume') {
+        if (command.action === 'stats-pause' && row.deadline_at) {
+          row.state.statsRemainingMs = Math.max(0, row.deadline_at.getTime() - now);
+          row.deadline_at = null;
+        } else if (command.action === 'stats-resume' && row.state.statsRemainingMs != null) {
+          row.deadline_at = new Date(now + row.state.statsRemainingMs);
+          delete row.state.statsRemainingMs;
+        } else return mariaView(row, now);
+        row.state.game.revision++;
+        await client.query('update bar_maria_matches set state=$2,deadline_at=$3 where id=$1',
+          [row.id, JSON.stringify(row.state), row.deadline_at]);
+        return mariaView(row, now);
+      }
+      if (row.state.statsRemainingMs != null && command.action !== 'surrender') return mariaView(row, now);
+      delete row.state.statsRemainingMs;
       const before=row.state.game;
       row.state.telemetry.participated[0]=true;
       const next=command.action==='surrender'?{...before,phase:'ended' as const,result:1 as const,revision:before.revision+1}:durak.applyAction(before,0,command.action);

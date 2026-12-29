@@ -17,6 +17,7 @@ import { botView, chooseBotAction } from './bot.js';
 import type { CompletedCardGame } from './cardHistory.js';
 export interface DurakController {
   reactionMatch?: CardReactionMatch;
+  statsPause?: { paused: boolean; change: (paused: boolean) => void };
   game: Game;
   dispatch: (action: Action) => void;
   surrender: () => void;
