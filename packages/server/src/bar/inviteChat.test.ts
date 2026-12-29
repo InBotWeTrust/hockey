@@ -28,6 +28,18 @@ describe('bar invitation chat', () => {
     await publishBarInviteMessages(pool, client);
     expect(publisher.publish).toHaveBeenCalledTimes(2);
   });
+  it.each([
+    { counter: false, stars: 50, title: 'Приглашение: Дартс · 2 игрока · по 50 ★' },
+    { counter: true, stars: 35, title: 'Встречное предложение: Дартс · 2 игрока · по 35 ★' },
+    { counter: true, stars: 0, title: 'Встречное предложение: Дартс · 2 игрока · без ставки' },
+  ])('keeps only individual terms and deadline in the chat card: $title', async ({ counter, stars, title }) => {
+    await createBarInviteMessage(pool, client, { ...invitation, stars, counter });
+    await publishBarInviteMessages(pool, client);
+    expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({
+      content: `${title}\nОтветить до 03:00 МСК`,
+      metadata: { stars, counter },
+    });
+  });
   it('keeps table capacity and destination for each invited participant', async () => {
     await createBarInviteMessage(pool, client, { ...invitation, kind: 'cards', capacity: 6, roomId: 'room' });
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({ metadata: { kind: 'cards', capacity: 6, roomId: 'room' } });

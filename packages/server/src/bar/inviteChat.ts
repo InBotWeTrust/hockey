@@ -63,7 +63,7 @@ export async function createBarInviteMessage(pool: Pool, client: PoolClient, inv
   };
   const formats = invite.capacities ?? [invite.capacity];
   const formatLabel = formats.length > 1 ? `${formats.join(' / ')} игроков` : `${invite.capacity} ${invite.capacity < 5 ? 'игрока' : 'игроков'}`;
-  const terms=invite.stars?` · по ${invite.stars} ★ · банк ${2*invite.stars} ★`:invite.counter?' · без ставки':'';
+  const terms = invite.stars ? ` · по ${invite.stars} ★` : invite.counter ? ' · без ставки' : '';
   const content = `${invite.counter?'Встречное предложение':'Приглашение'}: ${barGameLabels[invite.kind]} · ${formatLabel}${terms}\nОтветить до ${invite.expiresAt.toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })} МСК`;
   const message = await sendMessage(pool, { chatId: dm.chatId, senderId: invite.senderId, content, metadata }, client);
   queue(client, [invite.senderId, invite.receiverId], message);
