@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { resolveInternalDestination } from './deepLinks.js';
+import { resolveInternalDestination, resolveSharedDestination } from './deepLinks.js';
 
 describe('resolveInternalDestination', () => {
+  it('accepts verified table and message links only on the game origin', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    for (const path of ['/bar/cards/join/' + id, '/chat/' + id + '?goto=' + id]) {
+      expect(resolveSharedDestination('https://ultimatehockey.ru' + path)).toBe(path);
+      expect(resolveSharedDestination('https://other.example' + path)).toBeNull();
+      expect(
+        resolveSharedDestination(
+          'https://ultimatehockey.ru' + path + '?redirect=https://other.example',
+        ),
+      ).toBeNull();
+    }
+  });
   it.each([
     '/',
     '/?view=daily',

@@ -127,7 +127,7 @@ export function useMariaGame(): {
     };
   }, [receive]);
   const send = useCallback(
-    (action: Action | 'surrender') => {
+    (action: Action | 'surrender' | 'pause' | 'resume') => {
       const active = current.current;
       if (!active || pending.current) return;
       pending.current = true;
@@ -153,6 +153,8 @@ export function useMariaGame(): {
     error,
     controller: {
       reactionMatch: {kind:"maria",id:view.id},
+      paused:!!view.paused,
+      setPaused:paused=>send(paused?'pause':'resume'),
       game,
       dispatch: send,
       surrender: () => send('surrender'),

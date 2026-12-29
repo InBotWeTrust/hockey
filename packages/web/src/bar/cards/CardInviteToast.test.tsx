@@ -39,7 +39,7 @@ it('opens an invited table with its format in the notification', async () => {
   vi.mocked(api.lobby).mockResolvedValue({
     matchId: null,
     searching: false,
-    invites: [{ ...invitation, room_id: 'room', capacity: 5 }],
+    invites: [{ ...invitation, room_id: 'room', capacity: 5, cost: 1 }],
   });
   vi.mocked(api.respond).mockResolvedValue({ matchId: null, roomId: 'room' });
   render(
@@ -51,6 +51,7 @@ it('opens an invited table with its format in the notification', async () => {
     </MemoryRouter>,
   );
   await act(async () => {});
+  expect(screen.getByText(/1 попытку.*Марии/)).toBeVisible();
   expect(screen.getByText(/стол на 5/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Принять' }));
   await act(async () => {});

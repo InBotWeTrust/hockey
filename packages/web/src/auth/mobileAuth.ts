@@ -1,4 +1,5 @@
 import { apiFetch } from '../api/apiFetch.js';
+import { resolveSharedDestination } from '../platform/deepLinks.js';
 import { isNativeAndroid } from '../platform/runtime.js';
 import { useAuthStore, type AuthSession } from './authStore.js';
 import { clearPendingReferralCode, referralAuthFields } from './referral.js';
@@ -132,9 +133,14 @@ export async function initializeMobileAuthDeepLinks(): Promise<void> {
   if (!isNativeAndroid()) return;
   const app = nativePlugins().App;
   if (!app) return;
+  const openLink = async (raw: string) => {
+    const destination = resolveSharedDestination(raw);
+    if (destination) navigateTo(destination);
+    else await handleMobileAuthDeepLink(raw);
+  };
   const launch = await app.getLaunchUrl();
-  if (launch.url) await handleMobileAuthDeepLink(launch.url);
+  if (launch?.url) await openLink(launch.url);
   await app.addListener('appUrlOpen', ({ url }) => {
-    void handleMobileAuthDeepLink(url);
+    void openLink(url);
   });
 }

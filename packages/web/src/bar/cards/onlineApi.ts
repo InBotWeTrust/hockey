@@ -24,7 +24,7 @@ export type OnlineSnapshot = {
   result: Game['result'];
   deadline: number | null;
   serverNow: number;
-  opponent: { displayName: string; avatarUrl: string | null };
+  opponent: { computer?: boolean; displayName: string; avatarUrl: string | null };
 };
 export type Invite = {
   id: string;
@@ -32,6 +32,7 @@ export type Invite = {
   receiver_id: string;
   sender_name: string;
   room_id?: string | null;
+  cost?: number | null;
   capacity?: number | null;
   capacities?: number[] | null;
   sender_avatar_url?: string | null;

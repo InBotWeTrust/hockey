@@ -1,3 +1,4 @@
+import { PersonalHistory, TableResult } from './PartyDialogs.js';
 import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
 import { useCardReactions } from './useCardReactions.js';
@@ -79,6 +80,21 @@ export function MultiDurakTable({
   }, [view.revision]);
   const own = g.player;
   const self = view.seats[own]!;
+  const [watching, setWatching] = useState(false);
+  const [stats, setStats] = useState<string | null>(null);
+  const selectedOpponent =
+    view.seats.find((s) => s.userId === stats) ??
+    (view.paused ? view.seats.find((s) => s.userId !== self.userId) : null);
+  const openStats = (seat: string) => {
+    if (busy || pregame || g.result !== null) return;
+    setStats(seat);
+    if (view.solo && !view.paused) onCommand({ type: 'stats', paused: true });
+  };
+  const closeStats = () => {
+    if (busy) return;
+    setStats(null);
+    if (view.paused) onCommand({ type: 'stats', paused: false });
+  };
   const opponent = view.seats.length === 2 ? view.seats[(own + 1) % 2]! : null;
   const turn = view.seats[g.turn]!;
   const myTurn = !pregame && g.turn === own && g.result === null;
@@ -100,6 +116,7 @@ export function MultiDurakTable({
       setHint(g.phase === 'defend' ? 'Этой картой нельзя отбить' : 'Эту карту нельзя подкинуть');
   };
   const status =
+    (turn.computer ? 'За ' + turn.displayName + ' играет компьютер' : null) ??
     (pregame ? pregameText : null) ??
     (automatic ? 'Завершаем заход…' : null) ??
     hint ??
@@ -150,11 +167,11 @@ export function MultiDurakTable({
               {opponent ? (
                 <div className="durak-menu__identity durak-menu__identity--opponent">
                   <div className="bar-game-name-stack"><CardPlayerName name={opponent.displayName} count={opponent.count} countFirst />{pregame && view.status !== 'ended' && view.ready.includes(opponent.userId) && <small className="bar-game-ready-label">Готов</small>}</div>
-                  <div className="pool-reaction-avatar">                  <UserAvatar
+                  <div className="pool-reaction-avatar">  <button className="party-avatar" disabled={pregame||g.result!==null} aria-label={'Личные встречи · '+opponent.displayName} onClick={()=>openStats(opponent.userId)}><UserAvatar
                     name={opponent.displayName}
                     avatarUrl={opponent.avatarUrl}
                     size={28}
-                  /><PoolReactionBubble event={reactions.state.events[view.seats.findIndex(seat=>seat.userId===opponent.userId)]} serverNow={reactions.state.serverNow}/></div>
+                  /></button><PoolReactionBubble event={reactions.state.events[view.seats.findIndex(seat=>seat.userId===opponent.userId)]} serverNow={reactions.state.serverNow}/></div>
                 </div>
               ) : (
                 <FittedMenuLabel>{`${pregame ? `${view.seats.filter((s) => view.ready.includes(s.userId)).length} из ${view.seats.length}` : view.seats.filter((s) => s.status === 'playing').length} за столом`}</FittedMenuLabel>
@@ -172,7 +189,16 @@ export function MultiDurakTable({
           </div>
         </div>
         <div className="durak-top-tools durak-top-tools--reactions">
-        <div className="pool-equipment-controls"><PoolReactionButton owner={userId??'preview'} state={reactions.state} player={reactions.player} onSend={reactions.send} disabled={pregame||view.status==='ended'}/><span className="pool-equipment-reserved" aria-hidden="true"/></div>
+          <div className="pool-equipment-controls">
+            <PoolReactionButton
+              owner={userId ?? 'preview'}
+              state={reactions.state}
+              player={reactions.player}
+              onSend={reactions.send}
+              disabled={pregame || view.status === 'ended' || g.result !== null}
+            />
+            <span className="pool-equipment-reserved" aria-hidden="true" />
+          </div>
 
         <FittedNotice
           fit
@@ -193,7 +219,7 @@ export function MultiDurakTable({
         <button
           className="icon-btn durak-tool"
           aria-label="Выйти из игры"
-          onClick={() => (pregame ? onCommand({ type: 'leave' }) : setExit(true))}
+          onClick={() => g.result!==null?setWatching(false):setExit(true)}
         >
           <LogOut size={20} />
         </button>
@@ -231,6 +257,7 @@ export function MultiDurakTable({
             const seat = view.seats[p]!;
             return (
               <DurakOpponentSeat
+                {...(p!==own&&!pregame&&g.result===null?{onStats:()=>openStats(seat.userId)}:{})}
                 reaction={p===player ? null : <PoolReactionBubble event={reactions.state.events[p]} serverNow={reactions.state.serverNow}/>}
                 avatarSize={view.seats.length <= 4 ? 64 : 56}
                 seatLabel={String(p + 1)}
@@ -241,7 +268,8 @@ export function MultiDurakTable({
                 avatarUrl={seat.avatarUrl}
                 count={seat.count}
                 showCount={!pregame}
-                active={!pregame && p === g.turn}
+                active={view.status === 'playing' && p === g.turn}
+                defender={view.status === 'playing' && p === g.defender && !g.taking}
                 status={
                   pregame ? (view.ready.includes(seat.userId) ? 'ready' : 'waiting') : seat.status
                 }
@@ -250,7 +278,7 @@ export function MultiDurakTable({
                     ? view.ready.includes(seat.userId)
                       ? 'Готов'
                       : 'Ожидаем готовности'
-                    : seat.status === 'won'
+                    : seat.computer?'Компьютер':seat.status === 'won'
                       ? 'Без карт'
                       : seat.status === 'left'
                         ? 'Вышел'
@@ -258,7 +286,7 @@ export function MultiDurakTable({
                           ? 'Поражение'
                           : g.taking && p === g.defender
                             ? 'Берёт карты'
-                            : p === g.defender
+                            : p===g.turn&&g.phase==='throw'?'Подкидывает':p === g.defender
                               ? 'Отбивается'
                               : p === g.attacker
                                 ? 'Атакует'
@@ -401,28 +429,29 @@ export function MultiDurakTable({
           </button>
         ))}
       </DurakHand>
-      {g.result !== null && (
-        <AccessibleModal
-          title={g.result === 'won' ? 'Победа' : 'Поражение'}
-          onRequestClose={() => navigate('/bar', { replace: true })}
-        >
-          <p className="modal-copy">
-            {g.result === 'won'
-              ? g.hand.length
-                ? 'Другие участники вышли из партии. Ты победил.'
-                : view.status === 'ended'
-                  ? 'Ты избавился от всех карт. Партия завершена.'
-                  : 'Ты избавился от всех карт. Остальные участники продолжат партию.'
-              : g.result === 'left'
-                ? 'Ты вышел из партии. Остальные участники продолжат игру.'
-                : 'Ты остался с картами последним.'}
-          </p>
-          <div className="modal-actions">
-            <button className="btn btn--cta" onClick={() => navigate('/bar', { replace: true })}>
-              Понятно
-            </button>
-          </div>
-        </AccessibleModal>
+      {view.line && now - view.line.at < 4000 && (
+        <div className="party-comment" role="status">
+          {view.line.reaction} {view.seats.find((s) => s.userId === view.line?.seat)?.displayName} ·{' '}
+          {view.line.text}
+        </div>
+      )}
+      {selectedOpponent && (!view.solo || view.paused) && g.result === null && (
+        <PersonalHistory
+          view={view}
+          opponent={selectedOpponent}
+          close={closeStats}
+          remaining={remaining}
+          busy={busy}
+          error={error}
+        />
+      )}
+      {g.result !== null && (!watching || view.status === 'ended') && (
+        <TableResult
+          view={view}
+          busy={busy}
+          onCommand={onCommand}
+          watch={() => setWatching(true)}
+        />
       )}
       {help && g.result === null && (
         <AccessibleModal

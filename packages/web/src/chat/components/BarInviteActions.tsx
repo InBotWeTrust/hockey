@@ -7,6 +7,7 @@ import { gameApi } from '../../bar/games/api.js';
 import { respond as respondCards } from '../../bar/cards/onlineApi.js';
 import { chatKeys } from '../../lib/queryKeys.js';
 export type BarInviteMetadata = {
+  party?: boolean; cost?: number;
   type: 'bar_game_invite'; inviteId: string; kind: BarGameId | 'cards'; senderId: string; receiverId: string;
   capacity: number; capacities?: number[]; expiresAt: string; status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
   matchId: string | null; roomId: string | null;
