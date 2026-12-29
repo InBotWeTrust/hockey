@@ -1,11 +1,22 @@
+import { roomHistory } from './durakHistory.js';
 import {installInactiveBarAchievementSchema} from './achievementTestSchema.js';
 import { installBarInviteSchema } from './inviteChatTestSchema.js';
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { joinCardRoom, readCardRoom, commandCardRoom, inviteToRoom, inviteCardsFromProfile } from './durakRooms.js';
-import { inviteCards, respondCards } from './durakService.js';
+import {
+  releaseRestrictedWaitingRoom,
+  createParty,
+  joinParty,
+  inspectParty,
+  joinCardRoom,
+  readCardRoom,
+  commandCardRoom,
+  inviteToRoom,
+  inviteCardsFromProfile,
+} from './durakRooms.js';
+import { cardLobby, inviteCards, respondCards } from './durakService.js';
 const url = process.env.TEST_CARD_DATABASE_URL;
 (url ? describe : describe.skip)('isolated card rooms', () => {
   let pool: Pool;
@@ -31,6 +42,11 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     );
     await installBarInviteSchema(pool);
     await installInactiveBarAchievementSchema(pool);
+    await pool.query('alter table users add column timezone text');
+    for (const migration of ['229_bar_visitor_card.sql', '235_bar_visitor_limits.sql'])
+      await pool.query(
+        await readFile(new URL('../../db/migrations/' + migration, import.meta.url), 'utf8'),
+      );
     for (const id of users)
       await pool.query('insert into users(id,display_name) values($1,$2)', [id, id]);
   });
@@ -41,10 +57,234 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     }
   });
   afterEach(async () => {
+    await pool.query('truncate bar_visitor_accounts,bar_visitor_receipts');
     await pool.query('truncate messages,chat_members,chats cascade');
     await pool.query(
       'truncate bar_card_invites,bar_card_room_players,bar_card_rooms,bar_card_queue,bar_card_matches',
     );
+  });
+  const [host, guest, third] = users as [string, string, string, ...string[]];
+  const due = async (id: string) =>
+    pool.query(
+      `update bar_card_rooms set data=jsonb_set(data,'{countdownAt}',to_jsonb((extract(epoch from now())*1000-1)::bigint)) where id=$1`,
+      [id],
+    );
+  it('hands a restricted host seat to another human or closes a bot-only room', async () => {
+    const { roomId: id } = await createParty(pool, host, 3);
+    await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'oleg' });
+    await joinParty(pool, guest, id);
+    const client = await pool.connect();
+    try {
+      await releaseRestrictedWaitingRoom(client, host, Date.now());
+      expect((await readCardRoom(pool, guest, id)).owner).toBe(guest);
+      await releaseRestrictedWaitingRoom(client, guest, Date.now());
+      expect((await inspectParty(pool, host, id)).status).toBe('ended');
+    } finally {
+      client.release();
+    }
+  });
+  it('shows the price after a personal replacement and only admits without attempts when the final bot leaves', async () => {
+    const { roomId: id } = await createParty(pool, host, 3);
+    await commandCardRoom(pool, host, id, 0, { type: 'fill' });
+    const firstBot = (await readCardRoom(pool, host, id)).seats[1]!.userId;
+    const secondBot = (await readCardRoom(pool, host, id)).seats[2]!.userId;
+    const invitation = await inviteToRoom(pool, host, id, guest, firstBot);
+    await pool.query(
+      `insert into bar_visitor_accounts(user_id,day_started_at,day_timezone,reset_at,games_used) values($1,now(),'UTC',now()+interval '1 day','{"maria":2}')`,
+      [guest],
+    );
+    expect((await cardLobby(pool, guest)).invites[0].cost).toBe(1);
+    await expect(respondCards(pool, guest, invitation.id, 'accept')).rejects.toMatchObject({
+      code: 'bar_game_limit',
+    });
+    await commandCardRoom(pool, host, id, 2, { type: 'remove', seat: secondBot });
+    expect((await inspectParty(pool, guest, id)).cost).toBe(0);
+    expect((await cardLobby(pool, guest)).invites[0].cost).toBe(0);
+    expect((await inspectParty(pool, third, id)).cost).toBe(1);
+    await respondCards(pool, guest, invitation.id, 'accept');
+    expect((await readCardRoom(pool, guest, id)).cost).toBe(0);
+  });
+  it('keeps the selected capacity when editing during countdown', async () => {
+    const { roomId: id } = await createParty(pool, host, 6);
+    await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'oleg' });
+    const countdown = await commandCardRoom(pool, host, id, 1, { type: 'propose' });
+    const editing = await commandCardRoom(pool, host, id, countdown.revision, { type: 'edit' });
+    expect(editing.free).toBe(4);
+    expect(editing.capacity).toBe(6);
+  });
+  it('reserves only the addressed bot, restores on refusal or expiry and guards public seats', async () => {
+    const { roomId: id } = await createParty(pool, host, 3);
+    const add = await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'oleg' });
+    await expect(
+      commandCardRoom(pool, third, id, add.revision, { type: 'fill' }),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    const invite = await inviteToRoom(pool, host, id, guest, 'bot:oleg');
+    await expect(respondCards(pool, third, invite.id, 'accept')).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    await joinParty(pool, third, id);
+    await expect(joinParty(pool, users[3]!, id)).rejects.toMatchObject({ statusCode: 409 });
+    await respondCards(pool, guest, invite.id, 'decline');
+    expect((await readCardRoom(pool, host, id)).seats[1]?.character).toBe('oleg');
+    const again = await inviteToRoom(pool, host, id, guest, 'bot:oleg');
+    await pool.query(
+      "update bar_card_invites set expires_at=now()-interval '1 second' where id=$1",
+      [again.id],
+    );
+    expect((await readCardRoom(pool, host, id)).pending).toHaveLength(0);
+    const last = await inviteToRoom(pool, host, id, guest, 'bot:oleg');
+    await respondCards(pool, guest, last.id, 'accept');
+    expect((await readCardRoom(pool, host, id)).seats.map((s) => s.userId)).toEqual([
+      host,
+      guest,
+      third,
+    ]);
+  });
+  it('serializes the final seat, reopens on departure, blocks kicked players and closed links', async () => {
+    const { roomId: id } = await createParty(pool, host, 2);
+    const results = await Promise.allSettled([
+      joinParty(pool, guest, id),
+      joinParty(pool, third, id),
+    ]);
+    expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    const full = await readCardRoom(pool, host, id);
+    expect((await inspectParty(pool, guest, id)).free).toBe(0);
+    const winner = full.seats[1]!.userId;
+    await expect(
+      commandCardRoom(pool, winner, id, full.revision, { type: 'fill' }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    await commandCardRoom(pool, winner, id, full.revision, { type: 'leave' });
+    expect((await inspectParty(pool, third, id)).free).toBe(1);
+    await joinParty(pool, winner, id);
+    const removed = await commandCardRoom(
+      pool,
+      host,
+      id,
+      (await readCardRoom(pool, host, id)).revision,
+      { type: 'remove', seat: winner },
+    );
+    await expect(joinParty(pool, winner, id)).rejects.toMatchObject({ statusCode: 403 });
+    await commandCardRoom(pool, host, id, removed.revision, { type: 'open', open: false });
+    await expect(joinParty(pool, users[4]!, id)).rejects.toMatchObject({ statusCode: 409 });
+  });
+  it('rejects exhausted visitors on link entry without taking the seat, permits pure online', async () => {
+    const { roomId: id } = await createParty(pool, host, 4);
+    await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'daria' });
+    await pool.query(
+      `insert into bar_visitor_accounts(user_id,day_started_at,day_timezone,reset_at,games_used,expires_at)
+      values($1,now(),'UTC',now()+interval '1 day','{"oleg":2}',null),
+        ($2,now(),'UTC',now()+interval '1 day','{"maria":5}',now()+interval '7 days')`,
+      [guest, third],
+    );
+    for (const user of [guest, third])
+      await expect(joinParty(pool, user, id)).rejects.toMatchObject({
+        code: 'bar_game_limit',
+        statusCode: 429,
+      });
+    expect((await inspectParty(pool, guest, id)).free).toBe(2);
+    expect((await pool.query('select * from bar_card_room_players')).rowCount).toBe(1);
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    await joinParty(pool, users[3]!, id);
+    await commandCardRoom(pool, host, id, 2, { type: 'remove', seat: 'bot:daria' });
+    await joinParty(pool, guest, id);
+    expect((await inspectParty(pool, guest, id)).member).toBe(true);
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+  });
+  it('charges once per human at deal and rolls back everyone when one has no games', async () => {
+    const { roomId: id } = await createParty(pool, host, 4);
+    await joinParty(pool, guest, id);
+    let room = await commandCardRoom(pool, host, id, 1, { type: 'fill' });
+    expect(room.cost).toBe(1);
+    const ready = async () => {
+      room = await commandCardRoom(pool, host, id, room.revision, { type: 'propose' });
+      room = await commandCardRoom(pool, guest, id, room.revision, { type: 'ready' });
+      expect(room.status).toBe('countdown');
+      expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+      await due(id);
+    };
+    await ready();
+    const last = [host, guest].sort()[1]!;
+    await pool.query(
+      `insert into bar_visitor_accounts(user_id,day_started_at,day_timezone,reset_at,games_used) values($1,now(),'UTC',now()+interval '1 day','{"maria":2}')`,
+      [last],
+    );
+    room = await readCardRoom(pool, host, id);
+    expect(room.status).toBe('waiting');
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    await pool.query('truncate bar_visitor_accounts');
+    await ready();
+    const views = await Promise.all([readCardRoom(pool, host, id), readCardRoom(pool, guest, id)]);
+    expect(views[0]!.game?.hand).toHaveLength(6);
+    expect(views[0]!.game).not.toHaveProperty('hands');
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(2);
+    await expect(joinParty(pool, third, id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      commandCardRoom(pool, host, id, views[0]!.revision, { type: 'fill' }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+  it('excludes group finishes and counts legacy and private pairs once', async () => {
+    const insert = async (seats: string[], status: string[]) => {
+      const id = randomUUID();
+      await pool.query('insert into bar_card_rooms(id,data,ended_at) values($1,$2,now())', [
+        id,
+        { seats, status: 'ended', game: { phase: 'ended', status } },
+      ]);
+      return id;
+    };
+    const id = await insert([host, guest, third], ['won', 'won', 'lost']);
+    await insert([guest, host], ['lost', 'won']);
+    await pool.query(
+      'insert into bar_card_matches(id,player_a,player_b,state,ended_at) values($1,$2,$3,$4,now())',
+      [randomUUID(), guest, host, { result: 0 }],
+    );
+    expect(await roomHistory(pool, host, id, guest)).toMatchObject({
+      wins: 1,
+      losses: 1,
+      draws: 0,
+    });
+    await expect(roomHistory(pool, users[5]!, id, guest)).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    await pool.query(
+      'create table bar_computer_card_history(user_id uuid,character_id text,result text,ended_at timestamptz)',
+    );
+    const soloId = await insert([host, 'bot:timofey'], ['lost', 'won']);
+    expect(await roomHistory(pool, host, soloId, 'bot:timofey')).toMatchObject({
+      wins: 0,
+      losses: 1,
+    });
+  });
+  it('pauses solo, preserves time, transfers and returns control without surrender', async () => {
+    const { roomId: id } = await createParty(pool, host, 3);
+    await commandCardRoom(pool, host, id, 0, { type: 'fill' });
+    await commandCardRoom(pool, host, id, 1, { type: 'propose' });
+    await due(id);
+    let room = await readCardRoom(pool, host, id);
+    const left = room.game!.deadline! - room.serverNow;
+    room = await commandCardRoom(pool, host, id, room.revision, { type: 'stats', paused: true });
+    expect(room.game?.deadline).toBeNull();
+    expect((await readCardRoom(pool, host, id)).revision).toBe(room.revision);
+    room = await commandCardRoom(pool, host, id, room.revision, { type: 'stats', paused: false });
+    expect(Math.abs(room.game!.deadline! - room.serverNow - left)).toBeLessThan(500);
+    await pool.query(
+      `update bar_card_rooms set data=jsonb_set(jsonb_set(data,'{seen}',$2),'{deadline}','1') where id=$1`,
+      [id, { [host]: Date.now() - 61000 }],
+    );
+    const back = await readCardRoom(pool, host, id);
+    expect(back.seats[0]).toMatchObject({ computer: false, status: 'playing' });
+    expect(back.revision).toBeGreaterThan(room.revision);
+    room = await commandCardRoom(pool, host, id, back.revision, { type: 'leave' });
+    expect(room.game!.result).toBe('left');
+    room = await commandCardRoom(pool, host, id, room.revision, { type: 'fast' });
+    for (let i = 0; i < 5 && room.status !== 'ended'; i++)
+      room = await readCardRoom(pool, host, id);
+    expect(room.status).toBe('ended');
+    expect(room.seats.map((s) => s.place).sort()).toEqual([1, 2, 3]);
+    const replay = await createParty(pool, host, 3, id);
+    expect((await readCardRoom(pool, host, replay.roomId)).seats.map((s) => s.userId)).toEqual(
+      room.seats.map((s) => s.userId),
+    );
+    expect(await createParty(pool, host, 3, id)).toEqual(replay);
   });
   it('groups only the same format, fixes deadline and allows free departure', async () => {
     const a = await joinCardRoom(pool, users[0]!, 5);

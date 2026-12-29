@@ -1,8 +1,9 @@
+import { PersonalHistory } from './PartyDialogs.js';
 import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
 import { useCardReactions } from './useCardReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
-import { gameInteractionProps } from '../../game/gameInteraction.js';
+import { BarGameSurface, BarGameLoading } from '../games/BarGameSurface.js';
 import { FittedNotice } from '../../game/FittedNotice.js';
 import { ArrowLeft, LogOut, X } from 'lucide-react';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
@@ -48,7 +49,7 @@ export function DurakScreen({
 }
 function MariaGame() {
   const { controller, error, opponent } = useMariaGame();
-  if (!controller) return <main className="screen durak-screen"><p role={error ? 'alert' : 'status'}>{error ?? 'Готовим карточный стол…'}</p></main>;
+  if (!controller) return <BarGameLoading error={error}/>;
   return <DurakTable controller={controller} {...(opponent ? { opponent } : {})} error={error} />;
 }
 function ComputerGame({
@@ -101,6 +102,9 @@ export function DurakTable({
   const profile = useAuthStore((state) => state.user);
   const user = profile ?? previewPlayer;
   const { game, dispatch, restart, surrender, remainingSeconds, thinking } = controller;
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const match=controller.reactionMatch;
+  const showStats=!!match&&!pregame&&game.result===null;
   const reactions=useCardReactions(controller.reactionMatch,activePlayer(game),!!pregame||game.result!==null);
   const [help, setHelp] = useState(false);
   const [exit, setExit] = useState(false);
@@ -169,7 +173,7 @@ export function DurakTable({
                   : 'Нажми «Бито»'
                 : 'Твой ход')));
   return (
-    <main {...gameInteractionProps} className={`screen durak-screen${online ? ' durak-screen--online' : ''}`}>
+    <BarGameSurface className={`screen durak-screen${online ? ' durak-screen--online' : ''}`}>
       {error && (
         <p className="durak-network-error" role="alert">
           {error}
@@ -213,6 +217,8 @@ export function DurakTable({
               <div className="durak-menu__identity durak-menu__identity--opponent">
                 <div className="bar-game-name-stack"><CardPlayerName name={opponent?.displayName ?? computer.name} count={pregame ? undefined : game.hands[1].length} countFirst />{pregame?.opponentReady && !pregame.cancelled && <small className="bar-game-ready-label">Готов</small>}</div>
                 <div className="pool-reaction-avatar">
+                <button className="party-avatar" disabled={!showStats} aria-label={'Личные встречи · '+(opponent?.displayName??computer.name)}
+                  onClick={()=>{if(controller.setPaused)controller.setPaused(true);else setHistoryOpen(true);}}>
                 <UserAvatar
                   avatarUrl={
                     online ? (opponent?.avatarUrl ?? undefined) : opponentArt(opponentId, 'avatar')
@@ -220,7 +226,7 @@ export function DurakTable({
                   name={opponent?.displayName ?? computer.name}
                   size={28}
                   alt={online ? 'Аватар соперника' : `Аватар: ${computer.name}`}
-                />
+                /></button>
                   <PoolReactionBubble event={reactions.state.events[1-reactions.player]} serverNow={reactions.state.serverNow}/>
                 </div>
               </div>
@@ -435,6 +441,22 @@ export function DurakTable({
             onBack={back}
           />
         ))}
+      {showStats && match && (controller.paused || historyOpen) && (
+        <PersonalHistory
+          view={{ id: match.id, paused: !!controller.paused }}
+          kind={match.kind}
+          me={{ displayName: user?.displayName ?? 'Игрок', avatarUrl: user?.avatarUrl }}
+          opponent={{ userId: '', displayName: opponent?.displayName ?? computer.name,
+            avatarUrl: online ? opponent?.avatarUrl : opponentArt(opponentId, 'avatar') }}
+          remaining={remainingSeconds}
+          busy={false}
+          error={error ?? null}
+          close={() => {
+            setHistoryOpen(false);
+            controller.setPaused?.(false);
+          }}
+        />
+      )}
       {help && game.result === null && (
         <AccessibleModal
           title="Как играть"
@@ -499,6 +521,6 @@ export function DurakTable({
           </div>
         </AccessibleModal>
       )}
-    </main>
+    </BarGameSurface>
   );
 }

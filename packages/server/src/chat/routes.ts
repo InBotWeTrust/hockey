@@ -1,3 +1,4 @@
+import { shareMessages, shareSchema } from './share.js';
 import { fetchTrophyDetails } from '../profile/summary.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { getFanSummary } from '../social/service.js';
@@ -261,6 +262,33 @@ export const chatRoutes: FastifyPluginAsync<ChatRoutesOptions> = async (app, opt
     return messages;
   });
 
+  app.post('/chat/share', { preHandler: [app.authenticate] }, async (req) => {
+    const { events, sent } = await shareMessages(
+      app.pg,
+      req.user.id,
+      shareSchema.parse(req.body),
+      () => checkAndConsumeRateLimit(app.redis, req.user.id),
+    );
+    await Promise.allSettled(
+      events.map(async ({ type, message }) => {
+        const members = await app.pg.query<{ user_id: string }>(
+          'select user_id from chat_members where chat_id=$1',
+          [message.chatId],
+        );
+        await Promise.allSettled(
+          members.rows.map((m) => invalidateUnreadCache(app.redis, m.user_id)),
+        );
+        await publishMessageNew(
+          app.pg,
+          app.realtime,
+          message.chatId,
+          type,
+          signMessageAttachmentUrls(message, options.mediaAccessSecret),
+        );
+      }),
+    );
+    return { sent };
+  });
   app.post('/chat/:chatId/messages', { preHandler: [app.authenticate] }, async (req, reply) => {
     const { chatId } = z.object({ chatId: uuid }).parse(req.params);
     const body = z
@@ -343,6 +371,7 @@ export const chatRoutes: FastifyPluginAsync<ChatRoutesOptions> = async (app, opt
     async (req, reply) => {
       const { messageId } = z.object({ messageId: uuid }).parse(req.params);
       const message = await assertOwnsMessage(app.pg, req.user.id, messageId);
+      await assertCanAccessChat(app.pg, req.user.id, message.chat_id);
       await deleteMessage(app.pg, messageId);
       const chatRow = await app.pg.query<{ type: 'direct' | 'group' | 'system' | 'channel' }>(
         `select type from chats where id = $1`,
@@ -366,6 +395,13 @@ export const chatRoutes: FastifyPluginAsync<ChatRoutesOptions> = async (app, opt
     const { messageId } = z.object({ messageId: uuid }).parse(req.params);
     const body = z.object({ content: z.string().trim().min(1).max(4000) }).parse(req.body);
     const message = await assertOwnsMessage(app.pg, req.user.id, messageId);
+    await assertCanAccessChat(app.pg, req.user.id, message.chat_id);
+    if (
+      message.metadata?.forwardedAuthor ||
+      message.metadata?.type === 'durak_table' ||
+      message.metadata?.party === true
+    )
+      throw new InvalidInputError('Пересланное сообщение или приглашение нельзя изменить.');
     const chatRow = await app.pg.query<{ type: 'direct' | 'group' | 'system' | 'channel' }>(
       `select type from chats where id = $1 and is_active = true`,
       [message.chat_id],

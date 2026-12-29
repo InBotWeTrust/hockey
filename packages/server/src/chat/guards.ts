@@ -1,8 +1,11 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { ChatRow, MessageRow } from './types.js';
 import { ChatAccessDeniedError, MessageNotFoundError, MessageNotOwnedError } from './errors.js';
 
-export async function getChatById(pool: Pool, chatId: string): Promise<ChatRow | null> {
+export async function getChatById(
+  pool: Pool | PoolClient,
+  chatId: string,
+): Promise<ChatRow | null> {
   const r = await pool.query<ChatRow>(
     `select c.* from chats c where c.id = $1 and c.is_active = true
        and not exists (
@@ -22,7 +25,7 @@ export async function getChatById(pool: Pool, chatId: string): Promise<ChatRow |
 }
 
 export async function checkMembership(
-  pool: Pool,
+  pool: Pool | PoolClient,
   userId: string,
   chatId: string,
 ): Promise<boolean> {
@@ -39,7 +42,7 @@ export interface AccessResult {
 }
 
 export async function canAccessChat(
-  pool: Pool,
+  pool: Pool | PoolClient,
   userId: string,
   chatId: string,
 ): Promise<AccessResult | null> {
@@ -51,7 +54,7 @@ export async function canAccessChat(
 }
 
 export async function assertCanAccessChat(
-  pool: Pool,
+  pool: Pool | PoolClient,
   userId: string,
   chatId: string,
 ): Promise<ChatRow> {
@@ -61,7 +64,7 @@ export async function assertCanAccessChat(
 }
 
 export async function assertOwnsMessage(
-  pool: Pool,
+  pool: Pool | PoolClient,
   userId: string,
   messageId: string,
 ): Promise<MessageRow> {

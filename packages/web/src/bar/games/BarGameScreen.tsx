@@ -2,11 +2,11 @@ import { PoolReactionButton } from './PoolReactions.js';
 import type { PoolReaction } from '@hockey/game-core';
 import {PoolCueControl} from './PoolCueControl.js';
 import { visitorChanged } from '../visitorApi.js';
-import { gameInteractionProps } from '../../game/gameInteraction.js';
+import { BarGameLoading, BarGameSurface } from './BarGameSurface.js';
 import { POOL_STROKE_MS } from '@hockey/game-core';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { BarGameSnapshot, BarGameAction } from '@hockey/game-core';
+import type { BarGameSnapshot, BarGameCommand } from '@hockey/game-core';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { ArmwrestlingField } from './ArmwrestlingField.js';
 import { BattleshipField } from './BattleshipField.js';
@@ -31,7 +31,7 @@ export function BarGameScreen() {
   const [replayRequest, setReplayRequest] = useState(() => crypto.randomUUID());
   const back = () => navigate('/bar', { replace: true });
   const view = match.view;
-  const rulesOpen = help || !!view?.rulesPaused;
+  const rulesOpen = help || (!!view?.rulesPaused && !view.statsPaused);
   const closeHelp = () => {
     if (match.uncertain) { match.retry(); return; }
     if (view?.character && view.runtime.game.winner === null) match.send({ type: 'rules-pause', paused: false });
@@ -80,94 +80,83 @@ export function BarGameScreen() {
       setReplaying(false);
     }
   };
+  if (!view) return <BarGameLoading error={match.error}/>;
   return (
-    <main
-      {...gameInteractionProps}
+    <BarGameSurface
+      key={view.id}
       className="bar-game-screen bar-game-screen--playing"
-      data-game={view?.kind}
-      data-character={view?.character}
+      data-game={view.kind}
+      data-character={view.character}
     >
-      {!view ? (
-        <>
-          <p role="status">Загружаем партию…</p>
-          {match.error && <p role="alert">{match.error}</p>}
-          <button className="btn btn--ghost" onClick={back}>
-            Вернуться в бар
-          </button>
-        </>
-      ) : (
-        <>
-          <GameTable
-            view={view}
-            now={match.now}
-            cueChanging={match.cuePending}
-            onReaction={match.react}
-            disabled={match.busy || match.armBlocked || rulesOpen || exit}
-            send={match.send}
-            onExit={() =>
-              view.runtime.game.winner !== null || view.ready?.cancelled ? back() : setExit(true)
-            }
-            onRules={() => {
-              if (view.character && view.runtime.game.winner === null) match.send({ type: 'rules-pause', paused: true });
-              else setHelp(true);
-            }}
-            notice={match.error ?? replayError}
-            onRetry={match.uncertain ? match.retry : undefined}
-          />
-          {view.ready?.cancelled && (
-            <AccessibleModal
-              title="Партия не началась"
-              onRequestClose={back}
-              headerAction={gameClose(back)}
-            >
-              <p className="modal-copy">Не все участники подтвердили готовность.</p>
-              <div className="modal-actions">
-                <button className="btn btn--cta" onClick={back}>
-                  Понятно
-                </button>
-              </div>
-            </AccessibleModal>
-          )}
-          {!view.ready && !stakeOpen && view.runtime.game.winner !== null && resultReady && (
-            <GameResult view={view} replay={() => void replay()} back={back} busy={replaying} />
-          )}
-          {stakeOpen && <CharacterLaunch character="grigory" close={() => setStakeOpen(false)} />}
-          {rulesOpen && (
-            <GameHelp
-              kind={view.kind}
-              engineVersion={view.runtime.engineVersion}
-              close={closeHelp}
-              notice={match.error}
-              onRetry={match.uncertain ? match.retry : undefined}
-            />
-          )}
-          {exit && (
-            <AccessibleModal
-              title="Выйти из партии?"
-              onRequestClose={() => setExit(false)}
-              headerAction={gameClose(() => setExit(false))}
-            >
-              <p className="modal-copy">Выход засчитается как поражение.</p>
-              <div className="modal-actions">
-                <button className="btn btn--ghost" onClick={() => setExit(false)}>
-                  Остаться
-                </button>
-                <button
-                  className="btn btn--cta"
-                  disabled={match.busy}
-                  onClick={() => {
-                    match.send({ type: 'surrender' });
-                    setExit(false);
-                  }}
-                >
-                  Сдаться
-                </button>
-              </div>
-            </AccessibleModal>
-          )}
-        </>
+      <GameTable
+        view={view}
+        now={match.now}
+        cueChanging={match.cuePending}
+        onReaction={match.react}
+        disabled={match.busy || match.armBlocked || rulesOpen || exit}
+        send={match.send}
+        onExit={() =>
+          view.runtime.game.winner !== null || view.ready?.cancelled ? back() : setExit(true)
+        }
+        onRules={() => {
+          if (view.character && view.runtime.game.winner === null) match.send({ type: 'rules-pause', paused: true });
+          else setHelp(true);
+        }}
+        notice={match.error ?? replayError}
+        onRetry={match.uncertain ? match.retry : undefined}
+      />
+      {view.ready?.cancelled && (
+        <AccessibleModal
+          title="Партия не началась"
+          onRequestClose={back}
+          headerAction={gameClose(back)}
+        >
+          <p className="modal-copy">Не все участники подтвердили готовность.</p>
+          <div className="modal-actions">
+            <button className="btn btn--cta" onClick={back}>
+              Понятно
+            </button>
+          </div>
+        </AccessibleModal>
       )}
-    </main>
+      {!view.ready && !stakeOpen && view.runtime.game.winner !== null && resultReady && (
+        <GameResult view={view} replay={() => void replay()} back={back} busy={replaying} />
+      )}
+      {stakeOpen && <CharacterLaunch character="grigory" close={() => setStakeOpen(false)} />}
+      {rulesOpen && (
+        <GameHelp
+          kind={view.kind}
+          engineVersion={view.runtime.engineVersion}
+          close={closeHelp}
+          notice={match.error}
+          onRetry={match.uncertain ? match.retry : undefined}
+        />
+      )}
+      {exit && (
+        <AccessibleModal
+          title="Выйти из партии?"
+          onRequestClose={() => setExit(false)}
+          headerAction={gameClose(() => setExit(false))}
+        >
+          <p className="modal-copy">Выход засчитается как поражение.</p>
+          <div className="modal-actions">
+            <button className="btn btn--ghost" onClick={() => setExit(false)}>
+              Остаться
+            </button>
+            <button
+              className="btn btn--cta"
+              disabled={match.busy}
+              onClick={() => {
+                match.send({ type: 'surrender' });
+                setExit(false);
+              }}
+            >
+              Сдаться
+            </button>
+          </div>
+        </AccessibleModal>
+      )}
+    </BarGameSurface>
   );
 }
 export function GameTable({
@@ -175,7 +164,7 @@ export function GameTable({
   onReaction,
   view,
   now,
-  disabled,
+  disabled: controlsDisabled,
   send,
   onExit,
   onRules,
@@ -187,12 +176,13 @@ export function GameTable({
   view: BarGameSnapshot;
   now: number;
   disabled: boolean;
-  send: (a: BarGameAction | { type: 'ready' }) => void;
+  send: (a: BarGameCommand['action']) => void;
   onExit?: (() => void) | undefined;
   onRules?: (() => void) | undefined;
   notice?: string | null | undefined;
   onRetry?: (() => void) | undefined;
 }) {
+  const disabled = controlsDisabled || !!view.statsPaused;
   const [navalHint, setNavalHint] = useState<string | null>(null);
   const { runtime: m, player } = view;
   const game = m.game;
@@ -236,6 +226,10 @@ export function GameTable({
         now={now}
         onExit={onExit}
         onRules={onRules}
+        onStatsPause={view.character ? (paused) => {
+          send({ type: 'rules-pause', paused, stats: true });
+          if (!paused) onRetry?.();
+        } : undefined}
         equipmentControl={<div className="pool-equipment-controls">
           {game.kind==='billiards' && m.engineVersion>=26 && view.poolCue && <PoolCueControl compact inventory={view.poolCue} disabled={disabled||!!view.rulesPaused||game.winner!==null||(view.ready?view.ready.startsAt!==null:game.turn!==player||animation||now>=m.deadline)} onSelect={cue=>send({type:'pool-cue',cue})}/>}
           {view.poolReactions && onReaction ? <PoolReactionButton key={view.participants[player]!.userId} owner={view.participants[player]!.userId} state={view.poolReactions} player={player} onSend={onReaction} disabled={!!view.ready||!!view.rulesPaused||game.winner!==null}/> : <span className="icon-btn pool-equipment-placeholder" aria-hidden="true" />}

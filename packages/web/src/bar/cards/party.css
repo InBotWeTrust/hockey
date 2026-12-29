@@ -1,0 +1,314 @@
+.party-lobby {
+  display: flex;
+  flex-direction: column;
+}
+.app-shell .bar-screen.party-lobby > .bar-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0 calc(22px + var(--app-dock-safe-bottom, 0px));
+}
+.app-shell .bar-screen.party-lobby > .bar-content > * {
+  flex-shrink: 0;
+}
+.party-lobby .bar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.party-lobby .bar-header h1 {
+  font-size: 20px;
+  margin: 0;
+}
+.party-lobby [role='timer'] {
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  font-weight: 650;
+  margin: 0;
+}
+.party-seats {
+  padding: 5px 12px;
+  border-radius: 20px;
+}
+.party-seat,
+.party-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+}
+.party-seat {
+  padding: 6px 0;
+  text-align: left;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  width: 100%;
+  font-size: 14px;
+}
+.party-seat + .party-seat {
+  border-top: 1px solid #8799b33d;
+}
+.party-seat > div {
+  min-width: 0;
+  flex: 1;
+}
+.party-seat strong,
+.party-seat small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.party-seat small {
+  white-space: normal;
+  line-height: 1.18;
+  margin-top: 3px;
+  opacity: 0.78;
+  font-size: 12px;
+}
+.party-text {
+  border: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: inherit;
+  background: var(--liquid-inset-bg);
+  min-height: 38px;
+  border-radius: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 9px;
+}
+.party-toolbar > * {
+  flex: 1;
+}
+.party-options {
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.party-options > .btn {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.party-invite {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.party-invite .btn {
+  min-width: 0;
+  font-size: 13px;
+}
+.party-invite-page {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.party-invite-page > .glass {
+  border-radius: 24px;
+  padding: 18px;
+  width: min(100%, 400px);
+}
+.party-results li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+.party-results span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.party-results {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  text-align: left;
+}
+.party-results li {
+  padding: 7px;
+  border-bottom: 1px solid #8799b33d;
+}
+button.party-avatar {
+  display: block;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.party-seat > div.user-avatar {
+  flex: 0 0 auto;
+}
+.party-comment {
+  position: absolute;
+  z-index: 8;
+  top: 41%;
+  max-width: 82%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #152338ee;
+  color: white;
+  width: max-content;
+  text-align: center;
+}
+.bar-screen.party-lobby .bar-header {
+  display: flex;
+  justify-content: space-between;
+}
+.bar-screen.party-lobby .bar-content {
+  padding-inline: 0;
+}
+.party-lobby [role='timer'] {
+  background: rgba(13, 23, 41, 0.8);
+  color: #fff;
+  border-radius: 16px;
+  padding: 10px 12px;
+}
+
+.bar-screen.party-lobby .bar-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  text-shadow: 0 1px 5px #000b;
+  font-size: 23px;
+}
+.party-lobby h1 span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.app-shell .party-lobby .bar-header > .icon-btn {
+  color: white;
+  background: #10162385;
+  border: 1px solid #ffffff50;
+}
+.party-seat .icon-btn {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+}
+.party-seat strong {
+  font-weight: 750;
+}
+[data-theme='light'] .app-shell .party-lobby .glass:is(.party-seats, .party-toolbar) {
+  background: linear-gradient(130deg, rgba(244, 248, 255, 0.9), rgba(226, 234, 244, 0.82));
+}
+.party-lobby .party-seats .user-avatar {
+  background: #263c5940 !important;
+}
+.party-lobby .party-seats .icon-btn {
+  color: inherit;
+}
+.party-lobby .party-free > div {
+  white-space: nowrap;
+}
+@media (max-height: 620px) {
+  .app-shell .bar-screen.party-lobby > .bar-content {
+    gap: 7px;
+    padding-top: 0;
+  }
+  .party-lobby .party-seat {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+  .party-lobby .party-toolbar {
+    padding-block: 3px;
+  }
+}
+.party-free > div {
+  font-size: 13px;
+  font-weight: 650;
+}
+.party-toolbar {
+  padding: 4px 0;
+  gap: 0;
+  border-radius: 20px;
+}
+.party-toolbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  cursor: pointer;
+  min-width: 0;
+  min-height: 50px;
+  padding: 2px 1px;
+  gap: 3px;
+  flex-direction: column;
+}
+.party-toolbar button > svg {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 #ffffff35,
+    0 1px 4px #0e192510;
+}
+[data-theme='light'] .party-toolbar button > svg {
+  border-color: #50607845;
+  background: #ffffff52;
+  box-shadow:
+    inset 0 1px 0 #ffffffc0,
+    0 1px 4px #0e19250d;
+}
+.party-toolbar button + button {
+  border-left: 1px solid #8695ab5c;
+}
+.party-lobby .bar-content > .btn,
+.party-options > .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0.01em;
+}
+.party-lobby .profile-logout-btn {
+  border-radius: var(--r-pill);
+}
+.party-toolbar button:active,
+.party-text:active {
+  opacity: 0.6;
+}
+@media (max-width: 340px) {
+  .party-toolbar button {
+    font-size: 11px;
+  }
+  .party-text {
+    font-size: 12px;
+    gap: 4px;
+    padding-inline: 7px;
+  }
+}

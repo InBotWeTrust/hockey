@@ -1,3 +1,4 @@
+import {useInitialMap} from '../city/InitialMapGate.js';
 import {MapExercises} from '../city/MapExercises.js';
 import {MapWeeklyChallenge} from '../city/MapWeeklyChallenge.js';
 import { AchievementMapNotice } from '../achievements/AchievementMapNotice.js';
@@ -91,7 +92,10 @@ export function SectionsScreen(): JSX.Element {
   const dailyData = useDailyStore((s) => s.data);
   const refreshDaily = useDailyStore((s) => s.refresh);
   const trainingData = useTrainingSessionStore((s) => s.data);
-  const {status:gameStatus}=useGameMenu();
+  const {status:gameStatus,dockReady}=useGameMenu();
+  const launch = useInitialMap();
+  const dailyError = useDailyStore(s => s.error);
+  const trainingError = useTrainingSessionStore(s => s.error);
   const refreshTraining = useTrainingSessionStore((s) => s.refresh);
   const [highlightTasks, setHighlightTasks] = useState(false);
   const [podiumAckError, setPodiumAckError] = useState<string | null>(null);
@@ -294,6 +298,20 @@ export function SectionsScreen(): JSX.Element {
     `Уровни: ${numberText(achievementProgress.levels.completed)}/${numberText(achievementProgress.levels.total)}`,
   ] as const;
 
+  const waitingForCity = Boolean(userId && cityQuery.isPending);
+  const weatherReady = !cityQuery.data?.city || !cityWeatherQuery.isPending;
+  const controlsReady = Boolean(profileQuery.data && !waitingForCity && weatherReady &&
+    (dailyError || (dailyData && dockReady)) && (trainingError || trainingData) &&
+    (!weeklyChallengesAvailable || !weeklyChallenge.isPending));
+  useEffect(() => {
+    if (!launch) return;
+    if (profileQuery.isError && !profileQuery.data) launch.fail();
+    launch.controls(controlsReady);
+    return () => launch.controls(false);
+  }, [launch, controlsReady, profileQuery.isError, profileQuery.data]);
+
+  // Initial lighting must use the selected city's solar time, never a temporary local day.
+  if (launch && waitingForCity) return <SectionLoading />;
   if (!profileQuery.data) {
     return <SectionLoading
       message={profileQuery.isError ? 'Не удалось загрузить карту.' : 'Идёт загрузка…'}

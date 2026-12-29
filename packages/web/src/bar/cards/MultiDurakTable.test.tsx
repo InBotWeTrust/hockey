@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { waitFor, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MultiDurakTable } from './MultiDurakTable.js';
@@ -201,4 +201,58 @@ it('allows scrolling the hand while card actions are disabled', () => {
   fireEvent.wheel(hand, { deltaY: 10, deltaX: 100 });
   expect(hand.scrollLeft).toBe(48);
   expect(send).not.toHaveBeenCalled();
+});
+it('keeps early finishers as spectators and shows standings only on completion', async () => {
+  const won = {
+    ...base,
+    game: { ...base.game!, result: 'won', hand: [] },
+    seats: base.seats.map((s, i) => (i ? s : { ...s, status: 'won', place: 1 })),
+  };
+  const ui = (view: RoomView) => (
+    <MemoryRouter>
+      <MultiDurakTable view={view} busy={false} error={null} now={1000} onCommand={vi.fn()} />
+    </MemoryRouter>
+  );
+  const { rerender } = render(ui(won));
+  fireEvent.click(screen.getByRole('button', { name: 'Наблюдать' }));
+  expect(screen.queryByText('Итоги партии')).not.toBeInTheDocument();
+  rerender(
+    ui({
+      ...won,
+      status: 'ended',
+      seats: won.seats.map((s, i) => ({
+        ...s,
+        place: [1, 3, 2][i]!,
+        status: i === 1 ? 'lost' : 'won',
+      })),
+    }),
+  );
+  await waitFor(() => expect(screen.getByText('Итоги партии')).toBeVisible());
+  expect(screen.getAllByRole('listitem').map((n) => n.textContent)).toEqual([
+    '1АлександрПобеда',
+    '2ЕгорПобеда',
+    '3БорисС картами',
+  ]);
+});
+it('marks only the live turn, and distinguishes the defender when someone else throws', () => {
+  const ui = (turn: number, phase: 'throw' | 'defend') => (
+    <MemoryRouter>
+      <MultiDurakTable
+        view={{ ...base, game: { ...base.game!, phase, turn } }}
+        busy={false}
+        error={null}
+        now={1000}
+        onCommand={vi.fn()}
+      />
+    </MemoryRouter>
+  );
+  const { container, rerender } = render(ui(2, 'throw'));
+  const active = () => container.querySelectorAll('.durak-multi-seat[aria-current="step"]');
+  expect(active()).toHaveLength(1);
+  expect(active()[0]).toHaveTextContent('Егор');
+  expect(screen.queryByText('Ход')).not.toBeInTheDocument();
+  expect(container.querySelector('[data-defender="true"]')).toHaveTextContent('Борис');
+  rerender(ui(1, 'defend'));
+  expect(active()).toHaveLength(1);
+  expect(active()[0]).toHaveTextContent('Борис');
 });

@@ -1,4 +1,4 @@
-import {cleanup,fireEvent,render,screen} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {MemoryRouter,Route,Routes,useLocation} from 'react-router-dom';
 import {afterEach,expect,it,vi} from 'vitest';
@@ -8,10 +8,10 @@ import {SectionLoading} from '../../components/SectionLoading.js';
 import {BarGameScreen} from './BarGameScreen.js';
 import {DurakScreen} from '../cards/DurakScreen.js';
 import {createGame} from '../cards/rules.js';
-const state=vi.hoisted(()=>({view:null as BarGameSnapshot|null,now:10000,send:vi.fn()}));
-vi.mock('./useGameMatch.js',()=>({useGameMatch:()=>({view:state.view,now:state.now,error:null,busy:false,armBlocked:false,cuePending:false,uncertain:false,send:state.send,react:vi.fn(),retry:vi.fn()})}));
+const state=vi.hoisted(()=>({view:null as BarGameSnapshot|null,error:null as string|null,now:10000,send:vi.fn()}));
+vi.mock('./useGameMatch.js',()=>({useGameMatch:()=>({view:state.view,now:state.now,error:state.error,busy:false,armBlocked:false,cuePending:false,uncertain:false,send:state.send,react:vi.fn(),retry:vi.fn()})}));
 vi.mock('../VisitorGameGate.js',()=>({VisitorGameGate:({children}:{children:ReactNode})=><>{children}</>}));
-afterEach(()=>{cleanup();vi.useRealTimers();state.view=null;state.now=10000;state.send.mockClear();});
+afterEach(()=>{cleanup();vi.useRealTimers();state.view=null;state.error=null;state.now=10000;state.send.mockClear();});
 function Surface({cards,finished=false}:{cards?:boolean;finished?:boolean}){
  const location=useLocation();
  return <div data-testid="route-surface" className={`app-shell ${appBackdropClassName(location.pathname)}`}>
@@ -30,11 +30,45 @@ function snapshot(kind:keyof typeof characters):BarGameSnapshot{
  ],runtime:publicRuntime(createMatch(kind,0,0,false,4),0),ready:null,serverNow:10000};
 }
 function assertBar(){expect(screen.getByTestId('route-surface')).toHaveClass('app-shell--bar');}
-it.each(kinds)('keeps the bar surface during loading and early return from %s',kind=>{
- render(<MemoryRouter initialEntries={[`/bar/games/match/${kind}`]}><Surface/></MemoryRouter>);
- assertBar();expect(screen.getByRole('status')).toHaveTextContent('Загружаем партию');
+it.each(kinds)('shows only the puck until %s arrives and offers return on network failure',kind=>{
+ const view=render(<MemoryRouter initialEntries={[`/bar/games/match/${kind}`]}><Surface/></MemoryRouter>);
+ assertBar();
+ expect(screen.getByRole('status').querySelector('.section-loading__puck')).toBeTruthy();
+ expect(document.querySelector('.bar-game-screen--playing')).toBeNull();
+ expect(screen.queryByRole('button')).toBeNull();
+ state.error='Связь потеряна';
+ view.rerender(<MemoryRouter><Surface/></MemoryRouter>);
+ expect(screen.getByRole('alert')).toHaveTextContent(state.error);
  fireEvent.click(screen.getByRole('button',{name:'Вернуться в бар'}));
  expect(screen.getByRole('status')).toHaveTextContent('Загружаем бар');assertBar();
+});
+it('keeps the pool scene hidden through a failed table decode and a retry',async()=>{
+ const original=Object.getOwnPropertyDescriptor(Image.prototype,'decode');
+ let complete!:()=>void;
+ let fail=true;
+ Object.defineProperty(Image.prototype,'decode',{configurable:true,value:function(this:HTMLImageElement){
+  if(!this.src.includes('billiards-table'))return Promise.resolve();
+  if(fail)return Promise.reject(new Error('offline'));
+  return new Promise<void>(resolve=>{complete=resolve;});
+ }});
+ try{
+  state.view=snapshot('billiards');
+  render(<MemoryRouter initialEntries={['/bar/games/match/test']}><Surface/></MemoryRouter>);
+  expect(document.querySelector('.bar-pool-field')).not.toBeVisible();
+  const failedTable=document.querySelector('image[href*="billiards-table"]');
+  expect(failedTable).toBeTruthy();
+  fail=false;
+  fireEvent.click(await screen.findByText('Повторить'));
+  expect(document.querySelector('.section-loading__puck')).toBeTruthy();
+  expect(document.querySelector('image[href*="billiards-table"]')).not.toBe(failedTable);
+  await act(async()=>{complete();});
+  await screen.findByRole('button',{name:'Выйти из партии'});
+  expect(document.querySelector('.bar-pool-field')).toBeVisible();
+  expect(document.querySelector('.section-loading__puck')).toBeNull();
+ }finally{
+  if(original)Object.defineProperty(Image.prototype,'decode',original);
+  else Reflect.deleteProperty(Image.prototype,'decode');
+ }
 });
 it.each(kinds.flatMap(kind=>[false,true].map(finished=>({kind,finished}))))('returns from $kind (already finished=$finished) directly into the bar surface',({kind,finished})=>{
  state.view=snapshot(kind);

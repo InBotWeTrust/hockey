@@ -21,7 +21,7 @@ export interface MatchData {
   runtime: Runtime;
   poolReactions?: PoolReactions;
   characterReactions?: CharacterReactionPlan;
-  rulesClock?: { elapsed: number; pausedAt: number | null };
+  rulesClock?: { elapsed: number; pausedAt: number | null; stats?: boolean };
   ready: GameReady | null;
   starter: 0 | 1;
   stake?: { amount: number; payout: number | null };

@@ -23,6 +23,7 @@ it('shows the empty state only when no pending invitations are displayed', async
   vi.useFakeTimers();
   const invitation: api.Invite = {
     id: 'incoming',
+    cost: 1,
     sender_id: 'other',
     receiver_id: 'player',
     sender_name: 'Александр',
@@ -43,6 +44,7 @@ it('shows the empty state only when no pending invitations are displayed', async
   );
   await act(async () => {});
   showOnline();
+  expect(screen.getByText(/1 попытку.*Марии/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Принять' })).toBeInTheDocument();
   expect(screen.queryByText('Активных партий пока нет')).not.toBeInTheDocument();
   vi.mocked(api.lobby).mockResolvedValue({

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useEffect } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
 export interface UseLongPressOptions {
@@ -36,6 +36,7 @@ export function useLongPress(
     stateRef.current = null;
   }, []);
 
+  useEffect(() => cancel, [cancel]);
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
       if (!e.isPrimary) return;

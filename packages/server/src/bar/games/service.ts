@@ -116,6 +116,7 @@ async function view(
     ...(r.data.stake ? { stake: r.data.stake } : {}),
     ready: r.data.ready,
     serverNow: matchTime(r, now),
+    ...(r.character && r.data.rulesClock?.pausedAt != null && r.data.rulesClock.stats ? { statsPaused: true } : {}),
     rulesPaused: !!r.character && r.data.rulesClock?.pausedAt != null,
   };
 }
@@ -263,10 +264,14 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
     } else if (input.action.type === 'rules-pause') {
       if (!row.character || row.player_b !== null || player !== 0) throw conflict();
       const clock = row.data.rulesClock ?? { elapsed: 0, pausedAt: null };
-      if (input.action.paused && clock.pausedAt === null) clock.pausedAt = now;
+      if (input.action.paused && clock.pausedAt === null) {
+        clock.pausedAt = now;
+        clock.stats = !!input.action.stats;
+      }
       if (!input.action.paused && clock.pausedAt !== null) {
         clock.elapsed += now - clock.pausedAt;
         clock.pausedAt = null;
+        delete clock.stats;
       }
       row.data.rulesClock = clock;
       row.data.runtime.revision++;
