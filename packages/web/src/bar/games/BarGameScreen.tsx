@@ -93,7 +93,7 @@ export function BarGameScreen() {
         now={match.now}
         cueChanging={match.cuePending}
         onReaction={match.react}
-        disabled={match.busy || match.armBlocked || rulesOpen || exit}
+        disabled={view.duel?.reconnectMs!==undefined||match.busy || match.armBlocked || rulesOpen || exit}
         send={match.send}
         onExit={() =>
           view.runtime.game.winner !== null || view.ready?.cancelled ? back() : setExit(true)
@@ -111,7 +111,7 @@ export function BarGameScreen() {
           onRequestClose={back}
           headerAction={gameClose(back)}
         >
-          <p className="modal-copy">Не все участники подтвердили готовность.</p>
+          <p className="modal-copy">{view.duel?.cancelled?'Лимит ставки изменился. Звёзды не списаны.':'Не все участники подтвердили готовность.'}</p>
           <div className="modal-actions">
             <button className="btn btn--cta" onClick={back}>
               Понятно
@@ -138,7 +138,7 @@ export function BarGameScreen() {
           onRequestClose={() => setExit(false)}
           headerAction={gameClose(() => setExit(false))}
         >
-          <p className="modal-copy">Выход засчитается как поражение.</p>
+          <p className="modal-copy">{view.duel&&view.ready&&view.ready.startsAt===null?'Встреча будет отменена без списания звёзд.':'Выход засчитается как поражение.'}</p>
           <div className="modal-actions">
             <button className="btn btn--ghost" onClick={() => setExit(false)}>
               Остаться

@@ -1,3 +1,4 @@
+import {queryClient} from '../../app/queryClient.js';
 import { BarGameLoading } from '../games/BarGameSurface.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
@@ -23,6 +24,10 @@ export function OnlineDurakScreen() {
       next.revision < current.current.revision
     )
       return;
+    if(next.duel?.stars&&(current.current?.readiness?.startsAt!==next.readiness?.startsAt||current.current?.result!==next.result)){
+      void queryClient.invalidateQueries({queryKey:['profile']});
+      void queryClient.invalidateQueries({queryKey:['inventory']});
+    }
     current.current = next;
     offset.current = next.serverNow - Date.now();
     setView(next);
@@ -86,7 +91,7 @@ export function OnlineDurakScreen() {
       Math.ceil(((r.startsAt ?? r.expiresAt) - now - offset.current) / 1000),
     );
     return (
-      <DurakTable key="ready"
+      <DurakTable key="ready" duel={view.duel}
         online
         opponent={view.opponent}
         error={error}
@@ -119,7 +124,7 @@ export function OnlineDurakScreen() {
   }
   const game = tableState(view);
   return (
-    <DurakTable key="playing"
+    <DurakTable key="playing" duel={view.duel}
       online
       opponent={
         view.opponent.computer ? { ...view.opponent, displayName: 'Компьютер' } : view.opponent
@@ -135,7 +140,7 @@ export function OnlineDurakScreen() {
           view.deadline === null
             ? null
             : Math.max(0, Math.ceil((view.deadline - now - offset.current) / 1000)),
-        thinking: pending || (game.result === null && activePlayer(game) === 1),
+        thinking: view.duel?.reconnectMs!==undefined||pending || (game.result === null && activePlayer(game) === 1),
       }}
     />
   );

@@ -105,3 +105,15 @@ it.each([
     expect(screen.getByRole('status')).toHaveTextContent('ход отменён');
   },
 );
+
+it('keeps the darts turn hint free of the pot and restores it after reconnecting', () => {
+  const view = { ...snapshot('darts'), character: null, duel: { stars: 50 } };
+  const { rerender } = render(<GameMenu view={view} now={0} />);
+  const hint = () => screen.getByRole('status').textContent;
+  expect(hint()).toBe('Твой ход · Осталось дротиков: 3');
+  const disconnected = { ...view, duel: { stars: 50, reconnectMs: 36500 } };
+  rerender(<GameMenu view={disconnected} now={0} />);
+  expect(hint()).toBe('Ждём возвращения · 37 с');
+  rerender(<GameMenu view={view} now={0} />);
+  expect(hint()).toBe('Твой ход · Осталось дротиков: 3');
+});

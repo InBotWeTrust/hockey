@@ -1,3 +1,4 @@
+import {stakeStats} from './duelStakes.js';
 import type { Pool } from 'pg';
 import { AppError } from '../plugins/errors.js';
 import { bot, characterOf } from './durakParty.js';
@@ -43,7 +44,7 @@ export async function pairHistory(pool: Pool, user: string, opponent: string) {
        coalesce((array_agg(result order by ended_at desc))[1:10],'{}') as recent from meetings`,
     bot(opponent) ? [user, opponent, characterOf(opponent)] : [user, opponent],
   );
-  return result.rows[0]!;
+  return {...result.rows[0]!,...(bot(opponent)?{}:await stakeStats(pool,user,opponent,'cards'))};
 }
 
 export async function matchHistory(pool: Pool, user: string, id: string, maria: boolean) {

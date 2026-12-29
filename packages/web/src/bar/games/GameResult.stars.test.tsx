@@ -38,3 +38,12 @@ it.each([
  if(technical)expect(screen.getByLabelText('Итоговый счёт')).toHaveTextContent('раздачи: 18:20');
  if(penalty)expect(screen.getByText('Штраф за проверку счёта: −3')).toBeInTheDocument();
 });
+it('groups the duel reward with the victory sentence and keeps the star yellow',()=>{
+ const runtime=createMatch('darts',0,0,true,1);
+ runtime.game.winner=0;
+ const view:BarGameSnapshot={id:'duel',kind:'darts',character:null,player:0,participants:[{userId:'a',displayName:'Игрок',avatarUrl:null},{userId:'b',displayName:'Друг',avatarUrl:null}],runtime,ready:null,serverNow:0,duel:{stars:50}};
+ render(<GameResult view={view} replay={()=>{}} back={()=>{}}/>);
+ const sentence=screen.getByText('Ты выиграл эту партию.');
+ expect(sentence).toHaveTextContent('Ты выиграл эту партию. +50 ★');
+ expect(screen.getByText('★')).toHaveStyle({color:'#ffcb32'});
+});

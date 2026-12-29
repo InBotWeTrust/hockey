@@ -27,7 +27,7 @@ export function useBarActivity(includeInvites=true):BarActivity {
     if(g.status==='fulfilled'){
      const state=includeInvites?g.value:{...g.value,invites:[]};
      if(state.matchId){
-      try {const match=await gameApi.read(state.matchId);games=gameActivityCounts(state,user,match.character);}catch{/* Retain known activity until the next poll. */}
+      try {const match=await gameApi.read(state.matchId,undefined,true);games=gameActivityCounts(state,user,match.character);}catch{/* Retain known activity until the next poll. */}
      }else games=gameActivityCounts(state,user,null);
     }
     if(alive)setValue({owner:user,counts:{...games,online:cards+(games.online??0)}});

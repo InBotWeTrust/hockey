@@ -28,6 +28,15 @@ function defaults() {
 }
 
 describe('ChatBubble — author tap', () => {
+  it('shows both currency stars in yellow and preserves the message text', () => {
+    const content = 'Дартс · по 20 ★ · банк 40 ★';
+    render(<ChatBubble {...defaults()} message={{ ...baseMessage, content }} />);
+    const stars = screen.getAllByText('★');
+    expect(stars).toHaveLength(2);
+    for (const star of stars) expect(star).toHaveStyle({ color: '#ffcb32' });
+    expect(stars[0]!.parentElement?.textContent).toBe(content);
+  });
+
   it('renders message time inside the bubble surface', () => {
     render(<ChatBubble {...defaults()} />);
 

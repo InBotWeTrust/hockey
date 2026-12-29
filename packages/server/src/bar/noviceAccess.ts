@@ -86,10 +86,10 @@ export function registerBarNoviceAccess(app: FastifyInstance) {
           if (request.barNovice && amateurBarGames.has(body.kind))
             throw new AppError('bar_game_unavailable', 'Доступно со статуса «Любитель»', 403);
           if (body.userId && z.string().uuid().safeParse(body.userId).success)
-            await assertBarGameAccess(app.pg, body.userId, body.kind);
+            await assertBarGameAccess(app.pg, body.userId, body.kind, 'recipient');
         }
         if (cards && body?.userId && z.string().uuid().safeParse(body.userId).success)
-          await assertBarGameAccess(app.pg, body.userId, 'cards');
+          await assertBarGameAccess(app.pg, body.userId, 'cards', 'recipient');
         let character =
           (request.params as { character?: string })?.character ??
           (request.body as { character?: string })?.character;

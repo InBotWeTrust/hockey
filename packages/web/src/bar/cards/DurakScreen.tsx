@@ -1,3 +1,5 @@
+import type {DuelView} from '@hockey/game-core';
+import { duelNotice, DuelOutcome, Rematch } from '../DuelActions.js';
 import { PersonalHistory } from './PartyDialogs.js';
 import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
@@ -73,6 +75,7 @@ function ComputerGame({
   );
 }
 export function DurakTable({
+  duel,
   controller,
   previewPlayer,
   opponent,
@@ -83,7 +86,8 @@ export function DurakTable({
 }: {
   controller: ReturnType<typeof useDurakGame>;
   previewPlayer?: { displayName: string; avatarUrl?: string };
-  opponent?: { displayName: string; avatarUrl: string | null };
+  duel?:DuelView|undefined;
+  opponent?: {userId?:string; displayName: string; avatarUrl: string | null };
   online?: boolean;
   opponentId?: ComputerOpponentId;
   error?: string | null;
@@ -237,7 +241,7 @@ export function DurakTable({
         <div className="pool-equipment-controls"><PoolReactionButton owner={profile?.id ?? 'preview'} state={reactions.state} player={reactions.player} onSend={reactions.send} disabled={!!pregame||game.result!==null}/><span className="pool-equipment-reserved" aria-hidden="true"/></div>
 
         <FittedNotice
-          fit
+          fit maxLines={duel?.stars?2:1}
           role="status"
           data-tone={
             thinking ||
@@ -250,7 +254,7 @@ export function DurakTable({
           }
           className="duel-fatigue-notice initial-training-feedback-notice--scoreboard durak-turn-notice"
         >
-          {status}
+          {duelNotice(duel) ?? status}
         </FittedNotice>
         {!pregame && (
         <button className="icon-btn durak-tool" aria-label="Правила" onClick={() => setHelp(true)}>
@@ -416,13 +420,19 @@ export function DurakTable({
             onRequestClose={back}
           >
             <p className="modal-copy">
-              {game.result === 0
-                ? 'Ты первым избавился от карт.'
+              {duel?.disconnected?(game.result==='draw'?'Оба игрока потеряли связь.':'Игрок не вернулся за 60 секунд.'):game.result === 0
+                ? 'Ты выиграл эту партию.'
                 : game.result === 'draw'
-                  ? 'Вы закончили одновременно.'
-                  : 'Соперник выиграл эту партию.'}
+                  ? 'Вы завершили игру одновременно.'
+                  : 'Соперник выиграл эту партию.'}{' '}
+              {game.result === 'draw' && !!duel?.stars && (
+                <><br /><span>Ставка возвращена</span></>
+              )}
+              {game.result === 0 && !!duel?.stars && <DuelOutcome stars={duel.stars} won />}
             </p>
+            {!!duel?.stars && game.result === 1 && <DuelOutcome stars={duel.stars} won={false} />}
             <div className="modal-actions">
+              {opponent?.userId&&<Rematch userId={opponent.userId} kind="cards" stars={duel?.stars??0}/>}
               <button className="btn btn--cta" onClick={back}>
                 Понятно
               </button>

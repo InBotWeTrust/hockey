@@ -20,18 +20,19 @@ export function applyBarInviteEvent(message: ChatMessageDTO, userId: string | nu
     if (Date.parse(value.expiresAt) + 600000 < Date.now() || resolved.size > 1000) resolved.delete(id);
   }
   if (invite.receiverId !== userId) return message;
+  const terms=invite.stars===undefined?{}:{stars:invite.stars,counter:!!invite.counter,chatId:message.chatId};
   if (invite.kind === 'cards') {
     useCardInvites.setState(state => ({
       version: state.version + 1,
       incoming: incomingInvites([
-        {id:invite.inviteId,sender_id:invite.senderId,receiver_id:invite.receiverId,sender_name:message.senderDisplayName ?? 'Игрок',sender_avatar_url:message.senderAvatarUrl,receiver_name:'',status:invite.status,match_id:invite.matchId,room_id:invite.roomId,capacity:invite.capacity,...(invite.party && typeof invite.cost==='number'?{cost:invite.cost}:{}),...(invite.capacities?{capacities:invite.capacities}:{}),expires_at:invite.expiresAt},
+        {...terms,id:invite.inviteId,sender_id:invite.senderId,receiver_id:invite.receiverId,sender_name:message.senderDisplayName ?? 'Игрок',sender_avatar_url:message.senderAvatarUrl,receiver_name:'',status:invite.status,match_id:invite.matchId,room_id:invite.roomId,capacity:invite.capacity,...(invite.party && typeof invite.cost==='number'?{cost:invite.cost}:{}),...(invite.capacities?{capacities:invite.capacities}:{}),expires_at:invite.expiresAt},
         ...state.incoming.filter(i=>i.id!==invite.inviteId),
       ], userId),
     }));
   } else {
     const kind = invite.kind;
     useGameInvites.setState(state=> state.owner !== userId ? state : ({revision:state.revision+1,incoming:incomingGameInvites([
-      {id:invite.inviteId,kind,senderId:invite.senderId,receiverId:invite.receiverId,senderName:message.senderDisplayName ?? 'Игрок',senderAvatarUrl:message.senderAvatarUrl,receiverName:'',status:invite.status,matchId:invite.matchId,expiresAt:Date.parse(invite.expiresAt)},
+      {...terms,id:invite.inviteId,kind,senderId:invite.senderId,receiverId:invite.receiverId,senderName:message.senderDisplayName ?? 'Игрок',senderAvatarUrl:message.senderAvatarUrl,receiverName:'',status:invite.status,matchId:invite.matchId,expiresAt:Date.parse(invite.expiresAt)},
       ...state.incoming.filter(i=>i.id!==invite.inviteId),
     ],userId)}));
   }

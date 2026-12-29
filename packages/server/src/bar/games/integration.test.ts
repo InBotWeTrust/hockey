@@ -1,10 +1,11 @@
 import { seedPoolCue } from '../seedPoolCue.js';
+import { counterOffer } from '../duelOffers.js';
 import { readOpponentStats } from './opponentStats.js';
 import { createCharacterReactionPlan } from '../characterReactions.js';
 import { createDurakAchievementTelemetry } from '../durakAchievementAdapter.js';
 import { cardReactions } from '../cardReactions.js';
-import { getCardMatch, getMariaMatch } from '../durakService.js';
-import { readCardRoom, commandCardRoom } from '../durakRooms.js';
+import { tickCardMatches, inviteCards, respondCards, getCardMatch, getMariaMatch } from '../durakService.js';
+import { inviteCardsFromProfile, readCardRoom, commandCardRoom } from '../durakRooms.js';
 import { durak, durakTable } from '@hockey/game-core';
 import { sendPoolReaction } from './service.js';
 import {purchaseVisitorProduct,readVisitorSettings} from '../visitorService.js';
@@ -103,8 +104,311 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     vi.spyOn(ochkoDeck, 'createPrivateOchko').mockImplementation((now,version=12,character=true) => version>=12?barOchkoSeries.create(Array.from({length:36},(_,i)=>35-i),now,character,0):barOchko.createOchko(1, now));
     await pool.query('update users set xp=100,amateur_onboarding_completed=true,amateur_access_preserved=false');
     await pool.query(
-      'truncate bar_computer_card_history,bar_card_reaction_receipts,bar_card_reactions,bar_maria_matches,game_settings,user_currency_account,bar_pool_cue_accounts,message_reactions,messages,chat_members,chats,bar_visitor_receipts,bar_visitor_accounts,currency_ledger,bar_game_stakes,bar_ochko_offers,bar_game_commands,bar_game_queue,bar_game_invites,bar_game_matches,bar_local_card_sessions,bar_card_queue,bar_card_invites,bar_card_room_players,bar_card_rooms,bar_card_matches',
+      'truncate bar_duel_stakes,bar_computer_card_history,bar_card_reaction_receipts,bar_card_reactions,bar_maria_matches,game_settings,user_currency_account,bar_pool_cue_accounts,message_reactions,messages,chat_members,chats,bar_visitor_receipts,bar_visitor_accounts,currency_ledger,bar_game_stakes,bar_ochko_offers,bar_game_commands,bar_game_queue,bar_game_invites,bar_game_matches,bar_local_card_sessions,bar_card_queue,bar_card_invites,bar_card_room_players,bar_card_rooms,bar_card_matches',
     );
+  });
+  it('enforces the stake cap and requires explicit acceptance of exactly this offer', async () => {
+    await expect(inviteGame(pool, a, b, 'darts', 21)).rejects.toMatchObject({ statusCode: 409 });
+    const { id } = await inviteGame(pool, a, b, 'darts', 20);
+    await expect(respondGame(pool, c, id, 'accept', 20)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(respondGame(pool, b, id, 'accept')).rejects.toMatchObject({ statusCode: 409 });
+    await expect(respondGame(pool, b, id, 'accept', 10)).rejects.toMatchObject({ statusCode: 409 });
+    expect((await gameLobby(pool, b)).invites[0]).toMatchObject({ stars: 20 });
+    expect((await pool.query('select * from currency_ledger')).rows).toHaveLength(0);
+  });
+
+  const balances = async () =>
+    (
+      await pool.query('select xp from users where id=any($1::uuid[]) order by id', [[a, b]])
+    ).rows.map((r) => r.xp);
+  const receipts = async () =>
+    (await pool.query('select reason,metadata from currency_ledger order by id')).rows;
+  const results = async () =>
+    (await pool.query("select metadata from messages where metadata->>'type'='bar_duel_result'"))
+      .rows;
+  async function duel(stars: number) {
+    const offer = await inviteGame(pool, a, b, 'darts', stars);
+    const id = (await respondGame(pool, b, offer.id, 'accept', stars)).matchId!;
+    const start = await readGame(pool, a, id);
+    const one = await actGame(pool, a, id, {
+      revision: start.runtime.revision,
+      requestId: randomUUID(),
+      action: { type: 'ready' },
+    });
+    return {
+      id,
+      ready: {
+        revision: one.runtime.revision,
+        requestId: randomUUID(),
+        action: { type: 'ready' as const },
+      },
+    };
+  }
+  it('replaces only the current personal offer in either direction and never charges during negotiation', async () => {
+    const first = await inviteGame(pool, a, b, 'darts', 10);
+    await expect(counterOffer(pool, c, first.id, false, 1)).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    const second = await counterOffer(pool, b, first.id, false, 19);
+    expect(await counterOffer(pool, b, first.id, false, 19)).toEqual(second);
+    await expect(respondGame(pool, b, first.id, 'accept', 10)).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    const third = await counterOffer(pool, a, second.id, false, 0);
+    expect((await gameLobby(pool, b)).invites).toMatchObject([
+      { id: third.id, stars: 0, counter: true },
+    ]);
+    expect(
+      (
+        await pool.query("select metadata->>'status' as status from messages order by created_at")
+      ).rows.map((r) => r.status),
+    ).toEqual(['countered', 'countered', 'pending']);
+    expect(await balances()).toEqual([100, 100]);
+    expect(await receipts()).toHaveLength(0);
+  });
+  it('cancels without partial funding if the balance dropped after acceptance', async () => {
+    const { id, ready } = await duel(20);
+    await pool.query('update users set xp=99 where id=$1', [a]);
+    const view = await actGame(pool, b, id, ready);
+    expect(view.ready?.cancelled).toBe(true);
+    expect(await balances()).toEqual([99, 100]);
+    expect(await receipts()).toEqual([]);
+    expect(await results()).toEqual([]);
+  });
+  it('serializes overlapping ready retries, pays one bank and keeps personal stats symmetric', async () => {
+    const { id, ready } = await duel(20);
+    const blocker = await pool.connect();
+    await blocker.query('begin');
+    await blocker.query('select id from users where id=$1 for update', [a]);
+    const both = Promise.all([actGame(pool, b, id, ready), actGame(pool, b, id, ready)]);
+    try {
+      await vi.waitFor(
+        async () => {
+          const waiting = await pool.query(
+            "select count(*)::int as n from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and (query like '%order by id for update%' or query like '%pg_advisory_xact_lock(196, 1)%')",
+          );
+          expect(waiting.rows[0].n).toBeGreaterThanOrEqual(2);
+        },
+        { timeout: 2500 },
+      );
+    } finally {
+      await blocker.query('rollback');
+      blocker.release();
+    }
+    const [started] = await both;
+    expect(await balances()).toEqual([80, 80]);
+    vi.spyOn(Date, 'now').mockReturnValue(started.ready!.startsAt! + 1);
+    const v = await readGame(pool, a, id);
+    const quit = {
+      revision: v.runtime.revision,
+      requestId: randomUUID(),
+      action: { type: 'surrender' as const },
+    };
+    await actGame(pool, a, id, quit);
+    await actGame(pool, a, id, quit);
+    expect(await balances()).toEqual([80, 120]);
+    expect((await receipts()).map((r) => r.metadata.stars)).toEqual([-20, -20, 40]);
+    expect(await results()).toHaveLength(1);
+    expect(await readOpponentStats(pool, b, id, { source: 'game' })).toMatchObject({
+      stakes: { won: 20, lost: 0, played: 1 },
+    });
+    expect(await readOpponentStats(pool, a, id, { source: 'game' })).toMatchObject({
+      stakes: { won: 0, lost: 20, played: 1 },
+    });
+  });
+  it.each([true, false])(
+    'gives both sides a full minute and settles exactly once, both absent %s',
+    async (both) => {
+      const { id, ready } = await duel(10);
+      const v = await actGame(pool, b, id, ready);
+      const at = v.ready!.startsAt!;
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(at + 59000);
+      if (!both) expect((await readGame(pool, a, id)).duel?.reconnectMs).toBe(1000);
+      else await tickGames(pool);
+      expect(await balances()).toEqual([90, 90]);
+      clock.mockReturnValue(at + 60000);
+      await tickGames(pool);
+      await tickGames(pool);
+      expect(await balances()).toEqual(both ? [100, 100] : [110, 90]);
+      expect((await readGame(pool, b, id)).runtime.game.winner).toBe(both ? 'draw' : 0);
+      expect(await readOpponentStats(pool, a, id, { source: 'game' })).toMatchObject({
+        played: 1, draws: both ? 1 : 0, stakes: { played: 1, won: both ? 0 : 10, lost: 0 },
+      });
+      expect(await results()).toHaveLength(1);
+    },
+  );
+  it('restores a paid duel before expiry and does not count lobby polling as a return', async () => {
+    const { id, ready } = await duel(10);
+    const at = (await actGame(pool, b, id, ready)).ready!.startsAt!;
+    vi.spyOn(Date, 'now').mockReturnValue(at + 59000);
+    await gameLobby(pool, b);
+    await readGame(pool, b, id, true);
+    expect((await readGame(pool, a, id)).duel?.reconnectMs).toBe(1000);
+    const v = await readGame(pool, b, id);
+    expect(v.duel?.reconnectMs).toBeUndefined();
+    expect(v.runtime.game.winner).toBeNull();
+    expect(v.runtime.deadline).toBeGreaterThan(v.serverNow);
+  });
+  it.each([0, 1])('posts a single Durak result with a rematch for stake %i', async (stars) => {
+    await pool.query('update users set xp=3');
+    const first = await inviteCards(pool, a, b, 1);
+    const next = await counterOffer(pool, b, first.id, true, 0);
+    const current = stars ? await counterOffer(pool, a, next.id, true, 1) : next;
+    const id = (await respondCards(pool, stars ? b : a, current.id, 'accept', stars)).matchId!;
+    const firstView = await getCardMatch(pool, a, id);
+    const one = await getCardMatch(pool, a, id, { revision: firstView.revision, action: 'ready' });
+    const two = await getCardMatch(pool, b, id, { revision: one.revision, action: 'ready' });
+    vi.spyOn(Date, 'now').mockReturnValue(two.readiness!.startsAt! + 1);
+    const active = await getCardMatch(pool, a, id);
+    await getCardMatch(pool, a, id, { revision: active.revision, action: 'surrender' });
+    await getCardMatch(pool, a, id, { revision: active.revision, action: 'surrender' });
+    expect(await balances()).toEqual([3 - stars, 3 + stars]);
+    expect(await results()).toMatchObject([{ metadata: { kind: 'cards', stars } }]);
+    if (stars)
+      expect(await readOpponentStats(pool, a, id, { source: 'online' })).toMatchObject({
+        stakes: { won: 0, lost: 1 },
+      });
+  });
+  it.each(['darts', 'billiards', 'armwrestling', 'ochko', 'checkers', 'battleship'] as const)(
+    'starts %s with a single funded bank and settles to the other player',
+    async (kind) => {
+      const { id: offer } = await inviteGame(pool, a, b, kind, 11);
+      const id = (await respondGame(pool, b, offer, 'accept', 11)).matchId!;
+      for (const user of [a, b]) {
+        let v = await readGame(pool, user, id);
+        if (kind === 'battleship')
+          v = await actGame(pool, user, id, {
+            requestId: randomUUID(),
+            revision: v.runtime.revision,
+            action: { type: 'naval-shuffle', seed: user === a ? 777 : 778 },
+          });
+        await actGame(pool, user, id, {
+          requestId: randomUUID(),
+          revision: v.runtime.revision,
+          action: { type: 'ready' },
+        });
+      }
+      const start = await readGame(pool, b, id);
+      expect(start.duel?.stars).toBe(11);
+      expect(await balances()).toEqual([89, 89]);
+      vi.spyOn(Date, 'now').mockReturnValue(start.ready!.startsAt! + 1);
+      const playing = await readGame(pool, b, id);
+      const end = await actGame(pool, b, id, {
+        requestId: randomUUID(),
+        revision: playing.runtime.revision,
+        action: { type: 'surrender' },
+      });
+      expect(end.runtime.game.winner).toBe(0);
+      expect(await balances()).toEqual([111, 89]);
+      expect(await results()).toMatchObject([{ metadata: { kind, stars: 11, winner: 0 } }]);
+      expect((await receipts()).at(-1)?.metadata).toMatchObject({
+        game: kind,
+        opponent: 'B',
+        stars: 22,
+      });
+    },
+  );
+  it.each(['checkers', 'battleship', 'cards'] as const)('blocks free and paid %s invites before creating chat or lobby activity', async (kind) => {
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1', [b]);
+    const denied = { statusCode: 403, message: expect.stringContaining('сопернику') };
+    for (const stars of [0, 10]) {
+      const offer = kind === 'cards' ? inviteCards(pool, a, b, stars) : inviteGame(pool, a, b, kind, stars);
+      await expect(offer).rejects.toMatchObject(denied);
+    }
+    if (kind === 'cards') {
+      await expect(inviteCardsFromProfile(pool, a, b, [2,3])).rejects.toMatchObject(denied);
+    }
+    for (const table of ['bar_game_invites','bar_card_invites','bar_card_rooms','messages','chats','currency_ledger'])
+      expect((await pool.query('select 1 from ' + table)).rows).toHaveLength(0);
+  });
+  it.each(['darts','billiards','ochko','armwrestling'] as const)('lets a novice offer and counter in %s', async (kind) => {
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1', [b]);
+    await expect(inviteGame(pool,b,a,kind,21)).rejects.toMatchObject({code:'stake_limit'});
+    const offer = await inviteGame(pool,b,a,kind,20);
+    const counter = await counterOffer(pool,a,offer.id,false,10);
+    const reply = await counterOffer(pool,b,counter.id,false,5);
+    expect((await gameLobby(pool,a)).invites[0]).toMatchObject({id:reply.id,stars:5});
+  });
+  it('funds an open game for a novice only after both players are ready', async () => {
+    await pool.query('update users set amateur_onboarding_completed=false where id=$1', [b]);
+    const {id,ready} = await duel(20);
+    expect(await balances()).toEqual([100,100]);
+    await actGame(pool,b,id,ready);
+    expect(await balances()).toEqual([80,80]);
+  });
+  it('rejects an empty balance and keeps the pending invite for a free counter', async () => {
+    await pool.query('update users set xp=0 where id=$1', [b]);
+    await expect(inviteGame(pool, b, a, 'darts', 1)).rejects.toMatchObject({ statusCode: 409 });
+    const { id } = await inviteGame(pool, a, b, 'darts', 10);
+    await expect(respondGame(pool, b, id, 'accept', 10)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(counterOffer(pool, b, id, false, 12)).rejects.toMatchObject({ statusCode: 409 });
+    const free = await counterOffer(pool, b, id, false, 0);
+    expect((await gameLobby(pool, a)).invites[0]?.id).toBe(free.id);
+    expect(await receipts()).toHaveLength(0);
+  });
+  it('never sends funded Durak through the offline substitute player', async () => {
+    const offer = await inviteCards(pool, a, b, 10);
+    const id = (await respondCards(pool, b, offer.id, 'accept', 10)).matchId!;
+    const start = await getCardMatch(pool, a, id);
+    const one = await getCardMatch(pool, a, id, { revision: start.revision, action: 'ready' });
+    const two = await getCardMatch(pool, b, id, { revision: one.revision, action: 'ready' });
+    const at = two.readiness!.startsAt!;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(at + 59000);
+    await getCardMatch(pool, a, id, undefined, true);
+    const waiting = await getCardMatch(pool, b, id);
+    expect(waiting.duel?.reconnectMs).toBe(1000);
+    clock.mockReturnValue(at + 60000);
+    const end = await getCardMatch(pool, b, id);
+    expect(end.result).toBe(0);
+    expect(end.opponent.computer).toBe(false);
+    expect(await balances()).toEqual([90, 110]);
+    expect(await results()).toHaveLength(1);
+  });
+  it('rolls back both debits and the pot on failure halfway through funding', async () => {
+    const { id, ready } = await duel(10);
+    await pool.query(
+      "alter table currency_ledger add constraint test_abort_second check(user_id<>'" + b + "')",
+    );
+    try {
+      await expect(actGame(pool, b, id, ready)).rejects.toThrow('test_abort_second');
+      expect(await receipts()).toHaveLength(0);
+      expect(await balances()).toEqual([100, 100]);
+      expect((await pool.query('select * from bar_duel_stakes')).rows).toHaveLength(0);
+    } finally {
+      await pool.query('alter table currency_ledger drop constraint test_abort_second');
+    }
+    await actGame(pool, b, id, ready);
+    expect(await balances()).toEqual([90, 90]);
+  });
+  it('refunds both Durak players when neither returns and does not pay on a second tick', async () => {
+    const first = await inviteCards(pool, a, b, 10);
+    const id = (await respondCards(pool, b, first.id, 'accept', 10)).matchId!;
+    const start = await getCardMatch(pool, a, id);
+    const one = await getCardMatch(pool, a, id, { revision: start.revision, action: 'ready' });
+    const two = await getCardMatch(pool, b, id, { revision: one.revision, action: 'ready' });
+    vi.spyOn(Date, 'now').mockReturnValue(two.readiness!.startsAt! + 60000);
+    await tickCardMatches(pool);
+    await tickCardMatches(pool);
+    expect(await balances()).toEqual([100, 100]);
+    expect((await receipts()).map((r) => r.metadata.stars)).toEqual([-10, -10, 10, 10]);
+    expect((await getCardMatch(pool, b, id)).result).toBe('draw');
+  });
+  it('gives back the bank on a terminal engine failure instead of leaving a paid match locked', async () => {
+    const { id, ready } = await duel(10);
+    const started = await actGame(pool, b, id, ready);
+    vi.spyOn(Date, 'now').mockReturnValue(started.ready!.startsAt! + 1);
+    await readGame(pool, a, id);
+    await pool.query(
+      "update bar_game_matches set data=jsonb_set(data,'{runtime,engineVersion}','99999') where id=$1",
+      [id],
+    );
+    const v = await readGame(pool, b, id);
+    expect(v.runtime.reason).toBe('technical');
+    const stats = await readOpponentStats(pool, a, id, { source: 'game' });
+    expect(stats.played).toBe(0);
+    expect(stats).not.toHaveProperty('stakes');
+    expect(await balances()).toEqual([100, 100]);
+    expect(await results()).toHaveLength(1);
   });
   it('counts completed head-to-head games by kind, perspective and authorized seat only', async () => {
     const id = randomUUID(), bot = randomUUID(), other = randomUUID();
