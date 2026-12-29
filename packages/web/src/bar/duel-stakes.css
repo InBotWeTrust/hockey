@@ -148,6 +148,13 @@ button.duel-stakes-choice {
 .duel-stakes-outcome[data-loss='true'] {
   color: #ce5454;
 }
+.modal-copy + .duel-stakes-outcome[data-loss='true'] {
+  margin-block: 20px;
+}
+.duel-stakes-outcome[data-loss='true'] + .modal-actions,
+.duel-stakes-outcome[data-loss='true'] + .modal-actions > .duel-rematch {
+  margin-top: 0;
+}
 .online-durak-invite:has(.duel-answer) {
   flex-wrap: wrap;
   grid-template-columns: auto minmax(0, 1fr);
