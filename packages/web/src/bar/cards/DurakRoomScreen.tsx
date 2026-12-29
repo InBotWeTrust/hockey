@@ -1,3 +1,4 @@
+import { BarGameLoading } from '../games/BarGameSurface.js';
 import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { readRoom, roomCommand, roomInvite, type RoomView, type RoomCommand } fr
 import { DurakTable } from './DurakScreen.js';
 import { createGame } from './rules.js';
 import { MultiDurakTable } from './MultiDurakTable.js';
+import { PartyLobby } from './PartyLobby.js';
 import '../bar.css';
 import './durak.css';
 
@@ -23,6 +25,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [replace, setReplace] = useState<string>();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [q, setQ] = useState('');
   const [players, setPlayers] = useState<PickerPlayer[]>([]);
@@ -40,12 +43,17 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     if (current.current && next.revision < current.current.revision) return;
     current.current = next;
     offset.current = next.serverNow - Date.now();
+    setNow(Date.now());
     setView(next);
     setError(null);
   };
   useEffect(() => {
     const ticket = ++generation.current;
+    sending.current = false;
     current.current = null;
+    setBusy(false);
+    setInviteOpen(false);
+    setReplace(undefined);
     setView(null);
     setError(null);
     let reading = false;
@@ -56,8 +64,19 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
       try {
         const next = await withGameRequestTimeout(signal => readRoom(id!, signal));
         if (ticket === generation.current && version === actionVersion.current) receive(next);
-      } catch {
-        if (ticket === generation.current) setError('Связь потеряна. Восстанавливаем…');
+      } catch (e) {
+        if (
+          ticket === generation.current &&
+          version === actionVersion.current &&
+          e instanceof Error &&
+          'status' in e &&
+          e.status === 404
+        ) {
+          navigate('/bar', { replace: true });
+          return;
+        }
+        if (ticket === generation.current && version === actionVersion.current)
+          setError('Связь потеряна. Восстанавливаем…');
       } finally {
         reading = false;
       }
@@ -113,20 +132,127 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
           err instanceof Error ? err.message : 'Действие не подтверждено. Попробуй ещё раз.',
         );
     } finally {
-      sending.current = false;
-      if (ticket === generation.current) setBusy(false);
+      if (ticket === generation.current) {
+        sending.current = false;
+        setBusy(false);
+      }
     }
   };
-  if (!view)
-    return (
-      <main className="screen bar-screen">
-        <p role="status">{error ?? 'Загружаем стол…'}</p>
-        <button className="btn btn--ghost" onClick={() => navigate('/bar', { replace: true })}>
-          Вернуться
-        </button>
-      </main>
-    );
+  if (!view || view.id !== id) return <BarGameLoading error={error}/>;
   const serverNow = now + offset.current;
+  const cancelInvitation = (invitationId: string) => {
+    if (sending.current) return;
+    sending.current = true;
+    actionVersion.current++;
+    setBusy(true);
+    const ticket = generation.current;
+    void respond(invitationId, 'cancel')
+      .then(async () => {
+        const next = await withGameRequestTimeout((signal) => readRoom(view.id, signal));
+        if (ticket === generation.current) receive(next);
+      })
+      .catch((err) => {
+        if (ticket === generation.current)
+          setError(err instanceof Error ? err.message : 'Не удалось отменить приглашение.');
+      })
+      .finally(() => {
+        sending.current = false;
+        if (ticket === generation.current) setBusy(false);
+      });
+  };
+  const playerPicker = inviteOpen && (
+    <AccessibleModal
+      title="Пригласить игрока"
+      onRequestClose={() => setInviteOpen(false)}
+      headerAction={
+        <button className="icon-btn" aria-label="Закрыть" onClick={() => setInviteOpen(false)}>
+          <X size={15} />
+        </button>
+      }
+    >
+      <div className="glass-dock-field duel-opponent-search">
+        <input
+          className="duel-opponent-search__input"
+          type="search"
+          aria-label="Имя игрока"
+          placeholder="Имя или фамилия"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      {pickerError && (
+        <p role="alert" className="modal-copy">
+          {pickerError}
+        </p>
+      )}
+      <div className="durak-room-picker">
+        {players
+          .filter(
+            (p) =>
+              !view.seats.some((s) => s.userId === p.userId) && !view.pending.includes(p.userId),
+          )
+          .map((p) => (
+            <button
+              className="glass online-durak-player"
+              key={p.userId}
+              disabled={busy || p.busy}
+              onClick={() => {
+                if (sending.current) return;
+                sending.current = true;
+                actionVersion.current++;
+                setBusy(true);
+                const ticket = generation.current;
+                void (
+                  replace ? roomInvite(view.id, p.userId, replace) : roomInvite(view.id, p.userId)
+                )
+                  .then(async () => {
+                    const next = await withGameRequestTimeout((signal) =>
+                      readRoom(view.id, signal),
+                    );
+                    if (ticket === generation.current) {
+                      receive(next);
+                      setInviteOpen(false);
+                    }
+                  })
+                  .catch((err) => {
+                    if (ticket === generation.current)
+                      setPickerError(
+                        err instanceof Error ? err.message : 'Не удалось пригласить игрока.',
+                      );
+                  })
+                  .finally(() => {
+                    sending.current = false;
+                    if (ticket === generation.current) setBusy(false);
+                  });
+              }}
+            >
+              <BarPlayerAvatar player={p} size={36} />
+              <strong>{p.displayName}</strong>
+            </button>
+          ))}
+      </div>
+    </AccessibleModal>
+  );
+  if (view.party && !view.game) {
+    return (
+      <>
+        <PartyLobby
+          view={view}
+          userId={userId ?? ''}
+          busy={busy}
+          now={serverNow}
+          error={error}
+          send={(command) => void send(command)}
+          cancel={cancelInvitation}
+          invite={(seat) => {
+            setReplace(seat);
+            setInviteOpen(true);
+          }}
+        />
+        {playerPicker}
+      </>
+    );
+  }
   if (
     view.capacity === 2 &&
     !view.game &&
@@ -185,7 +311,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     (view.seats.length > 2 && ['confirming', 'countdown', 'ended'].includes(view.status))
   )
     return (
-      <MultiDurakTable
+      <MultiDurakTable key={view.game ? "playing" : "ready"}
         view={view}
         {...(userId ? { userId } : {})}
         busy={busy}
@@ -200,26 +326,6 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     view.countdownAt === null ? 0 : Math.max(0, Math.ceil((view.countdownAt - serverNow) / 1000));
   const owner = view.owner === userId;
   const awaitingInvitation = view.status === 'waiting' && view.pending.length > 0;
-  const cancelInvitation = (invitationId: string) => {
-    if (sending.current) return;
-    sending.current = true;
-    actionVersion.current++;
-    setBusy(true);
-    const ticket = generation.current;
-    void respond(invitationId, 'cancel')
-      .then(async () => {
-        const next = await withGameRequestTimeout(signal => readRoom(view.id, signal));
-        if (ticket === generation.current) receive(next);
-      })
-      .catch((err) => {
-        if (ticket === generation.current)
-          setError(err instanceof Error ? err.message : 'Не удалось отменить приглашение.');
-      })
-      .finally(() => {
-        sending.current = false;
-        if (ticket === generation.current) setBusy(false);
-      });
-  };
   return (
     <main className="screen bar-screen online-durak-lobby durak-room-lobby">
       <header className="bar-header">
@@ -362,76 +468,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
           </button>
         </div>
       </section>
-      {inviteOpen && (
-        <AccessibleModal
-          title="Пригласить игрока"
-          onRequestClose={() => setInviteOpen(false)}
-          headerAction={
-            <button className="icon-btn" aria-label="Закрыть" onClick={() => setInviteOpen(false)}>
-              <X size={15} />
-            </button>
-          }
-        >
-          <div className="glass-dock-field duel-opponent-search">
-            <input
-              className="duel-opponent-search__input"
-              type="search"
-              aria-label="Имя игрока"
-              placeholder="Имя или фамилия"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          {pickerError && (
-            <p role="alert" className="modal-copy">
-              {pickerError}
-            </p>
-          )}
-          <div className="durak-room-picker">
-            {players
-              .filter(
-                (p) =>
-                  !view.seats.some((s) => s.userId === p.userId) &&
-                  !view.pending.includes(p.userId),
-              )
-              .map((p) => (
-                <button
-                  className="glass online-durak-player"
-                  key={p.userId}
-                  disabled={busy || p.busy}
-                  onClick={() => {
-                    if (sending.current) return;
-                    sending.current = true;
-                    actionVersion.current++;
-                    setBusy(true);
-                    const ticket = generation.current;
-                    void roomInvite(view.id, p.userId)
-                      .then(async () => {
-                        const next = await withGameRequestTimeout(signal => readRoom(view.id, signal));
-                        if (ticket === generation.current) {
-                          receive(next);
-                          setInviteOpen(false);
-                        }
-                      })
-                      .catch((err) => {
-                        if (ticket === generation.current)
-                          setPickerError(
-                            err instanceof Error ? err.message : 'Не удалось пригласить игрока.',
-                          );
-                      })
-                      .finally(() => {
-                        sending.current = false;
-                        if (ticket === generation.current) setBusy(false);
-                      });
-                  }}
-                >
-                  <BarPlayerAvatar player={p} size={36} />
-                  <strong>{p.displayName}</strong>
-                </button>
-              ))}
-          </div>
-        </AccessibleModal>
-      )}
+      {playerPicker}
     </main>
   );
 }

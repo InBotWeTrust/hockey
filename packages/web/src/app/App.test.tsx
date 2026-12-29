@@ -161,6 +161,18 @@ describe('App routing + auth', () => {
     useAmateurAccessToastStore.setState({ toast: null, sequence: 0 });
   });
 
+  it('keeps the launch shield across the root redirect and slow map requests', async () => {
+    useAuthStore.getState().setSession({accessToken:'test',refreshToken:'test',user:{id:'map-entry',displayName:'Test',competitionLevel:'amateur'}});
+    vi.spyOn(globalThis,'fetch').mockImplementation(()=>new Promise<Response>(()=>{}));
+    render(<App/>);
+    await waitFor(()=>expect(window.location.pathname).toBe('/sections'));
+    expect(screen.getByLabelText('Загрузка приложения')).toHaveClass('snow-launch');
+    act(()=>{window.history.pushState({},'', '/profile');window.dispatchEvent(new PopStateEvent('popstate'));});
+    expect(screen.queryByLabelText('Загрузка приложения')).toBeNull();
+    act(()=>{window.history.pushState({},'', '/sections');window.dispatchEvent(new PopStateEvent('popstate'));});
+    expect(screen.queryByLabelText('Загрузка приложения')).toBeNull();
+  });
+
   it('keeps a bar surface through deferred game entry and return routes', async () => {
     useAuthStore.getState().setSession({accessToken:'test',refreshToken:'test',user:{id:'bar-transition-fixture',displayName:'Test',competitionLevel:'amateur'}});
     // Slow chunks, access, layout and match reads must never expose an arena.

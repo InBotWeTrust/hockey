@@ -102,3 +102,23 @@ it('accepts fifth-deal commands and rejects deals beyond the match limit', () =>
     expect(gameAction.safeParse({ type, round: 6, ...fields }).success).toBe(false);
   }
 });
+
+it('authenticates personal stats and rejects invalid or extra player selectors before SQL', async () => {
+  const app = Fastify();
+  const query = vi.fn();
+  app.decorate('pg', {query} as unknown as Pool);
+  app.decorate('authenticate', async (req: FastifyRequest) => {
+    if (!req.headers.authorization) throw Object.assign(new Error('Unauthorized'), {statusCode:401});
+    req.user = {id:'00000000-0000-4000-8000-000000000001'};
+  });
+  await app.register(errors);
+  await app.register(barGameRoutes, {backgroundTicksEnabled:false});
+  const base = '/bar/games/stats/00000000-0000-4000-8000-000000000002?source=';
+  try {
+    expect((await app.inject(base+'game')).statusCode).toBe(401);
+    for (const suffix of ['unknown','room&opponentId=bad','online&userId=x','game&opponentId=x']) {
+      expect((await app.inject({url:base+suffix,headers:{authorization:'fixture'}})).statusCode).toBe(400);
+    }
+    expect(query).not.toHaveBeenCalled();
+  } finally { await app.close(); }
+});

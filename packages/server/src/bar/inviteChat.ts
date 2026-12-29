@@ -8,7 +8,18 @@ import type { EventPublisher } from '../chat/events.js';
 import { invalidateUnreadCache } from '../chat/cache.js';
 
 export const barGameLabels = { darts: 'Дартс', checkers: 'Шашки', billiards: 'Бильярд', ochko: 'Очко', armwrestling: 'Армрестлинг', battleship: 'Морской бой', cards: 'Карты' };
-export type BarInviteInput = { id: string; senderId: string; receiverId: string; kind: BarGameId | 'cards'; capacity: number; capacities?: number[]; expiresAt: Date; roomId: string | null };
+export type BarInviteInput = {
+  party?: boolean;
+  cost?: number;
+  id: string;
+  senderId: string;
+  receiverId: string;
+  kind: BarGameId | 'cards';
+  capacity: number;
+  capacities?: number[];
+  expiresAt: Date;
+  roomId: string | null;
+};
 type Delivery = { users: string[]; event: ChatEvent };
 const contexts = new WeakMap<Pool, { publisher: EventPublisher; redis: Pick<Redis, 'del'> }>();
 const deliveries = new WeakMap<PoolClient, Delivery[]>();
@@ -34,7 +45,20 @@ export async function publishBarInviteMessages(pool: Pool, client: PoolClient) {
 }
 export async function createBarInviteMessage(pool: Pool, client: PoolClient, invite: BarInviteInput) {
   const dm = await findOrCreateDM(pool, invite.senderId, invite.receiverId, client);
-  const metadata = { type: 'bar_game_invite', inviteId: invite.id, kind: invite.kind, senderId: invite.senderId, receiverId: invite.receiverId, capacity: invite.capacity, capacities: invite.capacities ?? [invite.capacity], expiresAt: invite.expiresAt.toISOString(), roomId: invite.roomId, matchId: null, status: 'pending' };
+  const metadata = {
+    ...(invite.party ? { party: true, cost: invite.cost } : {}),
+    type: 'bar_game_invite',
+    inviteId: invite.id,
+    kind: invite.kind,
+    senderId: invite.senderId,
+    receiverId: invite.receiverId,
+    capacity: invite.capacity,
+    capacities: invite.capacities ?? [invite.capacity],
+    expiresAt: invite.expiresAt.toISOString(),
+    roomId: invite.roomId,
+    matchId: null,
+    status: 'pending',
+  };
   const formats = invite.capacities ?? [invite.capacity];
   const formatLabel = formats.length > 1 ? `${formats.join(' / ')} игроков` : `${invite.capacity} ${invite.capacity < 5 ? 'игрока' : 'игроков'}`;
   const content = `Приглашение: ${barGameLabels[invite.kind]} · ${formatLabel}\nОтветить до ${invite.expiresAt.toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })} МСК`;

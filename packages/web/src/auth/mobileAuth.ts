@@ -1,4 +1,5 @@
 import { apiFetch } from '../api/apiFetch.js';
+import { resolveSharedDestination } from '../platform/deepLinks.js';
 import { isNativeAndroid } from '../platform/runtime.js';
 import { useAuthStore, type AuthSession } from './authStore.js';
 import { clearPendingReferralCode, referralAuthFields } from './referral.js';
@@ -277,6 +278,11 @@ export async function initializeMobileAuthDeepLinks(): Promise<void> {
   if (!app) return;
   let activeUrl: string | undefined;
   const receive = async (url: string) => {
+    const destination = resolveSharedDestination(url);
+    if (destination) {
+      navigateTo(destination);
+      return;
+    }
     const telegram = telegramCallback(url);
     if (activeUrl || (!telegram && !parseMobileCompletion(url))) return;
     activeUrl = url;

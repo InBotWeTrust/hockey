@@ -356,3 +356,23 @@ it('charges one carbon shot for the break after a pregame switch and a retried c
   expect(result.poolCue?.remainingShots).toBe(2);
   expect((await actGame(pool, 'a', 'match', input)).poolCue?.remainingShots).toBe(2);
 });
+
+it('restores a stats pause separately from rules and clears it on resume', async () => {
+  const { pool, row } = fixture('billiards');
+  Object.assign(row, { character: 'veronika', player_b: null });
+  row.data.runtime.computer = true;
+  const initial = await readGame(pool, 'a', 'match');
+  const frozen = await actGame(pool, 'a', 'match', {
+    requestId: 'pause', revision: initial.runtime.revision,
+    action: { type: 'rules-pause', paused: true, stats: true },
+  });
+  vi.setSystemTime(121000);
+  expect(await readGame(pool, 'a', 'match')).toMatchObject({
+    rulesPaused: true, statsPaused: true, serverNow: frozen.serverNow,
+  });
+  const resumed = await actGame(pool, 'a', 'match', {
+    requestId: 'resume', revision: frozen.runtime.revision, action: { type: 'rules-pause', paused: false },
+  });
+  expect(resumed.statsPaused).toBeFalsy();
+  expect(resumed.serverNow).toBe(frozen.serverNow);
+});

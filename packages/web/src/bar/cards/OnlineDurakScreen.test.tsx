@@ -74,6 +74,12 @@ it('keeps newer server state when an older poll arrives after a move', async () 
   expect(screen.getByRole('img', { name: 'Соперник с картами' })).toBeInTheDocument();
   expect(screen.queryByText('Олег (6)')).not.toBeInTheDocument();
 });
+it('offers head-to-head stats on the online opponent avatar',async()=>{
+  vi.mocked(api.snapshot).mockResolvedValue(view);
+  mount();
+  expect(await screen.findByRole('button',{name:'Личные встречи · Олег'})).toBeEnabled();
+});
+
 it('restores the persisted hand after a transient connection failure', async () => {
   vi.useFakeTimers();
   vi.mocked(api.snapshot).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(view);
@@ -142,4 +148,11 @@ it('a stalled readiness request releases the online card control',async()=>{
  await act(async()=>{await vi.advanceTimersByTimeAsync(60000);});
  expect(api.move).toHaveBeenCalledTimes(1);
  expect(screen.getByRole('button',{name:'Готов'})).toBeEnabled();
+});
+
+it('keeps the empty online card table and return control offscreen during the first read',()=>{
+  vi.mocked(api.snapshot).mockReturnValueOnce(new Promise(()=>{}));
+  mount();
+  expect(screen.getByRole('status').querySelector('.section-loading__puck')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
 });

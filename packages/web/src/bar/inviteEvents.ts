@@ -1,5 +1,5 @@
 import type { ChatMessageDTO } from '../chat/api.js';
-import { parseBarInvite, type BarInviteMetadata } from '../chat/components/BarInviteActions.js';
+import { parseBarInvite, type BarInviteMetadata } from './inviteMetadata.js';
 import { incomingGameInvites, useGameInvites } from './games/gameInviteStore.js';
 import { incomingInvites, useCardInvites } from './cards/cardInvites.js';
 let owner: string | null = null;
@@ -24,7 +24,7 @@ export function applyBarInviteEvent(message: ChatMessageDTO, userId: string | nu
     useCardInvites.setState(state => ({
       version: state.version + 1,
       incoming: incomingInvites([
-        {id:invite.inviteId,sender_id:invite.senderId,receiver_id:invite.receiverId,sender_name:message.senderDisplayName ?? 'Игрок',sender_avatar_url:message.senderAvatarUrl,receiver_name:'',status:invite.status,match_id:invite.matchId,room_id:invite.roomId,capacity:invite.capacity,...(invite.capacities?{capacities:invite.capacities}:{}),expires_at:invite.expiresAt},
+        {id:invite.inviteId,sender_id:invite.senderId,receiver_id:invite.receiverId,sender_name:message.senderDisplayName ?? 'Игрок',sender_avatar_url:message.senderAvatarUrl,receiver_name:'',status:invite.status,match_id:invite.matchId,room_id:invite.roomId,capacity:invite.capacity,...(invite.party && typeof invite.cost==='number'?{cost:invite.cost}:{}),...(invite.capacities?{capacities:invite.capacities}:{}),expires_at:invite.expiresAt},
         ...state.incoming.filter(i=>i.id!==invite.inviteId),
       ], userId),
     }));

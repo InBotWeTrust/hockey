@@ -52,6 +52,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${telegramLoginHost}" android:path="/tglogin" />
             </intent-filter>
+
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="ultimatehockey.ru" android:pathPrefix="/bar/cards/join/" />
+                <data android:scheme="https" android:host="ultimatehockey.ru" android:pathPrefix="/chat/" />
+            </intent-filter>
         </activity>
 
         <provider

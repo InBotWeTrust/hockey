@@ -20,8 +20,8 @@ it('ignores messages for another account',()=>{
  applyBarInviteEvent(message,'other');expect(useGameInvites.getState().incoming).toHaveLength(0);
 });
 it('adds and resolves a multi-seat invitation with the same avatar',()=>{
- const card={...message,metadata:{...message.metadata,kind:'cards',capacity:6}};
- applyBarInviteEvent(card,'b');expect(useCardInvites.getState().incoming[0]).toMatchObject({sender_avatar_url:'/avatar.png',capacity:6});
+ const card={...message,metadata:{...message.metadata,kind:'cards',capacity:6,party:true,cost:1}};
+ applyBarInviteEvent(card,'b');expect(useCardInvites.getState().incoming[0]).toMatchObject({sender_avatar_url:'/avatar.png',capacity:6,cost:1});
  applyBarInviteEvent({...card,metadata:{...card.metadata,status:'cancelled'}},'b');expect(useCardInvites.getState().incoming).toHaveLength(0);
 });
 

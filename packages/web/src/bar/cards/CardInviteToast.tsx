@@ -1,3 +1,4 @@
+import { price } from './partyPrice.js';
 import {useBarMenuStore} from '../barMenuStore.js';
 import { InvitationToast } from '../../components/InvitationToast.js';
 import { useEffect, useRef, useState } from 'react';
@@ -90,6 +91,7 @@ export function CardInviteToast({
   if (blocked || !invitation) return null;
   return (
     <InvitationToast name={invitation.sender_name} avatarUrl={invitation.sender_avatar_url} description={`Приглашает сыграть в карты${invitation.capacities?.length ? ` · стол на ${invitation.capacities.join(' / ')}` : invitation.capacity ? ` · стол на ${invitation.capacity}` : ''}`}>
+        {invitation.cost != null && <small>{price(invitation.cost)}</small>}
         {error && <p role="alert">{error}</p>}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button

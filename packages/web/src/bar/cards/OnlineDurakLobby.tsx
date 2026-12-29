@@ -1,7 +1,8 @@
+import { price } from './partyPrice.js';
 import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
 import { AppToast } from '../../components/AppToast.js';
 import { DuelKindPreferenceButton } from '../../components/DuelKindPreferenceButton.js';
-import { joinRoom, roomInvite } from './roomApi.js';
+import { createParty, joinRoom, roomInvite } from './roomApi.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { computerOpponents, type ComputerOpponentId } from './computerOpponents.js';
 import { ComputerOpponentCarousel } from './ComputerOpponentCarousel.js';
@@ -40,6 +41,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
     return () => clearInterval(timer);
   }, []);
   const [developmentToast, setDevelopmentToast] = useState(false);
+  const [builder, setBuilder] = useState(false);
   const [capacity, setCapacity] = useState(2);
   const [formats, setFormats] = useState([2]);
   const [localTab,setLocalTab]=useState<'find'|'challenge'>('find');
@@ -299,7 +301,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     <div className="duel-card-meta">
                       Подкидной дурак · 36 карт{i.capacity ? ` · ${i.capacity} игроков` : ''}
                     </div>
-
+                    {i.cost != null && <small>{price(i.cost)}</small>}
                   </div>
                   <div className="online-durak-invite__actions">
                     {i.sender_id === userId ? (
@@ -332,6 +334,61 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                   </div>
                 </div>
               ))}
+            <button
+              type="button"
+              className="btn btn--ghost"
+              disabled={busy || !state || searchActive}
+              onClick={() => setBuilder(true)}
+            >
+              Собрать свой стол
+            </button>
+            {builder && (
+              <AccessibleModal
+                title="Дурак · свой стол"
+                onRequestClose={() => setBuilder(false)}
+                headerAction={
+                  <button
+                    className="icon-btn"
+                    aria-label="Закрыть"
+                    onClick={() => setBuilder(false)}
+                  >
+                    <X size={18} />
+                  </button>
+                }
+              >
+                <p className="modal-copy">
+                  Сколько мест вместе с тобой? Друзей и персонажей выберешь за столом.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 6 }}>
+                  {[2, 3, 4, 5, 6].map((n) => (
+                    <DuelKindPreferenceButton
+                      key={n}
+                      label={String(n)}
+                      checked={capacity === n}
+                      active={capacity === n}
+                      disabled={busy}
+                      onClick={() => setCapacity(n)}
+                    />
+                  ))}
+                </div>
+                <p className="modal-copy">
+                  Только игроки — бесплатно. С персонажами — по одной попытке с каждого игрока при
+                  старте.
+                </p>
+                <div className="modal-actions">
+                  <button
+                    className="modal-primary btn btn--cta"
+                    disabled={busy}
+                    onClick={() => {
+                      setBuilder(false);
+                      void run(() => createParty(capacity));
+                    }}
+                  >
+                    Создать стол
+                  </button>
+                </div>
+              </AccessibleModal>
+            )}
             <SegmentedTabs
               items={[
                 { id: 'find', label: 'Найти' },
