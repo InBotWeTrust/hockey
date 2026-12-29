@@ -20,7 +20,7 @@
   inset: -5px;
 }
 .bar-vs-trigger:focus-visible {
-  outline: 2px solid #e1b273;
+  outline: 2px solid #84d9ff;
   outline-offset: 2px;
 }
 .modal-card.bar-vs {
@@ -31,21 +31,6 @@
   padding: 16px;
   font-variant-numeric: tabular-nums;
   font-size: 14px;
-}
-:root[data-theme='light'] .modal-card.bar-vs {
-  background: linear-gradient(140deg, #fff5e5f7, #f3e2caf5);
-  color: #372319;
-  border-color: #ffedd5;
-}
-:root[data-theme='dark'] .modal-card.bar-vs {
-  background: linear-gradient(140deg, #35231df7, #1d1511f5);
-  color: #fff5e6;
-  border-color: #c8985e77;
-}
-.modal-card.bar-vs .modal-primary {
-  background: linear-gradient(#714221, #502b17);
-  color: #fff5e6;
-  border: 1px solid #efbc794d;
 }
 .bar-vs__banner {
   display: grid;
@@ -131,11 +116,11 @@
   display: block;
   height: 6px;
   border-radius: 6px;
-  background: #cb852b;
+  background: #269ee7;
 }
 .bar-vs__bars div:last-child i {
   margin-left: auto;
-  background: #a35234;
+  background: #e85069;
 }
 .bar-vs__form {
   display: grid;
@@ -154,10 +139,13 @@
   width: clamp(18px, 6vw, 25px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #64748b;
   color: white;
   font-size: 11px;
   font-weight: 800;
+}
+.bar-vs__form [data-result='draw'] {
+  background: #ffd54a;
+  color: #3b2c05;
 }
 .bar-vs__form [data-result='win'] {
   background: #15805a;
@@ -184,8 +172,8 @@
 }
 .bar-vs__clock strong {
   font-size: 18px;
-  background: #422715;
-  color: #ffdda0;
+  background: var(--liquid-inset-bg);
+  color: inherit;
   padding: 4px 11px;
   border-radius: 10px;
 }
