@@ -217,3 +217,17 @@ it.each([
   expect(screen.getByText(role)).toBeVisible();
   expect(screen.queryByText('Персонаж')).toBeNull();
 });
+
+it('shows the waiting timer inside the player list after confirming', async () => {
+  vi.mocked(api.readRoom).mockResolvedValue({
+    ...room,
+    party: true,
+    status: 'confirming',
+    ready: ['a'],
+    readyUntil: Date.now() + 54000,
+  });
+  renderRoom();
+  const timer = await screen.findByRole('timer');
+  expect(timer).toHaveTextContent(/Ждём остальных · \d+ с/);
+  expect(screen.getByText('Борис').closest('.party-seats')).toContainElement(timer);
+});

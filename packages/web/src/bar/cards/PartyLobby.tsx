@@ -3,6 +3,7 @@ import { createDefaultBarLayout } from '@hockey/game-core';
 import {
   ArrowRightLeft,
   Check,
+  Clock3,
   Drama,
   LockKeyhole,
   LockKeyholeOpen,
@@ -164,6 +165,17 @@ export function PartyLobby({
               )}
             </div>
           )}
+          {!waiting && (
+            <p role="timer">
+              <Clock3 size={15} aria-hidden />
+              {view.status === 'countdown'
+                ? 'До старта'
+                : ready
+                  ? 'Ждём остальных'
+                  : 'Подтверди участие'}{' '}
+              · {seconds} с
+            </p>
+          )}
         </div>
         {waiting && (view.open || owner) && (
           <div className="glass party-toolbar">
@@ -202,16 +214,6 @@ export function PartyLobby({
         {(error || view.failure) && (
           <p role="alert" className="bar-connection">
             {error ?? view.failure}
-          </p>
-        )}
-        {!waiting && (
-          <p role="timer">
-            {view.status === 'countdown'
-              ? 'До старта'
-              : ready
-                ? 'Ждём остальных'
-                : 'Подтверди участие'}{' '}
-            · {seconds} с
           </p>
         )}
         {waiting && owner && (

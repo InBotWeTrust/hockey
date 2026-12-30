@@ -25,11 +25,17 @@
   margin: 0;
 }
 .party-lobby [role='timer'] {
-  font-size: 14px;
-  line-height: 1.4;
-  text-align: center;
-  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   margin: 0;
+  padding: 10px 0 5px;
+  border-top: 1px solid #8799b33d;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 :root:not([data-theme='light']) .party-lobby .party-start:enabled {
   background: linear-gradient(var(--liquid-selected-bg), var(--liquid-selected-bg)), var(--liquid-solid-bg);
@@ -180,13 +186,6 @@ button.party-avatar {
 .bar-screen.party-lobby .bar-content {
   padding-inline: 0;
 }
-.party-lobby [role='timer'] {
-  background: rgba(13, 23, 41, 0.8);
-  color: #fff;
-  border-radius: 16px;
-  padding: 10px 12px;
-}
-
 .bar-screen.party-lobby .bar-header h1 {
   display: flex;
   align-items: center;
