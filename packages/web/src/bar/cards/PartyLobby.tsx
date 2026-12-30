@@ -33,6 +33,7 @@ export const characters = [
   ['oleg', 'Олег', 'Сразу идёт в атаку'],
 ] as const;
 export function PartyLobby({
+  limitedPlayers = [],
   view,
   userId,
   busy,
@@ -42,6 +43,7 @@ export function PartyLobby({
   invite,
   cancel,
 }: {
+  limitedPlayers?: string[];
   view: RoomView;
   userId: string;
   busy: boolean;
@@ -78,6 +80,9 @@ export function PartyLobby({
   useEffect(() => {
     if (!waiting || !view.open || !owner || !pending) setConfirmClose(false);
   }, [waiting, view.open, owner, pending]);
+  const limitedNames = view.seats
+    .filter(s => !s.character && limitedPlayers.includes(s.userId))
+    .map(s => s.displayName);
   const guests = view.seats.filter(s => !s.character && s.userId !== view.owner);
   const awaitingReady = guests.some(s => !view.ready.includes(s.userId));
   const hint = !owner
@@ -205,7 +210,13 @@ export function PartyLobby({
           {costChanged && (
             <p className="party-hint" role="status">Теперь за столом есть персонажи. При старте спишется одна попытка.</p>
           )}
-          {waiting && !costChanged && hint && !view.failure && !error && <p className="party-hint" role="status">{hint}</p>}
+          {owner && waiting && !error && limitedNames.length > 0 && (
+            <p className="party-hint party-limit-notice" role="alert">
+              Закончились попытки на игры с персонажами{' '}
+              <span>{limitedNames.join(', ')}</span>
+            </p>
+          )}
+          {waiting && !limitedNames.length && !costChanged && hint && !view.failure && !error && <p className="party-hint" role="status">{hint}</p>}
           {!waiting && (
             <p role="timer">
               <Clock3 size={15} aria-hidden />

@@ -96,6 +96,43 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     expect((await readCardRoom(pool, third, id)).game?.hand).toHaveLength(6);
     expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
   });
+  it.each(['manual', 'random', 'fill'] as const)('checks all seats before the first character (%s)', async mode => {
+    const { roomId: id } = await createParty(pool, host, 5);
+    await joinParty(pool, guest, id);
+    await joinParty(pool, third, id);
+    await commandCardRoom(pool, guest, id, 2, { type: 'ready' });
+    const ready = await commandCardRoom(pool, third, id, 3, { type: 'ready' });
+    const limited = mode === 'manual' ? [guest] : mode === 'random' ? [host] : [guest, third];
+    for (const player of limited) {
+      await pool.query(
+        `insert into bar_visitor_accounts(user_id,day_started_at,day_timezone,reset_at,games_used,expires_at)
+         values($1,now(),'UTC',now()+interval '1 day',$2,$3)`,
+        [player, player === third ? { maria: 5 } : { oleg: 2 },
+          player === third ? new Date(Date.now() + 86400000) : null],
+      );
+    }
+    await expect(commandCardRoom(pool, host, id, ready.revision,
+      mode === 'fill' ? { type: 'fill' } : { type: 'bot', character: mode === 'manual' ? 'maria' : 'random' },
+    )).rejects.toMatchObject({
+      code: 'card_character_limit', statusCode: 409, details: { limitedPlayerIds: limited.sort() },
+    });
+    const after = await readCardRoom(pool, host, id);
+    expect(after).toMatchObject({
+      revision: ready.revision, seats: ready.seats, free: 2, cost: 0, ready: [guest, third], status: 'waiting',
+    });
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    if (mode === 'manual') {
+      const removed = await commandCardRoom(pool, host, id, after.revision, { type: 'remove', seat: guest });
+      const paid = await commandCardRoom(pool, host, id, removed.revision, { type: 'bot', character: 'maria' });
+      expect(paid).toMatchObject({ cost: 1, ready: [] });
+    } else {
+      const start = await commandCardRoom(pool, host, id, after.revision, { type: 'start' });
+      expect(start.status).toBe('countdown');
+      await due(id);
+      expect((await readCardRoom(pool, guest, id)).status).toBe('playing');
+    }
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+  });
   it('invalidates free consent including late clicks only when a character makes play paid', async () => {
     const { roomId: id } = await createParty(pool, host, 5);
     await joinParty(pool, guest, id);

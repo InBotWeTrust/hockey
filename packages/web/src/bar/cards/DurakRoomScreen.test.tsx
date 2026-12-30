@@ -293,3 +293,26 @@ it('labels occupied players only once and keeps them unavailable', async () => {
   expect((await screen.findByText('Василий')).closest('button')).toBeDisabled();
   expect(screen.getAllByText('В игре')).toHaveLength(1);
 });
+
+it('keeps the names of blocked players through polling and allows the free game to start', async () => {
+  const { ApiError } = await import('../../api/apiFetch.js');
+  const table = { ...room, searchUntil: null, party: true, cost: 0, open: true, free: 2, ready: ['b', 'c'],
+    seats: [...room.seats, { ...room.seats[0]!, userId: 'c', displayName: 'Иван' }] };
+  vi.mocked(api.readRoom).mockResolvedValue(table);
+  vi.mocked(api.roomCommand)
+    .mockRejectedValueOnce(new ApiError(409, 'card_character_limit', 'Conflict', { limitedPlayerIds: ['c', 'b'] }))
+    .mockResolvedValueOnce({ ...table, seats: room.seats, status: 'countdown', revision: 3, countdownAt: Date.now() + 5000 });
+  renderRoom();
+  fireEvent.click(await screen.findByRole('button', { name: 'Заполнить персонажами' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Закончились попытки на игры с персонажами Борис, Иван');
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(screen.getByRole('alert')).toHaveTextContent('Борис, Иван');
+  expect(screen.getAllByText('Готов')).toHaveLength(2);
+  vi.mocked(api.readRoom).mockResolvedValue({ ...table, seats: room.seats, free: 3, revision: 2, ready: ['b'] });
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(screen.getByRole('alert')).toHaveTextContent('Борис');
+  expect(screen.getByRole('alert')).not.toHaveTextContent('Иван');
+  fireEvent.click(screen.getByRole('button', { name: 'Начать игру' }));
+  await screen.findByRole('timer');
+  expect(screen.queryByRole('alert')).toBeNull();
+});

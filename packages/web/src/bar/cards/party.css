@@ -398,3 +398,14 @@ button.party-avatar {
 :root[data-theme='light'] .party-seat small.party-ready {
   color: #086138;
 }
+.party-hint.party-limit-notice {
+  color: #ff9393;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.party-limit-notice span {
+  display: block;
+}
+:root[data-theme='light'] .party-hint.party-limit-notice {
+  color: #991b1b;
+}

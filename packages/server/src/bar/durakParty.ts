@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { durakTable, visitorCharacters, type durak } from '@hockey/game-core';
 import type { PoolClient } from 'pg';
 import { AppError } from '../plugins/errors.js';
-import { admitVisitorGame } from './visitorService.js';
+import { admitVisitorGame, assertVisitorAttempt } from './visitorService.js';
 import type { Room } from './durakRooms.js';
 
 export type Character = (typeof visitorCharacters)[number];
@@ -68,6 +68,27 @@ export async function reservations(client: PoolClient, id: string, room: Room) {
     free: room.capacity - room.seats.length - targets.filter((t) => !replacements[t]).length,
   };
 }
+async function checkFirstCharacter(client: PoolClient, room: Room, now: number) {
+  const limitedPlayerIds: string[] = [];
+  // The visitor check can initialize a daily account. A preview must not persist those writes.
+  await client.query('savepoint check_character');
+  for (const player of humans(room).sort()) {
+    try {
+      await assertVisitorAttempt(client, player, 'maria', now);
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== 'bar_game_limit') throw error;
+      limitedPlayerIds.push(player);
+    }
+  }
+  await client.query('rollback to savepoint check_character');
+  await client.query('release savepoint check_character');
+  if (limitedPlayerIds.length) {
+    throw new AppError('card_character_limit', 'Закончились попытки на игры с персонажами.', 409, {
+      limitedPlayerIds,
+    });
+  }
+}
+
 export async function editParty(
   client: PoolClient,
   id: string,
@@ -137,6 +158,7 @@ export async function editParty(
     if (replace && (!bot(replace) || !room.seats.includes(replace) || reserved.includes(replace)))
       throw unavailable();
     if (!replace && free <= 0) throw full();
+    if (!previousCost) await checkFirstCharacter(client, room, now);
     for (let i = 0; i < (command.type === 'fill' ? free : 1); i++) {
       const options = visitorCharacters.filter((key) => !room.seats.includes('bot:' + key));
       const key =

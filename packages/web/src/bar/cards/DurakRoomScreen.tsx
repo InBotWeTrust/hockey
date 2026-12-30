@@ -1,5 +1,6 @@
 import { BarGameLoading } from '../games/BarGameSurface.js';
 import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
+import { ApiError } from '../../api/apiFetch.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -23,6 +24,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
   const userId = previewUserId ?? actualUserId;
   const [view, setView] = useState<RoomView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [limitedPlayers, setLimitedPlayers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [replace, setReplace] = useState<string>();
@@ -42,6 +44,11 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
       return;
     }
     if (current.current && next.revision < current.current.revision) return;
+    setLimitedPlayers(ids => {
+      if (!ids.length) return ids;
+      if (next.status !== 'waiting' || next.cost || next.owner !== userId) return [];
+      return ids.filter(id => next.seats.some(s => s.userId === id));
+    });
     current.current = next;
     offset.current = next.serverNow - Date.now();
     setNow(Date.now());
@@ -52,6 +59,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     const ticket = ++generation.current;
     sending.current = false;
     current.current = null;
+    setLimitedPlayers([]);
     setBusy(false);
     setInviteOpen(false);
     setReplace(undefined);
@@ -131,10 +139,16 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
       }
       receive(next);
     } catch (err) {
-      if (ticket === generation.current)
-        setError(
-          err instanceof Error ? err.message : 'Действие не подтверждено. Попробуй ещё раз.',
-        );
+      if (ticket !== generation.current) return;
+      if (err instanceof ApiError && err.code === 'card_character_limit') {
+        const ids = err.details?.limitedPlayerIds;
+        if (Array.isArray(ids) && ids.length) {
+          setLimitedPlayers(ids.filter((id): id is string => typeof id === 'string'));
+          setError(null);
+          return;
+        }
+      }
+      setError(err instanceof Error ? err.message : 'Действие не подтверждено. Попробуй ещё раз.');
     } finally {
       if (ticket === generation.current) {
         sending.current = false;
@@ -245,6 +259,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     return (
       <>
         <PartyLobby
+          limitedPlayers={limitedPlayers}
           view={view}
           userId={userId ?? ''}
           busy={busy}
