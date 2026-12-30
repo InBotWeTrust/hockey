@@ -65,3 +65,19 @@ it.each([50, 0])('separates the game invitation and its optional stake of %i', s
     expect(copy).not.toHaveTextContent(/Ставка|★/);
   }
 });
+
+it('counts a hosted room once while preserving independent challenges', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(['bar-menu', 'owner', 'room', 'room'], { status: 'waiting', pending: ['one', 'two'], seats: [] });
+  useAuthStore.setState({ user: { id: 'owner' } as NonNullable<ReturnType<typeof useAuthStore.getState>['user']> });
+  useBarMenuStore.getState().setCards('owner', {
+    roomId: 'room', matchId: null, searching: false,
+    invites: ['one', 'two', 'solo'].map(id => ({
+      id, sender_id: 'owner', receiver_id: id, receiver_name: 'Игрок', sender_name: 'Я',
+      ...(id === 'solo' ? {} : { room_id: 'room' }), status: 'pending', match_id: null,
+      expires_at: new Date(Date.now() + 60000).toISOString(),
+    })),
+  });
+  render(<QueryClientProvider client={client}><MemoryRouter><Probe /></MemoryRouter></QueryClientProvider>);
+  expect(JSON.parse(screen.getByLabelText('notifications').textContent!).ids).toEqual(['bar-room-room', 'bar-card-invite-solo']);
+});
