@@ -211,9 +211,19 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     room = await readCardRoom(pool, host, id);
     expect(room.status).toBe('waiting');
     expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    expect(room.failure).toBe('Закончились попытки на игры с персонажами\n' + last);
+    await ready();
+    await pool.query(
+      `insert into bar_visitor_accounts(user_id,day_started_at,day_timezone,reset_at,games_used) values($1,now(),'UTC',now()+interval '1 day','{"maria":2}')`,
+      [last === host ? guest : host],
+    );
+    room = await readCardRoom(pool, guest, id);
+    expect(room.failure).toBe('Закончились попытки на игры с персонажами\n' + [host, guest].join(', '));
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
     await pool.query('truncate bar_visitor_accounts');
     await ready();
     const views = await Promise.all([readCardRoom(pool, host, id), readCardRoom(pool, guest, id)]);
+    expect(views[0]!.failure).toBeUndefined();
     expect(views[0]!.game?.hand).toHaveLength(6);
     expect(views[0]!.game).not.toHaveProperty('hands');
     expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(2);

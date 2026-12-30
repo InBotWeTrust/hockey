@@ -41,6 +41,14 @@ function renderRoom() {
     </MemoryRouter>,
   );
 }
+it('highlights all players without character attempts before a deal', async () => {
+  const failure = 'Закончились попытки на игры с персонажами\nАлександр, Борис';
+  vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, cost: 1, failure });
+  renderRoom();
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toBe(failure);
+  expect(alert).toHaveClass('party-lobby-error');
+});
 it('shows occupied and free seats with a fixed waiting timer', async () => {
   vi.mocked(api.readRoom).mockResolvedValue(room);
   renderRoom();

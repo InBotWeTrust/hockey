@@ -37,7 +37,7 @@ it('explains exhausted attempts on a public link and stays outside the room', as
   setup(base);
   fireEvent.click(await screen.findByText('Присоединиться'));
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Попытки «Дурака» на сегодня закончились',
+    'На сегодня закончились попытки на игры с персонажами',
   );
   expect(joinParty).toHaveBeenCalledTimes(1);
 });

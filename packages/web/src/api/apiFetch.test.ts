@@ -45,7 +45,7 @@ describe('apiFetch', () => {
       const messages: Record<string, string> = {
         bar_insufficient_funds: 'Не хватает монет или звёзд для покупки.',
         bar_price_changed: 'Условия покупки изменились. Обнови товары.',
-        bar_game_limit: 'На сегодня игр с персонажами больше нет.',
+        bar_game_limit: 'На сегодня закончились попытки на игры с персонажами.',
         conversation_limit: 'Сообщения закончились. Можно докупить запас у Игоря.',
       };
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(

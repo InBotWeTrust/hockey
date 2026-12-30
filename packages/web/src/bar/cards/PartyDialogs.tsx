@@ -73,8 +73,8 @@ export function TableResult({
           .filter((seat) => !seat.character && Array.isArray(ids) && ids.includes(seat.userId))
           .map((seat) => seat.displayName);
         setError(names.length
-          ? 'Закончились попытки на сегодня\n' + names.join(', ')
-          : 'Закончились попытки на сегодня. Измени состав, чтобы сыграть ещё раз.');
+          ? 'Закончились попытки на игры с персонажами\n' + names.join(', ')
+          : 'Закончились попытки на игры с персонажами. Измени состав, чтобы сыграть ещё раз.');
       } else {
         setError('Не удалось собрать стол. Проверь, свободны ли игроки, или измени состав.');
       }

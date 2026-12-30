@@ -278,7 +278,8 @@ it.each([
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByText('Реванш тем же составом'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Закончились попытки на игры с персонажами');
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
     expect(screen.getByText('Изменить состав')).toBeEnabled();
   } finally {
     request.mockRestore();

@@ -120,15 +120,29 @@
   padding: 18px;
   width: min(100%, 400px);
 }
-.party-rematch-error {
-  margin: 12px 0;
+.party-lobby-error {
+  text-align: center;
+  margin: 0;
+  padding: 6px 10px;
   color: #ff9393;
+  background: rgb(20 8 8 / 78%);
+  border-radius: 12px;
+}
+.party-lobby-error,
+.party-invite [role='alert'],
+.party-rematch-error {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
   font-size: 13px;
   font-weight: 400;
   line-height: 1.4;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
 }
+.party-invite [role='alert'],
+.party-rematch-error {
+  margin: 12px 0;
+  color: #ff9393;
+}
+:root[data-theme='light'] .party-invite [role='alert'],
 :root[data-theme='light'] .party-rematch-error {
   color: #991b1b;
 }

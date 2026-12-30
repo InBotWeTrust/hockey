@@ -379,6 +379,13 @@ async function view(
     [id],
   );
   const reserved = data.party ? await reservations(client, id, data) : null;
+  const failure = data.party?.failure;
+  const limitMessage = 'Закончились попытки на игры с персонажами';
+  const limitedNames = failure && typeof failure !== 'string'
+    ? humans(data)
+        .filter((uid) => failure.limitedPlayerIds.includes(uid))
+        .map((uid) => rows.rows.find((row) => row.id === uid)?.display_name || 'Игрок')
+    : [];
   return {
     id,
     ...(data.party
@@ -386,7 +393,9 @@ async function view(
           party: true,
           open: data.party.open,
           free: reserved!.free,
-          ...(data.party.failure ? { failure: data.party.failure } : {}),
+          ...(limitedNames.length
+            ? { failure: limitMessage + '\n' + limitedNames.join(', ') }
+            : typeof failure === 'string' ? { failure: limitMessage } : {}),
         }
       : {}),
     cost: cost(data),
@@ -893,7 +902,7 @@ export function createParty(
           const hostOnly = limitedPlayerIds.length === 1 && limitedPlayerIds[0] === user;
           throw new AppError(
             hostOnly ? 'bar_game_limit' : 'card_rematch_limit',
-            'Участники исчерпали лимит игр с персонажами.',
+            'Закончились попытки на игры с персонажами.',
             hostOnly ? 429 : 409,
             { limitedPlayerIds },
           );

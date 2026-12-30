@@ -200,7 +200,7 @@ export function PartyLobby({
           </div>
         )}
         {(error || view.failure) && (
-          <p role="alert" className="bar-connection">
+          <p role="alert" className="party-lobby-error">
             {error ?? view.failure}
           </p>
         )}

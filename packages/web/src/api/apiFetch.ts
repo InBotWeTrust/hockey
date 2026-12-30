@@ -12,7 +12,7 @@ const SERVER_ERROR_MESSAGES: Record<string, string> = {
   city_required: 'Сначала пройдите этот город в бонусной игре.',
   bar_insufficient_funds: 'Не хватает монет или звёзд для покупки.',
   bar_price_changed: 'Условия покупки изменились. Обнови товары.',
-  bar_game_limit: 'На сегодня игр с персонажами больше нет.',
+  bar_game_limit: 'На сегодня закончились попытки на игры с персонажами.',
   conversation_limit: 'Сообщения закончились. Можно докупить запас у Игоря.',
   bar_settings_conflict: 'Настройки бара уже изменились. Обнови страницу.',
   bar_unavailable: 'Бар пока недоступен. Попробуй позже.',
