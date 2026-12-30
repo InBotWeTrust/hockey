@@ -1,5 +1,5 @@
 import { apiFetch } from '../../api/apiFetch.js';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CardInviteToast } from './CardInviteToast.js';
@@ -164,7 +164,7 @@ it.each([
   await screen.findByRole('button', { name: 'Принять за 35 ★' });
   const toast = screen.getByRole('status');
   expect(toast).toHaveTextContent(description);
-  expect(screen.getByText(/Приглашает сыграть в карты|Встречное предложение/)).toHaveTextContent('Баланс: 500 ★');
+  await waitFor(() => expect(screen.getByText(/Приглашает сыграть в карты|Встречное предложение/)).toHaveTextContent('Баланс: 500 ★'));
   expect(screen.getByRole('button', { name: 'Изменить ставку' })).toHaveClass('stake-toast-offer');
   expect(screen.getByRole('button', { name: 'Принять за 35 ★' })).toHaveClass('stake-toast-accept');
 });
