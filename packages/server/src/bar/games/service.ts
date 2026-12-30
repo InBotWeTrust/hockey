@@ -1,4 +1,4 @@
-import { checkOffer,changed,confirmOffer,fund,duelView } from '../duelStakes.js';
+import { checkOffer,confirmOffer,fund,duelView } from '../duelStakes.js';
 import { createCharacterReactionPlan } from '../characterReactions.js';
 import {readPoolCue,equipPoolCue} from '../poolCueService.js';
 import { searchBarPlayers } from '../playerSearch.js';
@@ -431,13 +431,25 @@ export const inviteGame = (pool: Pool, user: string, target: string, kind: BarGa
     await assertBarGameAccess(c, user, kind);
     await assertBarGameAccess(c, target, kind, 'recipient');
     await assertFree(c, user, now);
-    await assertFree(c, target, now);
+    try {
+      await assertFree(c, target, now);
+    } catch (error) {
+      if (!(error instanceof AppError) || !['bar_game_busy', 'card_busy'].includes(error.code))
+        throw error;
+      throw new AppError('bar_recipient_busy', 'Соперник уже играет или сидит за столом.', 409);
+    }
     const duplicate = await c.query<{ id: string;stars:number;sender_id:string }>(
       "select id,stars,sender_id from bar_game_invites where ((sender_id=$1 and receiver_id=$2) or (sender_id=$2 and receiver_id=$1)) and kind=$3 and status='pending'",
       [user, target, kind],
     );
-    if(duplicate.rows[0]&&(duplicate.rows[0].stars!==stars||duplicate.rows[0].sender_id!==user))changed();
-    if (duplicate.rows[0]) return { id: duplicate.rows[0].id };
+    const existing = duplicate.rows[0];
+    if (existing) {
+      if (existing.sender_id !== user)
+        throw new AppError('bar_invite_incoming', 'Соперник уже пригласил тебя. Ответь в чате.', 409);
+      if (existing.stars !== stars)
+        throw new AppError('bar_invite_outgoing', 'Ты уже отправил приглашение с другой ставкой.', 409);
+      return { id: existing.id };
+    }
     const id = randomUUID();
     await c.query(
       'insert into bar_game_invites(id,kind,sender_id,receiver_id,expires_at,stars) values($1,$2,$3,$4,$5,$6)',

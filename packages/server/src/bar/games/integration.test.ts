@@ -658,6 +658,23 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
     expect(match.runtime.engineVersion).toBeGreaterThanOrEqual(20);
     expect(match.runtime.game).toHaveProperty('series.totalRounds',5);
   });
+  it('distinguishes a busy recipient from a crossed billiards invitation', async () => {
+    const match = await startComputer(pool, b, 'veronika', randomUUID());
+    await expect(inviteGame(pool, a, b, 'billiards', 10)).rejects.toMatchObject({
+      code: 'bar_recipient_busy', details: undefined,
+    });
+    await pool.query('update bar_game_matches set ended_at=now() where id=$1', [match.id]);
+    const original = await inviteGame(pool, b, a, 'billiards', 10);
+    await expect(inviteGame(pool, a, b, 'billiards', 10)).rejects.toMatchObject({
+      code: 'bar_invite_incoming',
+    });
+    await expect(inviteGame(pool, b, a, 'billiards', 15)).rejects.toMatchObject({
+      code: 'bar_invite_outgoing',
+    });
+    expect(await inviteGame(pool, b, a, 'billiards', 10)).toEqual(original);
+    expect((await pool.query('select id from bar_game_invites')).rowCount).toBe(1);
+    expect((await pool.query("select id from messages where metadata->>'type'='bar_game_invite'")).rowCount).toBe(1);
+  });
   it('shows busy opponents without allowing an invitation until the game ends', async () => {
     const match = await startComputer(pool, b, 'daria', randomUUID());
     for (const q of ['', 'B']) {
