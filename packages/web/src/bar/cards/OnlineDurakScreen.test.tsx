@@ -108,14 +108,19 @@ it('waits for explicit readiness and hides the hand before starting', async () =
   expect(screen.getByRole('button', { name: 'Вы готовы' })).toBeDisabled();
 });
 
-it('returns to the current bar after closing the online game result',async()=>{
- vi.mocked(api.snapshot).mockResolvedValue({...view,phase:'ended',result:0});
+it.each([
+ [0, 'Предложить ещё раз'],
+ [1, 'Предложить реванш'],
+ ['draw', 'Предложить ещё раз'],
+] as const)('offers a new game and returns to the bar after result %s',async(result, label)=>{
+ vi.mocked(api.snapshot).mockResolvedValue({...view,phase:'ended',result,opponent:{...view.opponent,userId:'other'}});
  render(<MemoryRouter initialEntries={['/bar/cards/match/match']}><Routes>
   <Route path="/bar/cards/match/:id" element={<OnlineDurakScreen/>}/>
   <Route path="/bar" element={<div>Актуальный бар</div>}/>
   <Route path="/bar/cards/online" element={<div>Старый экран Дурак</div>}/>
  </Routes></MemoryRouter>);
- fireEvent.click(await screen.findByRole('button',{name:'Понятно'}));
+ expect(await screen.findByRole('button',{name:label})).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Вернуться в бар'}));
  expect(await screen.findByText('Актуальный бар')).toBeInTheDocument();
  expect(screen.queryByText('Старый экран Дурак')).not.toBeInTheDocument();
 });

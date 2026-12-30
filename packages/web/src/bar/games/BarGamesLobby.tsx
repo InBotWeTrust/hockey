@@ -111,6 +111,15 @@ export function NewGameLobby({
   const open = (id: string) => navigate(`/bar/games/match/${id}`);
   const invites = state?.invites.filter((i) => i.kind === kind && i.status === 'pending') ?? [];
   const searchActive = !!state?.searching;
+  const pendingInvite = invites[0] ?? state?.invites.find(i => i.status === 'pending');
+  const challengeBlock = state?.matchId
+    ? 'Сначала заверши текущую партию.'
+    : state?.searching
+      ? 'Сначала останови поиск в игре «' + gameNames[state.searching] + '».'
+      : pendingInvite
+        ? (pendingInvite.senderId === userId ? 'Отмени приглашение или дождись ответа' : 'Ответь на приглашение') +
+          ' в игре «' + gameNames[pendingInvite.kind] + '».'
+        : null;
   useEffect(() => {
     const token = ++generation.current;
     let reading = false;
@@ -399,17 +408,13 @@ export function NewGameLobby({
                   <strong>{player.displayName}</strong>
                 </button>
               ))}
-            {selected&&<StakeChoice stars={stars} change={setStars}/>}
+            {selected && !challengeBlock && <StakeChoice stars={stars} change={setStars} />}
+            {selected && challengeBlock && (
+              <p role="status" className="bar-duel-challenge__error">{challengeBlock}</p>
+            )}
             <button
               className="btn btn--cta"
-              disabled={
-                busy ||
-                !state ||
-                !selected ||
-                searchActive ||
-                !!state.matchId ||
-                !!state.invites.some((i) => i.status === 'pending')
-              }
+              disabled={busy || !state || !selected || !!challengeBlock}
               onClick={() => selected && void run(() => gameApi.invite(kind, selected.userId,...(stars?[stars]:[])))}
             >
               {selected&&stars?starText('Вызвать на '+stars+' ★'):selected ? `Вызвать: ${selected.displayName}` : 'Выберите соперника'}

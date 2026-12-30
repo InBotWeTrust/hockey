@@ -25,10 +25,12 @@ export function StakeChoice({ stars, change }: { stars: number; change: (n: numb
 }
 
 export function Rematch({
+  lost,
   userId,
   kind,
   stars,
 }: {
+  lost: boolean;
   userId: string;
   kind: BarGameId | 'cards';
   stars: number;
@@ -41,12 +43,12 @@ export function Rematch({
         <small role="status">Вызов отправлен в чат</small>
       ) : (
         <button type="button" className="btn btn--ghost duel-rematch" onClick={() => setOpen(true)}>
-          Предложить реванш
+          {lost ? 'Предложить реванш' : 'Предложить ещё раз'}
         </button>
       )}
       {open && (
         <StakePicker
-          mode="rematch"
+          mode={lost ? 'rematch' : 'repeat'}
           initial={stars}
           close={() => setOpen(false)}
           apply={async (amount) => {

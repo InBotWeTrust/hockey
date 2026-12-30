@@ -1,3 +1,5 @@
+import { useAuthStore } from '../../auth/authStore.js';
+import { respond } from './onlineApi.js';
 import { price } from './partyPrice.js';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -10,8 +12,9 @@ export function PartyInvite({ id, personal = false }: { id: string; personal?: b
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const viewer = useAuthStore((s) => s.user?.id);
   const query = useQuery({
-    queryKey: ['durak-invite', id],
+    queryKey: ['durak-invite', id, viewer],
     queryFn: () => inspectParty(id),
     refetchInterval: (q) => {
       if (q.state.status === 'error' || q.state.data?.status === 'ended') return false;
@@ -29,32 +32,34 @@ export function PartyInvite({ id, personal = false }: { id: string; personal?: b
       <p role="status">Проверяем стол…</p>
     );
   const waiting = data.status === 'waiting';
-  const status =
-    data.status === 'ended'
-      ? 'Партия завершена'
-      : data.status === 'playing'
-        ? 'Игра началась'
-        : !waiting
-          ? 'Подготовка к игре'
-          : !data.open
-            ? 'Приглашения закрыты'
-            : data.personal
-              ? 'Место за тобой'
-              : data.free < 1
-                ? 'Мест нет'
-                : 'Свободно мест · ' + data.free;
+  const reserved = data.personal ? data.personalInviteId : undefined;
+  const canEnter = data.member
+    ? data.status !== 'ended'
+    : waiting && data.open && (data.personal ? !!reserved : data.free > 0);
+  const status = () => {
+    if (data.status === 'ended') return 'Партия завершена';
+    if (data.status === 'playing') return 'Игра началась';
+    if (!waiting) return 'Подготовка к игре';
+    if (data.member) return 'Ты за столом';
+    if (!data.open) return 'Приглашения закрыты';
+    if (data.personal) return data.replaces ? 'Твоё место сейчас занимает ' + data.replaces : 'Место за тобой';
+    return data.free < 1 ? 'Мест нет' : 'Свободно мест · ' + data.free;
+  };
   const enter = async () => {
     if (lock.current) return;
     lock.current = true;
     setError('');
     setBusy(true);
     try {
-      if (!data.member) await joinParty(id);
+      if (!data.member) {
+        if (reserved) await respond(reserved, 'accept');
+        else await joinParty(id);
+      }
       navigate('/bar/cards/room/' + id);
     } catch (err) {
       setError(
         err instanceof Error && 'code' in err && err.code === 'bar_game_limit'
-          ? 'Попытки «Дурака» на сегодня закончились. Можно сыграть без персонажей.'
+          ? 'На сегодня закончились попытки на игры с персонажами. Можно сыграть без персонажей.'
           : 'Не удалось занять место. Проверь статус стола и текущие игры.',
       );
       void query.refetch();
@@ -69,14 +74,16 @@ export function PartyInvite({ id, personal = false }: { id: string; personal?: b
         Дурак · {data.seats.length} из {data.capacity}
       </strong>
       <div>{data.seats.join(' · ')}</div>
-      {waiting && <small>{price(data.cost)}</small>}
-      <strong role="status">{status}</strong>
-      {!personal && (data.member || (!data.personal && waiting && data.open && data.free > 0)) && (
+      <strong role="status">{status()}</strong>
+      {waiting && !data.member && data.open && (data.personal || data.free > 0) && (
+        <small>{data.replaces && !data.cost ? 'После замены игра бесплатная.' : price(data.cost)}</small>
+      )}
+      {!personal && canEnter && (
         <button className="btn btn--cta" disabled={busy} onClick={() => void enter()}>
-          {data.member ? 'Перейти к столу' : 'Присоединиться'}
+          {data.member ? 'Перейти к столу' : reserved ? 'Принять приглашение' : 'Присоединиться'}
         </button>
       )}
-      {!personal && data.personal && <small>Ответь на личное приглашение в чате.</small>}
+      {!personal && data.personal && !reserved && <small>Ответь на личное приглашение в чате.</small>}
       {error && <div role="alert">{error}</div>}
     </section>
   );

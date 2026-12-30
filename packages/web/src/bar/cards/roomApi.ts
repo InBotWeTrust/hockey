@@ -24,7 +24,7 @@ export type RoomView = {
   revision: number;
   serverNow: number;
   pending: string[];
-  invitations?: { id: string; userId: string; displayName: string; avatarUrl?: string | null }[];
+  invitations?: { replace?: string; id: string; userId: string; displayName: string; avatarUrl?: string | null }[];
   left?: boolean;
   seats: {
     character?: BarCharacterId;
@@ -60,7 +60,7 @@ export type RoomCommand =
   | { type: 'remove'; seat: string }
   | { type: 'open'; open: boolean }
   | { type: 'stats'; paused: boolean }
-  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'ready' }
+  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'start' | 'ready' }
   | { type: 'move'; action: durakTable.TableAction };
 export const joinRoom = (capacity: number | number[], searching = true) =>
   apiFetch<{ roomId: string }>('/bar/cards/rooms', {
@@ -97,6 +97,8 @@ export type PartyInfo = {
   status: RoomView['status'];
   member: boolean;
   personal: boolean;
+  personalInviteId?: string;
+  replaces?: string;
   open: boolean;
   capacity: number;
   cost: number;
