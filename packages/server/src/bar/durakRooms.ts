@@ -54,6 +54,7 @@ export type Room = {
   countdownAt: number | null;
   proposed: boolean;
   ready: string[];
+  readyFromRevision?: number;
   revision: number;
   game: durakTable.TableGame | null;
   deadline: number | null;
@@ -61,7 +62,7 @@ export type Room = {
 };
 export type RoomCommand =
   | PartyCommand
-  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'ready' }
+  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'start' | 'ready' }
   | { type: 'move'; action: durakTable.TableAction };
 export type RoomView = {
   party?: boolean;
@@ -176,7 +177,9 @@ async function observeRoom(client:PoolClient,id:string,data:Room,before:durakTab
     });
   }
 }
-async function save(client: PoolClient, id: string, data: Room, now: number) {
+async function save(client: PoolClient, id: string, data: Room, now: number, readyOnly = false) {
+  // Concurrent guests may have seen the same revision. Never carry that window across edits.
+  if (!readyOnly) delete data.readyFromRevision;
   await client.query('update bar_card_rooms set data=$2,ended_at=$3 where id=$1', [
     id,
     JSON.stringify(data),
@@ -332,13 +335,14 @@ export async function releaseRestrictedWaitingRoom(client: PoolClient, user: str
   const data = await load(client, room.id, now);
   if (data.status !== 'waiting') return;
   data.seats = data.seats.filter(player => player !== user);
-  data.ready = [];
+  data.ready = data.party ? data.ready.filter(p => p !== user) : [];
   data.proposed = false;
   data.countdownAt = null;
   data.readyUntil = null;
   data.status = humans(data).length ? 'waiting' : 'ended';
   if (data.owner === user) {
     data.owner = humans(data)[0] ?? user;
+    data.ready = data.ready.filter(p => p !== data.owner);
     data.searchUntil = null;
   }
   await client.query('delete from bar_card_room_players where user_id=$1 and room_id=$2', [user, room.id]);
@@ -597,8 +601,20 @@ export async function commandCardRoom(
     const data = await load(client, id, now);
     if (!data.seats.includes(user)) throw new AppError('not_found', 'Стол не найден.', 404);
     await heartbeat(client, id, data, user, now);
-    if (revision !== data.revision || data.status === 'ended')
+    const earlyReady = data.party && data.status === 'waiting' && command.type === 'ready';
+    const concurrentReady = earlyReady && data.readyFromRevision != null &&
+      revision >= data.readyFromRevision && revision < data.revision;
+    if ((revision !== data.revision && !concurrentReady) || data.status === 'ended')
       return view(client, user, id, data, now);
+    if (earlyReady) {
+      if (user !== data.owner && !data.ready.includes(user)) {
+        data.readyFromRevision ??= data.revision;
+        data.ready.push(user);
+        data.revision++;
+        await save(client, id, data, now, true);
+      }
+      return view(client, user, id, data, now);
+    }
     if (
       command.type === 'bot' ||
       command.type === 'fill' ||
@@ -653,13 +669,14 @@ export async function commandCardRoom(
         }
       } else {
         data.seats = data.seats.filter((p) => p !== user);
-        data.ready = [];
+        data.ready = data.party && data.status === 'waiting' ? data.ready.filter(p => p !== user) : [];
         data.proposed = false;
         data.countdownAt = null;
         data.readyUntil = null;
         data.status = humans(data).length ? 'waiting' : 'ended';
         if (data.owner === user) {
           data.owner = humans(data)[0] ?? user;
+          data.ready = data.ready.filter(p => p !== data.owner);
           data.searchUntil = null;
         }
         await client.query('delete from bar_card_room_players where user_id=$1 and room_id=$2', [
@@ -693,7 +710,8 @@ export async function commandCardRoom(
         data.searchUntil = now + 120000;
         data.ready = [];
         data.proposed = false;
-      } else if (command.type === 'propose') {
+      } else if (command.type === 'propose' || command.type === 'start') {
+        if (command.type === 'start' && !data.party) throw unavailable();
         if (data.searchUntil !== null && data.searchUntil > now)
           throw new AppError('card_searching', 'Дождись окончания поиска.', 409);
         if (data.seats.length < 2)
@@ -705,10 +723,12 @@ export async function commandCardRoom(
               'Сначала дождись ответа или отмени приглашения.',
               409,
             );
+          if (command.type === 'start' && humans(data).some(p => p !== user && !data.ready.includes(p)))
+            throw new AppError('card_consent', 'Дождись готовности всех игроков.', 409);
           delete data.party.failure;
         }
         data.proposed = true;
-        data.ready = [user];
+        data.ready = data.party ? [user, ...data.ready.filter(p => p !== user)] : [user];
         startCountdown(data, now);
         await client.query(
           "update bar_card_invites set status='cancelled' where room_id=$1 and status='pending'",
@@ -847,7 +867,8 @@ export async function acceptRoomInvite(client: PoolClient, user: string, id: str
     data.seats[data.seats.indexOf(replace)] = user;
     delete data.party!.replacements[user];
   } else data.seats.push(user);
-  data.ready = [];
+  if (!data.party) data.ready = [];
+  else delete data.party.failure;
   data.revision++;
   await clearNewGameWaiting(client, [user]);
   await client.query('insert into bar_card_room_players(user_id,room_id) values($1,$2)', [
@@ -958,7 +979,7 @@ export function joinParty(pool: Pool, user: string, id: string) {
     )
       throw unavailable();
     data.seats.push(user);
-    resetConsent(data);
+    delete data.party.failure;
     data.revision++;
     await clearNewGameWaiting(client, [user]);
     await client.query('insert into bar_card_room_players(user_id,room_id) values($1,$2)', [

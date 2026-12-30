@@ -32,12 +32,30 @@ it('allows a partial table to start without filling the other seats', () => {
   const { send } = show({ seats: [host, bot], free: 2 });
   expect(screen.getByText(/Можно начать текущим составом/)).toBeVisible();
   fireEvent.click(screen.getByText('Начать игру'));
-  expect(send).toHaveBeenCalledWith({ type: 'propose' });
+  expect(send).toHaveBeenCalledWith({ type: 'start' });
 });
-it('explains the next step to a guest while the host is assembling the table', () => {
-  show({ seats: [host, guest], free: 2 }, 'guest');
-  expect(screen.getByText(/Ждём, пока создатель/)).toBeVisible();
-  expect(screen.queryByText('Готов')).toBeNull();
+it('lets guests confirm immediately without waiting for a proposal', () => {
+  const { send } = show({ seats: [host, guest], free: 2 }, 'guest');
+  fireEvent.click(screen.getByRole('button', { name: 'Готов' }));
+  expect(send).toHaveBeenCalledWith({ type: 'ready' });
+  expect(screen.queryByRole('timer')).toBeNull();
+});
+it('shows a check and waits for the host after confirmation', () => {
+  show({ seats: [host, guest], ready: ['guest'] }, 'guest');
+  expect(screen.getByText('Иван').parentElement?.querySelector('.party-ready svg')).not.toBeNull();
+  expect(screen.queryByRole('button', { name: 'Готов' })).toBeNull();
+  expect(screen.getByText(/Ждём начала игры/)).toBeVisible();
+});
+it('keeps start disabled for the host until all guests are ready', () => {
+  show({ seats: [host, guest, bot], free: 1 });
+  expect(screen.getByText('Начать игру')).toBeDisabled();
+  expect(screen.getByText('Иван').parentElement).toHaveTextContent('Не готов');
+});
+it('lets the host launch a ready table immediately', () => {
+  const { send } = show({ seats: [host, guest, bot], ready: ['guest'], free: 1 });
+  expect(screen.getByText('Иван').parentElement?.querySelector('.party-ready svg')).not.toBeNull();
+  fireEvent.click(screen.getByText('Начать игру'));
+  expect(send).toHaveBeenCalledWith({ type: 'start' });
 });
 it('shows who still needs to confirm rather than marking them as ready', () => {
   show({ status: 'confirming', seats: [host, guest], ready: ['host'], readyUntil: 50000 });

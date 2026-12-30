@@ -387,3 +387,14 @@ button.party-avatar {
   background: #394151;
   box-shadow: none;
 }
+.party-seat small.party-ready {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 1;
+  font-weight: 650;
+  color: #83f2b3;
+}
+:root[data-theme='light'] .party-seat small.party-ready {
+  color: #086138;
+}

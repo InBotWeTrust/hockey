@@ -45,6 +45,12 @@ export function resetConsent(room: Room) {
   room.countdownAt = null;
   if (room.party) delete room.party.failure;
 }
+// A new human or a cheaper lineup does not invalidate existing players' consent.
+function updateWaitingParty(room: Room, previousCost: number) {
+  const ready = room.status === 'waiting' && cost(room) <= previousCost ? room.ready : [];
+  resetConsent(room);
+  room.ready = ready.filter(id => id !== room.owner && room.seats.includes(id));
+}
 export async function reservations(client: PoolClient, id: string, room: Room) {
   const rows = (
     await client.query<{ receiver_id: string }>(
@@ -100,7 +106,7 @@ export async function editParty(
   if (room.owner !== user) throw new AppError('forbidden', 'Состав меняет создатель стола.', 403);
   const party = room.party;
   if (!party || room.game) throw unavailable();
-  resetConsent(room);
+  const previousCost = cost(room);
   const { reserved, free } = await reservations(client, id, room);
   if (command.type === 'open') {
     party.open = command.open;
@@ -143,6 +149,7 @@ export async function editParty(
       else room.seats.push('bot:' + key);
     }
   }
+  updateWaitingParty(room, previousCost);
 }
 
 export async function chargeParty(client: PoolClient, id: string, room: Room, now: number) {

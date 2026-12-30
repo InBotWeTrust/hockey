@@ -78,13 +78,16 @@ export function PartyLobby({
   useEffect(() => {
     if (!waiting || !view.open || !owner || !pending) setConfirmClose(false);
   }, [waiting, view.open, owner, pending]);
+  const guests = view.seats.filter(s => !s.character && s.userId !== view.owner);
+  const awaitingReady = guests.some(s => !view.ready.includes(s.userId));
   const hint = !owner
-    ? 'Ждём, пока создатель запросит подтверждение. Затем нажми «Готов».'
+    ? ready ? 'Ждём начала игры.' : null
     : pending
       ? 'Дождись ответа или отмени приглашение, чтобы начать игру.'
       : view.seats.length < 2
         ? view.open ? 'Пригласи игрока или добавь персонажа.' : 'Добавь персонажа или открой вход для игроков.'
-        : free > 0 ? 'Можно начать текущим составом.' : null;
+        : awaitingReady ? 'Ждём готовности игроков.'
+          : free > 0 ? 'Можно начать текущим составом.' : null;
   const seconds = Math.max(
     0,
     Math.ceil(((view.readyUntil ?? view.countdownAt ?? now) - now) / 1000),
@@ -118,19 +121,19 @@ export function PartyLobby({
               <UserAvatar name={s.displayName} avatarUrl={s.avatarUrl} size={38} />
               <div>
                 <strong>{s.displayName}</strong>
-                <small>
-                  {s.reserved
-                    ? 'Ждём ответ игрока'
-                    : s.character
-                      ? profiles[s.character].role
-                      : view.ready.includes(s.userId)
-                        ? 'Готов'
-                        : view.status === 'confirming'
-                          ? 'Ждём подтверждения'
-                          : s.userId === view.owner
+                {view.ready.includes(s.userId) && !s.character ? (
+                  <small className="party-ready"><Check size={15} strokeWidth={3} aria-hidden />Готов</small>
+                ) : (
+                  <small>
+                    {s.reserved
+                      ? 'Ждём ответ игрока'
+                      : s.character
+                        ? profiles[s.character].role
+                        : s.userId === view.owner
                           ? 'Создатель стола'
-                          : 'Игрок'}
-                </small>
+                          : waiting ? 'Не готов' : 'Ждём подтверждения'}
+                  </small>
+                )}
               </div>
               {owner && waiting && s.userId !== userId && !s.reserved && (
                 <>
@@ -253,14 +256,14 @@ export function PartyLobby({
         {waiting && owner && (
           <button
             className="btn btn--cta party-start"
-            disabled={busy || view.seats.length < 2 || !!view.pending.length}
-            onClick={() => send({ type: 'propose' })}
+            disabled={busy || view.seats.length < 2 || pending || awaitingReady}
+            onClick={() => send({ type: 'start' })}
           >
             <Play size={19} strokeWidth={1.5} aria-hidden />
             Начать игру
           </button>
         )}
-        {view.status === 'confirming' && !ready && (
+        {((waiting && !owner) || view.status === 'confirming') && !ready && (
           <button
             className="btn btn--cta party-start"
             disabled={busy}

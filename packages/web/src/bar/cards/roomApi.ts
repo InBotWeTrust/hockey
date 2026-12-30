@@ -60,7 +60,7 @@ export type RoomCommand =
   | { type: 'remove'; seat: string }
   | { type: 'open'; open: boolean }
   | { type: 'stats'; paused: boolean }
-  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'ready' }
+  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'start' | 'ready' }
   | { type: 'move'; action: durakTable.TableAction };
 export const joinRoom = (capacity: number | number[], searching = true) =>
   apiFetch<{ roomId: string }>('/bar/cards/rooms', {

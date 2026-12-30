@@ -136,7 +136,7 @@ it('keeps the start label short after a manual character choice', async () => {
     free: 2,
     cost: 1,
     seats: [
-      ...room.seats,
+      room.seats[0]!,
       { userId: 'bot:timofey', displayName: 'Тимофей', avatarUrl: null, count: 0, status: 'waiting', character: 'timofey' },
     ],
     revision: 2,
