@@ -59,3 +59,28 @@ it.each([
   await screen.findByRole('status');
   expect(screen.queryByText('Присоединиться')).toBeNull();
 });
+
+it('accepts a reserved seat through the personal invitation even when the link is full', async () => {
+  const api = await import('./onlineApi.js');
+  const respond = vi.spyOn(api, 'respond').mockResolvedValue({ matchId: null, roomId: 'table' });
+  try {
+    setup({ ...base, personal: true, free: 0, personalInviteId: 'mine', replaces: 'Мария', cost: 0 });
+    expect(await screen.findByText(/Твоё место.*Мария/)).toBeVisible();
+    expect(screen.getByText('После замены игра бесплатная.')).toBeVisible();
+    fireEvent.click(screen.getByText('Принять приглашение'));
+    expect(respond).toHaveBeenCalledWith('mine', 'accept');
+    expect(joinParty).not.toHaveBeenCalled();
+  } finally {
+    respond.mockRestore();
+  }
+});
+it('does not tell a seated player the table has no room for them', async () => {
+  setup({ ...base, member: true, free: 0 });
+  expect(await screen.findByText('Ты за столом')).toBeVisible();
+  expect(screen.getByText('Перейти к столу')).toBeEnabled();
+});
+it('never offers a stale seat after the party ends', async () => {
+  setup({ ...base, status: 'ended', member: true });
+  await screen.findByText('Партия завершена');
+  expect(screen.queryByText('Перейти к столу')).toBeNull();
+});

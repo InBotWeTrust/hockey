@@ -25,11 +25,20 @@
   margin: 0;
 }
 .party-lobby [role='timer'] {
-  font-size: 14px;
-  line-height: 1.4;
-  text-align: center;
-  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   margin: 0;
+  padding: 10px 0 5px;
+  border-top: 1px solid #8799b33d;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+:root:not([data-theme='light']) .party-lobby .party-start:enabled {
+  background: linear-gradient(var(--liquid-selected-bg), var(--liquid-selected-bg)), var(--liquid-solid-bg);
 }
 .party-seats {
   padding: 5px 12px;
@@ -177,13 +186,6 @@ button.party-avatar {
 .bar-screen.party-lobby .bar-content {
   padding-inline: 0;
 }
-.party-lobby [role='timer'] {
-  background: rgba(13, 23, 41, 0.8);
-  color: #fff;
-  border-radius: 16px;
-  padding: 10px 12px;
-}
-
 .bar-screen.party-lobby .bar-header h1 {
   display: flex;
   align-items: center;
@@ -243,6 +245,7 @@ button.party-avatar {
   font-weight: 650;
 }
 .party-toolbar {
+  align-items: stretch;
   padding: 4px 0;
   gap: 0;
   border-radius: 20px;
@@ -250,7 +253,9 @@ button.party-avatar {
 .party-toolbar button {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  text-wrap: balance;
+  white-space: normal;
   border: 0;
   background: transparent;
   color: inherit;
@@ -295,6 +300,12 @@ button.party-avatar {
   gap: 8px;
   letter-spacing: 0.01em;
 }
+.party-lobby .bar-content > :is(.btn, .profile-logout-btn) {
+  min-height: 52px;
+  padding-block: 12px;
+  font-size: 16px;
+  line-height: 20px;
+}
 .party-lobby .profile-logout-btn {
   border-radius: var(--r-pill);
 }
@@ -311,4 +322,90 @@ button.party-avatar {
     gap: 4px;
     padding-inline: 7px;
   }
+}
+.party-hint {
+  margin: 0;
+  border-top: 1px solid #8799b33d;
+  padding: 10px 4px 7px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.party-capacity,
+.party-capacity + .modal-copy {
+  margin-top: 16px;
+}
+.party-capacity {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.party-capacity > button {
+  min-height: 44px !important;
+  font-size: 16px !important;
+}
+.modal-actions.party-close-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.party-close-actions > button {
+  width: 100%;
+  white-space: normal;
+}
+.party-search .duel-opponent-search__input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  padding: 0;
+}
+.party-search:focus-within {
+  outline: 2px solid var(--liquid-ink);
+}
+.durak-room-picker .online-durak-player {
+  color: inherit;
+  text-align: left;
+}
+.durak-room-picker small {
+  font-size: 11px;
+}
+.party-invite-page > .glass > .btn {
+  width: 100%;
+}
+.party-builder-reason {
+  text-align: center;
+  font-size: 13px;
+  margin: 6px 0;
+}
+.app-shell .party-lobby .btn.party-start:disabled {
+  opacity: 1;
+  color: #ccd1db;
+  background: #394151;
+  box-shadow: none;
+}
+.party-seat small.party-ready {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 1;
+  font-weight: 650;
+  color: #83f2b3;
+}
+:root[data-theme='light'] .party-seat small.party-ready {
+  color: #086138;
+}
+.party-hint.party-limit-notice {
+  color: #ff9393;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.party-limit-notice span {
+  display: block;
+}
+:root[data-theme='light'] .party-hint.party-limit-notice {
+  color: #991b1b;
 }

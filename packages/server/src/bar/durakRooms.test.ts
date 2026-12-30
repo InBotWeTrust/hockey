@@ -69,6 +69,118 @@ const url = process.env.TEST_CARD_DATABASE_URL;
       `update bar_card_rooms set data=jsonb_set(data,'{countdownAt}',to_jsonb((extract(epoch from now())*1000-1)::bigint)) where id=$1`,
       [id],
     );
+  it('keeps early guest consent through public and personal joins and starts only on host action', async () => {
+    const { roomId: id } = await createParty(pool, host, 5);
+    await joinParty(pool, guest, id);
+    const ready = await commandCardRoom(pool, guest, id, 1, { type: 'ready' });
+    expect(ready).toMatchObject({ status: 'waiting', ready: [guest], countdownAt: null, readyUntil: null });
+    await joinParty(pool, third, id);
+    const fourth = users[3]!;
+    const invite = await inviteToRoom(pool, host, id, fourth);
+    await respondCards(pool, fourth, invite.id, 'accept');
+    const before = await readCardRoom(pool, host, id);
+    expect(before.ready).toEqual([guest]);
+    await expect(commandCardRoom(pool, host, id, before.revision, { type: 'start' }))
+      .rejects.toMatchObject({ code: 'card_consent' });
+    await Promise.all([third, fourth].map(player =>
+      commandCardRoom(pool, player, id, before.revision, { type: 'ready' })));
+    const all = await readCardRoom(pool, host, id);
+    expect(all.ready.sort()).toEqual([guest, third, fourth].sort());
+    expect(all.status).toBe('waiting');
+    expect(all.countdownAt).toBeNull();
+    await expect(commandCardRoom(pool, guest, id, all.revision, { type: 'start' }))
+      .rejects.toMatchObject({ statusCode: 403 });
+    const countdown = await commandCardRoom(pool, host, id, all.revision, { type: 'start' });
+    expect(countdown.status).toBe('countdown');
+    await due(id);
+    expect((await readCardRoom(pool, third, id)).game?.hand).toHaveLength(6);
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+  });
+  it.each(['manual', 'random', 'fill'] as const)('checks all seats before the first character (%s)', async mode => {
+    const { roomId: id } = await createParty(pool, host, 5);
+    await joinParty(pool, guest, id);
+    await joinParty(pool, third, id);
+    await commandCardRoom(pool, guest, id, 2, { type: 'ready' });
+    const ready = await commandCardRoom(pool, third, id, 3, { type: 'ready' });
+    const limited = mode === 'manual' ? [guest] : mode === 'random' ? [host] : [guest, third];
+    for (const player of limited) {
+      await pool.query(
+        `insert into bar_visitor_accounts(user_id,day_started_at,day_timezone,reset_at,games_used,expires_at)
+         values($1,now(),'UTC',now()+interval '1 day',$2,$3)`,
+        [player, player === third ? { maria: 5 } : { oleg: 2 },
+          player === third ? new Date(Date.now() + 86400000) : null],
+      );
+    }
+    await expect(commandCardRoom(pool, host, id, ready.revision,
+      mode === 'fill' ? { type: 'fill' } : { type: 'bot', character: mode === 'manual' ? 'maria' : 'random' },
+    )).rejects.toMatchObject({
+      code: 'card_character_limit', statusCode: 409, details: { limitedPlayerIds: limited.sort() },
+    });
+    const after = await readCardRoom(pool, host, id);
+    expect(after).toMatchObject({
+      revision: ready.revision, seats: ready.seats, free: 2, cost: 0, ready: [guest, third], status: 'waiting',
+    });
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    if (mode === 'manual') {
+      const removed = await commandCardRoom(pool, host, id, after.revision, { type: 'remove', seat: guest });
+      const paid = await commandCardRoom(pool, host, id, removed.revision, { type: 'bot', character: 'maria' });
+      expect(paid).toMatchObject({ cost: 1, ready: [] });
+    } else {
+      const start = await commandCardRoom(pool, host, id, after.revision, { type: 'start' });
+      expect(start.status).toBe('countdown');
+      await due(id);
+      expect((await readCardRoom(pool, guest, id)).status).toBe('playing');
+    }
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+  });
+  it('invalidates free consent including late clicks only when a character makes play paid', async () => {
+    const { roomId: id } = await createParty(pool, host, 5);
+    await joinParty(pool, guest, id);
+    await joinParty(pool, third, id);
+    const free = await commandCardRoom(pool, guest, id, 2, { type: 'ready' });
+    const paid = await commandCardRoom(pool, host, id, free.revision, { type: 'bot', character: 'maria' });
+    expect(paid.ready).toEqual([]);
+    expect((await commandCardRoom(pool, third, id, free.revision, { type: 'ready' })).ready).toEqual([]);
+    const first = await commandCardRoom(pool, guest, id, paid.revision, { type: 'ready' });
+    const filled = await commandCardRoom(pool, host, id, first.revision, { type: 'fill' });
+    expect(filled.ready).toEqual([guest]);
+    const closed = await commandCardRoom(pool, host, id, filled.revision, { type: 'open', open: false });
+    expect(closed.ready).toEqual([guest]);
+    const all = await commandCardRoom(pool, third, id, closed.revision, { type: 'ready' });
+    const countdown = await commandCardRoom(pool, host, id, all.revision, { type: 'start' });
+    expect(countdown.status).toBe('countdown');
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    await due(id);
+    expect((await readCardRoom(pool, host, id)).status).toBe('playing');
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(3);
+  });
+  it.each(['online', 'mixed', 'solo'] as const)('deals an incomplete %s table after human consent', async mode => {
+    const { roomId: id } = await createParty(pool, host, 4);
+    if (mode !== 'online') await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'maria' });
+    if (mode === 'mixed') await joinParty(pool, guest, id);
+    if (mode === 'online') {
+      const invite = await inviteToRoom(pool, host, id, guest);
+      expect(await inspectParty(pool, guest, id)).toMatchObject({ personalInviteId: invite.id, cost: 0 });
+      await respondCards(pool, guest, invite.id, 'accept');
+    }
+    const waiting = await readCardRoom(pool, host, id);
+    expect(waiting.status).toBe('waiting');
+    const proposed = await commandCardRoom(pool, host, id, waiting.revision, { type: 'propose' });
+    if (mode !== 'solo') {
+      expect(proposed.status).toBe('confirming');
+      expect(proposed.ready).toEqual([host]);
+      expect((await commandCardRoom(pool, guest, id, proposed.revision, { type: 'ready' })).status).toBe('countdown');
+    } else expect(proposed.status).toBe('countdown');
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    await due(id);
+    const started = await readCardRoom(pool, host, id);
+    expect(started.status).toBe('playing');
+    expect(started.game?.hand).toHaveLength(6);
+    expect(started.capacity).toBe(mode === 'mixed' ? 3 : 2);
+    if (mode !== 'solo') expect((await readCardRoom(pool, guest, id)).game?.hand).toHaveLength(6);
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount)
+      .toBe(mode === 'online' ? 0 : mode === 'solo' ? 1 : 2);
+  });
   it('hands a restricted host seat to another human or closes a bot-only room', async () => {
     const { roomId: id } = await createParty(pool, host, 3);
     await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'oleg' });
@@ -119,6 +231,10 @@ const url = process.env.TEST_CARD_DATABASE_URL;
       commandCardRoom(pool, third, id, add.revision, { type: 'fill' }),
     ).rejects.toMatchObject({ statusCode: 404 });
     const invite = await inviteToRoom(pool, host, id, guest, 'bot:oleg');
+    expect((await readCardRoom(pool, host, id)).invitations[0]).toMatchObject({ replace: 'bot:oleg' });
+    expect(await inspectParty(pool, guest, id)).toMatchObject({ personalInviteId: invite.id, replaces: 'Олег' });
+    expect(await inspectParty(pool, third, id)).not.toHaveProperty('personalInviteId');
+    expect(await inspectParty(pool, third, id)).not.toHaveProperty('replaces');
     await expect(respondCards(pool, third, invite.id, 'accept')).rejects.toMatchObject({
       statusCode: 404,
     });

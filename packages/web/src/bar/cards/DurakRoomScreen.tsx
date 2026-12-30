@@ -1,9 +1,10 @@
 import { BarGameLoading } from '../games/BarGameSurface.js';
 import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
+import { ApiError } from '../../api/apiFetch.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, X } from 'lucide-react';
+import { ChevronLeft, Search, X } from 'lucide-react';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import { useAuthStore } from '../../auth/authStore.js';
@@ -23,11 +24,13 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
   const userId = previewUserId ?? actualUserId;
   const [view, setView] = useState<RoomView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [limitedPlayers, setLimitedPlayers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [replace, setReplace] = useState<string>();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [loadingPlayers, setLoadingPlayers] = useState(false);
   const [players, setPlayers] = useState<PickerPlayer[]>([]);
   const [pickerError, setPickerError] = useState<string | null>(null);
   const current = useRef<RoomView | null>(null);
@@ -41,6 +44,11 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
       return;
     }
     if (current.current && next.revision < current.current.revision) return;
+    setLimitedPlayers(ids => {
+      if (!ids.length) return ids;
+      if (next.status !== 'waiting' || next.cost || next.owner !== userId) return [];
+      return ids.filter(id => next.seats.some(s => s.userId === id));
+    });
     current.current = next;
     offset.current = next.serverNow - Date.now();
     setNow(Date.now());
@@ -51,6 +59,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     const ticket = ++generation.current;
     sending.current = false;
     current.current = null;
+    setLimitedPlayers([]);
     setBusy(false);
     setInviteOpen(false);
     setReplace(undefined);
@@ -96,6 +105,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     if (!inviteOpen) return;
     let alive = true;
     setPickerError(null);
+    setLoadingPlayers(true);
+    setPlayers([]);
     const timer = setTimeout(
       () =>
         void searchPlayers(q.trim())
@@ -104,7 +115,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
           })
           .catch(() => {
             if (alive) setPickerError('Не удалось загрузить игроков. Попробуй ещё раз.');
-          }),
+          })
+          .finally(() => { if (alive) setLoadingPlayers(false); }),
       q ? 300 : 0,
     );
     return () => {
@@ -127,10 +139,16 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
       }
       receive(next);
     } catch (err) {
-      if (ticket === generation.current)
-        setError(
-          err instanceof Error ? err.message : 'Действие не подтверждено. Попробуй ещё раз.',
-        );
+      if (ticket !== generation.current) return;
+      if (err instanceof ApiError && err.code === 'card_character_limit') {
+        const ids = err.details?.limitedPlayerIds;
+        if (Array.isArray(ids) && ids.length) {
+          setLimitedPlayers(ids.filter((id): id is string => typeof id === 'string'));
+          setError(null);
+          return;
+        }
+      }
+      setError(err instanceof Error ? err.message : 'Действие не подтверждено. Попробуй ещё раз.');
     } finally {
       if (ticket === generation.current) {
         sending.current = false;
@@ -160,6 +178,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
         if (ticket === generation.current) setBusy(false);
       });
   };
+  const candidates = players.filter(p =>
+    !view.seats.some(s => s.userId === p.userId) && !view.pending.includes(p.userId));
   const playerPicker = inviteOpen && (
     <AccessibleModal
       title="Пригласить игрока"
@@ -170,7 +190,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
         </button>
       }
     >
-      <div className="glass-dock-field duel-opponent-search">
+      <div className="glass-dock-field duel-opponent-search party-search">
+        <Search size={17} aria-hidden />
         <input
           className="duel-opponent-search__input"
           type="search"
@@ -186,12 +207,12 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
         </p>
       )}
       <div className="durak-room-picker">
-        {players
-          .filter(
-            (p) =>
-              !view.seats.some((s) => s.userId === p.userId) && !view.pending.includes(p.userId),
-          )
-          .map((p) => (
+        {!pickerError && (loadingPlayers || !candidates.length) && (
+          <p role="status" className="modal-copy">
+            {loadingPlayers ? 'Ищем игроков…' : q.trim() ? 'Никого не нашли. Попробуй другое имя.' : 'Введи имя или фамилию игрока.'}
+          </p>
+        )}
+        {candidates.map((p) => (
             <button
               className="glass online-durak-player"
               key={p.userId}
@@ -228,6 +249,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
             >
               <BarPlayerAvatar player={p} size={36} />
               <strong>{p.displayName}</strong>
+              {!p.busy && <small>Пригласить</small>}
             </button>
           ))}
       </div>
@@ -237,6 +259,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     return (
       <>
         <PartyLobby
+          limitedPlayers={limitedPlayers}
           view={view}
           userId={userId ?? ''}
           busy={busy}
@@ -245,6 +268,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
           send={(command) => void send(command)}
           cancel={cancelInvitation}
           invite={(seat) => {
+            setQ('');
             setReplace(seat);
             setInviteOpen(true);
           }}

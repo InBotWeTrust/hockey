@@ -126,7 +126,7 @@ export const durakRoutes: FastifyPluginAsync<{ backgroundTicksEnabled?: boolean 
           z.object({ type: z.literal('remove'), seat: z.string().max(40) }),
           z.object({ type: z.literal('open'), open: z.boolean() }),
           z.object({ type: z.literal('stats'), paused: z.boolean() }),
-          z.object({ type: z.enum(['leave', 'renew', 'pause', 'propose', 'ready']) }),
+          z.object({ type: z.enum(['leave', 'renew', 'pause', 'propose', 'start', 'ready']) }),
           z.object({
             type: z.literal('move'),
             action: z.union([
