@@ -247,3 +247,15 @@ describe('ChatBubble — author tap', () => {
     });
   });
 });
+
+it.each([
+  [true, 0, 'Предложить ещё раз'],
+  [false, 0, 'Предложить реванш'],
+  [true, 1, 'Предложить реванш'],
+  [false, 1, 'Предложить ещё раз'],
+  [false, 'draw', 'Предложить ещё раз'],
+] as const)('labels the duel action for the viewer (own=%s, winner=%s)', (isOwn, winner, label) => {
+  const metadata = { type: 'bar_duel_result', playerA: 'u1', playerB: 'u2', winner, kind: 'darts', stars: 0 };
+  render(<ChatBubble {...defaults()} isOwn={isOwn} message={{ ...baseMessage, metadata }} />);
+  expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+});

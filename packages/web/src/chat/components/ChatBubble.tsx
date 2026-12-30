@@ -380,7 +380,7 @@ function ChatBubbleImpl({
           onToggle={(emoji) => onReact(message.id, emoji)}
         />
         {!message.isDeleted && <TournamentAnnouncementAction metadata={message.metadata} />}
-        {final&&<Rematch userId={String(isOwn?final.playerB:final.playerA)} kind={final.kind as BarGameId|'cards'} stars={Number(final.stars)}/>}
+        {final&&<Rematch lost={final.winner === (isOwn ? 1 : 0)} userId={String(isOwn?final.playerB:final.playerA)} kind={final.kind as BarGameId|'cards'} stars={Number(final.stars)}/>}
         {table&&<PartyInvite id={table} personal={!!barInvite}/>}
         {barInvite && <div style={{ marginTop: 12 }}><BarInviteActions key={barInvite.inviteId} invite={barInvite} isOwn={isOwn}/></div>}
         {actionSlot && <div style={{ marginTop: 8 }}>{actionSlot}</div>}
