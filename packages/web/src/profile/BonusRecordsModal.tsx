@@ -2,7 +2,7 @@ import { formatRecordDuration as formatBonusDuration } from '../lib/recordDurati
 import { formatRussianCount } from '../lib/russianPlural.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Star, Target, TrendingUp, X } from 'lucide-react';
+import { ChevronDown, Star, Target, TrendingUp, X } from 'lucide-react';
 import {
   fetchBonusRecords,
   type BonusRecordPlayer,
@@ -125,9 +125,12 @@ export function BonusRecordsModal({
       setCurrentRowVisible(false);
       return;
     }
+    // Sticky column headings cover the top of the scroll viewport.
+    const headerHeight = currentRowElement.closest('table')?.tHead?.offsetHeight ?? 0;
+    const threshold = 0.65;
     const observer = new IntersectionObserver(
-      ([entry]) => setCurrentRowVisible(entry?.isIntersecting === true),
-      { root, threshold: 0.65 },
+      ([entry]) => setCurrentRowVisible(!!entry?.isIntersecting && entry.intersectionRatio >= threshold),
+      { root, rootMargin: `-${headerHeight}px 0px 0px`, threshold },
     );
     observer.observe(currentRowElement);
     return () => observer.disconnect();
@@ -247,14 +250,21 @@ export function BonusRecordsModal({
           </span>
           .
         </p>
-        <p>
-          Награда начисляется за каждое улучшение. Первый личный результат и повтор рекорда награды
-          не дают. Первый результат в пустом рейтинге тоже без бонуса.
-        </p>
       </div>
-      <p className="modal-copy">В рейтинге — лучшие результаты за всё время, включая игры по прежним условиям. Каждый игрок занимает одно место.</p>
-      <p className="modal-copy bonus-records-modal__explanation">{explanation}</p>
       <div className="experience-rating__viewport" ref={scrollRef}>
+        <details key={gameId} className="bonus-records-modal__rules">
+          <summary>
+            Правила <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <p>
+            В рейтинге — лучшие результаты за всё время, включая игры по прежним условиям.
+            Каждый игрок занимает одно место. {explanation}
+          </p>
+          <p>
+            Награда начисляется за каждое улучшение. Первый личный результат и повтор рекорда
+            награды не дают. Первый результат в пустом рейтинге тоже без бонуса.
+          </p>
+        </details>
         {query.isLoading ? (
           <p className="experience-rating__state" role="status">
             Загружаем рейтинг…

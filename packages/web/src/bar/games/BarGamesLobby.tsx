@@ -8,34 +8,33 @@ import { useNavigate } from 'react-router-dom';
 import type { BarGameId, BarGameLobby, BarGameSnapshot } from '@hockey/game-core';
 import { OnlineDurakLobby } from '../cards/OnlineDurakLobby.js';
 import { SegmentedTabs } from '../../components/SegmentedTabs.js';
-import { ChevronRight, Search, X } from 'lucide-react';
+import { ChevronRight, Info, Search, X } from 'lucide-react';
 import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import { useAuthStore } from '../../auth/authStore.js';
 import { gameApi, type GamePickerPlayer } from './api.js';
 import { gameNames } from './content.js';
 import './games.css';
 import { useBarInvitation } from '../useBarInvitation.js';
-const GAME_CHOICES = [
-  { id: 'cards', label: 'Карты' },
-  { id: 'darts', label: 'Дартс' },
-  { id: 'billiards', label: 'Бильярд' },
-  { id: 'checkers', label: 'Шашки' },
-  { id: 'ochko', label: 'Очко' },
-  { id: 'armwrestling', label: 'Армрестлинг' },
-  { id: 'battleship', label: 'Морской бой' },
-] satisfies Array<{ id: BarGameId | 'cards'; label: string }>;
-
+import {GAME_CHOICES} from '../barLobbyNavigation.js';
 export function BarGamesLobby({
   initial = 'cards',
   embedded = false,
+  onChoose,
+  rating,
 }: {
   initial?: BarGameId | 'cards';
   embedded?: boolean;
+  rating?: {
+    openRules: () => void;
+    render: (game: BarGameId | 'cards') => React.ReactNode;
+  } | undefined;
+  onChoose?: (id:BarGameId|'cards')=>void;
 }) {
   const novice = useBarNovice();
   const restricted = (id: string) => novice && isRestrictedBarGame(id);
   const [kind, setKind] = useState<BarGameId | 'cards'>(initial);
-  const activeKind = restricted(kind) ? 'darts' : kind;
+  useEffect(()=>setKind(initial),[initial]);
+  const activeKind = !rating && restricted(kind) ? 'darts' : kind;
   const [meetingTab, setMeetingTab] = useState<'find' | 'challenge'>('find');
   const invitation = useBarInvitation(!embedded);
   const openedInvitation = useRef<string | null>(null);
@@ -45,37 +44,48 @@ export function BarGamesLobby({
       setKind(invitation.kind);
     }
   }, [invitation]);
+  useEffect(()=>{document.querySelector('.bar-game-selection [aria-selected=true]')?.scrollIntoView?.({block:"nearest",inline:"nearest"})},[activeKind,novice]);
   return (
     <section className="bar-games-lobby">
       <div className="bar-game-selection">
-        <div className="section-label">Выбор игры · {GAME_CHOICES.length}</div>
+        <div className="section-label">
+          Выбор игры · {GAME_CHOICES.length}
+          {rating && (
+            <button type="button" className="section-info-btn duel-section-info-btn" aria-label="Правила рейтинга бара" onClick={rating.openRules}>
+              <Info size={14} />
+            </button>
+          )}
+        </div>
         <SegmentedTabs
           scrollable
           items={GAME_CHOICES.map((item) =>
-            restricted(item.id)
+            !rating && restricted(item.id)
               ? { ...item, label: 'Недоступно', disabled: true }
               : { ...item, disabled: false },
           ).sort((a, b) => Number(a.disabled) - Number(b.disabled))}
           activeTab={activeKind}
-          onChange={(id) => setKind(id as typeof kind)}
-          ariaLabel="Игра"
+          onChange={(id) => {setKind(id as typeof kind);onChoose?.(id as typeof kind)}}
+          ariaLabel={rating ? "Зачёт рейтинга бара" : "Игра"}
         />
       </div>
-      {activeKind==='billiards'&&<PoolCueControl/>}
-      {activeKind === 'cards' ? (
-        <OnlineDurakLobby
-          embedded={embedded}
-          meetingTab={meetingTab}
-          onMeetingTabChange={setMeetingTab}
-        />
-      ) : (
-        <NewGameLobby
-          key={activeKind}
-          kind={activeKind}
-          meetingTab={meetingTab}
-          onMeetingTabChange={setMeetingTab}
-        />
-      )}
+      {rating?.render(activeKind)}
+      <div className="bar-terminal-games" hidden={!!rating}>
+        {activeKind==='billiards'&&<PoolCueControl/>}
+        {activeKind === 'cards' ? (
+          <OnlineDurakLobby
+            embedded={embedded}
+            meetingTab={meetingTab}
+            onMeetingTabChange={setMeetingTab}
+          />
+        ) : (
+          <NewGameLobby
+            key={activeKind}
+            kind={activeKind}
+            meetingTab={meetingTab}
+            onMeetingTabChange={setMeetingTab}
+          />
+        )}
+      </div>
     </section>
   );
 }

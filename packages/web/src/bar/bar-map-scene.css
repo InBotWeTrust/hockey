@@ -17,9 +17,9 @@
 .bar-map-pulse {position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);pointer-events:none;}
 .bar-map-pulse__ring {position:absolute;inset:0;box-sizing:border-box;border:2px solid rgba(255,255,255,.6);border-radius:50%;transform-origin:50% 50%;animation:var(--bar-map-pulse-animation,bar-object-breathe) 1s ease-out infinite;pointer-events:none;}
 .bar-map-target[data-map-target="television"] .bar-map-pulse__ring {border-color:rgba(20,29,42,.95);box-shadow:0 0 0 1px rgba(255,255,255,.35);}
-.bar-map-target:is([data-map-target="club-cards"],[data-map-target="darts"],[data-map-target="checkers"]) {--bar-map-pulse-animation:bar-map-pulse-contrast;}
-.bar-map-target:is([data-map-target="club-cards"],[data-map-target="darts"],[data-map-target="checkers"]) .bar-map-pulse {width:40px;height:40px;}
-.bar-map-target:is([data-map-target="club-cards"],[data-map-target="darts"],[data-map-target="checkers"]) .bar-map-pulse__ring {border-color:rgba(255,255,255,.9);border-width:2px;box-shadow:none;}
+.bar-map-target:is([data-map-target="scoreboard"],[data-map-target="club-cards"],[data-map-target="darts"],[data-map-target="checkers"]) {--bar-map-pulse-animation:bar-map-pulse-contrast;}
+.bar-map-target:is([data-map-target="scoreboard"],[data-map-target="club-cards"],[data-map-target="darts"],[data-map-target="checkers"]) .bar-map-pulse {width:40px;height:40px;}
+.bar-map-target:is([data-map-target="scoreboard"],[data-map-target="club-cards"],[data-map-target="darts"],[data-map-target="checkers"]) .bar-map-pulse__ring {border-color:rgba(255,255,255,.9);border-width:2px;box-shadow:none;}
 @keyframes bar-map-pulse-contrast {0%{opacity:0;transform:scale(.2)}15%{opacity:.8}65%{opacity:.6}85%,100%{opacity:0;transform:scale(1.2)}}
 @media(prefers-reduced-motion:reduce){.bar-map-pulse__ring {animation:none;opacity:.18;transform:scale(.7);}}
 .bar-map-scene::after {display:none;}
@@ -39,3 +39,22 @@
 
 /* Exit sign coordinates on the full v41 panorama. */
 .bar-map-exit {left:.6%;top:13.5%;width:4.2%;height:7%;}
+
+/* Table surfaces sit in front of seated people. Wall objects stay behind them. */
+.bar-map-scene[data-bar-map-preview="v30"] .bar-map-target[data-tabletop] {z-index:7}
+.bar-map-target[data-tabletop]:is([data-map-target="maria-cards"],[data-map-target="grigory-cards"]) {
+  clip-path:ellipse(50% 50%);
+}
+.bar-map-target[data-tabletop][data-map-target="checkers"] {
+  clip-path:polygon(0 60%,35% 0,100% 17%,78% 100%,0 74%);
+}
+.bar-map-target[data-tabletop][data-map-target="checkers"] .bar-map-pulse {top:39%}
+.bar-map-target[data-tabletop][data-map-target="battleship"] {
+  clip-path:polygon(0 49%,37% 38%,41% 0,84% 0,81% 38%,100% 53%,100% 100%,0 100%);
+}
+.bar-map-target[data-tabletop][data-map-target="armwrestling"] {
+  clip-path:polygon(0 42%,15% 30%,15% 0,100% 0,100% 48%,78% 100%,0 74%);
+}
+.bar-map-scene[data-bar-map-preview="v30"] [data-map-target="billiards"] .bar-map-pulse {top:39%}
+.bar-map-scene[data-near-terminal="yes"] .bar-space__character-hit path {pointer-events:none}
+.bar-map-target[data-tabletop][data-map-target="armwrestling"] .bar-map-pulse {left:36%;top:44%}
