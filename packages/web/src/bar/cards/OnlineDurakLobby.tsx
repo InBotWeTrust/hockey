@@ -26,6 +26,7 @@ import {
 } from './onlineApi.js';
 import '../bar.css';
 import './durak.css';
+import './party.css';
 export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabChange }: { embedded?: boolean; meetingTab?:'find'|'challenge'; onMeetingTabChange?:(tab:'find'|'challenge')=>void }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -168,7 +169,10 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
       )
     : null;
   const searchActive = !!state?.searching && searchRemaining !== 0;
+  const pendingInvite = state?.invites.some((i) => i.status === 'pending');
   const outgoing = state?.invites.some((i) => i.status === 'pending' && i.sender_id === userId);
+  const builderReason = searchActive ? 'Сначала останови поиск.'
+    : pendingInvite ? (outgoing ? 'Сначала отмени приглашение.' : 'Сначала ответь на приглашение.') : null;
   return (
     <main
       className={`screen bar-screen online-durak-lobby online-durak-lobby--panorama online-durak-lobby--${mode}${embedded ? ' online-durak-lobby--embedded' : ''}`}
@@ -340,11 +344,12 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
             <button
               type="button"
               className="btn btn--ghost"
-              disabled={busy || !state || searchActive}
+              disabled={busy || !state || !!builderReason}
               onClick={() => setBuilder(true)}
             >
               Собрать свой стол
             </button>
+            {builderReason && <p className="party-builder-reason" role="status">{builderReason}</p>}
             {builder && (
               <AccessibleModal
                 title="Дурак · свой стол"
@@ -360,9 +365,9 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                 }
               >
                 <p className="modal-copy">
-                  Сколько мест вместе с тобой? Друзей и персонажей выберешь за столом.
+                  Сколько мест вместе с тобой? Можно начать и неполным составом.
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 6 }}>
+                <div className="party-capacity" role="group" aria-label="Количество мест">
                   {[2, 3, 4, 5, 6].map((n) => (
                     <DuelKindPreferenceButton
                       key={n}
@@ -375,13 +380,14 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                   ))}
                 </div>
                 <p className="modal-copy">
-                  Только игроки — бесплатно. С персонажами — по одной попытке с каждого игрока при
-                  старте.
+                  Друзей и персонажей выберешь дальше. Только с друзьями — бесплатно.
+                  Если за столом есть персонаж, при старте каждый тратит одну попытку.
                 </p>
+                {builderReason && <p role="alert" className="modal-copy">{builderReason}</p>}
                 <div className="modal-actions">
                   <button
                     className="modal-primary btn btn--cta"
-                    disabled={busy}
+                    disabled={busy || !!builderReason}
                     onClick={() => {
                       setBuilder(false);
                       void run(() => createParty(capacity));

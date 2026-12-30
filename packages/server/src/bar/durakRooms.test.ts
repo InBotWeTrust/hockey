@@ -69,6 +69,33 @@ const url = process.env.TEST_CARD_DATABASE_URL;
       `update bar_card_rooms set data=jsonb_set(data,'{countdownAt}',to_jsonb((extract(epoch from now())*1000-1)::bigint)) where id=$1`,
       [id],
     );
+  it.each(['online', 'mixed', 'solo'] as const)('deals an incomplete %s table after human consent', async mode => {
+    const { roomId: id } = await createParty(pool, host, 4);
+    if (mode !== 'online') await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'maria' });
+    if (mode === 'mixed') await joinParty(pool, guest, id);
+    if (mode === 'online') {
+      const invite = await inviteToRoom(pool, host, id, guest);
+      expect(await inspectParty(pool, guest, id)).toMatchObject({ personalInviteId: invite.id, cost: 0 });
+      await respondCards(pool, guest, invite.id, 'accept');
+    }
+    const waiting = await readCardRoom(pool, host, id);
+    expect(waiting.status).toBe('waiting');
+    const proposed = await commandCardRoom(pool, host, id, waiting.revision, { type: 'propose' });
+    if (mode !== 'solo') {
+      expect(proposed.status).toBe('confirming');
+      expect(proposed.ready).toEqual([host]);
+      expect((await commandCardRoom(pool, guest, id, proposed.revision, { type: 'ready' })).status).toBe('countdown');
+    } else expect(proposed.status).toBe('countdown');
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
+    await due(id);
+    const started = await readCardRoom(pool, host, id);
+    expect(started.status).toBe('playing');
+    expect(started.game?.hand).toHaveLength(6);
+    expect(started.capacity).toBe(mode === 'mixed' ? 3 : 2);
+    if (mode !== 'solo') expect((await readCardRoom(pool, guest, id)).game?.hand).toHaveLength(6);
+    expect((await pool.query('select * from bar_visitor_receipts')).rowCount)
+      .toBe(mode === 'online' ? 0 : mode === 'solo' ? 1 : 2);
+  });
   it('hands a restricted host seat to another human or closes a bot-only room', async () => {
     const { roomId: id } = await createParty(pool, host, 3);
     await commandCardRoom(pool, host, id, 0, { type: 'bot', character: 'oleg' });
@@ -119,6 +146,10 @@ const url = process.env.TEST_CARD_DATABASE_URL;
       commandCardRoom(pool, third, id, add.revision, { type: 'fill' }),
     ).rejects.toMatchObject({ statusCode: 404 });
     const invite = await inviteToRoom(pool, host, id, guest, 'bot:oleg');
+    expect((await readCardRoom(pool, host, id)).invitations[0]).toMatchObject({ replace: 'bot:oleg' });
+    expect(await inspectParty(pool, guest, id)).toMatchObject({ personalInviteId: invite.id, replaces: 'Олег' });
+    expect(await inspectParty(pool, third, id)).not.toHaveProperty('personalInviteId');
+    expect(await inspectParty(pool, third, id)).not.toHaveProperty('replaces');
     await expect(respondCards(pool, third, invite.id, 'accept')).rejects.toMatchObject({
       statusCode: 404,
     });

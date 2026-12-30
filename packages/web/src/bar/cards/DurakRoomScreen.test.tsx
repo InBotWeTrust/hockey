@@ -275,3 +275,21 @@ it('shows a compact guest confirmation timer and a short ready action with chara
   await screen.findByText(/Ждём остальных/);
   expect(api.roomCommand).toHaveBeenCalledWith('table', 1, { type: 'ready' }, expect.any(AbortSignal));
 });
+
+it('explains empty searches in the party player picker', async () => {
+  vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, open: true, free: 3 });
+  renderRoom();
+  fireEvent.click(await screen.findByRole('button', { name: 'Игрок' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Сергей' } });
+  expect(await screen.findByText('Никого не нашли. Попробуй другое имя.')).toBeVisible();
+});
+
+it('labels occupied players only once and keeps them unavailable', async () => {
+  const { searchPlayers } = await import('./onlineApi.js');
+  vi.mocked(searchPlayers).mockResolvedValueOnce([{ userId: 'other', displayName: 'Василий', avatarUrl: null, busy: true }]);
+  vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, open: true, free: 3 });
+  renderRoom();
+  fireEvent.click(await screen.findByRole('button', { name: 'Игрок' }));
+  expect((await screen.findByText('Василий')).closest('button')).toBeDisabled();
+  expect(screen.getAllByText('В игре')).toHaveLength(1);
+});

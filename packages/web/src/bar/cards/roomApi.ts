@@ -24,7 +24,7 @@ export type RoomView = {
   revision: number;
   serverNow: number;
   pending: string[];
-  invitations?: { id: string; userId: string; displayName: string; avatarUrl?: string | null }[];
+  invitations?: { replace?: string; id: string; userId: string; displayName: string; avatarUrl?: string | null }[];
   left?: boolean;
   seats: {
     character?: BarCharacterId;
@@ -97,6 +97,8 @@ export type PartyInfo = {
   status: RoomView['status'];
   member: boolean;
   personal: boolean;
+  personalInviteId?: string;
+  replaces?: string;
   open: boolean;
   capacity: number;
   cost: number;

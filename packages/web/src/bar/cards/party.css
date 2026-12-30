@@ -245,6 +245,7 @@ button.party-avatar {
   font-weight: 650;
 }
 .party-toolbar {
+  align-items: stretch;
   padding: 4px 0;
   gap: 0;
   border-radius: 20px;
@@ -252,7 +253,9 @@ button.party-avatar {
 .party-toolbar button {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  text-wrap: balance;
+  white-space: normal;
   border: 0;
   background: transparent;
   color: inherit;
@@ -319,4 +322,65 @@ button.party-avatar {
     gap: 4px;
     padding-inline: 7px;
   }
+}
+.party-hint {
+  margin: 0;
+  border-top: 1px solid #8799b33d;
+  padding: 10px 4px 7px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.party-capacity {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.party-capacity > button {
+  min-height: 44px !important;
+  font-size: 16px !important;
+}
+.modal-actions.party-close-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.party-close-actions > button {
+  width: 100%;
+  white-space: normal;
+}
+.party-search .duel-opponent-search__input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  padding: 0;
+}
+.party-search:focus-within {
+  outline: 2px solid var(--liquid-ink);
+}
+.durak-room-picker .online-durak-player {
+  color: inherit;
+  text-align: left;
+}
+.durak-room-picker small {
+  font-size: 11px;
+}
+.party-invite-page > .glass > .btn {
+  width: 100%;
+}
+.party-builder-reason {
+  text-align: center;
+  font-size: 13px;
+  margin: 6px 0;
+}
+.app-shell .party-lobby .btn.party-start:disabled {
+  opacity: 1;
+  color: #ccd1db;
+  background: #394151;
+  box-shadow: none;
 }

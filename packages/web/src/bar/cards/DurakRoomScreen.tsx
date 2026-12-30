@@ -3,7 +3,7 @@ import { BarPlayerAvatar } from '../BarPlayerAvatar.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, X } from 'lucide-react';
+import { ChevronLeft, Search, X } from 'lucide-react';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import { useAuthStore } from '../../auth/authStore.js';
@@ -28,6 +28,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
   const [replace, setReplace] = useState<string>();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [loadingPlayers, setLoadingPlayers] = useState(false);
   const [players, setPlayers] = useState<PickerPlayer[]>([]);
   const [pickerError, setPickerError] = useState<string | null>(null);
   const current = useRef<RoomView | null>(null);
@@ -96,6 +97,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
     if (!inviteOpen) return;
     let alive = true;
     setPickerError(null);
+    setLoadingPlayers(true);
+    setPlayers([]);
     const timer = setTimeout(
       () =>
         void searchPlayers(q.trim())
@@ -104,7 +107,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
           })
           .catch(() => {
             if (alive) setPickerError('Не удалось загрузить игроков. Попробуй ещё раз.');
-          }),
+          })
+          .finally(() => { if (alive) setLoadingPlayers(false); }),
       q ? 300 : 0,
     );
     return () => {
@@ -160,6 +164,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
         if (ticket === generation.current) setBusy(false);
       });
   };
+  const candidates = players.filter(p =>
+    !view.seats.some(s => s.userId === p.userId) && !view.pending.includes(p.userId));
   const playerPicker = inviteOpen && (
     <AccessibleModal
       title="Пригласить игрока"
@@ -170,7 +176,8 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
         </button>
       }
     >
-      <div className="glass-dock-field duel-opponent-search">
+      <div className="glass-dock-field duel-opponent-search party-search">
+        <Search size={17} aria-hidden />
         <input
           className="duel-opponent-search__input"
           type="search"
@@ -186,12 +193,12 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
         </p>
       )}
       <div className="durak-room-picker">
-        {players
-          .filter(
-            (p) =>
-              !view.seats.some((s) => s.userId === p.userId) && !view.pending.includes(p.userId),
-          )
-          .map((p) => (
+        {!pickerError && (loadingPlayers || !candidates.length) && (
+          <p role="status" className="modal-copy">
+            {loadingPlayers ? 'Ищем игроков…' : q.trim() ? 'Никого не нашли. Попробуй другое имя.' : 'Введи имя или фамилию игрока.'}
+          </p>
+        )}
+        {candidates.map((p) => (
             <button
               className="glass online-durak-player"
               key={p.userId}
@@ -228,6 +235,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
             >
               <BarPlayerAvatar player={p} size={36} />
               <strong>{p.displayName}</strong>
+              {!p.busy && <small>Пригласить</small>}
             </button>
           ))}
       </div>
@@ -245,6 +253,7 @@ export function DurakRoomScreen({ previewUserId }: { previewUserId?: string } = 
           send={(command) => void send(command)}
           cancel={cancelInvitation}
           invite={(seat) => {
+            setQ('');
             setReplace(seat);
             setInviteOpen(true);
           }}

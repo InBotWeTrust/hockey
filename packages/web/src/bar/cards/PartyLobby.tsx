@@ -54,10 +54,16 @@ export function PartyLobby({
   const navigate = useNavigate();
   const [share, setShare] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
   const owner = view.owner === userId;
   const waiting = view.status === 'waiting';
   const ready = view.ready.includes(userId);
   const free = view.free ?? 0;
+  const [freeTable, setFreeTable] = useState<string | null>(null);
+  useEffect(() => {
+    if (!owner && view.cost === 0) setFreeTable(view.id);
+  }, [owner, view.cost, view.id]);
+  const costChanged = !owner && freeTable === view.id && view.cost === 1 && !ready;
   const canShare = waiting && view.open && free > 0;
   useEffect(() => {
     if (!canShare) setShare(false);
@@ -68,6 +74,17 @@ export function PartyLobby({
       Поделиться
     </button>
   );
+  const pending = view.pending.length > 0;
+  useEffect(() => {
+    if (!waiting || !view.open || !owner || !pending) setConfirmClose(false);
+  }, [waiting, view.open, owner, pending]);
+  const hint = !owner
+    ? 'Ждём, пока создатель запросит подтверждение. Затем нажми «Готов».'
+    : pending
+      ? 'Дождись ответа или отмени приглашение, чтобы начать игру.'
+      : view.seats.length < 2
+        ? view.open ? 'Пригласи игрока или добавь персонажа.' : 'Добавь персонажа или открой вход для игроков.'
+        : free > 0 ? 'Можно начать текущим составом.' : null;
   const seconds = Math.max(
     0,
     Math.ceil(((view.readyUntil ?? view.countdownAt ?? now) - now) / 1000),
@@ -96,7 +113,7 @@ export function PartyLobby({
       </header>
       <section className="bar-content">
         <div className="glass party-seats">
-          {view.seats.map((s) => (
+          {view.seats.filter(s => !view.invitations?.some(i => i.replace === s.userId)).map((s) => (
             <div className="party-seat" key={s.userId}>
               <UserAvatar name={s.displayName} avatarUrl={s.avatarUrl} size={38} />
               <div>
@@ -108,7 +125,9 @@ export function PartyLobby({
                       ? profiles[s.character].role
                       : view.ready.includes(s.userId)
                         ? 'Готов'
-                        : s.userId === view.owner
+                        : view.status === 'confirming'
+                          ? 'Ждём подтверждения'
+                          : s.userId === view.owner
                           ? 'Создатель стола'
                           : 'Игрок'}
                 </small>
@@ -142,7 +161,11 @@ export function PartyLobby({
               <UserAvatar name={i.displayName} avatarUrl={i.avatarUrl} size={38} />
               <div>
                 <strong>{i.displayName}</strong>
-                <small>Приглашение отправлено</small>
+                <small>
+                  {i.replace
+                    ? 'Ждём ответа · на этом месте ' + (view.seats.find(s => s.userId === i.replace)?.displayName ?? 'персонаж')
+                    : 'Приглашение отправлено'}
+                </small>
               </div>
               {owner && (
                 <button
@@ -176,6 +199,10 @@ export function PartyLobby({
               )}
             </div>
           )}
+          {costChanged && (
+            <p className="party-hint" role="status">Теперь за столом есть персонажи. При старте спишется одна попытка.</p>
+          )}
+          {waiting && !costChanged && hint && !view.failure && !error && <p className="party-hint" role="status">{hint}</p>}
           {!waiting && (
             <p role="timer">
               <Clock3 size={15} aria-hidden />
@@ -197,14 +224,17 @@ export function PartyLobby({
                 onClick={() => send({ type: 'fill' })}
               >
                 <Shuffle size={20} aria-hidden />
-                Заполнить
+                Заполнить персонажами
               </button>
             )}
             {shareButton}
             <button
               disabled={busy}
               aria-label={view.open ? 'Закрыть приглашения' : 'Открыть приглашения'}
-              onClick={() => send({ type: 'open', open: !view.open })}
+              onClick={() => {
+                if (view.open && pending) setConfirmClose(true);
+                else send({ type: 'open', open: !view.open });
+              }}
             >
               {view.open ? (
                 <LockKeyhole size={20} aria-hidden />
@@ -255,6 +285,20 @@ export function PartyLobby({
           Покинуть стол
         </button>
       </section>
+      {confirmClose && owner && waiting && view.open && (
+        <AccessibleModal title="Закрыть вход?" onRequestClose={() => setConfirmClose(false)}>
+          <p className="modal-copy">
+            Войти по ссылке больше не получится. Приглашения без ответа отменятся.
+          </p>
+          <div className="modal-actions party-close-actions">
+            <button className="btn btn--ghost" onClick={() => setConfirmClose(false)}>Оставить открытым</button>
+            <button className="btn btn--cta modal-primary" disabled={busy} onClick={() => {
+              setConfirmClose(false);
+              send({ type: 'open', open: false });
+            }}>Закрыть и отменить приглашения</button>
+          </div>
+        </AccessibleModal>
+      )}
       {canShare && share && <SharePicker source={{ roomId: view.id }} close={() => setShare(false)} />}
       {picker !== null && (
         <AccessibleModal

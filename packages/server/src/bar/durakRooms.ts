@@ -97,7 +97,7 @@ export type RoomView = {
     status: string;
   }[];
   pending: string[];
-  invitations: { id: string; userId: string; displayName: string; avatarUrl: string | null }[];
+  invitations: { replace?: string; id: string; userId: string; displayName: string; avatarUrl: string | null }[];
   left?: boolean;
   game: null | {
     player: number;
@@ -426,6 +426,7 @@ async function view(
     pending: invited.rows.map((i) => i.receiver_id),
     invitations: invited.rows.map((i) => ({
       id: i.id,
+      ...(data.party?.replacements[i.receiver_id] ? { replace: data.party.replacements[i.receiver_id]! } : {}),
       userId: i.receiver_id,
       displayName: i.display_name,
       avatarUrl: i.avatar_url,
@@ -901,16 +902,18 @@ export function createParty(
 }
 export async function inspectParty(pool: Pool, user: string, id: string) {
   const row = (
-    await pool.query<{ data: Room; names: Record<string, string>; pending: string[] }>(
+    await pool.query<{ data: Room; names: Record<string, string>; pending: string[]; personal_id: string | null }>(
       `select data,(select jsonb_object_agg(u.id::text,u.display_name) from users u
      where u.id=any(array(select s::uuid from jsonb_array_elements_text(r.data->'seats') s where s not like 'bot:%'))) as names,
+     (select i.id from bar_card_invites i where i.room_id=r.id and i.receiver_id=$2
+      and i.status='pending' and expires_at>now() limit 1) as personal_id,
      array(select i.receiver_id::text from bar_card_invites i where i.room_id=r.id and i.status='pending' and expires_at>now()) as pending
      from bar_card_rooms r where id=$1 and data ? 'party'`,
-      [id],
+      [id, user],
     )
   ).rows[0];
   if (!row) throw new AppError('not_found', 'Стол не найден.', 404);
-  const { data, names: players, pending } = row;
+  const { data, names: players, pending, personal_id } = row;
   const party = data.party!;
   const member = data.seats.includes(user);
   const free =
@@ -925,6 +928,8 @@ export async function inspectParty(pool: Pool, user: string, id: string) {
     cost: cost(data, replace),
     open: party.open && !party.removed.includes(user),
     personal: pending.includes(user),
+    ...(personal_id ? { personalInviteId: personal_id } : {}),
+    ...(replace ? { replaces: names[characterOf(replace)] } : {}),
     seats: data.seats.map((s) => (bot(s) ? names[characterOf(s)] : players[s])),
   };
 }
