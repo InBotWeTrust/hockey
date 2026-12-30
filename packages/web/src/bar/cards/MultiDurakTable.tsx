@@ -17,6 +17,14 @@ import { art } from './DurakModals.js';
 import { cardOrder, type Card } from './rules.js';
 import type { RoomView, RoomCommand } from './roomApi.js';
 
+// Grid cells in display order. Offset zero is the viewer, increasing clockwise.
+const seatOffsets: Record<number, number[]> = {
+  3: [1, 0, 2],
+  4: [1, 2, 0, 3],
+  5: [2, 3, 1, 0, 4],
+  6: [2, 3, 4, 1, 0, 5],
+};
+
 const suits = { clubs: '♣', spades: '♠', hearts: '♥', diamonds: '♦' };
 const ranks: Record<number, string> = { 11: 'В', 12: 'Д', 13: 'К', 14: 'Т' };
 const label = (c: Card) => `${ranks[c.rank] ?? c.rank} ${suits[c.suit]}`;
@@ -240,20 +248,8 @@ export function MultiDurakTable({
           data-count={view.seats.length}
           aria-label="Игроки в порядке мест за столом"
         >
-          {(view.seats.length > 4
-            ? [
-                0,
-                1,
-                2,
-                ...Array.from(
-                  { length: view.seats.length - 3 },
-                  (_, i) => view.seats.length - 1 - i,
-                ),
-              ]
-            : view.seats.length === 4
-              ? [0, 1, 3, 2]
-              : [0, 1, 2]
-          ).map((p) => {
+          {seatOffsets[view.seats.length]!.map((offset) => {
+            const p = (own + offset) % view.seats.length;
             const seat = view.seats[p]!;
             return (
               <DurakOpponentSeat

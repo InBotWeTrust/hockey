@@ -16,6 +16,7 @@ import {
   bot,
   botMove,
   chargeParty,
+  shuffleSeats,
   characterOf,
   cost,
   duration,
@@ -228,6 +229,7 @@ export async function reconcileRoom(
     data.capacity = data.seats.length;
     data.formats = [data.capacity];
     data.seen = Object.fromEntries(humans(data).map((s) => [s, data.countdownAt!]));
+    if (data.seats.length > 2) shuffleSeats(data.seats);
     data.game = durakTable.createTable(data.seats.length, random);
     data.achievementStartedAt=now;
     data.achievementTelemetry=createDurakAchievementTelemetry(data.game);
