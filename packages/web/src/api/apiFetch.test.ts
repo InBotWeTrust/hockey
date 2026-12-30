@@ -58,6 +58,21 @@ describe('apiFetch', () => {
     },
   );
 
+  it.each([
+    ['bar_recipient_busy', 'Соперник уже играет'],
+    ['bar_invite_incoming', 'Соперник уже пригласил тебя'],
+    ['bar_invite_outgoing', 'Ты уже отправил приглашение'],
+    ['stake_changed', 'Условия изменились'],
+    ['stake_limit', 'Лимит ставки'],
+  ])('explains bar challenge conflict %s', async (code, reason) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockJson({ error: { code, message: 'internal detail' } }, { status: 409 }),
+    );
+    await expect(apiFetch('/bar/games/invites')).rejects.toMatchObject({
+      code, message: expect.stringContaining(reason),
+    });
+  });
+
   it('explains why the opponent cannot receive a bar invitation', async () => {
     const code = 'bar_recipient_game_locked';
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
