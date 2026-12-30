@@ -231,9 +231,13 @@ export function PartyLobby({
           </button>
         )}
         {view.status === 'confirming' && !ready && (
-          <button className="btn btn--cta" disabled={busy} onClick={() => send({ type: 'ready' })}>
-            <Check size={18} aria-hidden />
-            Готов{view.cost ? ' · 1 попытка' : ''}
+          <button
+            className="btn btn--cta party-start"
+            disabled={busy}
+            onClick={() => send({ type: 'ready' })}
+          >
+            <Check size={19} strokeWidth={1.5} aria-hidden />
+            Готов
           </button>
         )}
         {!waiting && owner && (

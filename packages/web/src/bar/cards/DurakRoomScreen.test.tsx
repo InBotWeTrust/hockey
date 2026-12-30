@@ -250,3 +250,28 @@ it('offers guests sharing only while an open seat is available', async () => {
   await act(async () => { fireEvent(document, new Event('visibilitychange')); });
   expect(screen.queryByText('Поделиться')).toBeNull();
 });
+
+it('shows a compact guest confirmation timer and a short ready action with characters', async () => {
+  const view: RoomView = {
+    ...room,
+    party: true,
+    owner: 'b',
+    cost: 1,
+    capacity: 3,
+    seats: [...room.seats, { ...room.seats[0]!, userId: 'bot:maria', character: 'maria', displayName: 'Мария' }],
+    status: 'confirming',
+    ready: ['b'],
+    readyUntil: Date.now() + 43000,
+  };
+  vi.mocked(api.readRoom).mockResolvedValue(view);
+  vi.mocked(api.roomCommand).mockResolvedValue({ ...view, revision: 2, ready: ['b', 'a'] });
+  renderRoom();
+  const timer = await screen.findByRole('timer');
+  expect(timer).toHaveTextContent(/Подтверди участие · \d+ с/);
+  expect(screen.getByText('Мария').closest('.party-seats')).toContainElement(timer);
+  const ready = screen.getByRole('button', { name: 'Готов' });
+  expect(ready).toHaveClass('btn--cta', 'party-start');
+  fireEvent.click(ready);
+  await screen.findByText(/Ждём остальных/);
+  expect(api.roomCommand).toHaveBeenCalledWith('table', 1, { type: 'ready' }, expect.any(AbortSignal));
+});
