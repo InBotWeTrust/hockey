@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch } from '../api/apiFetch';
@@ -55,6 +56,7 @@ export function HolidayTree({ owner, enabled }: { owner: string | undefined; ena
               onFinish={(levels, ball) => {
                 setOrnaments(levels);
                 setArriving(ball === null ? -1 : levels.lastIndexOf(ball));
+  if(ball!==null)sound('ornament');
                 setOpen(false);
                 tree.current?.scrollIntoView?.({
                   inline: 'center',

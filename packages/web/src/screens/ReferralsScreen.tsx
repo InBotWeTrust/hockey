@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { AvatarImage } from '../components/AvatarImage.js';
 import { useVenueAttention, useVenueNavigation } from '../components/VenuePanorama.js';
 import { useEffect, useState } from 'react';
@@ -88,6 +89,7 @@ export function ReferralsScreen({ embedded = false }: { embedded?: boolean } = {
   const claim = useMutation({
     mutationFn: claimReferralReward,
     onSuccess: async (result) => {
+  sound('stars');
       updateUser({
         starBalance: result.stars,
         unclaimedReferralRewardsCount: Math.max(0, (summary.data?.unclaimedRewardsCount ?? 1) - 1),

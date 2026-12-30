@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GOAL, GOALIE_Y, GOAL_OPENING, PUCK_START, RINK,
   PERSPECTIVE_COURT_GOALIE_VISUAL_Y_OFFSET, PERSPECTIVE_COURT_GOAL_VISUAL_Y_OFFSET,
@@ -296,6 +297,7 @@ export function AdvancedTrainingPlayV2({ exerciseKey, onBack, onCourse, onCatalo
       return;
     }
     if (outcome.completed) {
+  sound('drill');
       setReward(outcome.reward_granted);
       onCatalogRefresh(exerciseKey);
       setNextPhase('completed');

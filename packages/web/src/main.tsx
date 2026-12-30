@@ -1,3 +1,4 @@
+import { installAudio } from './audio/world.js';
 import { initializeTheme } from './app/theme.js';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -96,6 +97,7 @@ function activateApplicationStyles(): Promise<void> {
 }
 
 void Promise.allSettled([initializeApplicationAuth(), activateApplicationStyles()]).then(() => {
+  installAudio();
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <MotionConfig reducedMotion="user">

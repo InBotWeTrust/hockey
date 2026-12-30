@@ -1,0 +1,497 @@
+{
+  "cities": {
+    "bonus-games/hockey-cities/arenas/astana.webp": {
+      "key": "city-astana",
+      "title": "Степной ветер у высоток",
+      "details": [
+        "auto",
+        "walkers",
+        "birds"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/chelyabinsk.webp": {
+      "key": "city-chelyabinsk",
+      "title": "Заводская набережная в сумерках",
+      "details": [
+        "train",
+        "auto",
+        "farSkate"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/cherepovets.webp": {
+      "key": "city-cherepovets",
+      "title": "Снег у промзоны",
+      "details": [
+        "train",
+        "walkers",
+        "auto"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/kazan.webp": {
+      "key": "city-kazan",
+      "title": "Ветер у мечети и кремля",
+      "details": [
+        "walkers",
+        "kids",
+        "birds"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/khabarovsk.webp": {
+      "key": "city-khabarovsk",
+      "title": "Вечер на площади у собора",
+      "details": [
+        "bells",
+        "walkers",
+        "auto"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/magnitogorsk.webp": {
+      "key": "city-magnitogorsk",
+      "title": "Сквозняк под мостом",
+      "details": [
+        "train",
+        "farSkate",
+        "auto"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/minsk.webp": {
+      "key": "city-minsk",
+      "title": "Прохожие у проспекта",
+      "details": [
+        "tram",
+        "walkers",
+        "kids"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/moscow.webp": {
+      "key": "city-moscow",
+      "title": "Вечерний поток у Кремля",
+      "details": [
+        "auto",
+        "bells",
+        "walkers"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/nizhnekamsk.webp": {
+      "key": "city-nizhnekamsk",
+      "title": "Снежный парк у высоток",
+      "details": [
+        "birds",
+        "kids",
+        "farSkate"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/nizhny-novgorod.webp": {
+      "key": "city-nizhny-novgorod",
+      "title": "Ветер у кремлёвских стен",
+      "details": [
+        "bells",
+        "birds",
+        "walkers"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/novosibirsk.webp": {
+      "key": "city-novosibirsk",
+      "title": "Морозная площадь перед театром",
+      "details": [
+        "tram",
+        "auto",
+        "walkers"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/omsk.webp": {
+      "key": "city-omsk",
+      "title": "Тихий снег у собора",
+      "details": [
+        "bells",
+        "kids",
+        "birds"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/saint-petersburg.webp": {
+      "key": "city-saint-petersburg",
+      "title": "Лёд у Невы и дворца",
+      "details": [
+        "shipHorn",
+        "tram",
+        "gulls"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/shanghai.webp": {
+      "key": "city-shanghai",
+      "title": "Вечерний трафик на набережной",
+      "details": [
+        "shipHorn",
+        "auto",
+        "train"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/sochi.webp": {
+      "key": "city-sochi",
+      "title": "Морской воздух у гор",
+      "details": [
+        "gulls",
+        "palms",
+        "walkers"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/tolyatti.webp": {
+      "key": "city-tolyatti",
+      "title": "Гул магистрали у арены",
+      "details": [
+        "auto",
+        "farSkate",
+        "kids"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/ufa.webp": {
+      "key": "city-ufa",
+      "title": "Открытая площадь у монумента",
+      "details": [
+        "birds",
+        "walkers",
+        "farSkate"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/vladivostok.webp": {
+      "key": "city-vladivostok",
+      "title": "Бухта под вантовым мостом",
+      "details": [
+        "gulls",
+        "shipHorn",
+        "train"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/yaroslavl.webp": {
+      "key": "city-yaroslavl",
+      "title": "Сквер у белых стен",
+      "details": [
+        "bells",
+        "birds",
+        "kids"
+      ]
+    },
+    "bonus-games/hockey-cities/arenas/yekaterinburg.webp": {
+      "key": "city-yekaterinburg",
+      "title": "Вечер у башен и собора",
+      "details": [
+        "tram",
+        "bells",
+        "auto"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/anaheim.webp": {
+      "key": "city-anaheim",
+      "title": "Аллея пальм у арены",
+      "details": [
+        "palms",
+        "walkers",
+        "kids"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/boston.webp": {
+      "key": "city-boston",
+      "title": "Ветер со стороны моста",
+      "details": [
+        "train",
+        "gulls",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/buffalo.webp": {
+      "key": "city-buffalo",
+      "title": "Снег на городской площади",
+      "details": [
+        "tram",
+        "farSkate",
+        "birds"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/calgary.webp": {
+      "key": "city-calgary",
+      "title": "Холодный воздух у гор",
+      "details": [
+        "train",
+        "walkers",
+        "birds"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/chicago.webp": {
+      "key": "city-chicago",
+      "title": "Гул высоток у реки",
+      "details": [
+        "train",
+        "shipHorn",
+        "auto"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/columbus.webp": {
+      "key": "city-columbus",
+      "title": "Заснеженная площадь у колоннады",
+      "details": [
+        "birds",
+        "bells",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/dallas.webp": {
+      "key": "city-dallas",
+      "title": "Парк под вечерними огнями",
+      "details": [
+        "train",
+        "kids",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/denver.webp": {
+      "key": "city-denver",
+      "title": "Солнечный мороз у гор",
+      "details": [
+        "birds",
+        "farSkate",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/detroit.webp": {
+      "key": "city-detroit",
+      "title": "Набережная напротив высоток",
+      "details": [
+        "shipHorn",
+        "auto",
+        "gulls"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/edmonton.webp": {
+      "key": "city-edmonton",
+      "title": "Ветер над зимней долиной",
+      "details": [
+        "farSkate",
+        "kids",
+        "train"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/las-vegas.webp": {
+      "key": "city-las-vegas",
+      "title": "Оживлённая улица у колеса обозрения",
+      "details": [
+        "walkers",
+        "auto",
+        "train"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/los-angeles.webp": {
+      "key": "city-los-angeles",
+      "title": "Пальмы на фоне центра",
+      "details": [
+        "palms",
+        "auto",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/miami.webp": {
+      "key": "city-miami",
+      "title": "Тёплая волна у пальм",
+      "details": [
+        "palms",
+        "gulls",
+        "kids"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/montreal.webp": {
+      "key": "city-montreal",
+      "title": "Снег на старой площади",
+      "details": [
+        "bells",
+        "walkers",
+        "farSkate"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/nashville.webp": {
+      "key": "city-nashville",
+      "title": "Вечер на оживлённой улице",
+      "details": [
+        "auto",
+        "walkers",
+        "bells"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/new-york-metro.webp": {
+      "key": "city-new-york-metro",
+      "title": "Городской гул над водой",
+      "details": [
+        "shipHorn",
+        "train",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/ottawa.webp": {
+      "key": "city-ottawa",
+      "title": "Тихий снег у парламента",
+      "details": [
+        "bells",
+        "farSkate",
+        "birds"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/philadelphia.webp": {
+      "key": "city-philadelphia",
+      "title": "Вечер в историческом квартале",
+      "details": [
+        "bells",
+        "tram",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/pittsburgh.webp": {
+      "key": "city-pittsburgh",
+      "title": "Ветер под жёлтым мостом",
+      "details": [
+        "train",
+        "shipHorn",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/raleigh.webp": {
+      "key": "city-raleigh",
+      "title": "Тихий городской парк",
+      "details": [
+        "birds",
+        "kids",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/saint-paul.webp": {
+      "key": "city-saint-paul",
+      "title": "Снежная площадь у купола",
+      "details": [
+        "bells",
+        "farSkate",
+        "kids"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/salt-lake-city.webp": {
+      "key": "city-salt-lake-city",
+      "title": "Свежий ветер с гор",
+      "details": [
+        "birds",
+        "tram",
+        "farSkate"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/san-jose.webp": {
+      "key": "city-san-jose",
+      "title": "Городская аллея с пальмами",
+      "details": [
+        "palms",
+        "tram",
+        "birds"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/seattle.webp": {
+      "key": "city-seattle",
+      "title": "Вечерний воздух у залива",
+      "details": [
+        "shipHorn",
+        "gulls",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/st-louis.webp": {
+      "key": "city-st-louis",
+      "title": "Ветер у арки и реки",
+      "details": [
+        "shipHorn",
+        "train",
+        "birds"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/tampa.webp": {
+      "key": "city-tampa",
+      "title": "Пальмы у вечерней гавани",
+      "details": [
+        "shipHorn",
+        "palms",
+        "gulls"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/toronto.webp": {
+      "key": "city-toronto",
+      "title": "Шум улиц у телебашни",
+      "details": [
+        "tram",
+        "gulls",
+        "farSkate"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/vancouver.webp": {
+      "key": "city-vancouver",
+      "title": "Тихая вода у снежных гор",
+      "details": [
+        "gulls",
+        "shipHorn",
+        "birds"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/washington.webp": {
+      "key": "city-washington",
+      "title": "Зимний закат у обелиска",
+      "details": [
+        "birds",
+        "auto",
+        "walkers"
+      ]
+    },
+    "bonus-games/nhl-cities/arenas/winnipeg.webp": {
+      "key": "city-winnipeg",
+      "title": "Ветер на замёрзшей реке",
+      "details": [
+        "train",
+        "farSkate",
+        "kids"
+      ]
+    }
+  },
+  "accents": {
+    "gulls": [
+      "Чайки",
+      0.14
+    ],
+    "tram": [
+      "Трамвай",
+      0.16
+    ],
+    "shipHorn": [
+      "Гудок судна",
+      0.13
+    ],
+    "birds": [
+      "Птицы",
+      0.13
+    ],
+    "train": [
+      "Поезд",
+      0.16
+    ],
+    "bells": [
+      "Колокола",
+      0.13
+    ],
+    "palms": [
+      "Пальмы и птицы",
+      0.15
+    ]
+  },
+  "levels": {
+    "auto": 0.19,
+    "kids": 0.105,
+    "walkers": 0.14,
+    "farSkate": 0.18,
+    "gulls": 0.14,
+    "tram": 0.16,
+    "shipHorn": 0.13,
+    "birds": 0.13,
+    "train": 0.16,
+    "bells": 0.13,
+    "palms": 0.15
+  }
+}

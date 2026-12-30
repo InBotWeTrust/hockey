@@ -1,3 +1,4 @@
+import { sound } from '../../audio/world.js';
 import { currencyStarColor } from '../../components/starText.js';
 import { visitorChanged } from '../visitorApi.js';
 import { Star } from 'lucide-react';
@@ -51,6 +52,7 @@ export function OchkoStake({ onStarted }: { onStarted: (view: BarGameSnapshot) =
       const result = await gameApi.startOchkoStake(input);
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      sound('stake');
       onStarted(result);
       pending.current = null;
       setUncertain(false);

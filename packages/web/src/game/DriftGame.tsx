@@ -1,3 +1,6 @@
+import { SoundButton } from '../audio/SoundControls.js';
+import { useCaretakerAudio } from '../audio/caretaker.js';
+import { sound } from '../audio/world.js';
 import type {CaretakerEquipment} from './caretakerEquipment.js';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
@@ -62,6 +65,7 @@ export function DriftGame({
     );
   const paused = useRef(instruction);
   paused.current = instruction || initial.version !== engineVersion;
+  const updateAudio = useCaretakerAudio(venue, !paused.current && !done && !error && !initial.completed, equipment);
   const ready = useRef({
     at: Date.parse(initial.readyAt),
     server: Date.parse(initial.serverNow),
@@ -177,6 +181,7 @@ export function DriftGame({
           }
           if (physics.current.collision > previous.collision && time - impactAt > 180) {
             impactAt = time;
+            sound('bumper',.62,physics.current.x/300-1,190);
             const p = physics.current;
             impactX = p.x < 150 ? 8 : p.x > 450 ? 592 : p.x;
             impactY = p.y < 180 ? 12 : p.y > 620 ? 788 : p.y;
@@ -191,6 +196,8 @@ export function DriftGame({
               });
           }
           const updated=physics.current;
+          if(updated.scatter.length>previous.scatter.length) sound(equipment==='machine'?'snow':'shovel',.29,updated.x/300-1,480);
+          if(input.held && Math.abs(updated.angle-previous.angle)>.06 && Math.abs(updated.angle-previous.angle)<1) sound('skid',.22,0,620);
           if(isBlizzard(updated)&&updated.spilled>0){
             const startX=previous.x+Math.cos(previous.angle)*54;
             const startY=previous.y+Math.sin(previous.angle)*54;
@@ -230,6 +237,7 @@ export function DriftGame({
       )
         void flush();
       const p = physics.current;
+      updateAudio(p);
       if(isBlizzard(p))setWeather(blizzardWeatherLabel(p,venue));
       setPercent(Math.floor(driftProgress(p) * 100));
       setSeconds(
@@ -401,16 +409,7 @@ export function DriftGame({
       onPointerDown={(e) => e.stopPropagation()}
     >
       <header className="drift-hud">
-        <button
-          className="icon-btn"
-          aria-label="Выйти"
-          onClick={() => {
-            release();
-            onExit();
-          }}
-        >
-          <LogOut size={18} />
-        </button>
+        <SoundButton room="work" />
         <div className="drift-status initial-training-feedback-notice initial-training-feedback-notice--scoreboard">
           <b>{done ? presentation.completed : `Лед подготовлен: ${percent}%`}</b>
           <progress value={percent} max={100} aria-label="Очистка льда" />
@@ -425,6 +424,16 @@ export function DriftGame({
           }}
         >
           ?
+        </button>
+        <button
+          className="icon-btn"
+          aria-label="Выйти"
+          onClick={() => {
+            release();
+            onExit();
+          }}
+        >
+          <LogOut size={18} />
         </button>
       </header>
       <canvas

@@ -1,3 +1,6 @@
+import { SoundButton } from '../../audio/SoundControls.js';
+import { useArrival } from '../../audio/world.js';
+import { useTableAudio } from '../../audio/bar.js';
 import { PoolReactionButton } from './PoolReactions.js';
 import type { PoolReaction } from '@hockey/game-core';
 import {PoolCueControl} from './PoolCueControl.js';
@@ -44,6 +47,8 @@ export function BarGameScreen() {
     match.now,
     view?.runtime.game.kind === 'battleship' && view.runtime.game.lastAction?.type === 'attack' ? Math.max(view.runtime.animationUntil, view.runtime.animationStart + 1600) : view?.runtime.animationUntil ?? 0,
   );
+  const winner=view?.runtime.game.winner;
+  useArrival(!view||!resultReady||winner==null?null:winner==='draw'?'draw':winner===view.player?'win':'loss');
   useEffect(() => {
     setHelp(false);
     setExit(false);
@@ -186,6 +191,7 @@ export function GameTable({
   const [navalHint, setNavalHint] = useState<string | null>(null);
   const { runtime: m, player } = view;
   const game = m.game;
+  useTableAudio(m,now,!!view.rulesPaused||!!view.statsPaused);
   const animation = now < m.animationUntil;
   const active =
     !disabled &&
@@ -233,7 +239,7 @@ export function GameTable({
         equipmentControl={<div className="pool-equipment-controls">
           {game.kind==='billiards' && m.engineVersion>=26 && view.poolCue && <PoolCueControl compact inventory={view.poolCue} disabled={disabled||!!view.rulesPaused||game.winner!==null||(view.ready?view.ready.startsAt!==null:game.turn!==player||animation||now>=m.deadline)} onSelect={cue=>send({type:'pool-cue',cue})}/>}
           {view.poolReactions && onReaction ? <PoolReactionButton key={view.participants[player]!.userId} owner={view.participants[player]!.userId} state={view.poolReactions} player={player} onSend={onReaction} disabled={!!view.ready||!!view.rulesPaused||game.winner!==null}/> : <span className="icon-btn pool-equipment-placeholder" aria-hidden="true" />}
-          {!(game.kind==='billiards' && m.engineVersion>=26 && view.poolCue) && <span className="icon-btn pool-equipment-placeholder pool-equipment-reserved" aria-hidden="true"/>}
+          {game.kind !== 'billiards' && <SoundButton room={game.kind} />}
         </div>}
         notice={notice ?? (game.kind === 'battleship' && !view.ready?.players.includes(player) ? navalHint : null)}
         onRetry={onRetry}
@@ -296,6 +302,7 @@ export function GameTable({
           />
         ) : (
           <PoolField
+            equipmentControl={<SoundButton room="billiards" />}
             againstVeronika={view.character === 'veronika'}
             engineVersion={m.engineVersion}
             cueKind={m.poolCues?.[game.turn]??'standard'}

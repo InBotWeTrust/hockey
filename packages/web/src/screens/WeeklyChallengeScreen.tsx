@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { useVenueNavigation, useVenueAttention } from '../components/VenuePanorama.js';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -170,6 +171,7 @@ export function WeeklyChallengeScreen({
     mutationFn: (challenge: WeeklyChallenge) => claimWeeklyChallengeReward(challenge.id),
     onMutate: () => setClaimError(null),
     onSuccess: (_response, challenge) => {
+  sound('weekly');
       triggerHaptic('success');
       setClaimError(null);
       setClaimedReward({ title: challenge.title, reward: challenge.reward });

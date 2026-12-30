@@ -1,3 +1,4 @@
+import { sound } from '../../audio/world.js';
 import { useImperativeHandle, useState, type CSSProperties, type Ref } from 'react';
 import './recovery-stock.css';
 import { AccessibleModal } from '../AccessibleModal.js';
@@ -171,7 +172,8 @@ export function DuelLockerTab({
   >({
     mutationFn: ({ kind, itemId }) =>
       patchEquipment({ [DUEL_EQUIPMENT_META[kind].patchKey]: itemId }),
-    onSuccess: (inventory) => {
+    onSuccess: (inventory, {kind,itemId}) => {
+      if(itemId) sound(kind==='stick'?'equipStick':kind==='nutrition'?'food':'skates');
       queryClient.setQueryData(['inventory', 'me'], inventory);
     },
   });

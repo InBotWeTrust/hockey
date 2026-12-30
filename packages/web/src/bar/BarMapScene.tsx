@@ -1,3 +1,4 @@
+import { SoundButton } from '../audio/SoundControls.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import {useBarSceneReady} from './useBarSceneReady.js';
 import {MapExitLink} from '../components/MapExitLink.js';
@@ -231,7 +232,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
     </div>
    </div>
   </div>
-  <header className="bar-space__header bonus-games-catalog__header">{onBack&&<button className="icon-btn catalog-header-back" aria-label="Назад" onClick={onBack}><ArrowLeft size={16}/></button>}<h1 className="screen-title-on-arena">Бар «4-й период»</h1></header>
+  <header className="bar-space__header bonus-games-catalog__header">{onBack&&<button className="icon-btn catalog-header-back" aria-label="Назад" onClick={onBack}><ArrowLeft size={16}/></button>}<h1 className="screen-title-on-arena">Бар «4-й период»</h1><SoundButton room="bar" /></header>
   {notice&&<div className="bar-space__notice">{notice}</div>}
   {terminalTab&&!hideIdentity&&<BarTerminal
     key={terminalInvitation?.id??'manual'}

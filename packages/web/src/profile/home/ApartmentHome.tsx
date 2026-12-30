@@ -1,3 +1,5 @@
+import { SoundButton } from '../../audio/SoundControls.js';
+import { useScene } from '../../audio/world.js';
 import { AvatarImage } from '../../components/AvatarImage.js';
 import { apartmentInteractiveObjects, type ApartmentShortcut } from './apartmentInteractiveObjects.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -270,6 +272,7 @@ export function ApartmentHome({
   const triggerRef = useRef<HTMLElement | SVGElement | null>(null);
   const scrollPositions = useRef<Record<string, number>>({});
   const previousPath = useRef(location.pathname);
+  useScene([['home',.09]],[],true,'home');
   const profile = useQuery<ProfileData>({
     queryKey: ['profile'],
     queryFn: () => apiFetch<ProfileData>('/me?summary=true'),
@@ -471,6 +474,7 @@ export function ApartmentHome({
         className="section-scene__panel home-apartment__navigation"
         aria-label="Навигация: Квартира"
       >
+        <SoundButton room="home" />
         <div className="section-scene__navigation">
           <MapExitLink className="section-scene__exit">
             <span><ArrowLeft size={22} aria-hidden="true" /></span>

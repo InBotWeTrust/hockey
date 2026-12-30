@@ -1,3 +1,4 @@
+import { useScene, useArrival } from '../audio/world.js';
 import { AvatarImage } from '../components/AvatarImage.js';
 import { BarPanorama } from './BarPanorama.js';
 import './cards/durak.css';
@@ -47,6 +48,8 @@ const statusText: Record<BarSocketStatus, string> = {
 };
 
 export function BarScreen(): JSX.Element {
+  useArrival('barDoor');
+  useScene([['barMusic',.24],['murmur',.15]],['dishes','chair','glass','pour'],true,'bar');
   return <BarPanorama />;
 }
 

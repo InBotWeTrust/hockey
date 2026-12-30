@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import {useEffect,useRef} from 'react';
 import {useInitialMap} from './InitialMapGate.js';
 import {studioMapManifest} from './studioMapManifest.js';
@@ -25,6 +26,21 @@ export function StudioCityMotion({phase,owner,newYear=false,preview=false,accide
  const host=useRef<HTMLSpanElement>(null),motion=useRef<Motion>();
  const initialLaunch=useRef(useInitialMap());
  const incident=useCityAccident(owner,false,accidentPreview);
+  useEffect(()=>{
+   if(!incident||!host.current?.parentElement)return;
+   const root=host.current.parentElement;
+   let last:string|undefined;
+   const timer=window.setInterval(()=>{
+     const phase=root.querySelector<HTMLCanvasElement>('canvas[data-accident-phase]')?.dataset.accidentPhase;
+     if(phase===last)return;
+     if(phase==='closing')sound('brake',.32);
+     if(phase==='waiting'&&last==='closing')sound('crash',.54);
+     if(phase==='police'&&last==='waiting')sound('police',.27);
+     if(phase==='departing'&&last==='investigating')sound('auto',.23);
+     last=phase;
+   },90);
+   return ()=>window.clearInterval(timer);
+ },[!!incident]);
  const live=useRef({phase,options:{newYear,traffic:true,accident:Boolean(incident),plane:true,grigory:flood,preview}});
  live.current={phase,options:{newYear,traffic:true,accident:Boolean(incident),plane:true,grigory:flood,preview}};
  useEffect(()=>{

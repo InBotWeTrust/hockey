@@ -1,3 +1,6 @@
+import { SoundButton } from '../../audio/SoundControls.js';
+import { sound, useArrival } from '../../audio/world.js';
+import { useCards } from '../../audio/bar.js';
 import type {DuelView} from '@hockey/game-core';
 import { duelNotice, DuelOutcome, Rematch } from '../DuelActions.js';
 import { PersonalHistory } from './PartyDialogs.js';
@@ -118,6 +121,8 @@ export function DurakTable({
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
   const actions = legalActions(game, 0);
+  useArrival(!pregame && game.result === null && !game.table.length && game.hands[0].length === 6 && game.hands[1].length === 6 ? 'shuffle' : null);
+  useCards(game.table,game.phase==='taking');
   const automatic = !pregame && (online
     ? !game.deck.length && !game.hands[0].length && actions.some((a) => a.type === 'finish')
     : automaticAction(game));
@@ -238,7 +243,7 @@ export function DurakTable({
           </div>
         </div>
         <div className="durak-top-tools durak-top-tools--reactions">
-        <div className="pool-equipment-controls"><PoolReactionButton owner={profile?.id ?? 'preview'} state={reactions.state} player={reactions.player} onSend={reactions.send} disabled={!!pregame||game.result!==null}/><span className="pool-equipment-reserved" aria-hidden="true"/></div>
+        <div className="pool-equipment-controls"><PoolReactionButton owner={profile?.id ?? 'preview'} state={reactions.state} player={reactions.player} onSend={reactions.send} disabled={!!pregame||game.result!==null}/><SoundButton room="durak" /></div>
 
         <FittedNotice
           fit maxLines={duel?.stars?2:1}
@@ -341,6 +346,7 @@ export function DurakTable({
               className="btn btn--ghost"
               onClick={() => {
                 const caught = controller.challengeCheat?.();
+                if (caught) sound('cheat');
                 setHint(caught ? 'Карта возвращена Григорию' : 'Григорий сыграл по правилам');
               }}
             >
