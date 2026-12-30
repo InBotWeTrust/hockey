@@ -9,6 +9,7 @@ export function BarAvatarDock({layout,activeSlotId,activityCounts={},onSelectSlo
   const [dockFocus, setDockFocus] = useState<string | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const pan=useHorizontalPan(dock);
+  useEffect(()=>{const el=dock.current;if(!el)return;const wheel=(e:WheelEvent)=>{if(e.ctrlKey||e.metaKey||!e.cancelable||Math.abs(e.deltaY)<=Math.abs(e.deltaX)||el.scrollWidth<=el.clientWidth)return;e.preventDefault();el.scrollLeft+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientWidth:1)};el.addEventListener("wheel",wheel,{passive:false});return()=>el.removeEventListener("wheel",wheel)},[]);
   const centerActive = (id=activeSlotId) => {
     const el=dock.current,active=Array.from(el?.querySelectorAll<HTMLElement>('[data-slot]')??[]).find(button=>button.dataset.slot===id);
     if(el&&active)el.scrollTo?.({left:active.offsetLeft-el.clientWidth/2+active.offsetWidth/2,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
@@ -30,7 +31,7 @@ export function BarAvatarDock({layout,activeSlotId,activityCounts={},onSelectSlo
               {isBarAssetPath(p?.avatar??null)?<img src={p!.avatar!} alt="" draggable={false}/>:s.occupantId==='online'?<Gamepad2 size={20} strokeWidth={1.5}/>:s.occupantId==='broadcasts'?<Tv size={20} strokeWidth={1.5}/>:s.occupantId==='news'?<Newspaper/>:<span>{p?.name.slice(0,1)??'?'}</span>}
             </span>
             {s.occupantId && (activityCounts[s.occupantId] ?? 0) > 0 && <small className="bar-avatar-dock__badge" aria-label={`Ожидающие игры: ${activityCounts[s.occupantId]}`}>{activityCounts[s.occupantId]! > 99 ? '99+' : activityCounts[s.occupantId]}</small>}
-            <span className="bar-avatar-dock__label">{p?.name??'В разработке'}</span>
+            <span className="bar-avatar-dock__label">{s.occupantId==='online'?'Онлайн':p?.name??'В разработке'}</span>
           </button>;
         })}
         </div>

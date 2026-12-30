@@ -4351,6 +4351,7 @@
 :root[data-theme="light"] .bonus-game-result-reward-breakdown {
   border-top: 1px solid rgba(100, 116, 139, .18)
 }
+:root[data-theme="light"] .bonus-records-modal__rules,
 :root[data-theme="light"] .bonus-records-modal__rewards { color: #334155
 }
 :root[data-theme="light"] .bonus-records-entry__summary dt { color: #536b83

@@ -12,6 +12,7 @@ import {ApiError} from '../api/apiFetch.js';
 import {staffRoomEvent,type StaffRoomState} from './staffRoomApi.js';
 import {OlegFightPanel} from './OlegFightPanel.js';
 import './bar-staff-room.css';
+import './hall-camera.css';
 
 export function BarStaffRoom() {
  const navigate=useNavigate();
@@ -105,7 +106,7 @@ export function BarStaffRoom() {
   if(access.blockedUntil){navigate('/sections',{replace:true});return;}
   back();
  }}/>;
- return <main className="bar-staff-room" aria-label="Кабинет директора" data-staff-room-phase={warning?'warning':state?.phase??'loading'} data-staff-room-pose={!warning&&state?.phase==='scene'?pose:undefined}>
+ return <main className="bar-staff-room" data-talking={talking ? "yes" : "no"} aria-label="Кабинет директора" data-staff-room-phase={warning?'warning':state?.phase??'loading'} data-staff-room-pose={!warning&&state?.phase==='scene'?pose:undefined}>
   <picture className="bar-staff-room__background">
    <source media="(orientation:landscape)" srcSet="/bar/city-v3/director-office-wide-v1.webp"/>
    <img src="/bar/city-v3/director-office-portrait-v2.webp" alt="Кабинет директора: книжные полки, рабочий стол и свободное место в центре" draggable={false} onLoad={()=>setRoomLoaded(true)} onError={()=>setError(true)}/>
@@ -119,7 +120,7 @@ export function BarStaffRoom() {
    {state.phase==='seated'&&<button className="bar-staff-room__talk-hit" aria-label="Поговорить с Элиной" onClick={()=>setTalking(true)}/>}
   </div>}
   {farewell&&state?.phase==='empty'&&<div className="bar-staff-room__status" role="status">{farewell}</div>}
-  {state?.phase==='seated'&&<section className="bar-staff-room__conversation-actions" aria-label="Элина"><BarIdentityPanel profile={{name:'Элина',role:'Владелица бара',description:'Владелица бара.',avatar:'/bar/emotions/elina/neutral-v1.webp',composition:null}} actions={[]} onAction={()=>{}} onTalk={()=>setTalking(true)}/></section>}
+  {state?.phase==='seated'&&<section className="bar-staff-room__conversation-actions" aria-label="Элина"><BarIdentityPanel characterId="elina" profile={{name:'Элина',role:'Владелица бара',description:'Владелица бара.',avatar:'/bar/emotions/elina/neutral-v1.webp',composition:null}} actions={[]} onAction={()=>{}} onTalk={()=>setTalking(true)}/></section>}
   {talking&&state?.phase==='seated'&&<BarConversation character="elina" name="Элина" role="Владелица бара" avatar="/bar/emotions/elina/neutral-v1.webp" onClose={()=>setTalking(false)} onUpdate={conversationUpdated}/>}
   <header className="bar-staff-room__header bonus-games-catalog__header"><button className="icon-btn catalog-header-back" type="button" aria-label="Вернуться в бар" onClick={back}><ArrowLeft size={16}/></button><h1 className="bonus-games-catalog__title screen-title-on-arena">Кабинет</h1></header>
   {previewPose?.startsWith('scene-')&&<div className="bar-bottom-chrome bar-staff-room__preview-dock"><section className="bar-space__actions"><BarIdentityPanel profile={{...createDefaultBarLayout().profiles.maria,name:'Элина',role:'Директор'}} actions={['cards']} onTalk={()=>{}} onAction={()=>{}}/></section><BarAvatarDock layout={createDefaultBarLayout()} onSelectSlot={id=>{sessionStorage.setItem('bar-staff-return-slot',id);back();}}/></div>}

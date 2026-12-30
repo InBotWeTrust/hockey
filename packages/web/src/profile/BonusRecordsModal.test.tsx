@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -76,6 +76,27 @@ describe('bonus records modal', () => {
     );
     expect(formatBonusRecord('endurance', { elapsedMs: 65000, shots: 7, goals: 0 })).toBe('—');
   });
+  it('keeps prizes visible and puts the reward explanation second in collapsed rules', async () => {
+    fetch.mockResolvedValue({ rows: [], currentUser: null, skillCode: 'endurance', nextOffset: null });
+    show();
+    await screen.findByText('Рейтинг пока пуст');
+    const toggle = screen.getByText('Правила');
+    const rules = toggle.closest('details')!;
+    expect(rules.open).toBe(false);
+    await waitFor(() => expect(screen.getByLabelText('10 звёзд')).toBeVisible());
+    expect(screen.getByLabelText('30 опыта')).toBeVisible();
+    expect(screen.getByText(/Награда начисляется/)).not.toBeVisible();
+    fireEvent.click(toggle);
+    const paragraphs = rules.querySelectorAll('p');
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0]).toHaveTextContent('лучшие результаты за всё время');
+    expect(paragraphs[0]).toHaveTextContent('Среднее время на один гол');
+    expect(paragraphs[1]).toHaveTextContent('Награда начисляется за каждое улучшение');
+    expect(paragraphs[1]).toBeVisible();
+    fireEvent.click(toggle);
+    expect(rules.open).toBe(false);
+    expect(screen.getByText('Рейтинг пока пуст')).toBeVisible();
+  });
   it('shows equal star and experience awards for personal and location records', () => {
     fetch.mockResolvedValue({ rows: [], currentUser: null, skillCode: 'speed', nextOffset: null });
     show();
@@ -139,4 +160,43 @@ it('shows only centisecond time for Rhythm preview records while retaining ranki
   expect(formatBonusPreviewRecord('rhythm', record)).toBe('1 мин 13,12 сек');
   expect(formatBonusRecord('rhythm', record)).toContain('серия 6');
   expect(formatBonusPreviewRecord('speed', record)).toBe(formatBonusRecord('speed', record));
+});
+
+it('keeps the pin until the row is readable below the sticky header', async () => {
+  const me = {
+    userId: 'me', displayName: 'Я', avatarUrl: null, place: 17,
+    elapsedMs: 32000, shots: 30, goals: 20, points: 0,
+  };
+  fetch.mockResolvedValue({ rows: [me], currentUser: me, skillCode: 'accuracy', nextOffset: null });
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
+    function (this: HTMLElement) { return this.tagName === 'THEAD' ? 32 : 0; },
+  );
+  let margin: string | undefined;
+  let intersect = (_ratio: number) => {};
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private callback: IntersectionObserverCallback, private options: IntersectionObserverInit) {}
+    observe(target: Element) {
+      if (target.tagName !== 'TR') return;
+      margin = this.options.rootMargin;
+      intersect = (ratio) => act(() => this.callback(
+        [{ target, isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      ));
+    }
+    disconnect() {}
+  });
+  try {
+    show();
+    await screen.findByTestId('stat-rating-current-row');
+    await waitFor(() => expect(margin).toBe('-32px 0px 0px'));
+    intersect(1);
+    expect(screen.queryByTestId('stat-rating-pinned-current')).toBeNull();
+    intersect(0.3);
+    expect(screen.getByTestId('stat-rating-pinned-current')).toHaveTextContent('17');
+    intersect(0.8);
+    expect(screen.queryByTestId('stat-rating-pinned-current')).toBeNull();
+  } finally {
+    height.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
