@@ -216,12 +216,12 @@ export function PartyLobby({
         )}
         {waiting && owner && (
           <button
-            className="btn btn--cta"
+            className="btn btn--cta party-start"
             disabled={busy || view.seats.length < 2 || !!view.pending.length}
             onClick={() => send({ type: 'propose' })}
           >
             <Play size={17} fill="currentColor" aria-hidden />
-            Начать игру{view.cost ? ' · 1 попытка' : ''}
+            Начать игру
           </button>
         )}
         {view.status === 'confirming' && !ready && (

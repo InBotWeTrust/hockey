@@ -127,7 +127,7 @@ it('a stalled room command allows background recovery',async()=>{
  expect(vi.mocked(api.readRoom).mock.calls.length).toBeGreaterThan(1);
  expect(screen.getByRole('button',{name:'Начать текущим составом'})).toBeEnabled();
 });
-it('shows the price in the start action and submits a manual character choice', async () => {
+it('keeps the start label short after a manual character choice', async () => {
   vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, open: true, free: 3, cost: 0 });
   vi.mocked(api.roomCommand).mockResolvedValue({
     ...room,
@@ -135,6 +135,10 @@ it('shows the price in the start action and submits a manual character choice', 
     open: true,
     free: 2,
     cost: 1,
+    seats: [
+      ...room.seats,
+      { userId: 'bot:timofey', displayName: 'Тимофей', avatarUrl: null, count: 0, status: 'waiting', character: 'timofey' },
+    ],
     revision: 2,
   });
   renderRoom();
@@ -146,7 +150,8 @@ it('shows the price in the start action and submits a manual character choice', 
     { type: 'bot', character: 'timofey' },
     expect.any(AbortSignal),
   );
-  expect(await screen.findByRole('button', { name: /Начать игру.*1 попытка/ })).toBeVisible();
+  await screen.findByRole('button', { name: 'Заменить · Тимофей' });
+  expect(screen.getByRole('button', { name: 'Начать игру' })).toBeEnabled();
   expect(screen.queryByText(/При старте каждый/)).toBeNull();
 });
 
