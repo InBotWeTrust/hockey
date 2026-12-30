@@ -182,12 +182,18 @@ export async function stakeStats(pool: Pool, user: string, opponent: string, kin
 }
 
 // Only match reads/actions count as presence. Lobby polls and jobs must never renew a seat.
-export function presence(d: Duel, now: number, player?: 0 | 1): Winner | null {
+export function presence(d: Duel, now: number, player?: 0 | 1, turnStartedAt?: number): Winner | null {
   const seen = d.seen;
   if (!seen) return null;
   const expired = seen.map((t) => now - t >= 60000);
   // Recover the pause even if the first request after a gap is the returning player's.
-  if (seen.some((t) => now - t >= 5000)) d.paused ??= Math.min(...seen) + 5000;
+  const lastContact = Math.min(...seen);
+  if (now - lastContact >= 5000) {
+    // Pool protects the detection interval without rewinding past an accepted shot.
+    d.paused ??= turnStartedAt === undefined
+      ? lastContact + 5000
+      : Math.max(lastContact, turnStartedAt);
+  }
   if (player !== undefined && !expired[player] && now - seen[player] >= 1000) seen[player] = now;
   const missing = seen.map((t) => now - t >= 5000);
   if (expired[0] && expired[1]) return 'draw';
