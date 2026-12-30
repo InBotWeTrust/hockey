@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   completeOnboarding,
@@ -94,6 +95,7 @@ export function OnboardingFlow({
         return;
       }
       const result = await completeOnboarding(runId);
+  if(required.chain==='amateur')sound('league');
       onCompleted(result);
     } catch {
       setLifecycleError('complete');

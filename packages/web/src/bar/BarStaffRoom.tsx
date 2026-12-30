@@ -1,3 +1,5 @@
+import { SoundButton } from '../audio/SoundControls.js';
+import { useScene } from '../audio/world.js';
 import {BarConversation} from './BarConversation.js';
 import {CharacterEmotionFigure} from './CharacterEmotionFigure.js';
 import {emotionFromSnapshot,type CharacterEmotion} from './characterEmotion.js';
@@ -15,6 +17,7 @@ import './bar-staff-room.css';
 import './hall-camera.css';
 
 export function BarStaffRoom() {
+  useScene([['staff',.14]],[],true,'bar');
  const navigate=useNavigate();
  const previewPose=import.meta.env.DEV&&window.location.pathname.endsWith('/durak-preview.html')?new URLSearchParams(window.location.search).get('office-preview'):null;
  const [attempt,setAttempt]=useState(0);
@@ -122,7 +125,7 @@ export function BarStaffRoom() {
   {farewell&&state?.phase==='empty'&&<div className="bar-staff-room__status" role="status">{farewell}</div>}
   {state?.phase==='seated'&&<section className="bar-staff-room__conversation-actions" aria-label="Элина"><BarIdentityPanel characterId="elina" profile={{name:'Элина',role:'Владелица бара',description:'Владелица бара.',avatar:'/bar/emotions/elina/neutral-v1.webp',composition:null}} actions={[]} onAction={()=>{}} onTalk={()=>setTalking(true)}/></section>}
   {talking&&state?.phase==='seated'&&<BarConversation character="elina" name="Элина" role="Владелица бара" avatar="/bar/emotions/elina/neutral-v1.webp" onClose={()=>setTalking(false)} onUpdate={conversationUpdated}/>}
-  <header className="bar-staff-room__header bonus-games-catalog__header"><button className="icon-btn catalog-header-back" type="button" aria-label="Вернуться в бар" onClick={back}><ArrowLeft size={16}/></button><h1 className="bonus-games-catalog__title screen-title-on-arena">Кабинет</h1></header>
+  <header className="bar-staff-room__header bonus-games-catalog__header"><button className="icon-btn catalog-header-back" type="button" aria-label="Вернуться в бар" onClick={back}><ArrowLeft size={16}/></button><h1 className="bonus-games-catalog__title screen-title-on-arena">Кабинет</h1><SoundButton room="bar" className="catalog-header-back" /></header>
   {previewPose?.startsWith('scene-')&&<div className="bar-bottom-chrome bar-staff-room__preview-dock"><section className="bar-space__actions"><BarIdentityPanel profile={{...createDefaultBarLayout().profiles.maria,name:'Элина',role:'Директор'}} actions={['cards']} onTalk={()=>{}} onAction={()=>{}}/></section><BarAvatarDock layout={createDefaultBarLayout()} onSelectSlot={id=>{sessionStorage.setItem('bar-staff-return-slot',id);back();}}/></div>}
   {error&&<div className="bar-staff-room__status" role="alert">Не удалось проверить доступ. <button className="btn" onClick={()=>warning?void warn():setAttempt(v=>v+1)}>Повторить</button></div>}
  </main>;

@@ -1,0 +1,714 @@
+{
+ "shot": [
+  "rink",
+  4
+ ],
+ "pass": [
+  "rink",
+  3
+ ],
+ "receive": [
+  "rink",
+  3
+ ],
+ "handle": [
+  "rink",
+  4
+ ],
+ "slide": [
+  "rink",
+  2
+ ],
+ "post": [
+  "rink",
+  3
+ ],
+ "net": [
+  "rink",
+  3
+ ],
+ "boards": [
+  "rink",
+  4
+ ],
+ "rebound": [
+  "rink",
+  3
+ ],
+ "redirect": [
+  "rink",
+  3
+ ],
+ "glove": [
+  "rink",
+  4
+ ],
+ "pads": [
+  "rink",
+  4
+ ],
+ "blocker": [
+  "rink",
+  3
+ ],
+ "stick": [
+  "rink",
+  4
+ ],
+ "glide": [
+  "rink",
+  3
+ ],
+ "stop": [
+  "rink",
+  4
+ ],
+ "stride": [
+  "rink",
+  4
+ ],
+ "keeperMove": [
+  "rink",
+  3
+ ],
+ "farSkate": [
+  "rink",
+  1
+ ],
+ "organ": [
+  "rink",
+  2
+ ],
+ "kids": [
+  "rink",
+  1
+ ],
+ "walkers": [
+  "rink",
+  1
+ ],
+ "whistle": [
+  "rink",
+  2
+ ],
+ "horn": [
+  "rink",
+  1
+ ],
+ "goalHorn": [
+  "rink",
+  2
+ ],
+ "crowd": [
+  "rink",
+  3
+ ],
+ "yard": [
+  "rink",
+  1
+ ],
+ "practiceIce": [
+  "rink",
+  1
+ ],
+ "cheer": [
+  "rink",
+  5
+ ],
+ "gasp": [
+  "rink",
+  3
+ ],
+ "applause": [
+  "rink",
+  4
+ ],
+ "groan": [
+  "rink",
+  3
+ ],
+ "chant": [
+  "rink",
+  3
+ ],
+ "murmur": [
+  "bar",
+  2
+ ],
+ "barMusic": [
+  "bar",
+  3
+ ],
+ "dishes": [
+  "bar",
+  4
+ ],
+ "chair": [
+  "bar",
+  3
+ ],
+ "barDoor": [
+  "bar",
+  2
+ ],
+ "staff": [
+  "bar",
+  1
+ ],
+ "glass": [
+  "bar",
+  3
+ ],
+ "pour": [
+  "bar",
+  2
+ ],
+ "swing": [
+  "bar",
+  3
+ ],
+ "body": [
+  "bar",
+  4
+ ],
+ "head": [
+  "bar",
+  4
+ ],
+ "block": [
+  "bar",
+  3
+ ],
+ "foot": [
+  "bar",
+  3
+ ],
+ "fall": [
+  "bar",
+  3
+ ],
+ "spectators": [
+  "bar",
+  2
+ ],
+ "poolMusic": [
+  "bar",
+  1
+ ],
+ "cueSet": [
+  "bar",
+  2
+ ],
+ "cue": [
+  "bar",
+  4
+ ],
+ "balls": [
+  "bar",
+  5
+ ],
+ "cushion": [
+  "bar",
+  3
+ ],
+ "roll": [
+  "bar",
+  2
+ ],
+ "pocket": [
+  "bar",
+  4
+ ],
+ "chute": [
+  "bar",
+  2
+ ],
+ "foul": [
+  "bar",
+  1
+ ],
+ "dartsMusic": [
+  "bar",
+  1
+ ],
+ "dart": [
+  "bar",
+  3
+ ],
+ "sisal": [
+  "bar",
+  4
+ ],
+ "dartMiss": [
+  "bar",
+  3
+ ],
+ "bull": [
+  "bar",
+  1
+ ],
+ "spin": [
+  "bar",
+  2
+ ],
+ "checkersMusic": [
+  "bar",
+  1
+ ],
+ "checker": [
+  "bar",
+  4
+ ],
+ "take": [
+  "bar",
+  3
+ ],
+ "king": [
+  "bar",
+  2
+ ],
+ "battleshipMusic": [
+  "bar",
+  1
+ ],
+ "fleet": [
+  "bar",
+  3
+ ],
+ "cannon": [
+  "bar",
+  3
+ ],
+ "splash": [
+  "bar",
+  3
+ ],
+ "navalHit": [
+  "bar",
+  4
+ ],
+ "sunk": [
+  "bar",
+  2
+ ],
+ "air": [
+  "bar",
+  1
+ ],
+ "sub": [
+  "bar",
+  2
+ ],
+ "armMusic": [
+  "bar",
+  1
+ ],
+ "grip": [
+  "bar",
+  2
+ ],
+ "strain": [
+  "bar",
+  3
+ ],
+ "creak": [
+  "bar",
+  3
+ ],
+ "slam": [
+  "bar",
+  3
+ ],
+ "ochkoMusic": [
+  "bar",
+  1
+ ],
+ "shuffle": [
+  "bar",
+  3
+ ],
+ "deal": [
+  "bar",
+  5
+ ],
+ "flip": [
+  "bar",
+  3
+ ],
+ "stand": [
+  "bar",
+  2
+ ],
+ "twentyOne": [
+  "bar",
+  2
+ ],
+ "stake": [
+  "bar",
+  3
+ ],
+ "durakMusic": [
+  "bar",
+  1
+ ],
+ "attackCard": [
+  "bar",
+  4
+ ],
+ "defenseCard": [
+  "bar",
+  3
+ ],
+ "collect": [
+  "bar",
+  3
+ ],
+ "discard": [
+  "bar",
+  3
+ ],
+ "cheat": [
+  "bar",
+  1
+ ],
+ "street": [
+  "rink",
+  2
+ ],
+ "auto": [
+  "rink",
+  4
+ ],
+ "bus": [
+  "rink",
+  2
+ ],
+ "honk": [
+  "rink",
+  2
+ ],
+ "breeze": [
+  "rink",
+  1
+ ],
+ "rain": [
+  "rink",
+  1
+ ],
+ "sleet": [
+  "rink",
+  1
+ ],
+ "blizzard": [
+  "rink",
+  2
+ ],
+ "brake": [
+  "rink",
+  2
+ ],
+ "crash": [
+  "rink",
+  2
+ ],
+ "police": [
+  "rink",
+  1
+ ],
+ "motor": [
+  "rink",
+  2
+ ],
+ "water": [
+  "rink",
+  1
+ ],
+ "scrape": [
+  "rink",
+  1
+ ],
+ "skid": [
+  "rink",
+  3
+ ],
+ "bumper": [
+  "rink",
+  3
+ ],
+ "snow": [
+  "rink",
+  3
+ ],
+ "drill": [
+  "rink",
+  2
+ ],
+ "cone": [
+  "rink",
+  4
+ ],
+ "tumble": [
+  "rink",
+  3
+ ],
+ "iceFall": [
+  "rink",
+  3
+ ],
+ "gym": [
+  "rink",
+  1
+ ],
+ "belt": [
+  "rink",
+  2
+ ],
+ "footstep": [
+  "rink",
+  5
+ ],
+ "exhale": [
+  "rink",
+  3
+ ],
+ "lift": [
+  "rink",
+  3
+ ],
+ "plates": [
+  "rink",
+  3
+ ],
+ "rack": [
+  "rink",
+  3
+ ],
+ "beach": [
+  "rink",
+  1
+ ],
+ "puddle": [
+  "rink",
+  3
+ ],
+ "gust": [
+  "rink",
+  2
+ ],
+ "ski": [
+  "rink",
+  1
+ ],
+ "slope": [
+  "rink",
+  3
+ ],
+ "cyber": [
+  "rink",
+  1
+ ],
+ "strip": [
+  "rink",
+  3
+ ],
+ "outage": [
+  "rink",
+  2
+ ],
+ "space": [
+  "rink",
+  1
+ ],
+ "desert": [
+  "rink",
+  1
+ ],
+ "castle": [
+  "rink",
+  1
+ ],
+ "volcano": [
+  "rink",
+  1
+ ],
+ "pirate": [
+  "rink",
+  1
+ ],
+ "polar": [
+  "rink",
+  1
+ ],
+ "park": [
+  "rink",
+  1
+ ],
+ "technique": [
+  "rink",
+  2
+ ],
+ "lastSeconds": [
+  "rink",
+  1
+ ],
+ "series": [
+  "rink",
+  3
+ ],
+ "record": [
+  "rink",
+  1
+ ],
+ "invite": [
+  "rink",
+  2
+ ],
+ "accepted": [
+  "rink",
+  1
+ ],
+ "podium": [
+  "rink",
+  1
+ ],
+ "shovel": [
+  "rink",
+  4
+ ],
+ "ventilation": [
+  "rink",
+  1
+ ],
+ "home": [
+  "rink",
+  1
+ ],
+ "locker": [
+  "rink",
+  1
+ ],
+ "door": [
+  "rink",
+  3
+ ],
+ "clothes": [
+  "rink",
+  3
+ ],
+ "equipStick": [
+  "rink",
+  3
+ ],
+ "skates": [
+  "rink",
+  3
+ ],
+ "food": [
+  "rink",
+  2
+ ],
+ "recovery": [
+  "rink",
+  1
+ ],
+ "purchase": [
+  "rink",
+  2
+ ],
+ "coins": [
+  "rink",
+  3
+ ],
+ "stars": [
+  "rink",
+  3
+ ],
+ "achievement": [
+  "rink",
+  2
+ ],
+ "weekly": [
+  "rink",
+  1
+ ],
+ "unwrap": [
+  "rink",
+  2
+ ],
+ "gift": [
+  "rink",
+  2
+ ],
+ "level": [
+  "rink",
+  1
+ ],
+ "league": [
+  "rink",
+  1
+ ],
+ "trophy": [
+  "rink",
+  1
+ ],
+ "win": [
+  "rink",
+  2
+ ],
+ "loss": [
+  "rink",
+  2
+ ],
+ "draw": [
+  "rink",
+  1
+ ],
+ "message": [
+  "rink",
+  1
+ ],
+ "story": [
+  "rink",
+  1
+ ],
+ "winter": [
+  "rink",
+  1
+ ],
+ "ornament": [
+  "rink",
+  2
+ ],
+ "snowHit": [
+  "rink",
+  3
+ ],
+ "bucket": [
+  "rink",
+  2
+ ],
+ "scatter": [
+  "rink",
+  3
+ ],
+ "festive": [
+  "rink",
+  1
+ ],
+ "mapTheme": [
+  "rink",
+  1
+ ],
+ "shopRoom": [
+  "rink",
+  1
+ ],
+ "bankRoom": [
+  "rink",
+  1
+ ],
+ "birds": [
+  "rink",
+  1
+ ]
+}

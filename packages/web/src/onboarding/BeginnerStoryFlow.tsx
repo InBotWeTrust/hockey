@@ -1,3 +1,4 @@
+import { useChangeSound } from '../audio/world.js';
 import { StoryProgress } from './StoryProgress.js';
 import { StoryReplayNavigation, StoryForwardNavigation } from './StoryReplayNavigation.js';
 import { prepareStoryImages, storyImagesReady, storyImageUrl } from './storyImages.js';
@@ -100,6 +101,7 @@ export function BeginnerStoryFlow({
   const pendingScene = useRef<BeginnerStoryScene | null>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; navigation.current += 1; }; }, []);
   const [scene, setScene] = useState<BeginnerStoryScene>('court');
+  useChangeSound(scene,'story');
   const [typedText, setTypedText] = useState('');
   const [typingDone, setTypingDone] = useState(false);
   const [instantScene, setInstantScene] = useState<BeginnerStoryScene | null>(null);

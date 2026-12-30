@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { starText } from '../components/starText.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { useAmateurAccess } from "../amateur/useAmateurAccess.js";
@@ -2723,6 +2724,7 @@ export function RecoveryKitModal({
       }),
     onSuccess: async (result) => {
       queryClient.setQueryData(['inventory', 'me'], result.inventory);
+  sound('recovery');
       await onApplied();
       onClose();
     },

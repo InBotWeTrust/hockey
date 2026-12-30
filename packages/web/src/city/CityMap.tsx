@@ -1,3 +1,5 @@
+import { SoundButton } from '../audio/SoundControls.js';
+import { useScene } from '../audio/world.js';
 import { AvatarImage } from '../components/AvatarImage.js';
 import {CityCelebration} from './CityCelebration';
 import {useNewYearMode} from './useNewYearMode';
@@ -91,6 +93,11 @@ export function CityMap(props:Props){
  const currentPlace=useRef(selected);currentPlace.current=selected;
  const place=places.find(p=>p.id===selected)!;
  const image=useCityImage(props.city);
+  const sky=props.weatherOverride??weather;
+  const night=image.includes('city-night-');
+  useScene([['street',night?.07:.105,night?1:0],['mapTheme',.095],
+    ...(['rain','sleet','blizzard'] as const).filter(k=>k===sky).map(k=>[k,.13] as [typeof k,number])],
+    night?['auto','walkers','bus']:['auto','walkers','bus','honk','birds','kids'],true,'city');
  const targetLeft=(p:typeof places[number])=>{const el=viewport.current,w=world.current;if(!el||!w)return null;return Math.max(0,Math.min(Math.max(0,w.clientWidth-el.clientWidth),w.clientWidth*p.x/100-el.clientWidth/2));};
  const center=(p:typeof places[number],behavior:ScrollBehavior)=>{const left=targetLeft(p);if(left!==null)viewport.current?.scrollTo?.({left,behavior});const active=dock.current?.querySelector<HTMLElement>('[aria-pressed="true"]');if(active&&dock.current)dock.current.scrollTo?.({left:active.offsetLeft-dock.current.offsetLeft-dock.current.clientWidth/2+active.offsetWidth/2,behavior});};
  const select=(id:string)=>{if(id===selected)center(place,window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth');setSelected(id);try{sessionStorage.setItem(storageKey,id);}catch{/* Optional selection persistence. */}clearTimeout(timer.current);setFlash(null);if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)timer.current=setTimeout(()=>setFlash(id),280);};
@@ -204,6 +211,7 @@ export function CityMap(props:Props){
   {!tour.state&&tour.syncError&&props.tourRequested&&<aside className="city-tour"><p role="status">Не удалось загрузить знакомство с городом.</p><button className="btn btn--ghost" onClick={tour.retry}>Повторить</button></aside>}
   {tour.state&&tour.mode!=='hidden'&&tour.mode!=='resume'&&<CityTourCard state={tour.state} mode={tour.mode} location={selected} onYard={yard} onExplore={explore} onNext={nextTour} syncError={tour.syncError} onRetry={tour.retry}/>}
   <section ref={panel} className={`district-panel${navigationCollapsed?' district-panel--collapsed navigation-collapsed-surface':''}`} aria-label="Выбранное место">
+   <SoundButton room="city" />
    <button type="button" className="icon-btn district-navigation-toggle" aria-label={navigationCollapsed?'Показать навигацию':'Свернуть навигацию'} title={navigationCollapsed?'Показать навигацию':'Свернуть навигацию'} aria-expanded={!navigationCollapsed} onClick={toggleNavigation}>{navigationCollapsed?<MapIcon aria-hidden="true"/>:<span className="district-navigation-handle" aria-hidden="true"/>}{navigationCollapsed&&navigationCount>0&&<small className="district-badge" aria-label={`Уведомления: ${navigationCount}`}>{navigationCount>99?'99+':navigationCount}</small>}</button>
    {!navigationCollapsed&&<>
    <nav className="district-dock" ref={dock} {...dockPan} aria-label="Места района"><button aria-label="Открыть профиль" aria-pressed={selected==='profile'} title="Мой профиль" onClick={()=>openBuilding(places[0]!)}><span className="district-profile">{props.avatarUrl?<AvatarImage src={props.avatarUrl} alt=""/>:<User aria-hidden="true"/>}</span><small className="district-dock__label">Профиль</small>{(props.referralCount??0)>0&&<small className="district-badge" aria-label={`Награды за приглашения: ${props.referralCount}`}>{props.referralCount!>99?'99+':props.referralCount}</small>}</button>{places.filter(p=>p.id!=='profile'&&p.id!=='chat').map(p=><Fragment key={p.id}><button className={p.id==='tasks'&&props.highlightTasks?'district-task-hint':undefined} aria-label={`Выбрать ${p.name}`} title={p.name} aria-pressed={selected===p.id} onClick={()=>openBuilding(p)}><LocationIcon id={p.id}/><small className="district-dock__label">{p.id==='yard'?'Двор':p.id==='stadium'?'Стадион':p.id==='pro'?'Арена':p.id==='bar'?'Бар':p.name}</small>{badge(p.id)}</button>{p.id==='tasks'&&(<button aria-label="Открыть ленту" title="Лента" aria-pressed={selected==='chat'} onClick={()=>openBuilding(places.find(p=>p.id==='chat')!)}><LocationIcon id="feed"/><small className="district-dock__label">Лента</small></button>)}</Fragment>)}{props.isAdmin&&<button aria-label="Открыть админку" title="Админ" onClick={()=>onNavigate('/admin')}><span className="district-profile district-admin"><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true"/></span><small className="district-dock__label">Админ</small>{(props.adminCount??0)>0&&<small className="district-badge" aria-label={`События администратора: ${props.adminCount}`}>{props.adminCount!>99?'99+':props.adminCount}</small>}</button>}</nav></>}

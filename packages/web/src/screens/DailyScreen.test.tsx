@@ -4148,8 +4148,9 @@ describe('DailyScreen', () => {
     expect(scoreboardText.indexOf('ГОЛЫ')).toBeGreaterThan(scoreboardText.indexOf('ПЕРИОД'));
     expect(scoreboardText.indexOf('БРОСКИ')).toBeGreaterThan(scoreboardText.indexOf('ГОЛЫ'));
     expect(scoreboardText.indexOf('ВРЕМЯ')).toBeGreaterThan(scoreboardText.indexOf('БРОСКИ'));
-    fireEvent.click(screen.getByRole('button', { name: 'Звук в разработке' }));
-    expect(screen.getByText('Звук в разработке').closest('[role="status"]')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Выключить звук' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }));
+    expect(screen.getByRole('button', { name: 'Выключить звук' })).toBeEnabled();
     expect(screen.getByText('60/90')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'День завершён' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' })).not.toBeInTheDocument();
@@ -5555,8 +5556,9 @@ describe('DailyScreen', () => {
     expect(useTrainingSessionStore.getState().data?.selected_period).toBe(3);
     expect(screen.getByText('21/500')).toBeInTheDocument();
     expect(screen.getByText('ЛИМИТ')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Звук в разработке' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Звук в разработке');
+    fireEvent.click(screen.getByRole('button', { name: 'Выключить звук' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }));
+    expect(screen.getByRole('button', { name: 'Выключить звук' })).toBeEnabled();
     expect(
       screen.queryByRole('group', { name: 'Дизайн тренировочной площадки' }),
     ).not.toBeInTheDocument();

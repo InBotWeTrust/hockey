@@ -1,3 +1,4 @@
+import { useChangeSound } from '../audio/world.js';
 import { StoryProgress } from './StoryProgress.js';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
@@ -24,6 +25,7 @@ export function AmateurStoryFlow(props: Props): JSX.Element {
     [props.unlockGoalsRequired],
   );
   const [index, setIndex] = useState(0);
+  useChangeSound(index,scenes[index]?.id==='uniform-gift'?'gift':scenes[index]?.id==='equipment-gift'?'unwrap':'story');
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const active = useRef(true);

@@ -1,3 +1,4 @@
+import { useChangeSound } from '../audio/world.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import {
@@ -34,6 +35,10 @@ export function MarksmanshipRecordedReplay({ run }: { run: RecordedRun }): JSX.E
   const [showHitboxes, setShowHitboxes] = useState(true);
   const [stepInput, setStepInput] = useState(String(DEFAULT_STEP_MS));
   const frame = useMemo(() => getReplayFrame(run, wallMs), [run, wallMs]);
+  useChangeSound(frame.phase, 'shot', playing && frame.phase === 'flight');
+  useChangeSound(frame.phase, frame.shot?.result === 'goal' ? 'net' : 'pads',
+    playing && frame.phase === 'result' && frame.shot?.result !== 'miss');
+  useChangeSound(frame.phase, 'keeperMove', playing && frame.phase === 'result' && frame.shot?.result === 'save');
   const goalie = useMemo(() => getGoalie(run.goalieId), [run.goalieId]);
   const goals = useMemo(() => run.shots.filter((shot) => shot.result === 'goal'), [run]);
   const goalDescriptions = useMemo(() => goals.map((shot) => {

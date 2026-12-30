@@ -1,3 +1,4 @@
+import { useArrival } from '../../audio/world.js';
 import { CircleDollarSign, Star, Ticket, TrendingUp } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import type { MonthlyRatingCongratulation } from '../../api/amateurDuel.js';
@@ -82,6 +83,7 @@ export function MonthlyRatingRewardModal({
   onConfirm: () => void;
 }): JSX.Element {
   const startFocusRef = useRef<HTMLDivElement>(null);
+  useArrival('trophy');
   const awards = congratulation.awards?.filter((award) =>
     award.coins + award.stars + award.experience + award.tokens > 0,
   ) ?? [];

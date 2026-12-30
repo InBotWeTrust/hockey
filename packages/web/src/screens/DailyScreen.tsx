@@ -1,3 +1,4 @@
+import { useArrival } from '../audio/world.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
 import { CompletionComparison, completionButtonLabel, type CompletionComparisonData } from '../components/CompletionComparison.js';
 import {useCaretakerBreak} from '../game/useCaretakerBreak.js';
@@ -4356,6 +4357,8 @@ export function DuelResultModal({
   onOpenNextGame?: (fixtureId: string) => void;
 }): JSX.Element {
   const nextGame = tournamentAttempt?.nextGame ?? null;
+  useArrival(match.status!=='settled'||match.outcome==='double_loss'?null:match.outcome==='draw'?'draw':
+    match.winner_user_id===match.me.user_id?'win':'loss');
   const nextGameDisplay =
     nextGame === null ? null : tournamentNextGameDisplay(nextGame.breakEndsAt, now);
   return (

@@ -1,3 +1,4 @@
+import { SoundButton } from '../audio/SoundControls.js';
 import { SectionNavigationIcon } from './SectionNavigationIcon.js';
 import {useHorizontalPan} from '../bar/useHorizontalPan.js';
 import {saveSectionTab} from '../city/sectionEntry.js';
@@ -39,6 +40,7 @@ export function adjacentSection(
 /** One controlled page at a time; server data and purchase/game state stay in the parent. */
 export function SectionPanorama({
   label,
+  soundRoom,
   pages,
   selected,
   onSelect,
@@ -53,6 +55,7 @@ export function SectionPanorama({
   columns = pages.length,
 }: {
   label: string;
+  soundRoom?: 'shop'|'locker';
   pages: readonly PanoramaPage[];
   selected: string;
   onSelect: (id: string) => void;
@@ -245,6 +248,7 @@ export function SectionPanorama({
         </div>
       </motion.div>
       <section ref={panel} className="section-scene__panel" aria-label={`Навигация: ${label}`}>
+        {soundRoom && <SoundButton room={soundRoom} />}
         <div className="section-scene__navigation">
           <MapExitLink className="section-scene__exit">
             <span>

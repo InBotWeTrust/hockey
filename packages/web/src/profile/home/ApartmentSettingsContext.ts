@@ -5,12 +5,14 @@ export type ApartmentSettingsSection =
   | 'app'
   | 'theme'
   | 'notifications'
+  | 'sound'
   | 'city'
   | 'help';
 export const apartmentSettingsSections = [
   { id: 'profile', title: 'Профиль', hint: 'Имя, фото и описание' },
   { id: 'app', title: 'Приложение', hint: 'Тема и иконки на карте' },
   { id: 'notifications', title: 'Уведомления', hint: 'О чём напоминать' },
+  { id: 'sound', title: 'Звук', hint: 'Громкость, разделы и вибрация' },
   { id: 'city', title: 'Город', hint: 'Погода и время суток' },
   { id: 'help', title: 'Помощь', hint: 'Связь, сообщества и аккаунт' },
 ] as const;

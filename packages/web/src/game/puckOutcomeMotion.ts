@@ -11,6 +11,7 @@ import type { ResultModalKind } from '../components/ResultModal.js';
 export interface PuckOutcomeMotion {
   end: Vec2;
   durationMs: number;
+  secondaryContact?: boolean;
   waypoint?: {
     position: Vec2;
     progress: number;
@@ -154,6 +155,7 @@ function endBoardMissMotion(
   return {
     end,
     durationMs,
+    ...(obstacleT !== null ? { secondaryContact: true } : {}),
     waypoint: {
       position: impact,
       progress: impactDurationMs / (impactDurationMs + reboundDurationMs),

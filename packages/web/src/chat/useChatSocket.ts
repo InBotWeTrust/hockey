@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { DUEL_INVITE_STATUS_KEY } from './useDuelInviteMatch.js';
 import { scheduleChatRefresh, cancelChatRefresh } from './chatRefresh.js';
 import { applyBarInviteEvent } from '../bar/inviteEvents.js';
@@ -252,6 +253,10 @@ export function useChatSocket(): ChatSocketStatus {
               event.silent === true,
             );
             applyMessageNew(qc, event.chatId, event.message);
+  if (event.message.senderId !== meId && !event.silent && useChatStore.getState().activeChatId !== event.chatId) {
+              if (isDuelInviteMessage(event.message)) sound('invite');
+              else if(qc.getQueryData<ChatDTO[]>(chatKeys.list())?.some(c=>c.id===event.chatId && c.type==='direct')) sound('message',.28,0,1800);
+            }
             if (
               event.message.senderId !== meId &&
               isDuelInviteMessage(event.message)

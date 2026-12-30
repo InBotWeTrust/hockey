@@ -1,3 +1,4 @@
+import { sound } from '../../audio/world.js';
 import { FightHitstop } from './fightHitstop.js';
 import { FightMovementPresentation } from './fightMovementPresentation.js';
 import { FightReserve } from './FightReserve.js';
@@ -16,6 +17,7 @@ export function ResponsiveFightView(props:FightViewProps):JSX.Element{
  const {state,player,nowMs,currentPlayer,opponent}=props;const other=(1-player) as 0|1;
  const latest=useRef(props);latest.current=props;
  const app=useRef<Application|null>(null),fighters=useRef<Fighter[]>([]);
+ const previousVisual=useRef(new Map<number,{pose:string;x:number}>());
  const flashes=useRef(new Map<number,HTMLSpanElement>());
  const timeline=useRef(new FightTimeline(state));timeline.current.observe(state,nowMs);
  const hitstop=useRef(new FightHitstop(state));
@@ -61,10 +63,22 @@ export function ResponsiveFightView(props:FightViewProps):JSX.Element{
    fighter.view.position.set(fightEntranceX(a.screen.width,side as 0|1,p.state.phaseId,p.state.phaseStartedAtMs,time,reduced,scale,x),baseline);
    const margin=a.screen.width*.08;if(p.state.phaseId!==0||time>=p.state.phaseStartedAtMs)fighter.view.x=Math.max(margin,Math.min(a.screen.width-margin,fighter.view.x));
    fighter.update(visual.pose,scale*384,scale*512,reduced,visual.reaction,undefined,visual.pose==='lose'?Math.min(1,Math.max(0,(time-(p.state.endedAtMs??time)-200)/350)):undefined,visual.motion,visual.recovery);
+   const before=previousVisual.current.get(index);
+   const pan=side===0?-.3:.3;
+   if(before){
+     if(visual.pose.includes('attack')&&!before.pose.includes('attack'))sound('swing',.31,pan);
+     if(visual.pose==='lose'&&before.pose!=='lose'){
+       sound('fall',.55,pan);
+       if(p.skin==='bar')sound('spectators',.24);
+     }else if(Math.abs(before.x-positions[index])>.0001)sound(p.skin==='bar'?'foot':'stride',.23,pan,330);
+   }
+   previousVisual.current.set(index,{pose:visual.pose,x:positions[index]});
    const flash=flashes.current.get(index);
    if(flash){const r=visual.reaction;const visible=r&&(r.kind==='hit'||r.kind==='guard')&&r.progress>=0&&r.progress<1;
+     const started=flash.hidden&&visible;
      flash.hidden=!visible;
      if(visible){const contact=[...(p.state.responsive?.contacts??[])].reverse().find(c=>c.defender===index&&c.outcome!=='miss');
+       if(started)sound(r.kind==='guard'?'block':contact?.zone==='head'?'head':'body',.66,index===0?-.3:.3);
        const point=fighter.targets[contact?.zone??'head'];flash.style.left=`${fighter.view.x+point.x}px`;flash.style.top=`${fighter.view.y+point.y}px`;
        flash.dataset.kind=r.kind;flash.style.opacity=String(1-r.progress);flash.style.transform=`translate(-50%,-50%) scale(${.7+r.progress*.7})`;}}
 

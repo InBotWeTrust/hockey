@@ -1,3 +1,4 @@
+import { useScene, sound } from '../audio/world.js';
 import { AmateurPurchaseRequirement } from '../shop/AmateurPurchaseRequirement.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { LocalShopThemeSwitch } from '../shop/LocalShopThemeSwitch.js';
@@ -209,6 +210,7 @@ export function InventoryScreen(): JSX.Element {
     },
     onSuccess: (inventory, { item, ownerId: purchaseOwnerId }) => {
       useCosmeticsStore.getState().invalidate(purchaseOwnerId);
+      sound('purchase');
       triggerHaptic('success');
       queryClient.setQueryData(['inventory', 'me'], inventory);
       void queryClient.invalidateQueries({ queryKey: ['inventory', 'transactions'] });
@@ -298,6 +300,7 @@ export function InventoryScreen(): JSX.Element {
     }
     useCosmeticsStore.getState().invalidate(ownerId);
     setReturnedPaymentResult(paymentStatusQuery.data.status);
+    if(paymentStatusQuery.data.status==='paid') sound('coins');
     if (ownerId && returnedPaymentId) {
       try {
         completePaymentAttempt(ownerId, returnedPaymentId);
@@ -324,6 +327,7 @@ export function InventoryScreen(): JSX.Element {
   const hasSelectedCategoryItems =
     selectedCategory !== null && (selectedCategory === 'bar' || selectedCategory === 'uniform' || selectedCategory === 'arena' || (inventory?.items[selectedCategory].length ?? 0) > 0);
   const bankScene = activeTab !== 'goods';
+  useScene([[bankScene?'bankRoom':'shopRoom',.1]],[],true,'shop');
   const scenePages = bankScene ? [
     {id:'bank',label:'Банк',image:'/section-panoramas/bank-0.webp'},
     {id:'history',label:'История',image:'/section-panoramas/bank-1.webp'},
@@ -364,7 +368,7 @@ export function InventoryScreen(): JSX.Element {
   };
 
   return (
-    <SectionPanorama
+    <SectionPanorama soundRoom="shop"
       columns={bankScene?2:5} label={bankScene?'Банк':'Магазин'} pages={scenePages} selected={bankScene?activeTab:selectedCategory!}
       onSelect={selectScenePage} panorama={`/section-panoramas/${bankScene?'bank':'shop'}-v1.webp`}
       storageKey={`section-scroll:${ownerId??'guest'}:${bankScene?'bank':'shop'}`}

@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { CurrencyAmount } from '../shop/PurchaseAction.js';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -96,6 +97,7 @@ function VisitorCatalog({ owner, onClose, balance }: { owner: string; onClose?: 
       if (!mounted.current) return;
       setSelectedId(null);
       setNotice('Покупка готова. Можно продолжать!');
+  sound('purchase');
       visitorChanged();
       void queryClient.invalidateQueries({queryKey:['pool-cue',owner]});
       await Promise.all([

@@ -1,3 +1,5 @@
+import { SoundButton } from '../audio/SoundControls.js';
+import { useMatchAudio, venue } from '../audio/hockey.js';
 import { usePlayLayout } from './usePlayLayout';
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 import { resolveCosmeticAppearance, type CosmeticAppearanceMode } from './cosmeticAppearance.js';
@@ -10,7 +12,7 @@ import { LONG_COURT_RINK_ASPECT_RATIO, LONG_COURT_GAME_LAYER_STYLE } from './mat
 export { LONG_COURT_GAME_LAYER_STYLE } from './matchCourt.js';
 import { PERSPECTIVE_PLAYER_OPTIONS, PERSPECTIVE_GOAL_OPTIONS, PERSPECTIVE_GOALIE_OPTIONS, PERSPECTIVE_PUCK_OPTIONS } from './perspectiveActors.js';
 export { PERSPECTIVE_PLAYER_OPTIONS, PERSPECTIVE_GOAL_OPTIONS, PERSPECTIVE_GOALIE_OPTIONS, PERSPECTIVE_PUCK_OPTIONS } from './perspectiveActors.js';
-import {resolveCyberpunkCourtShot,type CyberpunkRules,type CyberpunkPanelEvent} from '@hockey/game-core';
+import {resolveCyberpunkCourtShot,type WindGust,type CyberpunkRules,type CyberpunkPanelEvent} from '@hockey/game-core';
 import { SnowBurst } from './renderer/SnowBurst.js';
 import type { SkidVisual } from './loop.js';
 import {
@@ -25,7 +27,9 @@ import {
 } from 'react';
 import { Container } from 'pixi.js';
 import type { Application, Ticker } from 'pixi.js';
-import { Home, VolumeX } from 'lucide-react';
+import { cityFor } from '../audio/city.js';
+import { useCourtAudio } from '../audio/challenge.js';
+import { Home } from 'lucide-react';
 import {
   GOALIE_SIZE,
   GOALIE_Y,
@@ -36,6 +40,7 @@ import {
   SHOOTER_CENTER_X,
   STICK_NEUTRAL,
   deriveShotSeed,
+  getPerspectiveCourtGoalieHitbox,
   getDailyPeriodSpeedPreset,
   getGoalie,
   getSessionPhaseOffsets,
@@ -393,7 +398,7 @@ export interface PlayViewProps<TState> {
   shotResolver?: PlayShotResolver | undefined;
   courtMotionTime?: ((target: 'goal' | 'goalie', sceneMs: number) => number) | undefined;
   skidVisual?: ((sceneMs: number) => SkidVisual | null) | undefined;
-  beachWindTarget?: ((sceneMs: number) => BeachWindTarget | null) | undefined;
+  beachGust?: ((sceneMs: number) => WindGust | null) | undefined;
   beachCleanupHint?: boolean | undefined;
   canStartAction?: (() => boolean) | undefined;
   onBeachWaterTap?: ((x: number, y: number, time: number) => boolean | Promise<boolean>) | undefined;
@@ -423,6 +428,7 @@ export interface PlayViewProps<TState> {
   hideBackAction?: boolean | undefined;
   hideGoalie?: boolean | undefined;
   hideSoundAction?: boolean | undefined;
+  trainingAudio?: boolean;
   hideRinkScoreboard?: boolean | undefined;
   onResultComplete?: (() => void) | undefined;
   onResultVisibilityChange?: ((visible: boolean) => void) | undefined;
@@ -715,7 +721,7 @@ export function PlayView<TState>({
   beachCleanupHint = false,
   courtMotionTime,
   skidVisual,
-  beachWindTarget,
+  beachGust,
   hudAddon,
   rightHudAddon,
   statusNotice,
@@ -733,6 +739,7 @@ export function PlayView<TState>({
   hideBackAction = false,
   hideGoalie = false,
   hideSoundAction = false,
+  trainingAudio = false,
   hideRinkScoreboard = false,
   onResultComplete,
   onResultVisibilityChange,
@@ -831,8 +838,31 @@ export function PlayView<TState>({
   const skidVisualRef = useRef(skidVisual);
   skidVisualRef.current = skidVisual;
   const snowBurstRef = useRef<SnowBurst | null>(null);
-  const beachWindTargetRef = useRef(beachWindTarget);
-  beachWindTargetRef.current = beachWindTarget;
+  const challengeCue = beachGust ? 'gust' : skidVisual ? 'slope' : null;
+  const city = cityFor(longCourtBackground);
+
+  const audioRoom=trainingAudio||cosmeticAppearanceMode==='training'||episodeSampler?'training':hideSoundAction?'season':'hockey';
+  const { events: challengeEventsRef, muted } = useCourtAudio(challengeCue, active, periodNumber, city,audioRoom);
+  const matchSound=useMatchAudio(longCourtBackground,active,muted,periodNumber,audioRoom);
+  const matchSoundRef=useRef(matchSound);
+  matchSoundRef.current=matchSound;
+  const audienceRef=useRef(0);
+  audienceRef.current=venue(longCourtBackground).fans;
+  const opponentGoals = scoreboardOpponent?.goals;
+  const previousGoals = useRef(opponentGoals);
+  useEffect(() => {
+    const before = previousGoals.current;
+    previousGoals.current = opponentGoals;
+    if (before !== undefined && opponentGoals === before + 1 && audienceRef.current > 0) {
+      matchSoundRef.current('groan', 0, audienceRef.current * 0.55);
+    }
+  }, [opponentGoals]);
+  const challengePan = (x: number) => {
+    const scale = scaleRef.current;
+    return ((x - scale.offsetX) / (RINK.width * scale.factor) - 0.5) * 1.2;
+  };
+  const beachGustRef = useRef(beachGust);
+  beachGustRef.current = beachGust;
   const beachWindRef = useRef<BeachWind | null>(null);
   const [windTarget, setWindTarget] = useState<BeachWindTarget | null>(null);
   const windTargetRef = useRef<BeachWindTarget | null>(null);
@@ -860,8 +890,6 @@ export function PlayView<TState>({
   const [isShowingResult, setIsShowingResult] = useState(false);
   const [isShotInProgress, setIsShotInProgress] = useState(false);
   const [isInactiveActionPending, setIsInactiveActionPending] = useState(false);
-  const [soundToastVisible, setSoundToastVisible] = useState(false);
-  const soundToastTimerRef = useRef<number | null>(null);
   const [duelStumbleNoticeVisible, setDuelStumbleNoticeVisible] = useState(false);
   const duelStumbleNoticeTimerRef = useRef<number | null>(null);
   const wasDuelStumblingRef = useRef(false);
@@ -1087,9 +1115,6 @@ export function PlayView<TState>({
 
   useEffect(
     () => () => {
-      if (soundToastTimerRef.current !== null) {
-        window.clearTimeout(soundToastTimerRef.current);
-      }
       if (duelStumbleNoticeTimerRef.current !== null) {
         window.clearTimeout(duelStumbleNoticeTimerRef.current);
       }
@@ -1129,23 +1154,18 @@ export function PlayView<TState>({
     };
   }, [playLayout, routeCameraPhase]);
 
-  const showSoundToast = useCallback((): void => {
-    setSoundToastVisible(true);
-    if (soundToastTimerRef.current !== null) {
-      window.clearTimeout(soundToastTimerRef.current);
-    }
-    soundToastTimerRef.current = window.setTimeout(() => {
-      setSoundToastVisible(false);
-      soundToastTimerRef.current = null;
-    }, 1800);
-  }, []);
-
   useEffect(() => {
     if (!periodEndsAt && !scoreboardEndsAt) return undefined;
     const id = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(id);
   }, [periodEndsAt, scoreboardEndsAt]);
   const remaining = periodRemainingMs ?? (periodEndsAt ? Math.max(0, periodEndsAt - serverClockNow()) : 0);
+  const lastClock=useRef(remaining);
+  useEffect(()=>{
+    if(active && periodEndsAt && lastClock.current>0 && remaining===0) matchSoundRef.current('horn',0,.42);
+    else if(active && periodEndsAt && lastClock.current>3000 && remaining>0 && remaining<=3000) matchSoundRef.current('lastSeconds',0,.27);
+    lastClock.current=remaining;
+  },[active,remaining,periodEndsAt]);
   periodExpiredRef.current = stopAtPeriodEnd && periodEndsAt !== undefined && remaining <= 0;
   const scoreboardRemaining = scoreboardEndsAt ? Math.max(0, scoreboardEndsAt - serverClockNow()) : remaining;
 
@@ -1271,6 +1291,7 @@ export function PlayView<TState>({
           }
         };
 
+        matchSoundRef.current('glide', 0.42, 0.34);
         drawAt(goalieStartX, goalieStartY, playerStartX, playerStartY, goalStartOffsetY);
 
         const step = (): void => {
@@ -1292,6 +1313,7 @@ export function PlayView<TState>({
             return;
           }
           entranceRafRef.current = null;
+          matchSoundRef.current('stop', 0, 0.27);
           goal.update(scaleRef.current, 0, 0);
           puck.container.visible = true;
           loop.resetTime();
@@ -1354,6 +1376,7 @@ export function PlayView<TState>({
       const CENTER_RED_Y = 350;
       const ENTRY_X = RINK.width + 50;
       const t0 = performance.now();
+      matchSoundRef.current('glide', 0.42, 0.29);
       const existingPresence = readyPresenceRef.current ?? {
         playerReady: false,
         goalieReady: false,
@@ -1477,7 +1500,7 @@ export function PlayView<TState>({
       layer.addChild(puck.container);
       layer.addChild(hitboxes.container);
 
-      if (beachWindTargetRef.current) {
+      if (beachGustRef.current) {
         const wind = new BeachWind();
         beachWindRef.current = wind;
         layer.addChild(wind.container);
@@ -1538,6 +1561,8 @@ export function PlayView<TState>({
             const effect = skidVisualRef.current?.(ms) ?? null;
             const entity = effect?.target === 'goal' ? goal.container : effect?.target === 'goalie' ? goalie.container : player.container;
             const sprite = entity.children[effect?.target === 'goal' ? 1 : 0];
+            if (effect) challengeEventsRef.current?.('slope', effect.target, ms, effect.ageMs,
+              challengePan(entity.x + (sprite?.x ?? 0)));
             snowBurstRef.current?.update(effect?.ageMs ?? null, entity.x + (sprite?.x ?? 0),
               entity.y + (sprite?.y ?? 0) + (sprite?.height ?? 0) * .4, scaleRef.current, reduceMotion, ms);
           },
@@ -1550,7 +1575,8 @@ export function PlayView<TState>({
           }
           beachWaterRef.current?.update(sceneElapsedMs, scaleRef.current, beachReleaseTimeRef.current,
             beachCleanupHintRef.current);
-          let wind = beachWindTargetRef.current?.(sceneElapsedMs) ?? null;
+          const gust = beachGustRef.current?.(sceneElapsedMs);
+          let wind = gust?.target ?? null;
           const condition = duelConditionRef.current?.(sceneElapsedMs, speedsRef.current);
           if (wind === 'player' && (condition?.canShoot === false || puck.isFlying() || puck.isHeld())) wind = null;
           if (wind !== windTargetRef.current) {
@@ -1560,6 +1586,8 @@ export function PlayView<TState>({
           if (beachWindRef.current) {
             const entity = wind === 'goal' ? goal.container : wind === 'goalie' ? goalie.container : player.container;
             const sprite = entity.children[wind === 'goal' ? 1 : 0];
+            if (wind && gust) challengeEventsRef.current?.('gust', wind, sceneElapsedMs,
+              sceneElapsedMs - gust.startMs, challengePan(entity.x + (sprite?.x ?? 0)));
             beachWindRef.current.update(sceneElapsedMs, wind, entity.x + (sprite?.x ?? 0),
               entity.y + (sprite?.y ?? 0), scaleRef.current, reduceMotion);
           }
@@ -1913,6 +1941,7 @@ export function PlayView<TState>({
       }) ?? null;
 
     let subText: string | null = null;
+    let saveCue: 'glove'|'pads'|'blocker'='pads';
     let displayKind: ResultModalKind = result.type;
     const flightMs = beachShot?.flight.durationMs ?? (PUCK_START.y - GOAL_OPENING.y) / puckSpeed;
     const visualFlightMs = reduceMotion && !shotResultPauseMs ? 0 : flightMs;
@@ -1929,8 +1958,11 @@ export function PlayView<TState>({
         : result.type === 'save' ? 'Вратарь на месте!' : 'Мимо ворот';
     } else if (result.type === 'save') {
       const gs = simulateGoalie(activeCfg, seed, shotIndex, tGoalieCross, offsets.goalie);
-      const rel = sx - gs.position.x;
-      const sixth = gs.width / 6;
+      const box = beachShot ? getPerspectiveCourtGoalieHitbox(input,activeCfg,seed,shotIndex,STICK_NEUTRAL,offsets,tGoalieCross) : null;
+      const contactX = result.goalieContact.x;
+      const rel = box && (contactX<box.xMin || contactX>box.xMax) ? 0 : contactX-(box?.centerX??gs.position.x);
+      const sixth = box ? (box.xMax-box.xMin)/7 : gs.width / 6;
+      saveCue=rel < -sixth?'blocker':rel > sixth?'glove':'pads';
       subText =
         rel < -sixth
           ? 'Уверенная игра блином'
@@ -2001,7 +2033,7 @@ export function PlayView<TState>({
       y: puckShotPath.end.y - (puckOptionsRef.current?.flightVisualYOffset ?? 0)
         / (puckOptionsRef.current?.visualYScale ?? 1),
     } : puckShotPath.end;
-    const outcomeMotion = beachShot?.blockedByWater ? null : puckOutcomeMotion(
+    const outcomeMotion = beachShot?.blockedByWater || (displayKind==='save'&&saveCue==='glove') ? null : puckOutcomeMotion(
       displayKind,
       outcomeContact,
       reduceMotion,
@@ -2010,6 +2042,9 @@ export function PlayView<TState>({
     );
     const visualOutcomeDurationMs = outcomeMotion?.durationMs ?? 0;
     beachReleaseTimeRef.current = beachShot ? tapTime : null;
+    const shotPan=(sx/RINK.width-.5)*1.5;
+    matchSoundRef.current('shot',shotPan,Math.max(.5,Math.min(.94,puckSpeed)));
+    if (visualFlightMs > 120) matchSoundRef.current('slide',shotPan,.14);
     puck.playShot(puckShotPath.start, puckShotPath.end, loop.getRenderNow(), visualFlightMs,
       beachShot ? (elapsed) => beachRenderPoint(reduceMotion ? flightMs : elapsed) : undefined);
 
@@ -2044,6 +2079,27 @@ export function PlayView<TState>({
         pendingMidShotApplyRef.current = null;
       }
       if (result.type === 'save') goalie.setSavePose(true);
+      // Resolve sounds only after the visual contact transition, never on prediction.
+      const audio=matchSoundRef.current;
+      const fans=audienceRef.current;
+      if(beachShot?.blockedByWater) audio('puddle',shotPan,.75);
+      else if(displayKind==='save'){
+        audio(saveCue,shotPan,.86);
+        audio('keeperMove',shotPan,.59,45);
+        if(fans)audio('applause',0,fans*.55,170);
+      }else if(displayKind==='goal'){
+        audio('net',shotPan,.85);
+        if(fans)audio(fans>.3?'cheer':'applause',0,fans,150);
+        if(fans>.6 && shotsTotal!==undefined && shotIndex===shotsTotal)audio('goalHorn',0,.32,220);
+      }else if(displayKind==='post'){
+        audio('post',shotPan,.78);
+        if(fans)audio('gasp',0,fans*.7,155);
+      }else if(outcomeMotion?.waypoint){
+        audio('boards',shotPan,.67,visualOutcomeDurationMs*outcomeMotion.waypoint.progress);
+        if (outcomeMotion.secondaryContact && visualOutcomeDurationMs > 0) {
+          audio('rebound', shotPan, 0.33, visualOutcomeDurationMs);
+        }
+      }
       setScoreboardSnapshot(null);
       setLastResult(result);
       setResultSubText(subText);
@@ -2615,21 +2671,7 @@ export function PlayView<TState>({
         {hideSoundAction ? (
           <span aria-hidden="true" />
         ) : (
-          <button
-            type="button"
-            aria-label="Звук в разработке"
-            title="Звук в разработке"
-            onClick={showSoundToast}
-            className="icon-btn"
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 20,
-              color: 'var(--muted)',
-            }}
-          >
-            <VolumeX size={22} />
-          </button>
+          <SoundButton room={audioRoom} className="icon-btn--dark sound-hockey" />
         )}
       </div>
 
@@ -2640,43 +2682,6 @@ export function PlayView<TState>({
           minHeight: 0,
         }}
       />
-
-      {soundToastVisible && (
-        <>
-          <style>{`
-            @keyframes game-toast-in {
-              from { opacity: 0; transform: translate(-50%, 8px); }
-              to   { opacity: 1; transform: translate(-50%, 0); }
-            }
-          `}</style>
-          <div
-            role="status"
-            aria-live="polite"
-            style={{
-              position: 'fixed',
-              left: '50%',
-              bottom: 'calc(148px + var(--app-safe-bottom))',
-              transform: 'translateX(-50%)',
-              padding: '10px 16px',
-              borderRadius: 999,
-              background: 'var(--liquid-inset-bg)',
-              color: '#ffffff',
-              fontSize: 13,
-              fontWeight: 700,
-              boxShadow: '0 14px 34px rgba(15, 23, 42, 0.34)',
-              zIndex: 520,
-              pointerEvents: 'none',
-              animation: 'game-toast-in 180ms ease-out',
-              whiteSpace: 'nowrap',
-              maxWidth: 'calc(100vw - 32px)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            Звук в разработке
-          </div>
-        </>
-      )}
 
       {isShowingResult && lastResult && !inlineResultNotice && (
         <ResultModal

@@ -1,3 +1,4 @@
+import { sound, useScene } from '../audio/world.js';
 import { LockerCosmetics, type LockerCosmeticsControls } from '../components/LockerCosmetics.js';
 import { LocalLockerCabinet, type LockerCategory } from '../components/LocalLockerCabinet.js';
 import {SectionLoading} from '../components/SectionLoading.js';
@@ -27,13 +28,15 @@ export function LockerRoomScreen(): JSX.Element {
   const profile = useOwnProfileSummary();
   const level = profile.data?.competitionLevel ?? 'beginner';
   const background = backgrounds[level];
+  useScene([['locker',.12]],[],true,'locker');
   function openCategory(kind: LockerCategory) {
+    sound('door',.32);
     setCategory(kind);
     if (kind === 'uniform' || kind === 'arena') cosmeticsControls.current?.open(kind);
     else equipmentControls.current?.open(kind);
   }
   return (
-    <SectionPanorama
+    <SectionPanorama soundRoom="locker"
       label="Раздевалка"
       className={`locker-room-scene locker-room-scene--cabinet${profile.data ? '' : ' locker-room-scene--pending'}`}
 

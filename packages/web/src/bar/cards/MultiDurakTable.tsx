@@ -1,3 +1,5 @@
+import { SoundButton } from '../../audio/SoundControls.js';
+import { useCards } from '../../audio/bar.js';
 import { PersonalHistory, TableResult } from './PartyDialogs.js';
 import { DurakHand } from './DurakHand.js';
 import { PoolReactionButton, PoolReactionBubble } from '../games/PoolReactions.js';
@@ -67,6 +69,7 @@ export function MultiDurakTable({
   };
   const reactions=useCardReactions({kind:'room',id:view.id},g.turn,pregame||view.status==='ended');
   const ready = view.ready.includes(view.seats[player]!.userId);
+  useCards(g.table,g.taking);
   const pregameText =
     view.status === 'ended'
       ? 'Встреча отменена: готовность не подтверждена.'
@@ -205,7 +208,7 @@ export function MultiDurakTable({
               onSend={reactions.send}
               disabled={pregame || view.status === 'ended' || g.result !== null}
             />
-            <span className="pool-equipment-reserved" aria-hidden="true" />
+            <SoundButton room="durak" />
           </div>
 
         <FittedNotice

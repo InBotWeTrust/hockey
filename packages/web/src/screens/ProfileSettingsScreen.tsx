@@ -1,3 +1,4 @@
+import { SoundSettings } from '../audio/SoundControls.js';
 import { AvatarImage } from '../components/AvatarImage.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import { ChatPositionSettings } from '../components/ChatPositionSettings.js';
@@ -376,6 +377,7 @@ export function ProfileSettingsScreen(): JSX.Element {
           <ApartmentSettingsGroup section={apartmentSection === 'notifications' ? 'notifications' : 'help'}>
           <ProfileSupportSections profileReady={data !== undefined} section={apartmentSection === 'notifications' ? 'notifications' : apartmentSection === 'help' ? 'help' : 'all'} />
           </ApartmentSettingsGroup>
+          <ApartmentSettingsGroup section="sound"><SoundSettings /></ApartmentSettingsGroup>
           <ApartmentSettingsGroup section="help">
 
           <div className="profile-logout-wrap">

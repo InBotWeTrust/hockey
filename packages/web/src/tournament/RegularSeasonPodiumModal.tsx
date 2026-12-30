@@ -1,3 +1,4 @@
+import { useArrival } from '../audio/world.js';
 import { CircleDollarSign, Star, TrendingUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { RegularSeasonPodiumCongratulation } from '../api/tournament.js';
@@ -34,6 +35,7 @@ export function RegularSeasonPodiumModal({
   onConfirm: () => void;
 }): JSX.Element {
   const content = PLACE_CONTENT[congratulation.place];
+  useArrival('podium');
   const rewards = [
     {
       label: 'Монеты',

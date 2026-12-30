@@ -76,11 +76,21 @@
 .pool-cue-compact:disabled { opacity: .65; }
 
 .pool-equipment-controls { display: flex; align-items: center; gap: 8px; }
-:root .bar-game-screen .pool-equipment-controls > .icon-btn {
+:root :is(.bar-game-screen, .durak-screen) .pool-equipment-controls > .icon-btn {
   width: 34px; height: 34px; flex: 0 0 34px;
   color: #fff; border: 1px solid rgba(255,255,255,.72); background: rgba(18,20,23,.32);
 }
-.pool-equipment-placeholder { pointer-events: none; }
+.bar-pool-controls .bar-pool-power--pull { container-type: inline-size; }
+.bar-pool-pull-short { display: none; }
+@container (max-width: 160px) {
+  .bar-pool-pull-hint { display: none; }
+  .bar-pool-pull-short { display: inline; }
+}
+.pool-equipment-placeholder { visibility: hidden; }
+.bar-pool-field[data-pregame='true'] .bar-pool-controls > .sound-button {
+  visibility: visible;
+  pointer-events: auto;
+}
 
 .pool-cue-modal .modal-actions { display: grid; gap: 10px; }
 .pool-cue-modal .modal-actions > button { width: 100%; margin: 0; }
