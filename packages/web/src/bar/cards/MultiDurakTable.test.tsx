@@ -1,3 +1,5 @@
+import { ApiError } from '../../api/apiFetch.js';
+import * as rooms from './roomApi.js';
 import { waitFor, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -255,4 +257,29 @@ it('marks only the live turn, and distinguishes the defender when someone else t
   rerender(ui(1, 'defend'));
   expect(active()).toHaveLength(1);
   expect(active()[0]).toHaveTextContent('Борис');
+});
+
+it.each([
+  ['bar_game_limit', 'У тебя закончились попытки'],
+  ['card_rematch_limit', 'У одного из игроков закончились попытки'],
+] as const)('explains a blocked rematch and leaves editing available (%s)', async (code, text) => {
+  const request = vi.spyOn(rooms, 'createParty').mockRejectedValue(new ApiError(409, code, ''));
+  try {
+    const view: RoomView = {
+      ...base,
+      status: 'ended',
+      game: { ...base.game!, result: 'won' },
+      seats: base.seats.map((s, i) => ({ ...s, status: i === 2 ? 'lost' : 'won', place: i + 1 })),
+    };
+    render(
+      <MemoryRouter>
+        <MultiDurakTable view={view} busy={false} error={null} now={1000} onCommand={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByText('Реванш тем же составом'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByText('Изменить состав')).toBeEnabled();
+  } finally {
+    request.mockRestore();
+  }
 });

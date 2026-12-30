@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/apiFetch.js';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { StatsModal, statsUrl } from '../games/OpponentStats.js';
@@ -65,8 +66,15 @@ export function TableResult({
     try {
       const result = await createParty(view.seats.length, view.id, repeat);
       navigate('/bar/cards/room/' + result.roomId, { replace: true });
-    } catch {
-      setError('Не удалось собрать стол. Проверь, свободны ли игроки, или измени состав.');
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : null;
+      if (code === 'bar_game_limit') {
+        setError('У тебя закончились попытки на сегодня. Можно сыграть без персонажей.');
+      } else if (code === 'card_rematch_limit') {
+        setError('У одного из игроков закончились попытки. Измени состав, чтобы сыграть ещё раз.');
+      } else {
+        setError('Не удалось собрать стол. Проверь, свободны ли игроки, или измени состав.');
+      }
     } finally {
       lock.current = false;
       setSending(false);
@@ -106,7 +114,7 @@ export function TableResult({
             </li>
           ))}
       </ol>
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="modal-copy" role="alert">{error}</p>}
       <div className="modal-actions">
         {!ended && (
           <button className="modal-primary btn btn--cta" onClick={watch}>

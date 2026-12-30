@@ -879,6 +879,18 @@ export function createParty(
     if (old) {
       if (old.owner !== user || old.status !== 'ended' || !old.game) throw unavailable();
       if (old.nextRoom) return { roomId: old.nextRoom };
+      if (repeat && cost(old)) {
+        for (const player of humans(old).sort()) {
+          try {
+            await assertVisitorAttempt(client, player, 'maria', now);
+          } catch (error) {
+            if (!(error instanceof AppError) || error.code !== 'bar_game_limit') throw error;
+            // Never expose another player's visitor account in the error details.
+            if (player === user) throw new AppError(error.code, error.message, error.statusCode);
+            throw new AppError('card_rematch_limit', 'У одного из игроков закончились попытки.', 409);
+          }
+        }
+      }
       capacity = old.seats.length;
     }
     const result = await joinCardRoomInTransaction(client, user, capacity, false, now, false, true);
