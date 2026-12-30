@@ -59,7 +59,7 @@ export function PartyInvite({ id, personal = false }: { id: string; personal?: b
     } catch (err) {
       setError(
         err instanceof Error && 'code' in err && err.code === 'bar_game_limit'
-          ? 'Попытки «Дурака» на сегодня закончились. Можно сыграть без персонажей.'
+          ? 'На сегодня закончились попытки на игры с персонажами. Можно сыграть без персонажей.'
           : 'Не удалось занять место. Проверь статус стола и текущие игры.',
       );
       void query.refetch();

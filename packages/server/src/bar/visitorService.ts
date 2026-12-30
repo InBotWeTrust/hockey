@@ -212,7 +212,7 @@ export async function assertVisitorAttempt(
   const { settings } = await readVisitorSettings(db);
   const state = visitorSnapshot(account, settings, now);
   if ((state.games.byCharacter[character] ?? 0) <= 0)
-    throw new AppError('bar_game_limit', 'На сегодня игр с персонажем больше нет.', 429, state);
+    throw new AppError('bar_game_limit', 'На сегодня закончились попытки на игры с персонажами.', 429, state);
 }
 export async function admitVisitorGame(
   db: PoolClient,

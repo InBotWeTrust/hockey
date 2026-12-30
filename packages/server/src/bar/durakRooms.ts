@@ -383,6 +383,13 @@ async function view(
     [id],
   );
   const reserved = data.party ? await reservations(client, id, data) : null;
+  const failure = data.party?.failure;
+  const limitMessage = 'Закончились попытки на игры с персонажами';
+  const limitedNames = failure && typeof failure !== 'string'
+    ? humans(data)
+        .filter((uid) => failure.limitedPlayerIds.includes(uid))
+        .map((uid) => rows.rows.find((row) => row.id === uid)?.display_name || 'Игрок')
+    : [];
   return {
     id,
     ...(data.party
@@ -390,7 +397,9 @@ async function view(
           party: true,
           open: data.party.open,
           free: reserved!.free,
-          ...(data.party.failure ? { failure: data.party.failure } : {}),
+          ...(limitedNames.length
+            ? { failure: limitMessage + '\n' + limitedNames.join(', ') }
+            : typeof failure === 'string' ? { failure: limitMessage } : {}),
         }
       : {}),
     cost: cost(data),
@@ -901,6 +910,26 @@ export function createParty(
     if (old) {
       if (old.owner !== user || old.status !== 'ended' || !old.game) throw unavailable();
       if (old.nextRoom) return { roomId: old.nextRoom };
+      if (repeat && cost(old)) {
+        const limitedPlayerIds: string[] = [];
+        for (const player of humans(old).sort()) {
+          try {
+            await assertVisitorAttempt(client, player, 'maria', now);
+          } catch (error) {
+            if (!(error instanceof AppError) || error.code !== 'bar_game_limit') throw error;
+            limitedPlayerIds.push(player);
+          }
+        }
+        if (limitedPlayerIds.length) {
+          const hostOnly = limitedPlayerIds.length === 1 && limitedPlayerIds[0] === user;
+          throw new AppError(
+            hostOnly ? 'bar_game_limit' : 'card_rematch_limit',
+            'Закончились попытки на игры с персонажами.',
+            hostOnly ? 429 : 409,
+            { limitedPlayerIds },
+          );
+        }
+      }
       capacity = old.seats.length;
     }
     const result = await joinCardRoomInTransaction(client, user, capacity, false, now, false, true);
