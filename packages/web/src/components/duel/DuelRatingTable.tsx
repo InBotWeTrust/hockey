@@ -40,13 +40,13 @@ export function DuelRatingTable(props: {
   } as const;
 
   return (
-    <div className="duel-rating-standings">
+    <>
       <TournamentStandingsTable {...table} currentUserRowRef={setRow} />
       {current && (
         <div className="duel-rating-pin" data-testid="duel-rating-pinned-current">
           <TournamentStandingsTable {...table} rows={[current]} hideHeader />
         </div>
       )}
-    </div>
+    </>
   );
 }
