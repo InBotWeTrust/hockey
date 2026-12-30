@@ -119,8 +119,8 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
   const results = async () =>
     (await pool.query("select metadata from messages where metadata->>'type'='bar_duel_result'"))
       .rows;
-  async function duel(stars: number) {
-    const offer = await inviteGame(pool, a, b, 'darts', stars);
+  async function duel(stars: number, kind: 'darts' | 'billiards' = 'darts') {
+    const offer = await inviteGame(pool, a, b, kind, stars);
     const id = (await respondGame(pool, b, offer.id, 'accept', stars)).matchId!;
     const start = await readGame(pool, a, id);
     const one = await actGame(pool, a, id, {
@@ -230,6 +230,72 @@ describe.skipIf(!url)('bar games on an isolated PostgreSQL schema', () => {
       expect(await results()).toHaveLength(1);
     },
   );
+  it('preserves paid billiards time across repeated gaps and protects the final seconds', async () => {
+    const { id, ready } = await duel(10, 'billiards');
+    const at = (await actGame(pool, b, id, ready)).ready!.startsAt!;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(at);
+    const start = await readGame(pool, a, id);
+    const duration = start.runtime.deadline - at;
+    for (let gap = 1; gap <= 6; gap++) {
+      clock.mockReturnValue(at + gap * 8000);
+      const waiting = await readGame(pool, a, id);
+      expect(waiting.duel?.reconnectMs).toBe(52000);
+      const resumed = await readGame(pool, b, id);
+      expect(resumed.runtime.deadline - resumed.serverNow).toBe(duration);
+      expect(resumed.runtime.missed).toEqual([0, 0]);
+    }
+    const base = at + 48000;
+    for (let t = 1000; t <= duration - 1000; t += 1000) {
+      clock.mockReturnValue(base + t);
+      await readGame(pool, a, id);
+      await readGame(pool, b, id);
+    }
+    clock.mockReturnValue(base + duration);
+    await tickGames(pool);
+    await readGame(pool, a, id);
+    clock.mockReturnValue(base + duration + 6000);
+    await readGame(pool, a, id);
+    const back = await readGame(pool, b, id);
+    expect(back.runtime.missed).toEqual([0, 0]);
+    expect(back.runtime.deadline - back.serverNow).toBe(3000);
+    expect((await readGame(pool, a, id)).runtime.deadline).toBe(back.runtime.deadline);
+    for (let t = 1000; t <= 3000; t += 1000) {
+      clock.mockReturnValue(base + duration + 6000 + t);
+      await readGame(pool, a, id);
+      await readGame(pool, b, id);
+    }
+    expect((await readGame(pool, a, id)).runtime.missed).toContain(1);
+  });
+  it('accepts a shot on return and keeps the real minute limit after a prior pause', async () => {
+    const { id, ready } = await duel(10, 'billiards');
+    const at = (await actGame(pool, b, id, ready)).ready!.startsAt!;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(at);
+    const start = await readGame(pool, a, id);
+    const shooter = start.runtime.game.turn === 0 ? a : b;
+    const opponent = shooter === a ? b : a;
+    clock.mockReturnValue(at + 4000);
+    await readGame(pool, opponent, id);
+    clock.mockReturnValue(at + 8000);
+    const shot = {
+      requestId: randomUUID(),
+      revision: start.runtime.revision,
+      action: { type: 'shot' as const, angle: 0, power: 0.7 },
+    };
+    const accepted = await actGame(pool, shooter, id, shot);
+    expect(accepted.serverNow).toBe(at);
+    expect(accepted.runtime.revision).toBe(start.runtime.revision + 1);
+    expect((await actGame(pool, shooter, id, shot)).runtime.revision).toBe(accepted.runtime.revision);
+    clock.mockReturnValue(at + 13000);
+    const paused = await readGame(pool, shooter, id);
+    expect(paused.serverNow).toBe(accepted.serverNow);
+    expect(paused.duel?.reconnectMs).toBe(51000);
+    clock.mockReturnValue(at + 63999);
+    expect((await readGame(pool, shooter, id)).duel?.reconnectMs).toBe(1);
+    clock.mockReturnValue(at + 64000);
+    await tickGames(pool);
+    expect((await readGame(pool, shooter, id)).runtime.game.winner).toBe(start.runtime.game.turn);
+    expect(await results()).toHaveLength(1);
+  });
   it('restores a paid duel before expiry and does not count lobby polling as a return', async () => {
     const { id, ready } = await duel(10);
     const at = (await actGame(pool, b, id, ready)).ready!.startsAt!;
