@@ -161,7 +161,15 @@
   gap: 8px;
   justify-content: center;
 }
-.party-results span {
+.party-results li > strong {
+  flex: 0 0 14px;
+  text-align: center;
+}
+.party-results li > small {
+  white-space: nowrap;
+}
+.party-results li > span {
+  font-size: 14px;
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -173,7 +181,7 @@
   text-align: left;
 }
 .party-results li {
-  padding: 7px;
+  padding: 5px 0;
   border-bottom: 1px solid #8799b33d;
 }
 button.party-avatar {

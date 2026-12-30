@@ -233,7 +233,9 @@ it('keeps early finishers as spectators and shows standings only on completion',
   const won = {
     ...base,
     game: { ...base.game!, result: 'won', hand: [] },
-    seats: base.seats.map((s, i) => (i ? s : { ...s, status: 'won', place: 1 })),
+    seats: base.seats.map((s, i) => (i ? s : {
+      ...s, status: 'won', place: 1, avatarUrl: '/bar/cards/avatar-v2.webp',
+    })),
   };
   const ui = (view: RoomView) => (
     <MemoryRouter>
@@ -241,6 +243,9 @@ it('keeps early finishers as spectators and shows standings only on completion',
     </MemoryRouter>
   );
   const { rerender } = render(ui(won));
+  const rows = await screen.findAllByRole('listitem');
+  expect(rows[0]!.querySelector('img')).toHaveAttribute('src', '/bar/cards/avatar-v2.webp');
+  expect(rows[1]!.querySelector('.user-avatar__initial')).toHaveAttribute('data-initial', 'Б');
   fireEvent.click(screen.getByRole('button', { name: 'Наблюдать' }));
   expect(screen.queryByText('Итоги партии')).not.toBeInTheDocument();
   rerender(
@@ -255,6 +260,9 @@ it('keeps early finishers as spectators and shows standings only on completion',
     }),
   );
   await waitFor(() => expect(screen.getByText('Итоги партии')).toBeVisible());
+  expect(screen.getAllByRole('listitem').map((row) =>
+    row.querySelector('.user-avatar__initial')?.getAttribute('data-initial'),
+  )).toEqual(['А', 'Е', 'Б']);
   expect(screen.getAllByRole('listitem').map((n) => n.textContent)).toEqual([
     '1АлександрПобеда',
     '2ЕгорПобеда',
