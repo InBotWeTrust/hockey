@@ -108,6 +108,18 @@ button.duel-stakes-choice {
 .duel-stakes button[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
+.modal-actions.duel-result-actions > .btn {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 0;
+  padding: 12px 8px;
+  font-size: 16px;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+}
+.duel-result-actions:has(> .duel-rematch) {
+  grid-auto-rows: 1fr;
+}
 .duel-stakes__detail,
 .duel-stakes-outcome {
   text-align: center;

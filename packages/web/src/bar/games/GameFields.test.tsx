@@ -62,7 +62,7 @@ it('shows accurate game rules and the close control in its header', () => {
   expect(screen.getByRole('dialog')).toHaveTextContent('40 секунд');
   expect(screen.getByRole('button', { name: 'Закрыть' }).closest('.modal-header')).not.toBeNull();
 });
-it('uses character art and reply plus repeat/back, while online only acknowledges', () => {
+it('uses character art and reply plus repeat/back, and offers another online game after winning', () => {
   const view = snapshot('darts');
   view.runtime.game.winner = 0;
   view.runtime.reason = 'played';
@@ -71,7 +71,8 @@ it('uses character art and reply plus repeat/back, while online only acknowledge
   expect(screen.getByRole('img')).toHaveAttribute('src', '/bar/games/darts-character-win-v2.webp');
   rerender(<GameResult view={{ ...view, character: null }} replay={() => {}} back={() => {}} />);
   expect(screen.queryByRole('button', { name: 'Повторить' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Понятно' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Вернуться в бар' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Предложить ещё раз' })).toBeInTheDocument();
 });
 it('renders a precise dartboard rather than generated scoring geometry', () => {
   render(

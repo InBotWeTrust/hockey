@@ -1,8 +1,10 @@
+import { ApiError } from '../../api/apiFetch.js';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { StatsModal, statsUrl } from '../games/OpponentStats.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { createParty, type RoomView, type RoomCommand } from './roomApi.js';
+import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import './party.css';
 
 export function PersonalHistory({
@@ -65,8 +67,18 @@ export function TableResult({
     try {
       const result = await createParty(view.seats.length, view.id, repeat);
       navigate('/bar/cards/room/' + result.roomId, { replace: true });
-    } catch {
-      setError('Не удалось собрать стол. Проверь, свободны ли игроки, или измени состав.');
+    } catch (error) {
+      if (error instanceof ApiError && ['bar_game_limit', 'card_rematch_limit'].includes(error.code)) {
+        const ids = error.details?.limitedPlayerIds;
+        const names = view.seats
+          .filter((seat) => !seat.character && Array.isArray(ids) && ids.includes(seat.userId))
+          .map((seat) => seat.displayName);
+        setError(names.length
+          ? 'Закончились попытки на игры с персонажами\n' + names.join(', ')
+          : 'Закончились попытки на игры с персонажами. Измени состав, чтобы сыграть ещё раз.');
+      } else {
+        setError('Не удалось собрать стол. Проверь, свободны ли игроки, или измени состав.');
+      }
     } finally {
       lock.current = false;
       setSending(false);
@@ -93,6 +105,7 @@ export function TableResult({
           .map((s) => (
             <li key={s.userId}>
               <strong>{s.place ?? '–'}</strong>
+              <UserAvatar name={s.displayName} avatarUrl={s.avatarUrl} size={28} style={{ color: 'inherit' }} />
               <span>{s.displayName}</span>
               <small>
                 {s.status === 'playing'
@@ -106,7 +119,7 @@ export function TableResult({
             </li>
           ))}
       </ol>
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="party-rematch-error" role="alert">{error}</p>}
       <div className="modal-actions">
         {!ended && (
           <button className="modal-primary btn btn--cta" onClick={watch}>

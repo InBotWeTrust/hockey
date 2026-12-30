@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { durakTable, visitorCharacters, type durak } from '@hockey/game-core';
 import type { PoolClient } from 'pg';
 import { AppError } from '../plugins/errors.js';
-import { admitVisitorGame } from './visitorService.js';
+import { admitVisitorGame, assertVisitorAttempt } from './visitorService.js';
 import type { Room } from './durakRooms.js';
 
 export type Character = (typeof visitorCharacters)[number];
@@ -19,7 +19,7 @@ export type Party = {
   open: boolean;
   removed: string[];
   replacements: Record<string, string>;
-  failure?: string;
+  failure?: string | { limitedPlayerIds: string[] };
 };
 export type PartyCommand =
   | { type: 'fill' | 'edit' | 'fast' }
@@ -27,6 +27,13 @@ export type PartyCommand =
   | { type: 'remove'; seat: string }
   | { type: 'open'; open: boolean }
   | { type: 'stats'; paused: boolean };
+
+export function shuffleSeats(seats: string[], draw: (bound: number) => number = randomInt) {
+  for (let i = seats.length - 1; i > 0; i--) {
+    const j = draw(i + 1);
+    [seats[i], seats[j]] = [seats[j]!, seats[i]!];
+  }
+}
 
 export const bot = (seat: string) => seat.startsWith('bot:');
 export const characterOf = (seat: string) => seat.slice(4) as Character;
@@ -45,6 +52,12 @@ export function resetConsent(room: Room) {
   room.countdownAt = null;
   if (room.party) delete room.party.failure;
 }
+// A new human or a cheaper lineup does not invalidate existing players' consent.
+function updateWaitingParty(room: Room, previousCost: number) {
+  const ready = room.status === 'waiting' && cost(room) <= previousCost ? room.ready : [];
+  resetConsent(room);
+  room.ready = ready.filter(id => id !== room.owner && room.seats.includes(id));
+}
 export async function reservations(client: PoolClient, id: string, room: Room) {
   const rows = (
     await client.query<{ receiver_id: string }>(
@@ -62,6 +75,27 @@ export async function reservations(client: PoolClient, id: string, room: Room) {
     free: room.capacity - room.seats.length - targets.filter((t) => !replacements[t]).length,
   };
 }
+async function checkFirstCharacter(client: PoolClient, room: Room, now: number) {
+  const limitedPlayerIds: string[] = [];
+  // The visitor check can initialize a daily account. A preview must not persist those writes.
+  await client.query('savepoint check_character');
+  for (const player of humans(room).sort()) {
+    try {
+      await assertVisitorAttempt(client, player, 'maria', now);
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== 'bar_game_limit') throw error;
+      limitedPlayerIds.push(player);
+    }
+  }
+  await client.query('rollback to savepoint check_character');
+  await client.query('release savepoint check_character');
+  if (limitedPlayerIds.length) {
+    throw new AppError('card_character_limit', 'Закончились попытки на игры с персонажами.', 409, {
+      limitedPlayerIds,
+    });
+  }
+}
+
 export async function editParty(
   client: PoolClient,
   id: string,
@@ -100,7 +134,7 @@ export async function editParty(
   if (room.owner !== user) throw new AppError('forbidden', 'Состав меняет создатель стола.', 403);
   const party = room.party;
   if (!party || room.game) throw unavailable();
-  resetConsent(room);
+  const previousCost = cost(room);
   const { reserved, free } = await reservations(client, id, room);
   if (command.type === 'open') {
     party.open = command.open;
@@ -131,6 +165,7 @@ export async function editParty(
     if (replace && (!bot(replace) || !room.seats.includes(replace) || reserved.includes(replace)))
       throw unavailable();
     if (!replace && free <= 0) throw full();
+    if (!previousCost) await checkFirstCharacter(client, room, now);
     for (let i = 0; i < (command.type === 'fill' ? free : 1); i++) {
       const options = visitorCharacters.filter((key) => !room.seats.includes('bot:' + key));
       const key =
@@ -143,24 +178,29 @@ export async function editParty(
       else room.seats.push('bot:' + key);
     }
   }
+  updateWaitingParty(room, previousCost);
 }
 
 export async function chargeParty(client: PoolClient, id: string, room: Room, now: number) {
   if (!cost(room)) return true;
   await client.query('savepoint deal');
-  try {
-    // Durak uses Maria's game allowance, even when another character takes the seat.
-    for (const user of humans(room).sort()) await admitVisitorGame(client, user, 'maria', id, now);
-    await client.query('release savepoint deal');
-    return true;
-  } catch (err) {
-    if (!(err instanceof AppError) || err.code !== 'bar_game_limit') throw err;
+  const limitedPlayerIds: string[] = [];
+  // Keep the lock order stable and check everyone before rolling back the deal.
+  for (const user of humans(room).sort()) {
+    try {
+      await admitVisitorGame(client, user, 'maria', id, now);
+    } catch (err) {
+      if (!(err instanceof AppError) || err.code !== 'bar_game_limit') throw err;
+      limitedPlayerIds.push(user);
+    }
+  }
+  if (limitedPlayerIds.length) {
     await client.query('rollback to savepoint deal');
     resetConsent(room);
-    room.party!.failure =
-      'У одного из игроков закончились попытки. Партия не началась, попытки сохранены.';
-    return false;
+    room.party!.failure = { limitedPlayerIds };
   }
+  await client.query('release savepoint deal');
+  return !limitedPlayerIds.length;
 }
 
 const styles = {

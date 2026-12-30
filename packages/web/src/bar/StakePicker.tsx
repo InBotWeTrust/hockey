@@ -35,7 +35,7 @@ export function StakePicker({
   close,
 }: {
   initial: number;
-  mode: 'offer' | 'counter' | 'rematch';
+  mode: 'offer' | 'counter' | 'rematch' | 'repeat';
   apply: (stars: number) => Promise<void> | void;
   close: () => void;
 }) {
@@ -73,7 +73,7 @@ export function StakePicker({
   return (
     <AccessibleModal
       title={
-        mode === 'counter' ? 'Встречная ставка' : mode === 'rematch' ? 'Реванш' : 'Ставка на игру'
+        { counter: 'Встречная ставка', rematch: 'Реванш', repeat: 'Ещё одна игра', offer: 'Ставка на игру' }[mode]
       }
       cardClassName="duel-stakes"
       backdropStyle={{ zIndex: 820 }}
