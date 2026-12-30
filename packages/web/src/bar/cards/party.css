@@ -332,8 +332,11 @@ button.party-avatar {
   text-align: center;
   text-wrap: balance;
 }
+.party-capacity,
+.party-capacity + .modal-copy {
+  margin-top: 16px;
+}
 .party-capacity {
-  margin-top: 12px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
