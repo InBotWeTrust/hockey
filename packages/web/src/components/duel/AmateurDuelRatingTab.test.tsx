@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AmateurDuelRatingTab } from './AmateurDuelRatingTab.js';
 import { fetchAmateurRating } from '../../api/amateurDuel.js';
@@ -88,5 +88,46 @@ it('exposes all six rating scopes in a horizontal scroll row and requests the ne
     fireEvent.click(screen.getByRole('tab', { name: label }));
     await waitFor(() => expect(fetchAmateurRating).toHaveBeenCalledWith('2026-09', scope));
     expect(screen.getByRole('tab', { name: label })).toHaveAttribute('aria-selected', 'true');
+  }
+});
+
+it('pins the offscreen player and removes the pin on return or scope change', async () => {
+  let notify: (visible: boolean) => void = () => {};
+  const disconnect = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: IntersectionObserverCallback) {
+      notify = (visible) => callback([{
+        isIntersecting: visible, intersectionRatio: visible ? 1 : 0,
+      } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+    }
+    observe() {}
+    disconnect = disconnect;
+  });
+  try {
+    vi.mocked(fetchAmateurRating).mockResolvedValueOnce({
+      available_seasons: ['2026-09'],
+      rating: [{ user_id: 'me', display_name: 'Я', place: 12, points: 15, matches_played: 7 }],
+    } as never);
+    const open = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AmateurDuelRatingTab currentUserId="me" initialSeasonKey="2026-09" onOpenProfile={open} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Я');
+    act(() => notify(false));
+    const pin = screen.getByTestId('duel-rating-pinned-current');
+    expect(pin).toHaveTextContent('12Я7');
+    fireEvent.click(within(pin).getByRole('button'));
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ userId: 'me' }));
+    act(() => notify(true));
+    expect(screen.queryByTestId('duel-rating-pinned-current')).toBeNull();
+    act(() => notify(false));
+    fireEvent.click(screen.getByRole('tab', { name: 'Микс' }));
+    await screen.findByText(/Рейтинг появится/);
+    expect(screen.queryByTestId('duel-rating-pinned-current')).toBeNull();
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
   }
 });

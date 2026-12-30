@@ -343,7 +343,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
               ))}
             <button
               type="button"
-              className="btn btn--ghost"
+              className="btn btn--cta"
               disabled={busy || !state || !!builderReason}
               onClick={() => setBuilder(true)}
             >
