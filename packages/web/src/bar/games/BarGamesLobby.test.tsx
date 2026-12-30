@@ -258,3 +258,17 @@ it('keeps busy opponents visible but disabled in quick picks and search', async 
   expect((await screen.findByText('В игре')).closest('button')).toBeDisabled();
   expect(screen.getByText('Выберите соперника')).toBeDisabled();
 });
+
+it('explains a pending challenge in another game beside the disabled invite button', async () => {
+  vi.mocked(gameApi.lobby).mockResolvedValue({ ...empty, invites: [{
+    id: 'existing', kind: 'darts', senderId: 'other', receiverId: 'me',
+    senderName: 'Иван', receiverName: 'Я', status: 'pending', matchId: null,
+    expiresAt: Date.now() + 60000,
+  }] });
+  vi.mocked(gameApi.players).mockResolvedValue([{ userId: 'other', displayName: 'Иван', avatarUrl: null }]);
+  render(<MemoryRouter><NewGameLobby kind="billiards" /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Выбрать соперника Иван' }));
+  expect(screen.getByRole('button', { name: 'Вызвать: Иван' })).toBeDisabled();
+  expect(screen.getByText(/Ответь на приглашение.*Дартс/)).toBeVisible();
+});

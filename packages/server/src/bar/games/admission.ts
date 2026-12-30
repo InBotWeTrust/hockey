@@ -179,7 +179,10 @@ export async function reconcile(client: PoolClient, row: MatchRow, now: number,p
   const duel=row.data.duel;
   if(duel?.seen){
     const previous=JSON.stringify(duel);
-    const winner=presence(duel,wallNow,player);
+    const pool = row.kind === 'billiards';
+    const elapsed = duel.elapsed ?? 0;
+    const runtime = row.data.runtime;
+    const winner = presence(duel, wallNow, player, pool ? runtime.animationStart + elapsed : undefined);
     if(winner!==null){
       duel.disconnected=true;
       const prior=row.data.runtime;
@@ -188,13 +191,24 @@ export async function reconcile(client: PoolClient, row: MatchRow, now: number,p
       await persist(client,row,wallNow,prior);
       return row;
     }
+    now = matchTime(row, wallNow);
+    if (pool && duel.paused === undefined && (duel.elapsed ?? 0) > elapsed &&
+        runtime.deadline < now + 3000) {
+      // Keep at least three seconds to aim, without stacking time on repeated reads.
+      row.data.runtime = { ...runtime, deadline: now + 3000 };
+      await persist(client, row, wallNow);
+      return row;
+    }
     if(!ready&&previous!==JSON.stringify(duel))
       await client.query("update bar_game_matches set data=jsonb_set(data,'{duel}',$2::jsonb) where id=$1",[row.id,JSON.stringify(duel)]);
     if(duel.paused!==undefined){
       if(ready)await persist(client,row,wallNow);
       return row;
     }
-    now=matchTime(row,wallNow);
+    // A tick can hit the deadline before the five-second disconnect threshold.
+    // Wait for both seats to confirm the deadline or for presence to detect a gap.
+    if (pool && now >= runtime.deadline && Math.min(...duel.seen) < runtime.deadline + elapsed)
+      return row;
   }
   const before = row.data.runtime;
   const transitions: Array<[Runtime, Runtime]> = [];

@@ -1640,10 +1640,13 @@
   --arc: clamp(10px, 14cqh, 26px);
   --seat-avatar-size: clamp(12px, calc(100cqh - 32px - 2 * var(--arc)), var(--seat-avatar-max));
 }
-.durak-multi-seats[data-count='3'] > :is(:first-child, :last-child) {
+.durak-multi-seats[data-count='3'] > :nth-child(2),
+.durak-multi-seats[data-count='5'] > :nth-child(4) {
   translate: 0 var(--arc);
 }
-.durak-multi-seats:is([data-count='3'], [data-count='5'], [data-count='6']) > :nth-child(2) {
+.durak-multi-seats[data-count='3'] > :is(:first-child, :last-child),
+.durak-multi-seats[data-count='5'] > :nth-child(-n + 2),
+.durak-multi-seats[data-count='6'] > :nth-child(2) {
   translate: 0 calc(-1 * var(--arc));
 }
 .durak-screen .durak-multi-seats[data-count='4'] {
@@ -1673,11 +1676,8 @@
 .durak-multi-seats[data-count='5'] > * {
   grid-column: span 2;
 }
-.durak-multi-seats[data-count='5'] > :nth-child(4) {
+.durak-multi-seats[data-count='5'] > :first-child {
   grid-column: 2 / span 2;
-}
-.durak-multi-seats[data-count='5'] > :nth-child(n + 4) {
-  translate: 0 var(--arc);
 }
 .durak-screen .durak-multi-seat {
   gap: 0;

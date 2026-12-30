@@ -4,7 +4,7 @@ import { it, expect, vi, afterEach } from 'vitest';
 import { OnlineDurakLobby } from './OnlineDurakLobby.js';
 import * as api from './onlineApi.js';
 import * as rooms from './roomApi.js';
-vi.mock('./roomApi.js', () => ({ joinRoom: vi.fn(), roomInvite: vi.fn() }));
+vi.mock('./roomApi.js', () => ({ createParty: vi.fn(), joinRoom: vi.fn(), roomInvite: vi.fn() }));
 vi.mock('./onlineApi.js', () => ({
   lobby: vi.fn(),
   queue: vi.fn(),
@@ -280,4 +280,30 @@ it('clears a selected opponent who starts playing and reuses the existing refres
   await act(async () => { vi.advanceTimersByTime(300); });
   expect(api.searchPlayers).toHaveBeenCalledTimes(3);
   expect(screen.getAllByText('В игре')).toHaveLength(2);
+});
+
+it('separates table capacity from matchmaking and creates the selected table', async () => {
+  vi.mocked(api.lobby).mockResolvedValue({ matchId: null, searching: false, invites: [] });
+  vi.mocked(rooms.createParty).mockResolvedValue({ roomId: 'private' });
+  render(<MemoryRouter><Routes><Route path="/" element={<OnlineDurakLobby embedded />} />
+    <Route path="/bar/cards/room/private" element={<h1>Мой стол</h1>} /></Routes></MemoryRouter>);
+  await screen.findByText('Активных партий пока нет');
+  fireEvent.click(screen.getByText('Собрать свой стол'));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Можно начать и неполным составом');
+  fireEvent.click(Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === '4')!);
+  fireEvent.click(screen.getByText('Создать стол'));
+  expect(await screen.findByText('Мой стол')).toBeVisible();
+  expect(rooms.createParty).toHaveBeenCalledWith(4);
+});
+
+it('explains why a new table is unavailable while an invitation is pending', async () => {
+  vi.mocked(api.lobby).mockResolvedValue({ matchId: null, searching: false, invites: [{
+    id: 'pending', sender_id: 'a', receiver_id: 'b', sender_name: 'Игрок', receiver_name: 'Я',
+    status: 'pending', match_id: null, expires_at: '2099-01-01T00:00:00Z',
+  }] });
+  render(<MemoryRouter><OnlineDurakLobby embedded /></MemoryRouter>);
+  await screen.findByText('Принять');
+  expect(screen.getByText('Собрать свой стол')).toBeDisabled();
+  expect(screen.getByText('Сначала ответь на приглашение.')).toBeVisible();
 });

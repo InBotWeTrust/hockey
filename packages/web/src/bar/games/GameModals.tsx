@@ -132,10 +132,10 @@ export function GameResult({
           <button className="modal-primary btn btn--cta" onClick={replay} disabled={busy}>Повторить</button>
           <button className="btn btn--ghost" onClick={back}>Вернуться в бар</button>
         </div>
-      </VisitorGameGate> : <div className="modal-actions">
-          {view.participants[1-view.player]?.userId&&<Rematch userId={view.participants[1-view.player]!.userId} kind={view.kind} stars={view.duel?.stars??0}/>}
+      </VisitorGameGate> : <div className="modal-actions duel-result-actions">
+          {view.participants[1-view.player]?.userId&&<Rematch lost={outcome === 'loss'} userId={view.participants[1-view.player]!.userId} kind={view.kind} stars={view.duel?.stars??0}/>}
           <button className="modal-primary btn btn--cta" onClick={back}>
-            Понятно
+            Вернуться в бар
           </button>
       </div>}
     </AccessibleModal>

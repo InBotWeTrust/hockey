@@ -41,6 +41,14 @@ function renderRoom() {
     </MemoryRouter>,
   );
 }
+it('highlights all players without character attempts before a deal', async () => {
+  const failure = 'Закончились попытки на игры с персонажами\nАлександр, Борис';
+  vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, cost: 1, failure });
+  renderRoom();
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toBe(failure);
+  expect(alert).toHaveClass('party-lobby-error');
+});
 it('shows occupied and free seats with a fixed waiting timer', async () => {
   vi.mocked(api.readRoom).mockResolvedValue(room);
   renderRoom();
@@ -127,7 +135,7 @@ it('a stalled room command allows background recovery',async()=>{
  expect(vi.mocked(api.readRoom).mock.calls.length).toBeGreaterThan(1);
  expect(screen.getByRole('button',{name:'Начать текущим составом'})).toBeEnabled();
 });
-it('shows the price in the start action and submits a manual character choice', async () => {
+it('keeps the start label short after a manual character choice', async () => {
   vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, open: true, free: 3, cost: 0 });
   vi.mocked(api.roomCommand).mockResolvedValue({
     ...room,
@@ -135,6 +143,10 @@ it('shows the price in the start action and submits a manual character choice', 
     open: true,
     free: 2,
     cost: 1,
+    seats: [
+      room.seats[0]!,
+      { userId: 'bot:timofey', displayName: 'Тимофей', avatarUrl: null, count: 0, status: 'waiting', character: 'timofey' },
+    ],
     revision: 2,
   });
   renderRoom();
@@ -146,7 +158,8 @@ it('shows the price in the start action and submits a manual character choice', 
     { type: 'bot', character: 'timofey' },
     expect.any(AbortSignal),
   );
-  expect(await screen.findByRole('button', { name: /Начать игру.*1 попытка/ })).toBeVisible();
+  await screen.findByRole('button', { name: 'Заменить · Тимофей' });
+  expect(screen.getByRole('button', { name: 'Начать игру' })).toBeEnabled();
   expect(screen.queryByText(/При старте каждый/)).toBeNull();
 });
 
@@ -210,5 +223,104 @@ it.each([
   renderRoom();
   await screen.findByText('Создатель стола');
   expect(screen.getByText(role)).toBeVisible();
+  expect(screen.queryByText('Поделиться')).toBeNull();
+  expect(screen.getByText('Закрыть вход')).toBeVisible();
   expect(screen.queryByText('Персонаж')).toBeNull();
+});
+
+it('shows the waiting timer inside the player list after confirming', async () => {
+  vi.mocked(api.readRoom).mockResolvedValue({
+    ...room,
+    party: true,
+    status: 'confirming',
+    ready: ['a'],
+    readyUntil: Date.now() + 54000,
+  });
+  renderRoom();
+  const timer = await screen.findByRole('timer');
+  expect(timer).toHaveTextContent(/Ждём остальных · \d+ с/);
+  expect(screen.getByText('Борис').closest('.party-seats')).toContainElement(timer);
+});
+
+it('offers guests sharing only while an open seat is available', async () => {
+  const full = { ...room, owner: 'b', party: true, open: true, capacity: 2, free: 0 };
+  const available = { ...full, seats: room.seats.slice(0, 1), free: 1, revision: 2 };
+  vi.mocked(api.readRoom)
+    .mockResolvedValueOnce(full)
+    .mockResolvedValueOnce(available)
+    .mockResolvedValue({ ...available, open: false, revision: 3 });
+  renderRoom();
+  await screen.findByText('Борис');
+  expect(screen.queryByText('Поделиться')).toBeNull();
+  expect(document.querySelector('.party-toolbar')).toBeNull();
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(await screen.findByText('Поделиться')).toBeVisible();
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(screen.queryByText('Поделиться')).toBeNull();
+});
+
+it('shows a compact guest confirmation timer and a short ready action with characters', async () => {
+  const view: RoomView = {
+    ...room,
+    party: true,
+    owner: 'b',
+    cost: 1,
+    capacity: 3,
+    seats: [...room.seats, { ...room.seats[0]!, userId: 'bot:maria', character: 'maria', displayName: 'Мария' }],
+    status: 'confirming',
+    ready: ['b'],
+    readyUntil: Date.now() + 43000,
+  };
+  vi.mocked(api.readRoom).mockResolvedValue(view);
+  vi.mocked(api.roomCommand).mockResolvedValue({ ...view, revision: 2, ready: ['b', 'a'] });
+  renderRoom();
+  const timer = await screen.findByRole('timer');
+  expect(timer).toHaveTextContent(/Подтверди участие · \d+ с/);
+  expect(screen.getByText('Мария').closest('.party-seats')).toContainElement(timer);
+  const ready = screen.getByRole('button', { name: 'Готов' });
+  expect(ready).toHaveClass('btn--cta', 'party-start');
+  fireEvent.click(ready);
+  await screen.findByText(/Ждём остальных/);
+  expect(api.roomCommand).toHaveBeenCalledWith('table', 1, { type: 'ready' }, expect.any(AbortSignal));
+});
+
+it('explains empty searches in the party player picker', async () => {
+  vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, open: true, free: 3 });
+  renderRoom();
+  fireEvent.click(await screen.findByRole('button', { name: 'Игрок' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Сергей' } });
+  expect(await screen.findByText('Никого не нашли. Попробуй другое имя.')).toBeVisible();
+});
+
+it('labels occupied players only once and keeps them unavailable', async () => {
+  const { searchPlayers } = await import('./onlineApi.js');
+  vi.mocked(searchPlayers).mockResolvedValueOnce([{ userId: 'other', displayName: 'Василий', avatarUrl: null, busy: true }]);
+  vi.mocked(api.readRoom).mockResolvedValue({ ...room, party: true, open: true, free: 3 });
+  renderRoom();
+  fireEvent.click(await screen.findByRole('button', { name: 'Игрок' }));
+  expect((await screen.findByText('Василий')).closest('button')).toBeDisabled();
+  expect(screen.getAllByText('В игре')).toHaveLength(1);
+});
+
+it('keeps the names of blocked players through polling and allows the free game to start', async () => {
+  const { ApiError } = await import('../../api/apiFetch.js');
+  const table = { ...room, searchUntil: null, party: true, cost: 0, open: true, free: 2, ready: ['b', 'c'],
+    seats: [...room.seats, { ...room.seats[0]!, userId: 'c', displayName: 'Иван' }] };
+  vi.mocked(api.readRoom).mockResolvedValue(table);
+  vi.mocked(api.roomCommand)
+    .mockRejectedValueOnce(new ApiError(409, 'card_character_limit', 'Conflict', { limitedPlayerIds: ['c', 'b'] }))
+    .mockResolvedValueOnce({ ...table, seats: room.seats, status: 'countdown', revision: 3, countdownAt: Date.now() + 5000 });
+  renderRoom();
+  fireEvent.click(await screen.findByRole('button', { name: 'Заполнить персонажами' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Закончились попытки на игры с персонажами Борис, Иван');
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(screen.getByRole('alert')).toHaveTextContent('Борис, Иван');
+  expect(screen.getAllByText('Готов')).toHaveLength(2);
+  vi.mocked(api.readRoom).mockResolvedValue({ ...table, seats: room.seats, free: 3, revision: 2, ready: ['b'] });
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(screen.getByRole('alert')).toHaveTextContent('Борис');
+  expect(screen.getByRole('alert')).not.toHaveTextContent('Иван');
+  fireEvent.click(screen.getByRole('button', { name: 'Начать игру' }));
+  await screen.findByRole('timer');
+  expect(screen.queryByRole('alert')).toBeNull();
 });

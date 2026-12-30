@@ -52,7 +52,12 @@ export function useBarMenuEntries(){
  };
  for(const i of incomingInvites(cardIncoming,owner,now))add(i.id,'cards','Карты',i.sender_name,i.sender_avatar_url,Date.parse(i.expires_at),true,i.room_id?undefined:i.stars);
  for(const i of gameOwner===owner?incomingGameInvites(gameIncoming,owner,now):[])add(i.id,'games',labels[i.kind]??'Бар',i.senderName,i.senderAvatarUrl,i.expiresAt,true,i.stars);
- for(const i of cardData?.invites??[])if(i.sender_id===owner&&i.status==='pending'&&Date.parse(i.expires_at)>now)add(i.id,'cards','Карты',i.receiver_name,null,Date.parse(i.expires_at),false,i.stars);
+ for (const i of cardData?.invites ?? []) {
+   if (i.room_id && i.room_id === roomId) continue;
+   if (i.sender_id === owner && i.status === 'pending' && Date.parse(i.expires_at) > now) {
+     add(i.id, 'cards', 'Карты', i.receiver_name, null, Date.parse(i.expires_at), false, i.stars);
+   }
+ }
  for(const i of gameData?.invites??[])if(i.senderId===owner&&i.status==='pending'&&i.expiresAt>now)add(i.id,'games',labels[i.kind]??'Бар',i.receiverName,null,i.expiresAt,false,i.stars);
  return entries;
 

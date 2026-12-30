@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createDefaultBarLayout } from '@hockey/game-core';
 import {
   ArrowRightLeft,
   Check,
+  Clock3,
   Drama,
   LockKeyhole,
   LockKeyholeOpen,
@@ -32,6 +33,7 @@ export const characters = [
   ['oleg', 'Олег', 'Сразу идёт в атаку'],
 ] as const;
 export function PartyLobby({
+  limitedPlayers = [],
   view,
   userId,
   busy,
@@ -41,6 +43,7 @@ export function PartyLobby({
   invite,
   cancel,
 }: {
+  limitedPlayers?: string[];
   view: RoomView;
   userId: string;
   busy: boolean;
@@ -53,10 +56,43 @@ export function PartyLobby({
   const navigate = useNavigate();
   const [share, setShare] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
   const owner = view.owner === userId;
   const waiting = view.status === 'waiting';
   const ready = view.ready.includes(userId);
   const free = view.free ?? 0;
+  const [freeTable, setFreeTable] = useState<string | null>(null);
+  useEffect(() => {
+    if (!owner && view.cost === 0) setFreeTable(view.id);
+  }, [owner, view.cost, view.id]);
+  const costChanged = !owner && freeTable === view.id && view.cost === 1 && !ready;
+  const canShare = waiting && view.open && free > 0;
+  useEffect(() => {
+    if (!canShare) setShare(false);
+  }, [canShare]);
+  const shareButton = canShare && (
+    <button className={owner ? undefined : 'party-text'} onClick={() => setShare(true)}>
+      <Share2 size={owner ? 20 : 16} aria-hidden />
+      Поделиться
+    </button>
+  );
+  const pending = view.pending.length > 0;
+  useEffect(() => {
+    if (!waiting || !view.open || !owner || !pending) setConfirmClose(false);
+  }, [waiting, view.open, owner, pending]);
+  const limitedNames = view.seats
+    .filter(s => !s.character && limitedPlayers.includes(s.userId))
+    .map(s => s.displayName);
+  const guests = view.seats.filter(s => !s.character && s.userId !== view.owner);
+  const awaitingReady = guests.some(s => !view.ready.includes(s.userId));
+  const hint = !owner
+    ? ready ? 'Ждём начала игры.' : null
+    : pending
+      ? 'Дождись ответа или отмени приглашение, чтобы начать игру.'
+      : view.seats.length < 2
+        ? view.open ? 'Пригласи игрока или добавь персонажа.' : 'Добавь персонажа или открой вход для игроков.'
+        : awaitingReady ? 'Ждём готовности игроков.'
+          : free > 0 ? 'Можно начать текущим составом.' : null;
   const seconds = Math.max(
     0,
     Math.ceil(((view.readyUntil ?? view.countdownAt ?? now) - now) / 1000),
@@ -85,22 +121,24 @@ export function PartyLobby({
       </header>
       <section className="bar-content">
         <div className="glass party-seats">
-          {view.seats.map((s) => (
+          {view.seats.filter(s => !view.invitations?.some(i => i.replace === s.userId)).map((s) => (
             <div className="party-seat" key={s.userId}>
               <UserAvatar name={s.displayName} avatarUrl={s.avatarUrl} size={38} />
               <div>
                 <strong>{s.displayName}</strong>
-                <small>
-                  {s.reserved
-                    ? 'Ждём ответ игрока'
-                    : s.character
-                      ? profiles[s.character].role
-                      : view.ready.includes(s.userId)
-                        ? 'Готов'
+                {view.ready.includes(s.userId) && !s.character ? (
+                  <small className="party-ready"><Check size={15} strokeWidth={3} aria-hidden />Готов</small>
+                ) : (
+                  <small>
+                    {s.reserved
+                      ? 'Ждём ответ игрока'
+                      : s.character
+                        ? profiles[s.character].role
                         : s.userId === view.owner
                           ? 'Создатель стола'
-                          : 'Игрок'}
-                </small>
+                          : waiting ? 'Не готов' : 'Ждём подтверждения'}
+                  </small>
+                )}
               </div>
               {owner && waiting && s.userId !== userId && !s.reserved && (
                 <>
@@ -131,7 +169,11 @@ export function PartyLobby({
               <UserAvatar name={i.displayName} avatarUrl={i.avatarUrl} size={38} />
               <div>
                 <strong>{i.displayName}</strong>
-                <small>Приглашение отправлено</small>
+                <small>
+                  {i.replace
+                    ? 'Ждём ответа · на этом месте ' + (view.seats.find(s => s.userId === i.replace)?.displayName ?? 'персонаж')
+                    : 'Приглашение отправлено'}
+                </small>
               </div>
               {owner && (
                 <button
@@ -148,6 +190,7 @@ export function PartyLobby({
           {waiting && free > 0 && (
             <div className="party-seat party-free">
               <div>Свободно · {free}</div>
+              {!owner && shareButton}
               {owner && (
                 <>
                   {view.open && (
@@ -164,70 +207,81 @@ export function PartyLobby({
               )}
             </div>
           )}
+          {costChanged && (
+            <p className="party-hint" role="status">Теперь за столом есть персонажи. При старте спишется одна попытка.</p>
+          )}
+          {owner && waiting && !error && limitedNames.length > 0 && (
+            <p className="party-hint party-limit-notice" role="alert">
+              Закончились попытки на игры с персонажами{' '}
+              <span>{limitedNames.join(', ')}</span>
+            </p>
+          )}
+          {waiting && !limitedNames.length && !costChanged && hint && !view.failure && !error && <p className="party-hint" role="status">{hint}</p>}
+          {!waiting && (
+            <p role="timer">
+              <Clock3 size={15} aria-hidden />
+              {view.status === 'countdown'
+                ? 'До старта'
+                : ready
+                  ? 'Ждём остальных'
+                  : 'Подтверди участие'}{' '}
+              · {seconds} с
+            </p>
+          )}
         </div>
-        {waiting && (view.open || owner) && (
+        {waiting && owner && (
           <div className="glass party-toolbar">
-            {owner && free > 0 && (
+            {free > 0 && (
               <button
                 aria-label="Заполнить персонажами"
                 disabled={busy}
                 onClick={() => send({ type: 'fill' })}
               >
                 <Shuffle size={20} aria-hidden />
-                Заполнить
+                Заполнить персонажами
               </button>
             )}
-            {view.open && (
-              <button onClick={() => setShare(true)}>
-                <Share2 size={20} aria-hidden />
-                Поделиться
-              </button>
-            )}
-            {owner && (
-              <button
-                disabled={busy}
-                aria-label={view.open ? 'Закрыть приглашения' : 'Открыть приглашения'}
-                onClick={() => send({ type: 'open', open: !view.open })}
-              >
-                {view.open ? (
-                  <LockKeyhole size={20} aria-hidden />
-                ) : (
-                  <LockKeyholeOpen size={20} aria-hidden />
-                )}
-                {view.open ? 'Закрыть вход' : 'Открыть вход'}
-              </button>
-            )}
+            {shareButton}
+            <button
+              disabled={busy}
+              aria-label={view.open ? 'Закрыть приглашения' : 'Открыть приглашения'}
+              onClick={() => {
+                if (view.open && pending) setConfirmClose(true);
+                else send({ type: 'open', open: !view.open });
+              }}
+            >
+              {view.open ? (
+                <LockKeyhole size={20} aria-hidden />
+              ) : (
+                <LockKeyholeOpen size={20} aria-hidden />
+              )}
+              {view.open ? 'Закрыть вход' : 'Открыть вход'}
+            </button>
           </div>
         )}
         {(error || view.failure) && (
-          <p role="alert" className="bar-connection">
+          <p role="alert" className="party-lobby-error">
             {error ?? view.failure}
-          </p>
-        )}
-        {!waiting && (
-          <p role="timer">
-            {view.status === 'countdown'
-              ? 'До старта'
-              : ready
-                ? 'Ждём остальных'
-                : 'Подтверди участие'}{' '}
-            · {seconds} с
           </p>
         )}
         {waiting && owner && (
           <button
-            className="btn btn--cta"
-            disabled={busy || view.seats.length < 2 || !!view.pending.length}
-            onClick={() => send({ type: 'propose' })}
+            className="btn btn--cta party-start"
+            disabled={busy || view.seats.length < 2 || pending || awaitingReady}
+            onClick={() => send({ type: 'start' })}
           >
-            <Play size={17} fill="currentColor" aria-hidden />
-            Начать игру{view.cost ? ' · 1 попытка' : ''}
+            <Play size={19} strokeWidth={1.5} aria-hidden />
+            Начать игру
           </button>
         )}
-        {view.status === 'confirming' && !ready && (
-          <button className="btn btn--cta" disabled={busy} onClick={() => send({ type: 'ready' })}>
-            <Check size={18} aria-hidden />
-            Готов{view.cost ? ' · 1 попытка' : ''}
+        {((waiting && !owner) || view.status === 'confirming') && !ready && (
+          <button
+            className="btn btn--cta party-start"
+            disabled={busy}
+            onClick={() => send({ type: 'ready' })}
+          >
+            <Check size={19} strokeWidth={1.5} aria-hidden />
+            Готов
           </button>
         )}
         {!waiting && owner && (
@@ -245,7 +299,21 @@ export function PartyLobby({
           Покинуть стол
         </button>
       </section>
-      {share && <SharePicker source={{ roomId: view.id }} close={() => setShare(false)} />}
+      {confirmClose && owner && waiting && view.open && (
+        <AccessibleModal title="Закрыть вход?" onRequestClose={() => setConfirmClose(false)}>
+          <p className="modal-copy">
+            Войти по ссылке больше не получится. Приглашения без ответа отменятся.
+          </p>
+          <div className="modal-actions party-close-actions">
+            <button className="btn btn--ghost" onClick={() => setConfirmClose(false)}>Оставить открытым</button>
+            <button className="btn btn--cta modal-primary" disabled={busy} onClick={() => {
+              setConfirmClose(false);
+              send({ type: 'open', open: false });
+            }}>Закрыть и отменить приглашения</button>
+          </div>
+        </AccessibleModal>
+      )}
+      {canShare && share && <SharePicker source={{ roomId: view.id }} close={() => setShare(false)} />}
       {picker !== null && (
         <AccessibleModal
           title={picker ? 'Заменить персонажа' : 'Выбрать персонажа'}

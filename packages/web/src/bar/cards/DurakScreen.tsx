@@ -431,10 +431,10 @@ export function DurakTable({
               {game.result === 0 && !!duel?.stars && <DuelOutcome stars={duel.stars} won />}
             </p>
             {!!duel?.stars && game.result === 1 && <DuelOutcome stars={duel.stars} won={false} />}
-            <div className="modal-actions">
-              {opponent?.userId&&<Rematch userId={opponent.userId} kind="cards" stars={duel?.stars??0}/>}
+            <div className="modal-actions duel-result-actions">
+              {opponent?.userId&&<Rematch lost={game.result === 1} userId={opponent.userId} kind="cards" stars={duel?.stars??0}/>}
               <button className="btn btn--cta" onClick={back}>
-                Понятно
+                Вернуться в бар
               </button>
             </div>
           </AccessibleModal>
