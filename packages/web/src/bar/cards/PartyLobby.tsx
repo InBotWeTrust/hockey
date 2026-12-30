@@ -222,7 +222,7 @@ export function PartyLobby({
             disabled={busy || view.seats.length < 2 || !!view.pending.length}
             onClick={() => send({ type: 'propose' })}
           >
-            <Play size={17} fill="currentColor" aria-hidden />
+            <Play size={19} strokeWidth={1.5} aria-hidden />
             Начать игру
           </button>
         )}
