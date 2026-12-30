@@ -120,6 +120,18 @@
   padding: 18px;
   width: min(100%, 400px);
 }
+.party-rematch-error {
+  margin: 12px 0;
+  color: #ff9393;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+:root[data-theme='light'] .party-rematch-error {
+  color: #991b1b;
+}
 .party-results li {
   display: flex;
   align-items: center;

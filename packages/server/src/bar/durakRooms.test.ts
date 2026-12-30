@@ -254,7 +254,7 @@ const url = process.env.TEST_CARD_DATABASE_URL;
       losses: 1,
     });
   });
-  it.each(['host', 'guest', 'online'] as const)('checks rematch attempts before inviting anyone (%s)', async (mode) => {
+  it.each(['host', 'guest', 'both', 'online'] as const)('checks rematch attempts before inviting anyone (%s)', async (mode) => {
     const { roomId: id } = await createParty(pool, host, 3);
     await joinParty(pool, guest, id);
     if (mode === 'online') await joinParty(pool, third, id);
@@ -275,10 +275,12 @@ const url = process.env.TEST_CARD_DATABASE_URL;
        on conflict (user_id) do update set games_used=excluded.games_used`,
       [limited],
     );
+    if (mode === 'both')
+      await pool.query(`update bar_visitor_accounts set games_used='{"maria":2}' where user_id=$1`, [host]);
     if (mode !== 'online') {
       await expect(createParty(pool, host, 3, id)).rejects.toMatchObject({
         code: mode === 'host' ? 'bar_game_limit' : 'card_rematch_limit',
-        details: undefined,
+        details: { limitedPlayerIds: mode === 'both' ? [host, guest].sort() : [limited] },
       });
       expect((await pool.query('select id from bar_card_rooms')).rowCount).toBe(1);
       expect((await pool.query('select id from bar_card_invites')).rowCount).toBe(0);
@@ -287,11 +289,11 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     }
     if (mode === 'guest')
       await pool.query("update bar_visitor_accounts set games_used='{}' where user_id=$1", [guest]);
-    const repeat = mode !== 'host';
+    const repeat = mode === 'online' || mode === 'guest';
     const next = await createParty(pool, host, 3, id, repeat);
     expect(next.roomId).not.toBe(id);
     expect(await createParty(pool, host, 3, id, repeat)).toEqual(next);
-    const expected = { online: 2, guest: 1, host: 0 };
+    const expected = { online: 2, guest: 1, host: 0, both: 0 };
     expect((await pool.query('select id from bar_card_invites')).rowCount).toBe(expected[mode]);
     expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(mode === 'online' ? 0 : 2);
   });

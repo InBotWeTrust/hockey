@@ -260,10 +260,11 @@ it('marks only the live turn, and distinguishes the defender when someone else t
 });
 
 it.each([
-  ['bar_game_limit', 'У тебя закончились попытки'],
-  ['card_rematch_limit', 'У одного из игроков закончились попытки'],
-] as const)('explains a blocked rematch and leaves editing available (%s)', async (code, text) => {
-  const request = vi.spyOn(rooms, 'createParty').mockRejectedValue(new ApiError(409, code, ''));
+  ['bar_game_limit', ['a'], 'Александр'],
+  ['card_rematch_limit', ['b'], 'Борис'],
+  ['card_rematch_limit', ['b', 'a'], 'Александр, Борис'],
+] as const)('explains a blocked rematch and leaves editing available (%s)', async (code, limitedPlayerIds, text) => {
+  const request = vi.spyOn(rooms, 'createParty').mockRejectedValue(new ApiError(409, code, '', { limitedPlayerIds }));
   try {
     const view: RoomView = {
       ...base,
