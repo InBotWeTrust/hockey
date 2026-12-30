@@ -31,10 +31,8 @@
   font-weight: 650;
   margin: 0;
 }
-.app-shell .party-lobby .btn.party-start:enabled {
-  background: #15803d;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+:root:not([data-theme='light']) .party-lobby .party-start:enabled {
+  background: linear-gradient(var(--liquid-selected-bg), var(--liquid-selected-bg)), var(--liquid-solid-bg);
 }
 .party-seats {
   padding: 5px 12px;
