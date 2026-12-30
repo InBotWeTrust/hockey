@@ -120,7 +120,7 @@ it('prevents a second submit and keeps one star available on a balance of three'
 });
 it('starts rematch negotiation from a result, never starts a match without acceptance', async () => {
   fetchMock.mockResolvedValueOnce(balance).mockResolvedValueOnce({ id: 'counter' });
-  render(<Rematch userId="other" kind="darts" stars={8} />);
+  render(<Rematch userId="other" kind="darts" stars={8} lost />);
   click('Предложить реванш');
   expect(await screen.findByLabelText('Моя ставка')).toHaveValue('8');
   click('Предложить по 8 ★');
