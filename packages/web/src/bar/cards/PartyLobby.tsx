@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createDefaultBarLayout } from '@hockey/game-core';
 import {
   ArrowRightLeft,
@@ -58,6 +58,16 @@ export function PartyLobby({
   const waiting = view.status === 'waiting';
   const ready = view.ready.includes(userId);
   const free = view.free ?? 0;
+  const canShare = waiting && view.open && free > 0;
+  useEffect(() => {
+    if (!canShare) setShare(false);
+  }, [canShare]);
+  const shareButton = canShare && (
+    <button className={owner ? undefined : 'party-text'} onClick={() => setShare(true)}>
+      <Share2 size={owner ? 20 : 16} aria-hidden />
+      Поделиться
+    </button>
+  );
   const seconds = Math.max(
     0,
     Math.ceil(((view.readyUntil ?? view.countdownAt ?? now) - now) / 1000),
@@ -149,6 +159,7 @@ export function PartyLobby({
           {waiting && free > 0 && (
             <div className="party-seat party-free">
               <div>Свободно · {free}</div>
+              {!owner && shareButton}
               {owner && (
                 <>
                   {view.open && (
@@ -177,9 +188,9 @@ export function PartyLobby({
             </p>
           )}
         </div>
-        {waiting && (view.open || owner) && (
+        {waiting && owner && (
           <div className="glass party-toolbar">
-            {owner && free > 0 && (
+            {free > 0 && (
               <button
                 aria-label="Заполнить персонажами"
                 disabled={busy}
@@ -189,26 +200,19 @@ export function PartyLobby({
                 Заполнить
               </button>
             )}
-            {view.open && (
-              <button onClick={() => setShare(true)}>
-                <Share2 size={20} aria-hidden />
-                Поделиться
-              </button>
-            )}
-            {owner && (
-              <button
-                disabled={busy}
-                aria-label={view.open ? 'Закрыть приглашения' : 'Открыть приглашения'}
-                onClick={() => send({ type: 'open', open: !view.open })}
-              >
-                {view.open ? (
-                  <LockKeyhole size={20} aria-hidden />
-                ) : (
-                  <LockKeyholeOpen size={20} aria-hidden />
-                )}
-                {view.open ? 'Закрыть вход' : 'Открыть вход'}
-              </button>
-            )}
+            {shareButton}
+            <button
+              disabled={busy}
+              aria-label={view.open ? 'Закрыть приглашения' : 'Открыть приглашения'}
+              onClick={() => send({ type: 'open', open: !view.open })}
+            >
+              {view.open ? (
+                <LockKeyhole size={20} aria-hidden />
+              ) : (
+                <LockKeyholeOpen size={20} aria-hidden />
+              )}
+              {view.open ? 'Закрыть вход' : 'Открыть вход'}
+            </button>
           </div>
         )}
         {(error || view.failure) && (
@@ -247,7 +251,7 @@ export function PartyLobby({
           Покинуть стол
         </button>
       </section>
-      {share && <SharePicker source={{ roomId: view.id }} close={() => setShare(false)} />}
+      {canShare && share && <SharePicker source={{ roomId: view.id }} close={() => setShare(false)} />}
       {picker !== null && (
         <AccessibleModal
           title={picker ? 'Заменить персонажа' : 'Выбрать персонажа'}

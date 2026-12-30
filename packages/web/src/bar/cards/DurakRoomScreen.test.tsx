@@ -215,6 +215,8 @@ it.each([
   renderRoom();
   await screen.findByText('Создатель стола');
   expect(screen.getByText(role)).toBeVisible();
+  expect(screen.queryByText('Поделиться')).toBeNull();
+  expect(screen.getByText('Закрыть вход')).toBeVisible();
   expect(screen.queryByText('Персонаж')).toBeNull();
 });
 
@@ -230,4 +232,21 @@ it('shows the waiting timer inside the player list after confirming', async () =
   const timer = await screen.findByRole('timer');
   expect(timer).toHaveTextContent(/Ждём остальных · \d+ с/);
   expect(screen.getByText('Борис').closest('.party-seats')).toContainElement(timer);
+});
+
+it('offers guests sharing only while an open seat is available', async () => {
+  const full = { ...room, owner: 'b', party: true, open: true, capacity: 2, free: 0 };
+  const available = { ...full, seats: room.seats.slice(0, 1), free: 1, revision: 2 };
+  vi.mocked(api.readRoom)
+    .mockResolvedValueOnce(full)
+    .mockResolvedValueOnce(available)
+    .mockResolvedValue({ ...available, open: false, revision: 3 });
+  renderRoom();
+  await screen.findByText('Борис');
+  expect(screen.queryByText('Поделиться')).toBeNull();
+  expect(document.querySelector('.party-toolbar')).toBeNull();
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(await screen.findByText('Поделиться')).toBeVisible();
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(screen.queryByText('Поделиться')).toBeNull();
 });
