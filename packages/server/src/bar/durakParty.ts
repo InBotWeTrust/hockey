@@ -28,6 +28,13 @@ export type PartyCommand =
   | { type: 'open'; open: boolean }
   | { type: 'stats'; paused: boolean };
 
+export function shuffleSeats(seats: string[], draw: (bound: number) => number = randomInt) {
+  for (let i = seats.length - 1; i > 0; i--) {
+    const j = draw(i + 1);
+    [seats[i], seats[j]] = [seats[j]!, seats[i]!];
+  }
+}
+
 export const bot = (seat: string) => seat.startsWith('bot:');
 export const characterOf = (seat: string) => seat.slice(4) as Character;
 export const humans = (room: Room) => room.seats.filter((s) => !bot(s));

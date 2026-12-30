@@ -108,11 +108,36 @@ it('shows readiness on the table without dealing cards or enabling moves', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Готов' }));
   expect(send).toHaveBeenCalledWith({ type: 'ready' });
 });
+it.each([3, 4, 5, 6])('rotates every perspective without renumbering %i seats', (capacity) => {
+  const seats = Array.from({ length: capacity }, (_, i) => ({
+    ...base.seats[0]!, userId: String(i), displayName: 'Player ' + i,
+  }));
+  const ui = (player: number) => (
+    <MemoryRouter>
+      <MultiDurakTable view={{ ...base, capacity, seats, game: { ...base.game!, player } }}
+        userId={String(player)} busy={false} error={null} now={1000} onCommand={vi.fn()} />
+    </MemoryRouter>
+  );
+  const { container, rerender } = render(ui(0));
+  for (let player = 0; player < capacity; player++) {
+    rerender(ui(player));
+    const nodes = container.querySelectorAll('.durak-multi-seat');
+    const self = nodes[capacity === 3 ? 1 : capacity === 4 ? 2 : capacity - 2]!;
+    expect(self).toHaveAttribute('data-self', 'true');
+    expect(self.querySelector('.durak-seat-position')?.textContent).toBe(String(player + 1));
+    expect(container.querySelector('[aria-current="step"]')).toHaveTextContent('Player 0');
+    for (const node of nodes) {
+      const index = Number(node.querySelector('.durak-seat-position')?.textContent) - 1;
+      expect(node).toHaveTextContent('Player ' + index);
+    }
+  }
+});
+
 it('places six seats around the table and marks self separately from taking', () => {
   const seats = Array.from({ length: 6 }, (_, i) => ({ userId: String(i), displayName: `Player ${i}`, avatarUrl: null, count: 6, status: 'playing' }));
   const { container } = render(<MemoryRouter><MultiDurakTable view={{ ...base, capacity: 6, seats,
     game: { ...base.game!, player: 1, defender: 1, taking: true } }} busy={false} error={null} now={1000} onCommand={vi.fn()} /></MemoryRouter>);
-  expect(Array.from(container.querySelectorAll('.durak-seat-position')).map(el => el.textContent)).toEqual(['1', '2', '3', '6', '5', '4']);
+  expect(Array.from(container.querySelectorAll('.durak-seat-position')).map(el => el.textContent)).toEqual(['4', '5', '6', '3', '2', '1']);
   expect(container.querySelector('[data-self="true"]')).toHaveAttribute('data-taking', 'true');
   expect(screen.getByText('Берёт карты')).toBeInTheDocument();
 });

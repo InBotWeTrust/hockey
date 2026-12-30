@@ -1,10 +1,11 @@
+import * as party from './durakParty.js';
 import { roomHistory } from './durakHistory.js';
 import {installInactiveBarAchievementSchema} from './achievementTestSchema.js';
 import { installBarInviteSchema } from './inviteChatTestSchema.js';
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   releaseRestrictedWaitingRoom,
   createParty,
@@ -190,6 +191,37 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     expect((await inspectParty(pool, guest, id)).member).toBe(true);
     expect((await pool.query('select * from bar_visitor_receipts')).rowCount).toBe(0);
   });
+  it('deals one shared seating order and keeps hands and turns tied to the assigned seats', async () => {
+    const { roomId: id } = await createParty(pool, host, 3);
+    await joinParty(pool, guest, id);
+    await joinParty(pool, third, id);
+    let room = await commandCardRoom(pool, host, id, 2, { type: 'propose' });
+    for (const player of [guest, third])
+      room = await commandCardRoom(pool, player, id, room.revision, { type: 'ready' });
+    const shuffle = party.shuffleSeats;
+    const spy = vi.spyOn(party, 'shuffleSeats').mockImplementation(seats => shuffle(seats, () => 0));
+    try {
+      await due(id);
+      const order = [guest, third, host];
+      const views = await Promise.all(order.map(player => readCardRoom(pool, player, id)));
+      for (const [index, view] of views.entries()) {
+        expect(view.owner).toBe(host);
+        expect(view.seats.map(s => s.userId)).toEqual(order);
+        expect(view.game!.player).toBe(index);
+      }
+      expect(new Set(views.flatMap(v => v.game!.hand.map(c => c.id))).size).toBe(18);
+      const turn = views[0]!.game!.turn;
+      const actor = views[turn]!;
+      const action = actor.game!.actions.find(a => a.type === 'play')!;
+      await commandCardRoom(pool, order[turn]!, id, actor.revision, { type: 'move', action });
+      const back = await readCardRoom(pool, host, id);
+      expect(back.seats.map(s => s.userId)).toEqual(order);
+      expect(back.seats[turn]!.count).toBe(5);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it('charges once per human at deal and rolls back everyone when one has no games', async () => {
     const { roomId: id } = await createParty(pool, host, 4);
     await joinParty(pool, guest, id);
@@ -271,7 +303,7 @@ const url = process.env.TEST_CARD_DATABASE_URL;
       [id, { [host]: Date.now() - 61000 }],
     );
     const back = await readCardRoom(pool, host, id);
-    expect(back.seats[0]).toMatchObject({ computer: false, status: 'playing' });
+    expect(back.seats[back.game!.player]).toMatchObject({ computer: false, status: 'playing' });
     expect(back.revision).toBeGreaterThan(room.revision);
     room = await commandCardRoom(pool, host, id, back.revision, { type: 'leave' });
     expect(room.game!.result).toBe('left');
@@ -281,8 +313,8 @@ const url = process.env.TEST_CARD_DATABASE_URL;
     expect(room.status).toBe('ended');
     expect(room.seats.map((s) => s.place).sort()).toEqual([1, 2, 3]);
     const replay = await createParty(pool, host, 3, id);
-    expect((await readCardRoom(pool, host, replay.roomId)).seats.map((s) => s.userId)).toEqual(
-      room.seats.map((s) => s.userId),
+    expect((await readCardRoom(pool, host, replay.roomId)).seats.map((s) => s.userId).sort()).toEqual(
+      room.seats.map((s) => s.userId).sort(),
     );
     expect(await createParty(pool, host, 3, id)).toEqual(replay);
   });
