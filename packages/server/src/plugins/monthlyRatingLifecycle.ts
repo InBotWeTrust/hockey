@@ -1,3 +1,4 @@
+import { closeBarMonth } from "../bar/rating.js";
 import type { FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
 import { reconcileCompletedMonthlyRating } from '../duel/amateur/monthlyRewards.js';
@@ -29,6 +30,11 @@ const plugin: FastifyPluginAsync<MonthlyRatingLifecyclePluginOptions> = async (a
         await reconcileCompletedMonthlyRating(app.pg, new Date());
       } catch (err) {
         app.log.error({ err }, 'monthly rating lifecycle tick failed');
+      }
+      try {
+        await closeBarMonth(app.pg, new Date());
+      } catch (err) {
+        app.log.error({ err }, 'bar rating lifecycle tick failed');
       } finally {
         activeTick = null;
       }

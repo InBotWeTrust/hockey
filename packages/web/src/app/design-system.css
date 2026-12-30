@@ -15963,7 +15963,17 @@ button.daily-calendar__day:active {
 
 .bonus-records-modal__subtitle { flex: none; margin: 0 0 12px; }
 
-.bonus-records-modal__explanation { flex: none; margin: 0 0 12px; font-size: 12px; line-height: 1.4; }
+.bonus-records-modal__rules summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  cursor: pointer;
+  list-style: none;
+}
+.bonus-records-modal__rules summary::-webkit-details-marker { display: none; }
+.bonus-records-modal__rules[open] summary svg { transform: rotate(180deg); }
+
 
 .bonus-records-previous { margin-bottom: 16px; }
 .bonus-records-previous .modal-title { margin: 0 0 8px; font-size: 14px; }
@@ -15983,8 +15993,17 @@ button.daily-calendar__day:active {
   border-top: 1px solid rgba(100, 116, 139, .18);
 }
 
-.bonus-records-modal__rewards { flex: none; margin: 0 0 12px; font-size: 12px; line-height: 1.45; color: var(--liquid-muted); }
-.bonus-records-modal__rewards p { margin: 0 0 6px; }
+.bonus-records-modal__rewards,
+.bonus-records-modal__rules {
+  flex: none;
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--liquid-muted);
+}
+.bonus-records-modal__rules { margin-bottom: 8px; }
+.bonus-records-modal__rewards p,
+.bonus-records-modal__rules p { margin: 0 0 6px; }
 .bonus-records-modal__reward { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
 
 .bonus-records-entry__summary { margin: 0 0 12px; font-size: 12px; line-height: 1.45; }
