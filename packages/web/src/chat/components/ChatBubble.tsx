@@ -1,5 +1,6 @@
 import type {BarGameId} from '@hockey/game-core';
 import { Rematch } from '../../bar/DuelActions.js';
+import { starText } from '../../components/starText.js';
 import { ChatLinks } from './ChatLinks.js';
 import { PartyInvite } from '../../bar/cards/PartyInvite.js';
 import { tableId } from './SharePicker.js';
@@ -141,6 +142,7 @@ function ChatBubbleImpl({
       : attachments.length > 0
         ? ''
         : messageBodyPreview(message);
+  const result = final ? text.match(/^(.+?) · (Победитель — .+?)(?: (· \+\d+ ★))?$/u) : null;
   const showAvatarAndName = showAuthor && !isOwn;
 
   const displayLabel = message.senderDisplayName ?? 'Участник';
@@ -348,7 +350,13 @@ function ChatBubbleImpl({
         <div style={{ position: 'relative' }}>
           {text.length > 0 && (
             <span style={{ whiteSpace: 'pre-wrap' }}>
-              <ChatLinks text={text} />
+              {result ? (
+                <>
+                  {result[1]}
+                  {result[3] && <span style={{ display: 'inline-block', marginInlineStart: '0.3em', whiteSpace: 'nowrap' }}>{starText(result[3])}</span>}
+                  <ChatLinks text={'\n' + result[2]} />
+                </>
+              ) : <ChatLinks text={text} />}
             </span>
           )}
           <span
