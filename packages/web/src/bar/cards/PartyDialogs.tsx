@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { StatsModal, statsUrl } from '../games/OpponentStats.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { createParty, type RoomView, type RoomCommand } from './roomApi.js';
+import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import './party.css';
 
 export function PersonalHistory({
@@ -93,6 +94,7 @@ export function TableResult({
           .map((s) => (
             <li key={s.userId}>
               <strong>{s.place ?? '–'}</strong>
+              <UserAvatar name={s.displayName} avatarUrl={s.avatarUrl} size={28} style={{ color: 'inherit' }} />
               <span>{s.displayName}</span>
               <small>
                 {s.status === 'playing'
