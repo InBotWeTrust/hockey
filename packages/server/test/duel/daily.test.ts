@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { getDailyPeriodSpeedPreset } from '@hockey/game-core';
+import { GAME_CORE_VERSION, getDailyPeriodSpeedPreset } from '@hockey/game-core';
 import { buildApp } from '../../src/app.js';
 import { applyMigrations } from '../../src/db/migrations.js';
 import { findOrCreateTelegramUser } from '../../src/auth/users.js';
@@ -755,7 +755,81 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     expect(rows[0].closed_reason).toBe('timeout');
   });
 
+  it.each([141, 142, 160])('resumes version %i daily period without enrolling an existing player', async version => {
+    expect((await startPeriod()).statusCode).toBe(200);
+    await pool.query('update day_pool set game_core_version=$2, aim=null where user_id=$1', [userId, version]);
+    expect((await getState()).state).toBe('period_active');
+    expect((await submitShot(1)).statusCode).toBe(200);
+    expect((await submitShot(1)).statusCode).toBe(409);
+    const shots = await pool.query('select game_core_version from shot_session where user_id=$1', [userId]);
+    expect(shots.rows).toEqual([{ game_core_version: version }]);
+    expect((await pool.query('select 1 from amateur_career where user_id=$1', [userId])).rowCount).toBe(0);
+  });
+
+  it('pins the daily version across reloads, rejects incompatible shots and starts fresh tomorrow', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const start = (await startPeriod()).json();
+    const version = (v: number) => pool.query('update day_pool set game_core_version=$2 where user_id=$1', [userId, v]);
+    await version(999);
+    expect((await submitShot(1)).statusCode).toBe(409);
+    await version(142);
+    expect((await getState()).period_speed_presets).toEqual(start.period_speed_presets);
+    expect((await submitShot(1)).statusCode).toBe(200);
+    expect((await submitShot(1)).statusCode).toBe(409);
+    await pool.query('update day_pool set day_date=day_date-1 where user_id=$1', [userId]);
+    expect((await getState()).state).toBe('idle');
+    expect((await startPeriod()).statusCode).toBe(200);
+    expect((await submitShot(1)).statusCode).toBe(200);
+    const shots = await pool.query(
+      'select game_core_version from shot_session where user_id=$1 order by created_at', [userId],
+    );
+    expect(shots.rows.map(row => row.game_core_version)).toEqual([142, GAME_CORE_VERSION]);
+    expect((await pool.query("select 1 from amateur_career_event where user_id=$1 and source='daily'", [userId])).rowCount).toBe(1);
+  });
+
+  it('uses the same novice physics for preview, play and server resolution', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const preview = await getState();
+    expect(preview.career).toMatchObject({ amateur: false, player: { fatigue: 0 } });
+    const first = (await startPeriod()).json();
+    expect(first.period_speed_presets).toEqual(preview.period_speed_presets);
+    for (const periodNumber of [1,2,3]) {
+      expect(first.period_speed_presets).toContainEqual({periodNumber, goalFrequency:0.35,
+        goalieFrequency:0.52, shooterFrequency:0.45, puckSpeedPerMs:0.7});
+    }
+    expect((await submitShot(1)).statusCode).toBe(200);
+    const shot = (await pool.query("select input_payload from shot_session where user_id=$1", [userId])).rows[0].input_payload;
+    expect(shot).toMatchObject({goalFrequency:0.35,goalieFrequency:0.52, shooterFrequency:0.45,
+      puckSpeedPerMs:0.7,shooterMotionTime:1050});
+  });
+
+  it('checks fatigue stops and derives motion without trusting client speed or motion',async()=>{
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    await startPeriod();
+    await pool.query("update day_pool set period_started_at=now()-interval '30 seconds' where user_id=$1",[userId]);
+    const shoot=(shooterTapTime:number)=>app.inject({method:'POST',url:'/duel/daily/shot',headers:authHeader(),
+      payload:{shot_index:1,input:{tapTime:20500,shooterTapTime,shooterMotionTime:123,shooterFrequency:9},claimed_result:'miss'}});
+    expect((await shoot(25000)).statusCode).toBe(400);
+    expect((await shoot(17001)).statusCode).toBe(409);
+    expect((await shoot(20000)).statusCode).toBe(200);
+    expect((await pool.query('select input_payload from shot_session where user_id=$1',[userId])).rows[0].input_payload)
+      .toMatchObject({shooterFrequency:0.45,shooterMotionTime:14900});
+  });
+
+  it('restores daily skater time without replaying flights and result pauses',async()=>{
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    await startPeriod();
+    expect((await submitShot(1)).statusCode).toBe(200);
+    await pool.query("update day_pool set period_started_at=now()-interval '10 seconds' where user_id=$1",[userId]);
+    const state=await getState();
+    const flight=(await pool.query('select input_payload from shot_session where user_id=$1',[userId])).rows[0].input_payload.flightMs;
+    const elapsed=Date.parse(state.server_now)-Date.parse(state.period_started_at);
+    expect(state.career.sceneMs).toBeCloseTo(elapsed-1000,0);
+    expect(state.career.skaterMs).toBeCloseTo(elapsed-1000-flight,0);
+  });
+
   it('day boundary: pool dated yesterday gets closed and state returns idle/period=0', async () => {
+    await pool.query('insert into amateur_career(user_id, version) values ($1, 1)', [userId]);
     await startPeriod();
     await submitShot(1);
     // Force pool's day_date to yesterday in user's timezone.
@@ -786,6 +860,12 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     );
     expect(rows[0].state).toBe('closed');
     expect(rows[0].closed_reason).toBe('day_end');
+    const events = await pool.query(
+      `select activity, occurred_at < date_trunc('day', now(), 'Europe/Moscow') as previous_day
+         from amateur_career_event where user_id=$1`,
+      [userId],
+    );
+    expect(events.rows).toMatchObject([{ activity: { kind: 'daily', shots: 1 }, previous_day: true }]);
   });
 
   it('starts a fresh 15-minute second break after the first break was shortened', async () => {
@@ -808,6 +888,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     expect(game.json().completed).toBe(false);
   });
   it('runs 3 periods with 2 breaks, then stays closed until the next local day', async () => {
+    await pool.query('insert into amateur_career(user_id, version) values ($1, 1)', [userId]);
     const beforeReward = await pool.query('select xp, experience from users where id=$1', [userId]);
     for (let p = 1; p <= 3; p += 1) {
       const start = await startPeriod();
@@ -839,6 +920,8 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     const s = await getState();
     expect(s.state).toBe('closed');
     expect(s.completion_reward).toEqual({ stars: 2, experience: 2 });
+    expect(s.career.gainedUnits).toEqual([1200,600,1200]);
+    expect(s.career.gainedLevels).toEqual([2,1,2]);
     expect(s.completion_comparison).toMatchObject({kind: 'daily', current: {shots:90,limit:90}, previous:null});
     const afterReward = await pool.query('select xp, experience from users where id=$1', [userId]);
     expect(Number(afterReward.rows[0].xp)).toBe(Number(beforeReward.rows[0].xp) + 2);
@@ -847,6 +930,15 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     await getState();
     const repeatedReward = await pool.query('select xp, experience from users where id=$1', [userId]);
     expect(repeatedReward.rows).toEqual(afterReward.rows);
+    const career = await pool.query(
+      `select c.player, e.activity from amateur_career c
+         join amateur_career_event e using(user_id) where user_id=$1`,
+      [userId],
+    );
+    expect(career.rows).toMatchObject([{
+      activity: { kind: 'daily', shots: 90 },
+      player: { skills: [{ units: 1200 }, { units: 600 }, { units: 1200 }] },
+    }]);
     const ledger = await pool.query("select metadata from currency_ledger where user_id=$1 and reason=$2", [userId, 'daily_completion_reward']);
     expect(ledger.rows).toHaveLength(1);
     expect(ledger.rows[0].metadata).toMatchObject({ stars: 2, experience: 2 });
@@ -941,10 +1033,15 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     expect(s.lifetime_total_goals).toBe(0);
 
     await startPeriod();
+    const url = '/me/shot-statistics';
+    expect((await app.inject({ method:'GET', url })).statusCode).toBe(401);
+    const stats = async () => (await app.inject({ method:'GET', url, headers:authHeader() })).json();
     let confirmedGoals = 0;
     for (let i = 1; i <= 30; i += 1) {
       const r = await submitShot(i);
       expect(r.statusCode).toBe(200);
+      if (i === 29) expect(await stats()).toMatchObject({ shots:0, aim:0, aimShots:0, rateShots:0, rate:null, perMinute:null });
+      expect(r.json().state.aim).toBe(0);
       confirmedGoals += r.json().server_result === 'goal' ? 1 : 0;
       expect(r.json().state.amateur_qualifying_goals).toBe(confirmedGoals);
       expect((await pool.query('select daily_goals_total from users where id=$1', [userId])).rows[0].daily_goals_total).toBe(confirmedGoals);
@@ -954,6 +1051,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     s = await getState();
     expect((await pool.query('select daily_goals_total from users where id=$1', [userId])).rows[0].daily_goals_total).toBe(confirmedGoals);
     expect(s.lifetime_total_shots).toBe(30);
+    expect(await stats()).toMatchObject({ shots:30, goals:confirmedGoals, index:null, aimShots:30, rateShots:30, recentShots:30 });
     // Goals depend on RNG but daily_total_goals must equal lifetime_total_goals
     // because we only have one closed period.
     expect(s.lifetime_total_goals).toBe(s.daily_total_goals);
@@ -964,6 +1062,90 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     );
     expect(rows[0].lifetime_shots_total).toBe(30);
     expect(rows[0].lifetime_goals_total).toBe(s.daily_total_goals);
+  });
+
+  it('separates scored goals, period streaks and active clocks without guessing historical quality', async () => {
+    await startPeriod();
+    const id = (await pool.query('select id from day_pool where user_id=$1',[userId])).rows[0].id;
+    const stats = async () => (await app.inject({
+      method:'GET', url:'/me/shot-statistics', headers:authHeader(),
+    })).json();
+    await pool.query(
+      `insert into period_log (day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+       values ($1,1,now()-interval '2 minutes',now(),8,7,'timeout'),
+              ($1,2,now()-interval '1 minute',now(),1,1,'timeout')`,[id]);
+    for (const [i,points] of [18,20,10,10,10,0,10,18,null].entries()) {
+      const official = {points, contacts:[0,1,3,4,7,7,7,7][i],elapsedMs:i===7?59999:(i+1)*17000};
+      await pool.query(
+        `insert into shot_session
+           (user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version)
+         values ($1,'daily',$2,$3,$4,'seed',$5,$6,154)`,
+        [userId,id,i===7?2:1,i===7?1:i+1,points===null?{}:{official},points===0?'save':'goal']);
+    }
+    const before = await stats();
+    expect(before).toMatchObject({shots:8,goals:7,edge:2,precise:1,best:5,rhythm:4,index:null});
+    expect(before).toMatchObject({ rateShots:8, rateGoals:7, rateMs:178999, recentShots:9, recentGoals:8, rhythmPercent:56.25 });
+    expect(before.perMinute).toBeCloseTo(420000/178999);
+    expect(before.aim).toBeCloseTo(0.8);
+    expect(before.aimShots).toBe(8);
+    await pool.query(`update shot_session set input_payload=jsonb_set(input_payload,'{official,elapsedMs}','61000')
+      where day_pool_id=$1 and period_number=2`,[id]);
+    expect((await stats()).index).toBeNull();
+    await pool.query(`update shot_session set input_payload=jsonb_set(input_payload,'{official,elapsedMs}','180000')
+      where day_pool_id=$1 and period_number=2`,[id]);
+    expect((await stats()).index).toBeCloseTo(10/180);
+  });
+
+  it('replays legacy aim from the saved seed without inventing scores for incomplete shots', async () => {
+    const { rows } = await pool.query(
+      `insert into day_pool(user_id,day_date,state,current_period,game_core_version,daily_seed)
+       values ($1,current_date-2,'closed',1,153,'old') returning id`, [userId]);
+    const old = rows[0].id;
+    await pool.query(
+      `insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+       values ($1,1,now()-interval '2 days',now()-interval '47 hours',3,2,'timeout')`, [old]);
+    await pool.query(
+      `insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version)
+       values ($1,'daily',$2,1,1,'seed','{"tapTime":1500,"puckSpeedPerMs":1.2}','goal',153),
+              ($1,'daily',$2,1,2,'seed','{}','goal',153),
+              ($1,'daily',$2,1,3,'seed','{}','save',153)`, [userId,old]);
+    const stats = await app.inject({ method:'GET', url:'/me/shot-statistics', headers:authHeader() });
+    expect(stats.json()).toMatchObject({ shots:0, aim:0.2, aimShots:2 });
+    expect((await startPeriod()).json().aim).toBe(0.2);
+  });
+
+  it('clips series at the last thousand shots while preserving lifetime streaks',async()=>{
+    await startPeriod();
+    const id=(await pool.query('select id from day_pool where user_id=$1',[userId])).rows[0].id;
+    await pool.query(`insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+      values ($1,1,now()-interval '2 hours',now(),1001,8,'quota')`,[id]);
+    await pool.query(`insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version)
+      select $1,'daily',$2,1,i,'cut',jsonb_build_object('official',jsonb_build_object('points',10,'contacts',i,'elapsedMs',60000+i*1000)),
+      case when i<=4 or i>=998 then 'goal' else 'save' end,156 from generate_series(1,1001) as i`,[userId,id]);
+    const stats=await app.inject({method:'GET',url:'/me/shot-statistics',headers:authHeader()});
+    expect(stats.json()).toMatchObject({shots:1001,goals:8,recentShots:1000,recentGoals:7,best:4,rhythm:4});
+    expect(stats.json().rhythmPercent).toBeCloseTo(400/7);
+    expect(stats.json()).toMatchObject({rateShots:1000,rateGoals:7,rateMs:1000000,perMinute:0.42});
+  });
+
+  it('pins full aim from past closed periods through reloads even if the profile changes', async () => {
+    const { rows } = await pool.query(
+      `insert into day_pool(user_id,day_date,state,current_period,game_core_version,daily_seed)
+       values ($1,current_date-2,'closed',1,154,'old') returning id`, [userId]);
+    const old = rows[0].id;
+    await pool.query(
+      `insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+       values ($1,1,now()-interval '2 days',now()-interval '47 hours',1000,1000,'quota')`, [old]);
+    await pool.query(
+      `insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version)
+       select $1,'daily',$2,1,i,'old','{"official":{"points":14}}','goal',154 from generate_series(1,1000) as i`,
+      [userId,old]);
+    expect((await startPeriod()).json().aim).toBe(100);
+    await pool.query("update shot_session set server_result='save' where day_pool_id=$1", [old]);
+    const stats = await app.inject({ method:'GET', url:'/me/shot-statistics', headers:authHeader() });
+    expect(stats.json()).toMatchObject({ aim:0, aimShots:1000 });
+    expect((await getState()).aim).toBe(100);
+    expect((await submitShot(1)).json().state.aim).toBe(100);
   });
 
   it('records shot_session row with correct shape', async () => {
@@ -985,6 +1167,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/daily/*', () => {
     expect(rows[0].story_task_id).toBeNull();
     const periodSpeeds = getDailyPeriodSpeedPreset(1);
     expect(rows[0].input_payload).toEqual({
+      official: { points: expect.any(Number), contacts: expect.any(Number), elapsedMs: expect.any(Number) },
       tapTime: 1050,
       puckSpeedPerMs: periodSpeeds.puckSpeedPerMs,
       shooterFrequency: periodSpeeds.shooterFrequency,

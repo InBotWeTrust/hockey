@@ -82,6 +82,8 @@ export interface InitialTrainingScene {
 }
 
 export interface InitialTrainingRun {
+  skill_rewards?: number[];
+  skill_units?: number[];
   run_id: string;
   exercise: InitialTrainingExercise;
   seed: string;
@@ -113,6 +115,7 @@ export interface SubmitInitialTrainingShotRequest {
 }
 
 export interface SubmitInitialTrainingShotResponse {
+  skill_gains?: number[];
   server_result: ShotResultType;
   feedback_code: InitialTrainingFeedbackCode;
   credited_goal: boolean;

@@ -132,6 +132,36 @@ describe('AchievementsScreen', () => {
     fireEvent.click(task);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+  it.each([
+    ['locked', false, 'Не получено'],
+    ['locked', true, 'Переход доступен'],
+    ['claimed', false, 'Получено'],
+  ] as const)('shows both kits without spoilers or a separate claim (%s, pending %s)', async (status, pending, label) => {
+    mockAchievementsApi([makeAchievement({
+      id: 'amateur-ticket', title: 'Билет в Любители', category: 'career',
+      status, isUnlocked: status === 'claimed',
+      starterSet: {pending, items:[
+        {kind:'stick',charges:1800},{kind:'skates',charges:7200},
+        {kind:'nutrition',charges:7200000},{kind:'goalie_skates',charges:6000},
+        {kind:'goalie_protection',charges:2400},
+      ]},
+    })]);
+    renderAchievements();
+    const ticket = await screen.findByRole('button', { name: /Билет в Любители/ });
+    expect(ticket).toHaveTextContent(label);
+    expect(ticket).not.toHaveTextContent(/Арсенич|Арсеньевич/i);
+    fireEvent.click(ticket);
+    const modal=within(screen.getByRole('dialog'));
+    expect(modal.getByText(/клюшка и коньки/i)).toBeInTheDocument();
+    expect(modal.getByText(/коньки и защита/i)).toBeInTheDocument();
+    expect(modal.getByText(/120 мин/)).toBeInTheDocument();
+    expect(modal.queryByRole('button',{name:'Забрать'})).toBeNull();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/Арсенич|Арсеньевич/i);
+    const transition = modal.queryByRole('button', { name: 'Перейти в Любители' });
+    if (pending) expect(transition).toBeInTheDocument();
+    else expect(transition).toBeNull();
+  });
+
   it('shows a one-time hockey feat without an artificial level 1 of 1', async () => {
     mockAchievementsApi([makeAchievement({id:'duel-sniper-jeweler',title:'Ювелир',category:'duel',rewardStars:10,rewardExperience:10,
       description:'Два точных броска за одну дуэль.',stage:{current:1,total:1,requirement:'Дважды забить гол стоимостью 2 очка за одну игру.',progressValue:1,targetValue:2,history:[]}})]);

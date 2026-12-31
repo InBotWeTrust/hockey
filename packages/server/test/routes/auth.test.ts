@@ -123,6 +123,41 @@ describe.skipIf(!hasIntegrationEnv)('POST /auth/telegram', () => {
     expect(body.refreshToken.split('.')).toHaveLength(3);
   });
 
+  it('keeps the assigned career on refresh and sign-in after enrollment closes', async () => {
+    const login = async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/auth/telegram',
+        payload: freshTgPayload({ id: '7880017', first_name: 'Career' }),
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json() as { accessToken: string; refreshToken: string; user: { id: string } };
+    };
+    const checkCareer = async (accessToken: string) => {
+      const headers = { authorization: `Bearer ${accessToken}` };
+      const res = await app.inject({ method: 'GET', url: '/me/career', headers });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ version: 1, goalie: null });
+      const me = await app.inject({ method: 'GET', url: '/me', headers });
+      expect(me.json().amateurUnlockGoalsRequired).toBe(100);
+    };
+    await app.pg.query('update amateur_career_rules set enabled=true where version=1');
+    const first = await login().finally(async () => {
+      await app.pg.query('update amateur_career_rules set enabled=false where version=1');
+    });
+    await checkCareer(first.accessToken);
+    const refresh = await app.inject({
+      method: 'POST',
+      url: '/auth/refresh',
+      payload: { refreshToken: first.refreshToken },
+    });
+    expect(refresh.statusCode).toBe(200);
+    await checkCareer(refresh.json().accessToken);
+    const next = await login();
+    expect(next.user.id).toBe(first.user.id);
+    await checkCareer(next.accessToken);
+  });
+
   it('returns 401 on invalid hash', async () => {
     const payload = freshTgPayload();
     payload.first_name = 'Mallory';

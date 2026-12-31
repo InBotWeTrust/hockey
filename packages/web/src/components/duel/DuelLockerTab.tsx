@@ -1,3 +1,5 @@
+import { EquipmentArt } from '../../components/EquipmentArt.js';
+import { equipmentTier, recoveryArtwork } from '../../screens/inventoryArtwork.js';
 import { sound } from '../../audio/world.js';
 import { useImperativeHandle, useState, type CSSProperties, type Ref } from 'react';
 import './recovery-stock.css';
@@ -15,8 +17,7 @@ import { artworkForInventoryItem, placeholderArtworkForKind } from '../../screen
 import {
   formatInventoryBadgeAmount,
   formatInventoryStockLabel,
-  formatRecoveryMinutesTotal,
-  recoveryMinutesAvailable,
+  recoveryStock,
 } from '../../screens/inventoryResourceLabels.js';
 import { triggerHaptic } from '../../feedback/haptics.js';
 
@@ -143,6 +144,29 @@ function duelEquipmentDisplayTitle(item: Pick<InventoryItem, 'kind' | 'rarity' |
   return 'Бронзовое питание';
 }
 
+export function RecoveryStockModal({ recoveryItems, onClose, onOpenInventory }: {
+  recoveryItems: InventoryItem[];
+  onClose: () => void;
+  onOpenInventory: () => void;
+}): JSX.Element {
+  return (
+    <AccessibleModal title="Наборы для восстановления" onRequestClose={onClose}
+      headerAction={<button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}><X size={15} /></button>}>
+      {recoveryItems.some(item => item.chargesAvailable > 0) ? (
+        <div className="recovery-stock-list">
+          {recoveryItems.filter(item => item.chargesAvailable > 0).map(item => (
+            <article className="glass recovery-stock-item" key={item.id}>
+              <EquipmentArt src={artworkForInventoryItem(item)} />
+              <span><strong>{item.title}</strong><small>В запасе: {item.chargesAvailable}</small></span>
+            </article>
+          ))}
+        </div>
+      ) : <p className="modal-copy">Наборов восстановления пока нет в запасе.</p>}
+      <div className="modal-actions"><button type="button" className="modal-primary btn btn--cta" onClick={() => { onClose(); onOpenInventory(); }}>В магазин</button></div>
+    </AccessibleModal>
+  );
+}
+
 export interface DuelLockerControls { open: (kind: InventoryEquipmentKind | 'recovery') => void; }
 export function DuelLockerTab({
   onInfo,
@@ -177,12 +201,9 @@ export function DuelLockerTab({
       queryClient.setQueryData(['inventory', 'me'], inventory);
     },
   });
-  const recoveryItems = inventoryQuery.data?.items.recovery ?? [];
-  const recoveryMinutes = recoveryMinutesAvailable(recoveryItems);
-  const recoveryArtwork =
-    recoveryItems.find((item) => item.chargesAvailable > 0)?.imageUrl ??
-    '/inventory/recovery-30.webp';
-
+  const recovery = recoveryStock(inventoryQuery.data);
+  const recoveryItems = recovery.items;
+  const recoveryItem = recoveryItems.find((item) => item.chargesAvailable > 0);
   if (inventoryQuery.isPending) return <p role="status">Загружаем инвентарь…</p>;
   if (inventoryQuery.data === undefined) return (
     <section role="alert">
@@ -230,20 +251,14 @@ export function DuelLockerTab({
               type="button"
               className="glass duel-locker-slot"
               onClick={onOpenInventory}
-              aria-label={`Восстановление: ${formatRecoveryMinutesTotal(recoveryMinutes)}`}
+              aria-label={`Восстановление: ${recovery.label}`}
             >
-              <span className="duel-locker-slot__artwork" aria-hidden="true">
-                <img
-                  src={recoveryArtwork}
-                  alt=""
-                  style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
-                />
-              </span>
+              <EquipmentArt size="100%" src={recoveryItem ? artworkForInventoryItem(recoveryItem) : recoveryArtwork} />
               <span className="duel-locker-slot__copy amateur-hub-card__copy">
                 <strong className="duel-locker-slot__title">Наборы для восстановления</strong>
                 <span className="duel-locker-slot__status">
-                  {recoveryMinutes > 0
-                    ? `В запасе: ${formatRecoveryMinutesTotal(recoveryMinutes)}`
+                  {recovery.count > 0
+                    ? `В запасе: ${recovery.label}`
                     : 'Нет в запасе'}
                 </span>
               </span>
@@ -262,20 +277,7 @@ export function DuelLockerTab({
       </button>
       </>}
       {recoveryOpen && (
-        <AccessibleModal title="Наборы для восстановления" onRequestClose={() => setRecoveryOpen(false)}
-          headerAction={<button type="button" className="icon-btn" aria-label="Закрыть" onClick={() => setRecoveryOpen(false)}><X size={15} /></button>}>
-          {recoveryItems.some(item => item.chargesAvailable > 0) ? (
-            <div className="recovery-stock-list">
-              {recoveryItems.filter(item => item.chargesAvailable > 0).map(item => (
-                <article className="glass recovery-stock-item" key={item.id}>
-                  <img src={item.imageUrl ?? '/inventory/recovery-30.webp'} alt="" />
-                  <span><strong>{item.title}</strong><small>В запасе: {item.chargesAvailable}</small></span>
-                </article>
-              ))}
-            </div>
-          ) : <p className="modal-copy">Наборов восстановления пока нет в запасе.</p>}
-          <div className="modal-actions"><button type="button" className="modal-primary btn btn--cta" onClick={() => { setRecoveryOpen(false); onOpenInventory(); }}>В магазин</button></div>
-        </AccessibleModal>
+        <RecoveryStockModal recoveryItems={recoveryItems} onClose={() => setRecoveryOpen(false)} onOpenInventory={onOpenInventory} />
       )}
       {selectedKind !== null && (
         <DuelEquipmentDetailsModal
@@ -331,26 +333,7 @@ function DuelLockerSlotButton({
       onClick={onOpen}
       aria-label={`${meta.title}: ${title}. ${status}`}
     >
-      <span className="duel-locker-slot__artwork" aria-hidden="true">
-        <img
-          src={artwork}
-          alt=""
-          onError={(event) => {
-            const fallback = placeholderArtworkForKind(kind);
-            if (event.currentTarget.getAttribute('src') !== fallback) {
-              event.currentTarget.setAttribute('src', fallback);
-            }
-          }}
-          style={{
-            width: '100%',
-            height: '100%',
-            display: 'block',
-            objectFit: 'cover',
-            filter: 'none',
-            opacity: 1,
-          }}
-        />
-      </span>
+      <EquipmentArt src={artwork} fallback={placeholderArtworkForKind(kind)} tier={equipmentTier(activeItem)} size="100%" />
       <span className="duel-locker-slot__copy amateur-hub-card__copy">
         <strong className="duel-locker-slot__title">{title}</strong>
         <span className="duel-locker-slot__status">{status}</span>
@@ -465,30 +448,7 @@ function DuelEquipmentDetailsModal({
                 cursor: isSaving ? 'wait' : 'pointer',
               }}
             >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 14,
-                  overflow: 'hidden',
-                  border: '1px solid rgba(255,255,255,0.78)',
-                  background: 'var(--liquid-inset-bg)',
-                }}
-              >
-                <img
-                  src={placeholderArtworkForKind(kind)}
-                  alt=""
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'block',
-                    objectFit: 'cover',
-                    filter: 'grayscale(0.45)',
-                    opacity: 0.72,
-                  }}
-                />
-              </span>
+              <EquipmentArt src={placeholderArtworkForKind(kind)} />
               <span style={{ minWidth: 0, display: 'grid', gap: 5 }}>
                 <span style={{ minWidth: 0, fontSize: 15, fontWeight: 950, lineHeight: 1.12 }}>
                   {duelBaseEquipmentTitle(kind)}
@@ -532,25 +492,7 @@ function DuelEquipmentDetailsModal({
                   opacity: item.chargesAvailable > 0 ? 1 : 0.55,
                 }}
               >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 56,
-                    height: 56,
-                    borderRadius: 14,
-                    overflow: 'hidden',
-                    border: '1px solid rgba(255,255,255,0.8)',
-                    background: 'var(--liquid-inset-bg)',
-                    boxShadow:
-                      'inset 0 1px 0 rgba(255,255,255,0.8), 0 10px 18px rgba(15,23,42,0.12)',
-                  }}
-                >
-                  <img
-                    src={artworkForInventoryItem(item)}
-                    alt=""
-                    style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
-                  />
-                </span>
+                <EquipmentArt src={artworkForInventoryItem(item)} tier={equipmentTier(item)} />
                 <span style={{ minWidth: 0, display: 'grid', gap: 5 }}>
                   <span
                     style={{

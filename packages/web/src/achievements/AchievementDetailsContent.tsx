@@ -1,6 +1,7 @@
 import { CircleDollarSign, Star, TrendingUp, Ticket } from 'lucide-react';
 import { rewardColor, type RewardTone } from '../app/rewardColors.js';
 import { AchievementLevelBadge, AchievementStageDetails } from './AchievementStageDetails.js';
+import type { AchievementDto } from '../api/achievements.js';
 import type { ProfileAchievement } from '../screens/profileTypes.js';
 
 type DetailsAchievement = Pick<
@@ -14,7 +15,7 @@ type DetailsAchievement = Pick<
   | 'rewardCurrency'
   | 'rewardStars'
   | 'rewardExperience'
-> & { rewardTokens?: number };
+> & { rewardTokens?: number } & Pick<AchievementDto, 'starterSet'>;
 
 export function AchievementDetailsContent({
   achievement,
@@ -24,7 +25,13 @@ export function AchievementDetailsContent({
   return (
     <>
       <div className="achievement-details-modal__content">
-        <div className="achievement-details-modal__artwork">
+        <div
+          className={
+            achievement.starterSet
+              ? 'achievement-details-modal__artwork achievement-details-modal__artwork--starter'
+              : 'achievement-details-modal__artwork'
+          }
+        >
           <img
             className="achievement-details-modal__image"
             src={achievement.photoUrl}
@@ -46,31 +53,52 @@ export function AchievementDetailsContent({
           </div>
         </div>
       )}
-      <div
-        aria-label="Награда"
-        style={{ marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap' }}
-      >
-        <RewardChip
-          icon={<CircleDollarSign size={13} />}
-          value={achievement.rewardCurrency ?? 0}
-          tone="coin"
-        />
-        <RewardChip
-          icon={<Star size={13} fill="currentColor" />}
-          value={achievement.rewardStars ?? 0}
-          tone="star"
-        />
-        <RewardChip
-          icon={<TrendingUp size={13} />}
-          value={achievement.rewardExperience ?? 0}
-          tone="experience"
-        />
-        <RewardChip
-          icon={<Ticket size={13} />}
-          value={achievement.rewardTokens ?? 0}
-          tone="token"
-        />
-      </div>
+      {achievement.starterSet ? (
+        <div className="achievement-stage-details" aria-label="Награда">
+          <div className="achievement-stage-details__current">
+            <strong>Хоккеист</strong>
+            <span>Клюшка и коньки</span>
+          </div>
+          <div className="achievement-stage-details__current">
+            <strong>Вратарь</strong>
+            <span>Коньки и защита</span>
+          </div>
+          {achievement.starterSet.items
+            .filter((item) => item.kind === 'nutrition')
+            .map((item) => (
+              <div key={item.kind} className="achievement-stage-details__current">
+                <strong>Питание на двоих</strong>
+                <span>{item.charges / 60000} мин</span>
+              </div>
+            ))}
+        </div>
+      ) : (
+        <div
+          aria-label="Награда"
+          style={{ marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap' }}
+        >
+          <RewardChip
+            icon={<CircleDollarSign size={13} />}
+            value={achievement.rewardCurrency ?? 0}
+            tone="coin"
+          />
+          <RewardChip
+            icon={<Star size={13} fill="currentColor" />}
+            value={achievement.rewardStars ?? 0}
+            tone="star"
+          />
+          <RewardChip
+            icon={<TrendingUp size={13} />}
+            value={achievement.rewardExperience ?? 0}
+            tone="experience"
+          />
+          <RewardChip
+            icon={<Ticket size={13} />}
+            value={achievement.rewardTokens ?? 0}
+            tone="token"
+          />
+        </div>
+      )}
     </>
   );
 }

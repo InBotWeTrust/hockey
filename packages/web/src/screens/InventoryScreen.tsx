@@ -1,3 +1,5 @@
+import { EquipmentArt } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
 import { useScene, sound } from '../audio/world.js';
 import { AmateurPurchaseRequirement } from '../shop/AmateurPurchaseRequirement.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
@@ -37,12 +39,14 @@ import {
   fetchInventoryTransactions,
   purchaseInventoryItem,
   type InventoryItem,
+  type CareerOffer,
   type InventoryState,
   type InventoryTransaction,
   type InventoryTransactionAmount,
   type InventoryTransactionCurrency,
   type InventoryTransactionFilter,
 } from '../api/inventory.js';
+import { goalieEquipmentArtwork } from './careerLockerItems.js';
 import { artworkForInventoryItem } from './inventoryArtwork.js';
 import {
   parseShopCategory,
@@ -71,8 +75,28 @@ import {
 } from '../api/payments.js';
 
 type ShopTab = 'goods' | 'bank' | 'history';
-type InventoryPurchaseInput = { item: InventoryItem; currency: 'coins' | 'stars'; ownerId: string | undefined };
-const inventoryStarPrice = (item: InventoryItem) => item.starPrice ?? Math.ceil(item.currencyPrice / 25);
+type ShopItem = InventoryItem | CareerOffer;
+
+function shopArt(item: ShopItem) {
+  if (item.kind === 'goalie_protection' || item.kind === 'goalie_skates') {
+    return goalieEquipmentArtwork(item.kind, item);
+  }
+  return artworkForInventoryItem({ ...item, kind: item.kind });
+}
+
+function productArtwork(item: ShopItem, size: number | string, alt = '') {
+  return <EquipmentArt src={shopArt(item)} size={size} alt={alt}
+    tier={item.kind === 'recovery' ? undefined : equipmentTier(item)} />;
+}
+
+function shopItems(inventory: InventoryState | undefined, category: InventoryItem['kind'] | 'goalie'): ShopItem[] {
+  if (inventory?.careerCatalog)
+    return inventory.careerCatalog.filter(item => category === 'goalie' ? item.kind.startsWith('goalie_') : item.kind === category);
+  return category === 'goalie' ? [] : uniqueShopItems(inventory?.items[category] ?? []);
+}
+
+type InventoryPurchaseInput = { item: ShopItem; currency: 'coins' | 'stars'; ownerId: string | undefined };
+const inventoryStarPrice = (item: ShopItem) => item.starPrice ?? Math.ceil(item.currencyPrice / 25);
 type HistoryFilter = InventoryTransactionFilter;
 
 const HISTORY_FILTERS: Array<{ id: HistoryFilter; label: string }> = [
@@ -107,7 +131,12 @@ function rubText(value: number): string {
   }).format(value);
 }
 
-function purchaseBundleLabel(item: InventoryItem): string {
+function purchaseBundleLabel(item: ShopItem): string {
+  if ('catalogVersion' in item) {
+    if (item.kind === 'recovery') return '1 применение';
+    if (item.kind === 'nutrition') return numberText(item.chargesPerPurchase / 60000) + ' мин питания';
+    return formatInventoryResourceAmount(null, item.chargesPerPurchase, item.resourceUnit);
+  }
   if (item.kind === 'recovery') {
     const minutes = item.effectRecoveryMinutes ?? 0;
     return minutes === 60 ? 'Снимает 1 час' : `Снимает ${minutes} минут`;
@@ -116,9 +145,9 @@ function purchaseBundleLabel(item: InventoryItem): string {
   return formatInventoryResourceAmount(item.kind, count, item.resourceUnit);
 }
 
-function addedInventoryTitle(item: InventoryItem): string {
+function addedInventoryTitle(item: ShopItem): string {
   if (item.kind === 'recovery') return `${item.title} добавлен`;
-  if (item.kind === 'skates') return `${item.title} добавлены`;
+  if (item.kind === 'skates' || item.kind === 'goalie_skates') return `${item.title} добавлены`;
   if (item.kind === 'nutrition') return `${item.title} добавлено`;
   return `${item.title} добавлена`;
 }
@@ -173,13 +202,13 @@ export function InventoryScreen(): JSX.Element {
     ? window.sessionStorage.getItem(PAYMENT_ID_STORAGE_KEY)
     : null;
   const activeTab: ShopTab = isPaymentReturn || searchParams.get('tab') === 'bank' ? 'bank' : searchParams.get('tab') === 'history' ? 'history' : 'goods';
-  const [detailsItem, setDetailsItem] = useState<InventoryItem | null>(null);
-  const [purchaseItem, setPurchaseItem] = useState<InventoryItem | null>(null);
+  const [detailsItem, setDetailsItem] = useState<ShopItem | null>(null);
+  const [purchaseItem, setPurchaseItem] = useState<ShopItem | null>(null);
   const purchaseRequestIds = useRef<{ coins: string | null; stars: string | null }>({ coins: null, stars: null });
   const [purchaseNotice, setPurchaseNotice] = useState<{
     title: string;
     amount: string;
-    imageUrl: string;
+    item: ShopItem;
   } | null>(null);
   const [paymentRedirectError, setPaymentRedirectError] = useState<string | null>(null);
   const [returnedPaymentResult, setReturnedPaymentResult] = useState<CoinPaymentStatus | null>(
@@ -202,13 +231,18 @@ export function InventoryScreen(): JSX.Element {
       if (!amateurAccess) throw new Error('Требуется статус «Любитель»');
       const key = purchaseRequestIds.current[currency] ?? crypto.randomUUID();
       purchaseRequestIds.current[currency] = key;
-      return purchaseInventoryItem(item.itemId ?? item.id, {
+      return purchaseInventoryItem('catalogVersion' in item ? item.id : item.itemId ?? item.id, {
         currency,
         idempotencyKey: key,
+        ...('catalogVersion' in item ? {
+          catalogVersion: item.catalogVersion,
+          ...(currency === 'coins' ? { expectedPriceCoins: item.currencyPrice } : {}),
+        } : {}),
         ...(currency === 'stars' ? { expectedPriceStars: inventoryStarPrice(item) } : {}),
       });
     },
     onSuccess: (inventory, { item, ownerId: purchaseOwnerId }) => {
+      if (purchaseOwnerId !== useAuthStore.getState().user?.id) return;
       useCosmeticsStore.getState().invalidate(purchaseOwnerId);
       sound('purchase');
       triggerHaptic('success');
@@ -225,11 +259,17 @@ export function InventoryScreen(): JSX.Element {
       setPurchaseNotice({
         title: addedInventoryTitle(item),
         amount: `+${purchaseBundleLabel(item)} в инвентарь`,
-        imageUrl: artworkForInventoryItem(item),
+        item,
       });
       window.setTimeout(() => setPurchaseNotice(null), 2800);
     },
-    onError: () => triggerHaptic('error'),
+    onError: (error, input) => {
+      triggerHaptic('error');
+      if (error instanceof ApiError && error.code === 'catalog_changed' && input.ownerId === useAuthStore.getState().user?.id) {
+        setPurchaseItem(null);
+        void queryClient.invalidateQueries({queryKey:['inventory','me']});
+      }
+    },
   });
   const paymentMutation = useMutation({
     mutationFn: ({
@@ -286,7 +326,9 @@ export function InventoryScreen(): JSX.Element {
 
   const inventory = inventoryQuery.data;
   const tokens = inventory?.balances.tokens ?? 0;
-  const selectedCategory = activeTab === 'goods' ? parseShopCategory(searchParams.get('category')) ?? 'stick' : null;
+  const department = parseShopCategory(searchParams.get('category')) ?? 'stick';
+  const selectedCategory = activeTab !== 'goods' ? null :
+    department === 'goalie' && !inventory?.careerCatalog ? 'stick' : department;
   useEffect(() => {
     if (inventory === undefined || activeTab !== 'goods') return;
     return preloadArtwork(shopArtworkUrls(inventory, selectedCategory));
@@ -325,13 +367,13 @@ export function InventoryScreen(): JSX.Element {
     setSearchParams,
   ]);
   const hasSelectedCategoryItems =
-    selectedCategory !== null && (selectedCategory === 'bar' || selectedCategory === 'uniform' || selectedCategory === 'arena' || (inventory?.items[selectedCategory].length ?? 0) > 0);
+    selectedCategory !== null && (selectedCategory === 'bar' || selectedCategory === 'uniform' || selectedCategory === 'arena' || shopItems(inventory, selectedCategory).length > 0);
   const bankScene = activeTab !== 'goods';
   useScene([[bankScene?'bankRoom':'shopRoom',.1]],[],true,'shop');
   const scenePages = bankScene ? [
     {id:'bank',label:'Банк',image:'/section-panoramas/bank-0.webp'},
     {id:'history',label:'История',image:'/section-panoramas/bank-1.webp'},
-  ] : SHOP_CATEGORY_ORDER.map((category,index)=>({id:category,position:Math.min(index,4),label:SHOP_CATEGORY_META[category].title,image:index<5?`/section-panoramas/shop-${index}.webp`:SHOP_CATEGORY_META[category].artworkUrl}));
+  ] : SHOP_CATEGORY_ORDER.filter(category => category !== 'goalie' || inventory?.careerCatalog).map((category,index)=>({id:category,position:category === 'goalie' ? 1 : Math.min(index,4),label:SHOP_CATEGORY_META[category].title,image:index<5?`/section-panoramas/shop-${index}.webp`:SHOP_CATEGORY_META[category].artworkUrl}));
   const selectScenePage = (id:string):void => {
     const next=new URLSearchParams(searchParams);
     if(bankScene){next.set('tab',id);next.delete('category');}
@@ -339,7 +381,7 @@ export function InventoryScreen(): JSX.Element {
     setSearchParams(next,{replace:true});
   };
 
-  const openPurchase = (item: InventoryItem): void => {
+  const openPurchase = (item: ShopItem): void => {
     if (!amateurAccess) { setDetailsItem(item); return; }
     purchaseMutation.reset();
     purchaseRequestIds.current = { coins: null, stars: null };
@@ -415,11 +457,7 @@ export function InventoryScreen(): JSX.Element {
 
       {purchaseNotice && (
         <div role="status" aria-live="polite" className="inventory-purchase-toast">
-          <img
-            className="inventory-purchase-toast__artwork"
-            src={purchaseNotice.imageUrl}
-            alt={purchaseNotice.title.replace(/ (добавлен|добавлена|добавлены|добавлено)$/, '')}
-          />
+          {productArtwork(purchaseNotice.item, 52, purchaseNotice.item.title)}
           <div className="inventory-purchase-toast__content">
             <span className="inventory-purchase-toast__status">Покупка добавлена</span>
             <strong>{purchaseNotice.title}</strong>
@@ -487,6 +525,8 @@ export function InventoryScreen(): JSX.Element {
           />
         )}
 
+        {purchaseMutation.error instanceof ApiError && purchaseMutation.error.code === 'catalog_changed' &&
+          <p role="alert" className="glass modal-copy" style={{padding:12,borderRadius:16,margin:0}}>Условия покупки изменились. Проверь цену и выбери товар ещё раз.</p>}
         {inventoryQuery.isLoading ? (
           <SectionLoading />
         ) : activeTab === 'goods' && selectedCategory === 'bar' ? (
@@ -552,11 +592,11 @@ function GoodsCategoryCatalog({
   tokens: number;
   stars: number;
   purchaseMutation: UseMutationResult<InventoryState, Error, InventoryPurchaseInput>;
-  onDetails: (item: InventoryItem) => void;
-  onBuy: (item: InventoryItem) => void;
+  onDetails: (item: ShopItem) => void;
+  onBuy: (item: ShopItem) => void;
 }): JSX.Element {
   const meta = SHOP_CATEGORY_META[category];
-  const items = uniqueShopItems(inventory?.items[category] ?? []);
+  const items = shopItems(inventory,category);
 
   return (
     <section className="inventory-category-catalog" aria-label={meta.title}>
@@ -834,7 +874,7 @@ function InventoryProductCard({
   onDetails,
   onBuy,
 }: {
-  item: InventoryItem;
+  item: ShopItem;
   amateurAccess: boolean;
   canBuy: boolean;
   coinAffordable: boolean;
@@ -842,7 +882,7 @@ function InventoryProductCard({
   onDetails: () => void;
   onBuy: () => void;
 }): JSX.Element {
-  return <ShopProductCard title={item.title} artworkUrl={artworkForInventoryItem(item)} description={purchaseBundleLabel(item)} coinPrice={item.currencyPrice} starPrice={inventoryStarPrice(item)} canBuy={amateurAccess ? canBuy : true} coinAffordable={coinAffordable} isBuying={isBuying} onDetails={onDetails} onBuy={amateurAccess ? onBuy : onDetails} {...(!amateurAccess ? {actionLabel:'Подробнее',actionAriaLabel:'Подробнее: '+item.title} : {})}/>;
+  return <ShopProductCard equipmentArt={productArtwork(item, '100%')} title={item.title} artworkUrl={shopArt(item)} description={purchaseBundleLabel(item)} coinPrice={item.currencyPrice} starPrice={inventoryStarPrice(item)} canBuy={amateurAccess ? canBuy : true} coinAffordable={coinAffordable} isBuying={isBuying} onDetails={onDetails} onBuy={amateurAccess ? onBuy : onDetails} {...(!amateurAccess ? {actionLabel:'Подробнее',actionAriaLabel:'Подробнее: '+item.title} : {})}/>;
 }
 
 function InventoryEmptyState({ category = false }: { category?: boolean }): JSX.Element {
@@ -884,7 +924,7 @@ function InventoryItemModal({
   onClose,
   onBuy,
 }: {
-  item: InventoryItem;
+  item: ShopItem;
   amateurAccess: boolean;
   canBuy: boolean;
   isBuying: boolean;
@@ -920,23 +960,19 @@ function InventoryItemModal({
       <div style={{ display: 'grid', gap: 14 }}>
         <div
           style={{
-            width: '100%',
-            height: 'var(--inventory-item-art-height, auto)',
+            width: 'min(100%, var(--inventory-item-art-height, 100%))',
+            justifySelf: 'center',
             aspectRatio: '1 / 1',
-            borderRadius: 22,
-            overflow: 'hidden',
-            border: '1px solid rgba(255,255,255,0.78)',
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.78), 0 10px 18px rgba(15,23,42,0.1)',
+            display: 'grid',
+            placeItems: 'center',
           }}
         >
-          <img
-            src={artworkForInventoryItem(item)}
-            alt=""
-            style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
-          />
+          {productArtwork(item, '100%')}
         </div>
 
         <div className="glass" style={{ borderRadius: 18, padding: 14, display: 'grid', gap: 9 }}>
+          {'catalogVersion' in item && item.kind !== 'recovery' &&
+            <DetailRow label="Класс" value={item.rarity === 'common' ? 'Обычный' : item.rarity === 'rare' ? 'Улучшенный' : 'Элитный'} />}
           <DetailRow label="Цена" value={<PurchasePrice item={item} />} />
           <DetailRow label="Ресурс" value={purchaseBundleLabel(item)} />
         </div>
@@ -966,7 +1002,7 @@ function InventoryItemModal({
           disabled={amateurAccess && (!canBuy || isBuying)}
           onClick={amateurAccess ? onBuy : onClose}
         >
-          {!amateurAccess ? 'Понятно' : isBuying ? 'Покупка...' : canBuy ? 'Купить' : 'Не хватает монет'}
+          {!amateurAccess ? 'Понятно' : isBuying ? 'Покупка...' : canBuy ? 'Купить' : 'Не хватает средств'}
         </button>
       </div>
     </AccessibleModal>
@@ -982,7 +1018,7 @@ function PurchaseConfirmModal({
   onClose,
   onConfirm,
 }: {
-  item: InventoryItem;
+  item: ShopItem;
   canBuyCoins: boolean;
   canBuyStars: boolean;
   isSaving: boolean;
@@ -1274,7 +1310,7 @@ function TransactionAmountBadge({ amount }: { amount: InventoryTransactionAmount
   );
 }
 
-function PurchasePrice({ item }: { item: InventoryItem }): JSX.Element {
+function PurchasePrice({ item }: { item: ShopItem }): JSX.Element {
   return (
     <span aria-label={`${numberText(item.currencyPrice)} монет или ${numberText(inventoryStarPrice(item))} звёзд`}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>

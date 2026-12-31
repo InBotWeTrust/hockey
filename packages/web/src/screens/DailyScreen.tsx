@@ -1,3 +1,20 @@
+import { slots as gearSlots, type Slot as GearSlot } from './careerLockerItems.js';
+import { DuelGearNotice, DuelGearSummary, useDuelGearNotice } from '../components/duel/DuelGearNotice.js';
+import { EquipmentArt } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
+import { InviteComparison } from '../components/duel/InviteComparison.js';
+import { OpenPractice } from '../practice/OpenPractice.js';
+import {Practice} from '../practice/Practice.js';
+import { useGameMenu } from '../city/GameMenuContext.js';
+import { OpenRewards, OpenGains } from './TrainingReward.js';
+import { TrainingSetup, mergeTrainingGear } from './TrainingSetup.js';
+import { GoalieDrill, readGoalieDrill } from './GoalieDrill.js';
+import { CareerComparison } from '../components/duel/CareerComparison.js';
+import { userKeys } from '../lib/queryKeys.js';
+import { IceIndicator } from '../game/IceIndicator.js';
+import { CareerGains, CareerSoloPanel } from './CareerSoloPanel.js';
+import { CareerMatchGear } from './CareerMatchGear.js';
+import type { EquipmentPatch as CareerPatch } from '../api/inventory.js';
 import { useArrival } from '../audio/world.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
 import { CompletionComparison, completionButtonLabel, type CompletionComparisonData } from '../components/CompletionComparison.js';
@@ -9,7 +26,8 @@ import { SectionLoading } from "../components/SectionLoading.js";
 import { SniperBreakdown } from "../components/duel/SniperBreakdown.js";
 import { useVenueNavigation } from "../components/VenuePanorama.js";
 import { RhythmShotNotice } from "../components/duel/RhythmShotNotice.js";
-import { createRhythmMovementSampler } from "@hockey/game-core";
+import { createRhythmMovementSampler, classicRhythmPosition, getSessionPhaseOffsets } from "@hockey/game-core";
+import { openEndurancePercent, openShotEffects, soloShotEffects, classicShot, classicMotion, classicCondition, classicKeeperTime } from '@hockey/game-core';
 import { finishAmateurDuelPeriod } from "../api/amateurDuel.js";
 import { EnduranceTimer, enduranceTimerTone } from "../components/EnduranceTimer.js";
 import { marathonWindowEndAtShot, marathonWindowRemainingMs } from "../components/duel/marathonClock.js";
@@ -25,11 +43,12 @@ import { AMATEUR_DAILY_COURT_BACKGROUND, AMATEUR_TOURNAMENT_COURT_BACKGROUND } f
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Crosshair, Info, Search, SlidersHorizontal, X } from "lucide-react";
+import { advancedTrainingVisible } from '../components/venueScenes.js';
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, Backpack, ChevronRight, Crosshair, Info, Search, SlidersHorizontal, X } from "lucide-react";
 import { DEFAULT_DUEL_INVENTORY_TIMING, SHOOTER_AMPLITUDE, createDuelStumbleRandomness, getDuelPlayerCondition, getTimedDuelPlayerCondition, type DailyPeriodSpeedPreset, type DuelInventoryLoadoutSnapshot, type DuelPlayerCondition, type DuelPlayerConditionInput } from "@hockey/game-core";
 import type { SpeedOverrides } from "../game/loop.js";
-import { PlayView, TRAINING_AMATEUR_GOALIE_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, clampPuckSpeed, computeInitialElapsedMs, formatMs, periodSpeedPresetFor, speedOverridesForPeriod, type ReadyPresence } from "../game/PlayView.js";
+import { PlayView, TRAINING_AMATEUR_GOALIE_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, clampPuckSpeed, formatMs, periodSpeedPresetFor, speedOverridesForPeriod, type ReadyPresence } from "../game/PlayView.js";
 import { TelegramLoginButton, type TelegramAuthPayload } from "../auth/TelegramLoginButton.js";
 import { useAuthStore, type AuthSession } from "../auth/authStore.js";
 import { DuelEarnedRewards } from "../components/duel/DuelEarnedRewards.js";
@@ -50,13 +69,14 @@ import { SegmentedTabs } from "../components/SegmentedTabs.js";
 import { DuelLimitsSection } from "../components/duel/DuelLimitsSection.js";
 import { TrainingHistorySection } from "../components/TrainingHistorySection.js";
 import { UserAvatar } from "../chat/components/UserAvatar.js";
+import { DuelProfileLink } from '../components/DuelProfileLink.js';
 import { UserProfileSheet } from "../chat/components/UserProfileSheet.js";
 import { isLastSeenOnline } from "../chat/lastSeen.js";
 import { AccessibleModal } from "../components/AccessibleModal.js";
 import { AppToast } from "../components/AppToast.js";
 import type { UserPickerItem } from "../chat/api.js";
 import type { DailyGameStats, DailyStateResponse, PeriodLogEntry, ShotInputPayload, ShotResultType } from "../api/duel.js";
-import type { TrainingStateResponse } from "../api/training.js";
+import { updateTrainingPresence, type TrainingStateResponse } from "../api/training.js";
 import { fetchInitialTrainingCourse, type InitialTrainingCatalogResponse, type InitialTrainingExerciseKey } from "../api/initialTraining.js";
 import { InitialTrainingCatalog, InitialTrainingHub } from "../components/InitialTrainingCourse.js";
 import { AdvancedTrainingCatalog } from "../components/AdvancedTrainingCourse.js";
@@ -1118,6 +1138,7 @@ function DailyStatsPeriodRow({
 }
 
 function ModeShell({
+  headerActions,
   title,
   onBack,
   children,
@@ -1127,6 +1148,7 @@ function ModeShell({
   title: string;
   onBack: () => void;
   children: React.ReactNode;
+  headerActions?: React.ReactNode;
   variant?: 'default' | 'section-hub';
   className?: string;
 }): JSX.Element {
@@ -1197,6 +1219,7 @@ function ModeShell({
           >
             {title}
           </h1>
+          {headerActions}
         </div>
         {children}
       </section>
@@ -1356,7 +1379,7 @@ function TrainingPlaceholder({
 
   const handleTrainingAction = async (): Promise<void> => {
     setLocalPlayEntrance(false);
-    if (data?.state === 'active' && data.selected_period !== selectedPeriod) {
+    if (!data?.career && data?.state === 'active' && data.selected_period !== selectedPeriod) {
       const switched = await start(selectedPeriod);
       if (switched === null) return;
     }
@@ -1366,6 +1389,19 @@ function TrainingPlaceholder({
 
   const trainingParams = new URLSearchParams(location.search);
   const trainingSection = trainingParams.get('section');
+  const { setShortcutHost } = useGameMenu();
+  const goalieTab = !!data?.career?.amateur && trainingParams.get('athlete') === 'goalie';
+  const owner = useAuthStore(state => state.user?.id);
+  const drill = useQuery({
+    queryKey: ['training', 'goalie', owner, data?.day_date],
+    queryFn: readGoalieDrill,
+    enabled: goalieTab && !autoPlay && overviewTab === 'today',
+    staleTime: 0,
+    retry: false,
+  });
+  const goalieDone = drill.data?.state === 'closed';
+  const overviewPath = '/?view=training&section=open&from=sections';
+  const goaliePath = overviewPath + '&athlete=goalie';
   const trainingExercisesEnabled = import.meta.env.DEV || import.meta.env.VITE_TRAINING_EXERCISES_ENABLED === true;
 
   // Undefined supports older server responses; an explicit null means the course is available.
@@ -1428,6 +1464,38 @@ function TrainingPlaceholder({
       </AccessibleModal>
     ) : null;
 
+  if (trainingSection === 'advanced' && !advancedTrainingVisible()) {
+    const target = trainingExercisesEnabled ? 'course' : 'open';
+    return <Navigate replace to={`/?view=training&section=${target}&from=sections`} />;
+  }
+
+  const course = trainingExercisesEnabled ? () => navigate('/?view=training&section=course&from=sections',{replace:true}) : undefined;
+  if (autoPlay && !trainingSection && data?.career?.skater) {
+    return <Navigate to={overviewPath} replace />;
+  }
+  if (trainingSection === 'open' && data?.career?.skater && !autoPlay &&
+    (!goalieTab || drill.isPending || drill.data?.builder)) {
+    return <>
+      <OpenPractice key={owner} visible={!goalieTab} onGoalie={()=>openTrainingExercise(goaliePath)}
+        onBack={onBack} course={course} daily={()=>navigate('/daily',{replace:true})}
+        rink={(prepared,back)=><TrainingPlayView prepared={prepared} onCancelSetup={back} onBack={back}/>}/>
+      {data.career.amateur && drill.data?.builder && (
+        <Practice key={'goalie-'+owner} visible={goalieTab} course={course}
+          onPlayer={()=>navigate(overviewPath,{replace:true})} onBack={onBack}/>
+      )}
+      {goalieTab && drill.isPending && <SectionLoading />}
+      {trainingLockModal}
+    </>;
+  }
+  if(goalieTab&&!autoPlay&&drill.data?.builder){
+    return <Practice course={course} onPlayer={()=>navigate(overviewPath,{replace:true})} onBack={onBack}/>;
+  }
+  if (trainingSection === 'keeper') {
+    if (!data) return <SectionLoading />;
+    if (data.career?.amateur === false) return <Navigate to={overviewPath} replace />;
+    return <GoalieDrill fatigue={data?.preparation?.goalie} onBack={() => navigate(goaliePath, { replace: true })} />;
+  }
+
   if (!trainingExercisesEnabled && (trainingSection === 'course' || trainingSection === 'advanced')) {
     return <ModeShell title="Тренировка" onBack={onBack} variant="section-hub"><p className="modal-copy">В разработке</p></ModeShell>;
   }
@@ -1467,6 +1535,7 @@ function TrainingPlaceholder({
     const exercise = courseCatalog.exercises.find((item) => item.key === exerciseParam);
     if (
       trainingExercisesEnabled && section === 'course' &&
+      courseCatalog.enabled &&
       exercise &&
       exercise.state !== 'locked' &&
       !initialCourseLock?.blocked
@@ -1616,6 +1685,7 @@ function TrainingPlaceholder({
         <ModeShell title="Тренировка" onBack={onBack} variant="section-hub">
           <InitialTrainingHub
             catalog={courseCatalog}
+            onGoalie={data?.career?.amateur ? () => openTrainingExercise(goaliePath) : undefined}
             onOpenCourse={() =>
               navigate(`/?view=training&section=course${fromSectionsSuffix}`, { replace: true })
             }
@@ -1637,6 +1707,7 @@ function TrainingPlaceholder({
     return (
       <TrainingPlayView
         selectedPeriod={selectedPeriod}
+        onCancelSetup={() => navigate(overviewPath, { replace: true })}
         onBack={onPlayHome ?? onBack}
         playEntranceOnMount={shouldPlayEntrance}
         onEntranceConsumed={() => {
@@ -1650,9 +1721,47 @@ function TrainingPlaceholder({
   }
 
   return (
-    <ModeShell title="Тренировка" onBack={onBack} variant="section-hub">
+    <ModeShell
+      title="Тренировка"
+      onBack={onBack}
+      variant="section-hub"
+      headerActions={<div className="shortcut-dock training-shortcuts" ref={setShortcutHost} />}
+    >
       <SegmentedTabs ariaLabel="Раздел тренировки" items={[{id:'today',label:'Сегодня'},{id:'history',label:'История'}]} activeTab={overviewTab} onChange={setOverviewTab} />
-      {overviewTab === 'today' && <>
+      {data?.career?.amateur && (
+        <SegmentedTabs ariaLabel="Спортсмен"
+          items={[{ id: 'player', label: 'Хоккеист' }, { id: 'goalie', label: 'Вратарь' }]}
+          activeTab={goalieTab ? 'goalie' : 'player'}
+          onChange={athlete => navigate(athlete === 'goalie' ? goaliePath : overviewPath, { replace: true })}
+        />
+      )}
+      {overviewTab === 'today' && goalieTab && (
+        <section className="mode-info-card training-info-card" aria-label="Тренировка вратаря">
+          <div className="training-info-overview">
+            <div className="training-info-artwork"><img src="/modes/amateur-game.webp" alt="" /></div>
+            <div className="training-info-copy">
+              {goalieDone ? 'Сегодня вратарь уже тренировался. Следующее занятие откроется завтра.' :
+                'Броски выполняет тренер. Только вратарь устаёт и расходует инвентарь.'}
+            </div>
+          </div>
+          <div className="training-summary-grid">
+            <TotalCell label="ЗАНЯТИЯ" value={drill.data ? (goalieDone ? '1/1' : '0/1') : '—'} />
+            <TotalCell label="УСТАЛОСТЬ" value={data?.preparation?.goalie == null ? '—' : Math.round(data.preparation.goalie) + '%'} />
+            <TotalCell label="ДО ОБНОВЛЕНИЯ" value={formatHms(nextDayRemaining)} />
+          </div>
+          {drill.isError ? <button className="btn btn--ghost" onClick={() => void drill.refetch()}>Повторить загрузку</button> :
+            <button type="button" className="btn btn--cta" disabled={!drill.data || drill.isFetching || inFlight}
+              onClick={() => {
+                const path = '/?view=training&section=keeper&play=1';
+                if (goalieDone) navigate(path, { replace: true });
+                else openTrainingExercise(path);
+              }}>
+              {goalieDone ? 'Результат тренировки' : drill.data?.state === 'active' ? 'Продолжить тренировку' : 'На лёд'}
+            </button>}
+          {trainingLockModal}
+        </section>
+      )}
+      {overviewTab === 'today' && !goalieTab && <>
       <section className="mode-info-card training-info-card" aria-label="Информация о тренировке">
         <div className="training-info-overview">
           <div className="training-info-artwork">
@@ -1666,8 +1775,10 @@ function TrainingPlaceholder({
                 {error && <div className="training-info-error">{error}</div>}
                 {canConfigureTraining && (
                   <div className="training-info-copy">
-                    Выбери модель периода. Скорости игрока, ворот, шайбы и вратаря будут такими же,
-                    как в дневной игре выбранного периода.
+                    {data?.career ? (data.career.amateur ?
+                      'Бросай по воротам с клубным или своим вратарём. Прогресс сохраняется после каждого броска.' :
+                      'Тренируйся с клубным вратарём. Прогресс сохраняется после каждого броска.') :
+                      'Выбери модель периода. Скорости игрока, ворот, шайбы и вратаря будут такими же, как в дневной игре выбранного периода.'}
                   </div>
                 )}
                 {data?.state === 'closed' && (
@@ -1697,15 +1808,25 @@ function TrainingPlaceholder({
             <TotalCell label="ТОЧНОСТЬ" value={`${accuracy}%`} />
           </div>
         )}
+        {(data?.career || data?.state === 'closed') && (
+          <button
+            type="button"
+            className="btn btn--cta"
+            disabled={!canConfigureTraining || inFlight}
+            onClick={() => void handleTrainingAction()}
+          >
+            {trainingActionLabel}
+          </button>
+        )}
       </section>
-      {!loading && canConfigureTraining && (
+      {!data?.career && !loading && canConfigureTraining && (
         <div className="training-settings">
           <div className="section-label training-settings__title">Настройки</div>
           <section
             className="mode-setup-card training-config-card"
             aria-label="Настройка тренировки"
           >
-            <SegmentedTabs
+            {!data?.career && <><SegmentedTabs
               ariaLabel="Период тренировки"
               items={[
                 { id: '1', label: '1 период' },
@@ -1719,7 +1840,7 @@ function TrainingPlaceholder({
             <PeriodSpeedSummary
               periodNumber={selectedPeriod}
               presets={data?.period_speed_presets}
-            />
+            /></>}
             <button
               type="button"
               className="btn btn--cta"
@@ -1731,8 +1852,9 @@ function TrainingPlaceholder({
           </section>
         </div>
       )}
+      {trainingLockModal}
       </>}
-      {overviewTab === 'history' && <TrainingHistorySection currentDayDate={data?.day_date ?? null} />}
+      {overviewTab === 'history' && <TrainingHistorySection key={goalieTab ? 'goalie' : 'player'} goalie={goalieTab} currentDayDate={data?.day_date ?? null} />}
     </ModeShell>
   );
 }
@@ -2945,7 +3067,7 @@ function AmateurDuelsPage({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {selectedOpponent.displayName}
+                          <DuelProfileLink id={selectedOpponent.userId} name={selectedOpponent.displayName} avatar={selectedOpponent.avatarUrl} />
                         </div>
                       </div>
                       <button
@@ -2957,6 +3079,7 @@ function AmateurDuelsPage({
                       >
                         <X size={15} />
                       </button>
+                      <InviteComparison key={selectedOpponent.userId} opponentId={selectedOpponent.userId} />
                     </div>
                   )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -3184,6 +3307,40 @@ export function DuelListCard({
   const opensOnCardClick =
     match.status === 'settled' || match.status === 'expired' || match.status === 'cancelled';
   const historyDate = match.starts_at;
+  const actions = onAcceptInvite && onDeclineInvite && (
+    <div
+      onClick={(event) => event.stopPropagation()}
+      style={{
+        gridColumn: '1 / -1',
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: 8,
+        marginTop: 2,
+      }}
+    >
+      <button
+        type="button"
+        className="btn duel-invite-action duel-invite-action--decline"
+        disabled={inviteAnswerPending}
+        onClick={onDeclineInvite}
+        style={{ minHeight: 36, fontSize: 12 }}
+      >
+        Отклонить
+      </button>
+      <button
+        type="button"
+        className="btn duel-invite-action duel-invite-action--accept"
+        disabled={
+          inviteAnswerPending ||
+          (match.source !== 'tournament' && match.duel_lock?.blocked === true)
+        }
+        onClick={onAcceptInvite}
+        style={{ minHeight: 36, fontSize: 12 }}
+      >
+        Принять
+      </button>
+    </div>
+  );
   return (
     <div
       role="button"
@@ -3225,6 +3382,7 @@ export function DuelListCard({
           gridRow: '1 / span 2',
         }}
       >
+        <DuelProfileLink id={match.status === 'invited' ? match.opponent.user_id : undefined} name={match.opponent.display_name} avatar={match.opponent.avatar_url}>
         <UserAvatar
           avatarUrl={match.opponent.avatar_url}
           name={match.opponent.display_name}
@@ -3235,6 +3393,7 @@ export function DuelListCard({
             boxShadow: '0 10px 18px rgba(15,23,42,0.16)',
           }}
         />
+        </DuelProfileLink>
         {isLastSeenOnline(match.opponent.last_seen_at) && (
           <span
             aria-label={`${match.opponent.display_name} в сети`}
@@ -3253,19 +3412,24 @@ export function DuelListCard({
         )}
       </span>
       <div className="duel-card-heading" style={{ gridColumn: '2 / 3', gridRow: '1', minWidth: 0 }}>
-        <div
-          className="duel-card-opponent-name"
-          style={{
-            fontWeight: 900,
-            color: 'var(--ink)',
-            fontSize: 15,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {match.opponent.display_name}
-        </div>
+        {match.status === 'invited' ? (
+          <InviteComparison key={match.id} opponentId={match.opponent.user_id} match={match}
+            name={match.opponent.display_name} actions={actions} />
+        ) : (
+          <div
+            className="duel-card-opponent-name"
+            style={{
+              fontWeight: 900,
+              color: 'var(--ink)',
+              fontSize: 15,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {match.opponent.display_name}
+          </div>
+        )}
         {!isDuelInviteForMe(match) && <DuelStatusBadge match={match} />}
       </div>
       <div className="duel-card-details" style={{ gridColumn: '2 / 3', gridRow: '2' }}>
@@ -3284,40 +3448,7 @@ export function DuelListCard({
           </span>
         </div>
       </div>
-      {onAcceptInvite && onDeclineInvite && (
-        <div
-          onClick={(event) => event.stopPropagation()}
-          style={{
-            gridColumn: '1 / -1',
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 8,
-            marginTop: 2,
-          }}
-        >
-          <button
-            type="button"
-            className="btn duel-invite-action duel-invite-action--decline"
-            disabled={inviteAnswerPending}
-            onClick={onDeclineInvite}
-            style={{ minHeight: 36, fontSize: 12 }}
-          >
-            Отклонить
-          </button>
-          <button
-            type="button"
-            className="btn duel-invite-action duel-invite-action--accept"
-            disabled={
-              inviteAnswerPending ||
-              (match.source !== 'tournament' && match.duel_lock?.blocked === true)
-            }
-            onClick={onAcceptInvite}
-            style={{ minHeight: 36, fontSize: 12 }}
-          >
-            Принять
-          </button>
-        </div>
-      )}
+      {actions}
       {match.source !== 'tournament' && match.duel_lock?.blocked && (
         <p className="modal-copy" style={{ gridColumn: '1 / -1', margin: 0 }}>
           {ordinaryDuelLockCopy(match.duel_lock)}
@@ -3386,6 +3517,7 @@ export function AmateurDuelPlayView({
   const showAmateurRestriction = (): void => {
     guardAmateurMutation(amateurAccess, () => undefined);
   };
+  const [comparisonId, setComparisonId] = useState<string | null>(null);
   const liveMatch = useAmateurDuelStore((s) => s.match);
   const [shotAnimationActive, setShotAnimationActive] = useState(false);
   const lastActiveMatchRef = useRef<AmateurDuelMatchState | null>(null);
@@ -3396,6 +3528,8 @@ export function AmateurDuelPlayView({
     liveMatch?.id === matchId && (liveMatch.me.state !== 'period_active' ||
       liveMatch.me.current_period !== previousActive.me.current_period || liveMatch.status !== 'active');
   const match = holdFinalShot ? previousActive : liveMatch;
+  const updateGear = useAmateurDuelStore(s => s.updateLoadout);
+  const gearNotice = useDuelGearNotice(matchId, match?.id === matchId ? match : null);
   if (liveMatch?.id === matchId && liveMatch.status === 'active' && liveMatch.me.state === 'period_active')
     lastActiveMatchRef.current = liveMatch;
   const loading = useAmateurDuelStore((s) => s.loading);
@@ -3407,6 +3541,15 @@ export function AmateurDuelPlayView({
   const confirmTournamentLoadout = useAmateurDuelStore((s) => s.confirmTournamentLoadout);
   const queryClient = useQueryClient();
   useEffect(() => {
+    if (match?.id !== matchId || match?.me.state === 'period_active') setComparisonId(null);
+    if (match?.status === 'settled' && match.source !== 'tournament') {
+      for (const id of [match.me.user_id, match.opponent.user_id]) {
+        void queryClient.invalidateQueries({queryKey: userKeys.profile(id)});
+        void queryClient.invalidateQueries({queryKey: userKeys.summary(match.me.user_id, id)});
+      }
+    }
+  }, [matchId, match?.id, match?.status, match?.me.state, match?.source, match?.me.user_id, match?.opponent.user_id, queryClient]);
+  useEffect(() => {
     if (match?.source !== 'tournament' || match.status !== 'settled') return;
     void queryClient.invalidateQueries({ queryKey: ['tournaments'] });
     void queryClient.invalidateQueries({ queryKey: ['amateur-duel'] });
@@ -3416,10 +3559,12 @@ export function AmateurDuelPlayView({
     void useTrainingSessionStore.getState().refresh();
   }, [match?.source, match?.status, queryClient]);
   const startPeriod = useAmateurDuelStore((s) => s.startPeriod);
-  const updateLoadout = useAmateurDuelStore((s) => s.updateLoadout);
+
   const optimisticAddShot = useAmateurDuelStore((s) => s.optimisticAddShot);
   const submitShot = useAmateurDuelStore((s) => s.submitShot);
   const [shotRequestActive, setShotRequestActive] = useState(false);
+  // Sample the rink clock on existing HUD renders without rendering per frame.
+
   const rhythmPendingShotRef=useRef<{index:number;travel:number;boardContacts?:number;goal:boolean}|null>(null);
   const rhythmLocalShotsRef = useRef<Array<NonNullable<AmateurDuelMatchState['me']['rhythm_shots']>[number] & {index:number}>>([]);
   const [rhythmNoticeExpiry,setRhythmNoticeExpiry]=useState<{matchId:string;index:number;goalTravel:number;travel:number;boardContacts?:number}|null>(null);
@@ -3452,6 +3597,7 @@ export function AmateurDuelPlayView({
   const [now, setNow] = useState(Date.now());
   const [dismissedResultMatchId, setDismissedResultMatchId] = useState<string | null>(null);
   const [selectedLoadout, setSelectedLoadout] = useState<AmateurDuelLoadoutSelection>({});
+  const [matchGear, setMatchGear] = useState<CareerPatch>({});
   const pendingLoadoutChangesRef = useRef<AmateurDuelLoadoutSelection>({});
   const [selectedLoadoutKind, setSelectedLoadoutKind] = useState<InventoryEquipmentKind | null>(
     null,
@@ -3470,6 +3616,10 @@ export function AmateurDuelPlayView({
     queryFn: fetchMyInventory,
     enabled: Boolean(matchId),
   });
+  const gearPeriod = match?.me.break_gear ? match.me.current_period : null;
+  useEffect(() => {
+    if (gearPeriod !== null) void queryClient.invalidateQueries({queryKey:['inventory','me']});
+  }, [gearPeriod, matchId, queryClient]);
   const tournamentAttempt = useQuery({
     queryKey: ['tournaments', tournamentId, 'fixtures', tournamentFixtureId, 'attempt'],
     queryFn: () => fetchTournamentFixtureAttempt(tournamentId!, tournamentFixtureId!),
@@ -3499,6 +3649,7 @@ export function AmateurDuelPlayView({
   useEffect(() => {
     setDismissedResultMatchId(null);
     setSelectedLoadout({});
+    setMatchGear({});
     pendingLoadoutChangesRef.current = {};
     setShowTournamentReadinessExplanation(true);
     setDisableTournamentReadinessExplanation(false);
@@ -3597,8 +3748,8 @@ export function AmateurDuelPlayView({
     if (!match || match.rules.scoredClockVersion !== 2 || match.me.state !== 'period_active' ||
         shotAnimationActive || shotRequestActive || !match.period_ends_at) return;
     const serverNow = Date.parse(match.server_now) + Math.max(0, performance.now() - (match.received_at_performance_ms ?? performance.now()));
-    if (serverNow < Date.parse(match.period_ends_at) || finishingExpiredPeriodRef.current === match.id) return;
-    finishingExpiredPeriodRef.current = match.id;
+    if (serverNow < Date.parse(match.period_ends_at) || finishingExpiredPeriodRef.current === match.id + ":" + match.me.current_period) return;
+    finishingExpiredPeriodRef.current = match.id + ":" + match.me.current_period;
     void finishAmateurDuelPeriod(match.id).then(({match: next}) => applyState(next))
       .catch(() => { finishingExpiredPeriodRef.current = null; void refresh(); });
   }, [match, now, shotAnimationActive, shotRequestActive, applyState, refresh]);
@@ -3658,7 +3809,7 @@ export function AmateurDuelPlayView({
     };
   }, [match?.id, match?.status, matchId, refresh]);
 
-  const rhythmMovementKey = match?.rules.duelKind === 'rhythm' ? JSON.stringify(rhythmMovementInputForMatch(match)) : null;
+  const rhythmMovementKey = match?.rules.duelKind === 'rhythm' && !match.me.classic ? JSON.stringify(rhythmMovementInputForMatch(match)) : null;
   const rhythmSampler = useMemo(() => rhythmMovementKey ? createRhythmMovementSampler(JSON.parse(rhythmMovementKey)) : null, [rhythmMovementKey]);
   const duelCondition = useMemo(
     () => (match ? createDuelConditionForMatch(match) : () => null),
@@ -3705,7 +3856,15 @@ export function AmateurDuelPlayView({
     match.me.current_period < match.rules.totalPeriods;
   const usesTournamentPeriodLoadout =
     match.source === 'tournament' && match.rules.tournamentLoadoutLifecycleVersion === 1;
-  const loadoutEditable = isDuelLoadoutEditable(match.source, match.me.state);
+  // Tournament skaters can change equipment at each period boundary even with a personal keeper.
+  const careerTeam = usesTournamentPeriodLoadout ? undefined : match.me.classic ?? match.me.team;
+
+  const canCompare = careerTeam && (match.opponent.classic ?? match.opponent.team) && match.head_to_head &&
+    (match.status === 'ready_check' || (match.status === 'active' && (match.me.state === 'accepted' || match.me.state === 'break_active')));
+  const comparison = canCompare && comparisonId === match.id ?
+    <CareerComparison match={match} onClose={() => setComparisonId(null)}/> : null;
+  const compareButton = canCompare && <button type="button" className="btn btn--ghost"
+    onClick={() => setComparisonId(match.id)}>Сравнить составы</button>;
   const startDuelPeriodWithPending = async (): Promise<void> => {
     const started = await startPeriod(
       duelStartPeriodLoadoutSelection(pendingLoadoutChangesRef.current),
@@ -3721,7 +3880,17 @@ export function AmateurDuelPlayView({
     const matchNow = duelMatchNowMs(match, now);
     if (match.status === 'ready_check' && match.me.state !== 'ready') {
       if (usesTournamentPeriodLoadout) preserveSelectedLoadoutAfterReadyRef.current = true;
-      const readyMatch = await ready(usesTournamentPeriodLoadout ? {} : selectedLoadout);
+      const { goalieSkatesItemId, goalieProtectionItemId, nutritionFor, replacementRules } = matchGear;
+      const readyMatch = await ready(usesTournamentPeriodLoadout ? {} :
+        match?.source !== 'tournament' && inventoryQuery.data?.preferences ? {
+          ...selectedLoadout,
+          preferences: {
+            ...(goalieSkatesItemId !== undefined ? { goalie_skates: goalieSkatesItemId } : {}),
+            ...(goalieProtectionItemId !== undefined ? { goalie_protection: goalieProtectionItemId } : {}),
+            ...(nutritionFor ? { nutritionFor } : {}),
+            ...(replacementRules ? { replacementRules } : {}),
+          },
+        } : selectedLoadout);
       if (readyMatch === null) preserveSelectedLoadoutAfterReadyRef.current = false;
       else if (!usesTournamentPeriodLoadout) pendingLoadoutChangesRef.current = {};
       return;
@@ -3751,38 +3920,23 @@ export function AmateurDuelPlayView({
       : Math.min(match.rules.totalPeriods, match.me.current_period + 1);
   const nextPeriodRule = currentDuelPeriodRule(match);
   const opponentDisplayName = match.opponent.display_name || 'Игрок';
-  const liveDuelCondition =
-    match.me.state === 'period_active'
-      ? duelCondition(
-          computeInitialElapsedMs({
-            sessionStartedAt: match.period_started_at,
-            serverNow: match.server_now,
-            receivedAtPerformanceMs: match.received_at_performance_ms ?? null,
-          }),
-          speedOverridesForPeriod(match.me.current_period, match.period_speed_presets),
-        )
-      : null;
-  const handleActiveLoadoutSelect = async (itemId: string | null): Promise<void> => {
-    if (selectedLoadoutKind !== 'stick') return;
-    if (!amateurAccess.hasFullAccess) {
-      showAmateurRestriction();
-      return;
-    }
-    const next = await updateLoadout({ stick: itemId });
-    if (next) setSelectedLoadoutKind(null);
-  };
+  // The fixture endpoint switches to the replay as soon as the draw is settled.
+  const attempt = tournamentAttempt.data?.attempt;
   const tournamentResultReady =
     match.source !== 'tournament' ||
-    (tournamentAttempt.isSuccess &&
-      tournamentAttempt.data?.attempt?.duelMatchId === match.id &&
-      !['pending', 'ready_check', 'active'].includes(tournamentAttempt.data.attempt.status));
+    (tournamentAttempt.isSuccess && attempt !== undefined && (
+      attempt.duelMatchId === match.id
+        ? !['pending', 'ready_check', 'active'].includes(attempt.status)
+        : match.outcome === 'draw' && attempt.kind === 'replay'
+    ));
 
   const fightNow=Date.parse(match.server_now)+Math.max(0,performance.now()-(match.received_at_performance_ms??performance.now()));
   const localPausePending = localShotClock !== null &&
     match.me.current_period_shots < localShotClock.shotIndex;
   const pauseStartsAt = localPausePending ? localShotClock.startsAt : match.me.result_pause_starts_at;
   const pauseEndsAt = localPausePending ? localShotClock.endsAt : match.me.result_pause_ends_at;
-  const fightClockPaused = !!match.me.fight_aid_until || (!!match.fight_paused_at && match.fight?.status !== 'offered');
+  const sharedPause = !!match.me.classic && match.me.clock?.running === false && match.me.clock.remainingMs > 0;
+  const fightClockPaused = sharedPause || !!match.me.fight_aid_until || (!!match.fight_paused_at && match.fight?.status !== 'offered');
   const scoredClockDelta = () => scoredActiveDeltaMs(Date.parse(match.server_now),
     Date.parse(match.server_now) + Math.max(0, performance.now() - (match.received_at_performance_ms ?? performance.now())),
     pauseStartsAt, pauseEndsAt, fightClockPaused);
@@ -3846,6 +4000,50 @@ export function AmateurDuelPlayView({
       showTournamentReadinessExplanation &&
       (tournamentId === null ||
         (tournamentReadinessHint.isSuccess && tournamentReadinessHint.data.dismissed !== true));
+    const duelInventory = inventoryQuery.data;
+    const breakGear = match.status === 'active' && match.source !== 'tournament' &&
+      ['accepted','break_active'].includes(match.me.state) ? match.me.break_gear : undefined;
+    const duelGear = (role: 'player' | 'goalie') => {
+      if (!duelInventory?.preferences || match.source === 'tournament') return null;
+      if (breakGear) {
+        const keeper = role === 'goalie';
+        const rival = match.opponent;
+        const next = (keeper ? rival : match.me).current_period + 1;
+        const locked = next > match.rules.totalPeriods || (keeper && ['completed','forfeit'].includes(rival.state));
+        return <CareerMatchGear
+          key={role + next}
+          duelRole={role} inventory={duelInventory} selection={{}} overrides={{}}
+          breakGear={breakGear} balances={match.me.break_balances} period
+          periodHint={`${next === 2 ? 'Со' : 'С'} ${next}-го периода${keeper ? ' соперника' : ''}`}
+          disabled={locked || inFlight || duelBlocked}
+          change={patch => {
+            const slot = (Object.keys(gearSlots) as GearSlot[]).find(k => gearSlots[k].key in patch);
+            if (!slot) return;
+            void updateGear({slot, id:patch[gearSlots[slot].key] ?? null,
+              period:match.me.current_period, opponentPeriod:rival.current_period});
+          }}
+        />;
+      }
+      if (match.status !== 'ready_check') return null;
+      return (
+        <CareerMatchGear
+          duelRole={role}
+          inventory={duelInventory}
+          selection={selectedLoadout}
+          overrides={matchGear}
+          disabled={meReady || inFlight}
+          change={(patch) => {
+            setMatchGear((current) => ({...current, ...patch, replacementRules: {...current.replacementRules,...patch.replacementRules}}));
+            setSelectedLoadout((current) => ({
+              ...current,
+              ...(patch.stickItemId !== undefined ? {stick:patch.stickItemId} : {}),
+              ...(patch.skatesItemId !== undefined ? {skates:patch.skatesItemId} : {}),
+              ...(patch.nutritionItemId !== undefined ? {nutrition:patch.nutritionItemId} : {}),
+            }));
+          }}
+        />
+      );
+    };
     return (
       <>
         <PlayView<AmateurDuelMatchState>
@@ -3891,15 +4089,21 @@ export function AmateurDuelPlayView({
           opponentUniformSprites={match.opponent.uniform_sprites ?? null}
           opponentArenaBackground={match.opponent.home_arena_artwork_url ?? null}
           hudAddon={
-            <DuelRinkLoadoutHud
+            duelGear('player') ?? (careerTeam && match.status === 'active' && match.me.current_period > 0 ? (
+              <DuelInventoryMiniHud match={match} />
+            ) : <DuelRinkLoadoutHud
               match={match}
               selectedLoadout={selectedLoadout}
-              locked={(match.status === 'ready_check' && meReady) || inFlight}
+              locked={(match.status === 'ready_check' && meReady) || (!!careerTeam && match.status !== 'ready_check') || inFlight}
               onSelectKind={setSelectedLoadoutKind}
-            />
+            />)
           }
+          rightHudAddon={duelGear('goalie')}
+          statusNotice={breakGear && error ? error : undefined}
+          statusNoticeTone="error"
+          iceAccessory={gearNotice && <DuelGearNotice change={gearNotice} />}
           scoreboardGoals={duelDisplayScore(match.rules.duelKind, match.me)}
-          scoreboardOpponent={duelScoreboardOpponent(match)}
+          scoreboardOpponent={{...duelScoreboardOpponent(match), ...(canCompare ? {onCompare:()=>setComparisonId(match.id)} : {})}}
         />
         {showDirectResultModal && (
           <DuelResultModal
@@ -3975,6 +4179,7 @@ export function AmateurDuelPlayView({
             </div>
           </div>
         </AccessibleModal>
+        {comparison}
         <DuelDevStatePanel match={match} now={now} />
       </>
     );
@@ -3993,6 +4198,8 @@ export function AmateurDuelPlayView({
         : `Соперник: ${opponentDisplayName}. Выберите инвентарь и нажмите «Готов».`;
     return (
       <ModeShell title="Комната дуэли" onBack={onBack}>
+        {compareButton}
+        {comparison}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <TotalCell label="ФОРМАТ" value={`${match.rules.totalPeriods}П`} />
           <TotalCell label="ТИП" value={duelFormatLabel(match.rules)} />
@@ -4036,6 +4243,22 @@ export function AmateurDuelPlayView({
 
   if (match.me.state === 'period_active') {
     const activePeriodRule = currentDuelPeriodRule(match);
+    const attack = match.me.classic;
+    const defense = match.opponent.classic;
+    const rhythmPhase = attack && match.rules.duelKind === 'rhythm' && match.match_seed
+      ? getSessionPhaseOffsets(match.match_seed).shooter : null;
+    const rhythmPosition = attack && rhythmPhase !== null
+      ? (_scene: number, shooterMs: number) => classicRhythmPosition(attack, shooterMs, rhythmPhase)
+      : rhythmSampler ? (scene: number) => ({
+          travel: rhythmSampler.travelAt(scene, rhythmPauses),
+          boardContacts: rhythmSampler.boardContactsAt(scene, rhythmPauses),
+        }) : null;
+    const sceneHeld = () => {
+      if (sharedPause) return true;
+      if (!pauseStartsAt || !pauseEndsAt) return false;
+      const t = duelMatchNowMs(match,Date.now());
+      return t >= Date.parse(pauseStartsAt) && t < Date.parse(pauseEndsAt);
+    };
     return (
       <>
         <PlayView<AmateurDuelMatchState>
@@ -4062,6 +4285,7 @@ export function AmateurDuelPlayView({
           receivedAtPerformanceMs={match.received_at_performance_ms}
           initialSceneElapsedMs={match.me.scene_elapsed_ms}
           initialShooterElapsedMs={match.me.shooter_elapsed_ms}
+          freezeShooterInFlight={!!attack}
           goals={match.current_period_goals}
           scoreboardGoals={duelDisplayScore(match.rules.duelKind, match.me)}
           shots={match.current_period_shots}
@@ -4075,7 +4299,9 @@ export function AmateurDuelPlayView({
           backLabel={duelBackLabel(match.source, false)}
           scoreLabel={match.rules.duelKind === 'sniper' ? 'ОЧКИ' : 'ГОЛЫ'}
           canStartAction={
-            match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'
+            attack ? () => !sharedPause && (!pauseEndsAt || duelMatchNowMs(match,Date.now()) >= Date.parse(pauseEndsAt)) &&
+              (match.me.clock?.remainingMs ?? 0) > periodClockDelta()
+              : match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'
               ? () =>
                   periodEndsAt === undefined ||
                   periodEndsAt === null ||
@@ -4091,7 +4317,20 @@ export function AmateurDuelPlayView({
           onShotSubmissionAbandoned={index => useAmateurDuelStore.getState().discardPendingShots(match.id, match.me.current_period, index)}
           onShotSubmissionCountChange={count => setShotRequestActive(count > 0)}
           shotResolver={
-            match.rules.duelKind === 'sniper' && match.rules.sniperScoring
+            attack && defense ? context => {
+              const sniper = match.rules.duelKind === 'sniper';
+              const shot = classicShot({
+                attack, defense, sniper, aim: match.stick_effects.aim, adaptiveGap: match.stick_effects.adaptiveGap, sceneMs: context.input.tapTime,
+                shooterMs: context.input.shooterTapTime ?? context.input.tapTime,
+                seed: context.seed, index: context.shotIndex, offsets: context.phaseOffsets,
+              });
+              if (sniper) {
+                sniperPendingPartsRef.current = shot.v6Score
+                  ? [{ points: shot.v6Score.points, label: marksmanshipV6TechniqueLabel(shot.v6Score.technique) }]
+                  : null;
+              }
+              return { ...shot.result, post: shot.post, contactMs: shot.flightMs, saveBox: shot.saveBox };
+            } : match.rules.duelKind === 'sniper' && match.rules.sniperScoring
               ? (context) => {
                   const classification = classifyMarksmanshipShot({
                     shotInput: context.input,
@@ -4121,16 +4360,20 @@ export function AmateurDuelPlayView({
             applyShotStateAtContact: true,
             shotResultPauseMs: match.rules.shotResultPauseMs,
           } : {})}
-          separatePeriodClock={match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'}
-          onSceneClock={rhythmSampler && (match.rules.rhythmVersion === 3 || match.rules.rhythmVersion === 4) ? (scene) => {
+          separatePeriodClock={!!attack || match.rules.duelKind === 'sniper' || match.rules.duelKind === 'marathon' || match.rules.duelKind === 'rhythm'}
+          onSceneClock={rhythmPosition ? (scene, shooterMs) => {
+            if (!rhythmPosition || (match.rules.rhythmVersion !== 3 && match.rules.rhythmVersion !== 4)) return;
             const latest=rhythmNoticeShots.at(-1);
             if (!latest?.goal || (rhythmNoticeExpiry?.matchId===match.id && rhythmNoticeExpiry.index===rhythmNoticeShots.length && rhythmNoticeExpiry.goalTravel===latest.travel)) return;
-            const travel=rhythmSampler.travelAt(scene,rhythmPauses);
-            const boardContacts=rhythmSampler.boardContactsAt(scene,rhythmPauses);
+            const { travel, boardContacts } = rhythmPosition(scene, shooterMs);
             const expired=match.rules.rhythmVersion===4 ? boardContacts-(latest.boardContacts??0)>=3 : travel-latest.travel>2+1e-9;
             if (expired) setRhythmNoticeExpiry({matchId:match.id,index:rhythmNoticeShots.length,goalTravel:latest.travel,travel,boardContacts});
           } : undefined}
-          shooterMotionTime={rhythmSampler ? (ms, pauses) => rhythmSampler.motionAt(ms,mergeRhythmFlightPauses(match.me.rhythm_shots??[],pauses)) : undefined}
+          sceneTimeScale={attack ? () => sceneHeld() ? 0 : 1 : undefined}
+          clockRebaseKey={attack ? match.me.result_pause_ends_at ?? match.period_started_at ?? undefined : undefined}
+          iceFatigue={attack ? { skater: attack } : undefined}
+          courtMotionTime={defense ? (target,ms) => target==='goalie' ? classicKeeperTime(defense,ms) : ms : undefined}
+          shooterMotionTime={attack ? (_scene,_pauses,shooterMs) => classicMotion(attack,shooterMs).motion : rhythmSampler ? (ms, pauses) => rhythmSampler.motionAt(ms,mergeRhythmFlightPauses(match.me.rhythm_shots??[],pauses)) : undefined}
           onShotResolved={(context) => {
             setShotAnimationActive(true);
             if (!pausedScoredClock) return null;
@@ -4146,26 +4389,24 @@ export function AmateurDuelPlayView({
               : previousWindowEndsAt;
             marathonFrozenMsRef.current = Math.min(windowMs, Math.max(0, frozenWindowEndsAt - startsAt));
             setLocalShotClock({shotIndex:context.shotIndex,sceneTapTime:context.input.tapTime,flightMs,startsAt: new Date(startsAt).toISOString(),
-              endsAt: new Date(startsAt + 1000).toISOString(),
+              endsAt: new Date(startsAt + (match.rules.shotResultPauseMs ?? 1000)).toISOString(),
               previousEndsAt: match.me.result_pause_ends_at ?? null,
               goalAtMs: (match.me.clock?.periodElapsedMs ?? 0) + periodClockDelta() + flightMs,
               goal: context.result.type === 'goal',
               previousWindowEndsAt,
               frozenWindowMs: Math.min(windowMs, Math.max(0, frozenWindowEndsAt - startsAt))});
-            if (rhythmSampler) {
-              const local = {index:context.shotIndex,tapTime:context.input.tapTime,flightMs,
-                travel:rhythmSampler.travelAt(context.input.tapTime,rhythmPauses),
-                boardContacts:rhythmSampler.boardContactsAt(context.input.tapTime,rhythmPauses),goal:context.result.type==='goal'};
-              rhythmLocalShotsRef.current = [...rhythmLocalShots.filter(shot=>shot.index!==context.shotIndex),local];
-              rhythmPendingShotRef.current={index:context.shotIndex,
-                travel:rhythmSampler.travelAt(context.input.tapTime,rhythmPauses),boardContacts:rhythmSampler.boardContactsAt(context.input.tapTime,rhythmPauses),
-                goal:context.result.type==='goal'};
+            if (rhythmPosition) {
+              const { tapTime, shooterTapTime } = context.input;
+              const local = { index: context.shotIndex, tapTime, flightMs,
+                ...rhythmPosition(tapTime, shooterTapTime ?? tapTime), goal: context.result.type === 'goal' };
+              rhythmLocalShotsRef.current = [...rhythmLocalShots.filter(shot => shot.index !== context.shotIndex), local];
+              rhythmPendingShotRef.current = local;
               return {details:[]};
             }
             return null;
           }}
           submitShot={async (args) => {
-            const requestArgs = match.rules.duelKind === 'rhythm'
+            const requestArgs = attack || match.rules.duelKind === 'rhythm'
               ? {...args, input:{...args.input, periodTapTime:args.input.tapTime + (args.shotIndex - 1) * (match.rules.shotResultPauseMs ?? 1000)}}
               : args;
             const result = await submitShot(requestArgs);
@@ -4194,7 +4435,8 @@ export function AmateurDuelPlayView({
             if (visible) showSniperScore(sniperPendingPartsRef.current);
           }}
           applyState={applyState}
-          duelCondition={(elapsed, speeds) => {
+          duelCondition={(elapsed, speeds, _reusable, shooterMs) => {
+            if (attack) return classicCondition(attack,shooterMs??elapsed);
             const condition = duelCondition(elapsed, speeds);
             if (!condition) return condition;
             if (rhythmSampler && !rhythmSampler.conditionAt(elapsed).canShoot)
@@ -4204,6 +4446,7 @@ export function AmateurDuelPlayView({
           longCourtBackground={amateurDuelCourtBackground(match)}
           opponentUniformSprites={match.opponent.uniform_sprites ?? null}
           opponentArenaBackground={match.opponent.home_arena_artwork_url ?? null}
+          iceAccessory={gearNotice && <DuelGearNotice change={gearNotice} />}
           scoreboardAccessory={match.rules.duelKind==='rhythm' && !periodLocallyExpired && scoredRemainingMs>0 ? (
             <RhythmShotNotice shots={rhythmNoticeShots} version={match.rules.rhythmVersion??1}
               travel={rhythmNoticeExpiry?.matchId===match.id && rhythmNoticeExpiry.index===rhythmNoticeShots.length && rhythmNoticeExpiry.goalTravel===rhythmNoticeShots.at(-1)?.travel ? rhythmNoticeExpiry.travel : undefined}
@@ -4214,8 +4457,7 @@ export function AmateurDuelPlayView({
             <MarksmanshipScoreNotice parts={sniperScoreParts} scoring={match.rules.sniperScoring} />
           ) : undefined}
           hudAddon={
-            <>
-              {match.fight?.status === 'resolved' &&
+              match.fight?.status === 'resolved' &&
                 match.fight.resolved_at &&
                 fightNow - Date.parse(match.fight.resolved_at) < 1500 && (
                   <p role="status">
@@ -4223,29 +4465,10 @@ export function AmateurDuelPlayView({
                       ? 'Победа в драке! +1 ⭐ · +1 опыт'
                       : 'Поражение · +1 опыт'}
                   </p>
-                )}
-              <DuelInventoryMiniHud
-                match={match}
-                liveCondition={liveDuelCondition}
-                {...(loadoutEditable
-                  ? { onSelectKind: setSelectedLoadoutKind }
-                  : {})}
-              />
-            </>
+                )
           }
           scoreboardOpponent={duelScoreboardOpponent(match)}
         />
-        {loadoutEditable && selectedLoadoutKind === 'stick' && (
-          <DuelRinkLoadoutModal
-            kind="stick"
-            match={match}
-            selectedId={match.me.loadout.items.find((item) => item.kind === 'stick')?.id ?? null}
-            onClose={() => setSelectedLoadoutKind(null)}
-            onSelect={(itemId) => {
-              void handleActiveLoadoutSelect(itemId);
-            }}
-          />
-        )}
       </>
     );
   }
@@ -4279,6 +4502,8 @@ export function AmateurDuelPlayView({
   return (
     <ModeShell title="Дуэль" onBack={onBack}>
       <DuelOpponentPanel match={match} />
+      {compareButton}
+      {comparison}
       <DuelRulesPanel match={match} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         <TotalCell
@@ -4356,12 +4581,14 @@ export function DuelResultModal({
   now?: number;
   onOpenNextGame?: (fixtureId: string) => void;
 }): JSX.Element {
-  const nextGame = tournamentAttempt?.nextGame ?? null;
+  const replay = match.outcome === 'draw' && tournamentAttempt?.attempt?.kind === 'replay' &&
+    tournamentAttempt.attempt.duelMatchId !== match.id;
+  const nextGame = replay ? null : tournamentAttempt?.nextGame ?? null;
   useArrival(match.status!=='settled'||match.outcome==='double_loss'?null:match.outcome==='draw'?'draw':
     match.winner_user_id===match.me.user_id?'win':'loss');
   const nextGameDisplay =
     nextGame === null ? null : tournamentNextGameDisplay(nextGame.breakEndsAt, now);
-  return (
+  return createPortal(
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Результат дуэли">
       <DuelResultCard
         match={match}
@@ -4369,6 +4596,7 @@ export function DuelResultModal({
         {...(tournamentAttempt === undefined ? {} : { tournamentAttempt })}
         footer={
           <>
+            {replay && <p className="modal-copy">Назначена переигровка</p>}
             {nextGame !== null && (
               <div className="tournament-duel-result__next-game">
                 {nextGame.available ? (
@@ -4401,7 +4629,8 @@ export function DuelResultModal({
           </>
         }
       />
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -4720,6 +4949,13 @@ export function DuelResultCard({
             )}
           </>
         )}
+        <DuelGearSummary changes={match.me.gear_changes} />
+        {match.gainedUnits && <>
+          <div className="section-label">Хоккеист</div>
+          <CareerGains levels={match.gainedLevels} units={match.gainedUnits}/>
+          <div className="section-label">Вратарь</div>
+          <CareerGains goalie levels={match.gainedLevels?.slice(3)} units={match.gainedUnits.slice(3)}/>
+        </>}
         {match.rules.duelKind === 'sniper' && <SniperBreakdown me={match.me} opponent={match.opponent}/>}
         {match.rules.duelKind === 'rhythm' && (
           <div style={{marginTop:10,display:'grid',gap:8}}>
@@ -6074,27 +6310,12 @@ function DuelRinkLoadoutHud({
               padding: 0,
               display: 'block',
               ...DUEL_INVENTORY_ICON_GLASS_STYLE,
-              boxShadow: hasVisibleEquipment
-                ? DUEL_INVENTORY_ICON_GLASS_STYLE.boxShadow
-                : '0 0 0 1px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.5)',
               opacity: hasVisibleEquipment ? 1 : 0.48,
               cursor: canOpen ? 'pointer' : 'default',
               WebkitTapHighlightColor: 'transparent',
             }}
           >
-            <img
-              src={item ? artworkForInventoryItem(item) : placeholderArtworkForKind(slot.kind)}
-              alt=""
-              style={{
-                width: '100%',
-                height: '100%',
-                display: 'block',
-                borderRadius: 999,
-                objectFit: 'cover',
-                filter: hasVisibleEquipment ? 'none' : 'grayscale(1)',
-                opacity: item ? 1 : hasVisibleEquipment ? 0.72 : 0.38,
-              }}
-            />
+            <EquipmentArt src={item ? artworkForInventoryItem(item) : placeholderArtworkForKind(slot.kind)} tier={equipmentTier(item)} size={31} />
             {inventoryBadge && (
               <FittedHudLabel aria-hidden="true" style={DUEL_INVENTORY_BADGE_STYLE}>
                 {inventoryBadge}
@@ -6201,30 +6422,7 @@ function DuelRinkLoadoutModal({
                 textAlign: 'left',
               }}
             >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 14,
-                  overflow: 'hidden',
-                  border: '1px solid rgba(255,255,255,0.78)',
-                  background: 'var(--liquid-inset-bg)',
-                }}
-              >
-                <img
-                  src={placeholderArtworkForKind(kind)}
-                  alt=""
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'block',
-                    objectFit: 'cover',
-                    filter: 'grayscale(0.45)',
-                    opacity: 0.72,
-                  }}
-                />
-              </span>
+              <EquipmentArt src={placeholderArtworkForKind(kind)} />
               <span style={{ minWidth: 0, display: 'grid', gap: 5 }}>
                 <span style={{ minWidth: 0, fontSize: 15, fontWeight: 950, lineHeight: 1.12 }}>
                   {duelBaseEquipmentTitle(kind)}
@@ -6264,17 +6462,7 @@ function DuelRinkLoadoutModal({
                   textAlign: 'left',
                 }}
               >
-                <img
-                  src={artworkForInventoryItem(item)}
-                  alt=""
-                  style={{
-                    width: 56,
-                    height: 56,
-                    borderRadius: 14,
-                    objectFit: 'cover',
-                    border: '1px solid rgba(255,255,255,0.78)',
-                  }}
-                />
+                <EquipmentArt src={artworkForInventoryItem(item)} tier={equipmentTier(item)} />
                 <span style={{ minWidth: 0, display: 'grid', gap: 5 }}>
                   <span
                     style={{
@@ -6419,13 +6607,18 @@ function createDuelConditionForMatch(
 export function DuelInventoryMiniHud({
   match,
   liveCondition,
+  shooterElapsedMs = match.me.shooter_elapsed_ms,
   onSelectKind,
 }: {
   match: AmateurDuelMatch;
   liveCondition?: DuelPlayerCondition | null;
+  shooterElapsedMs?: number | undefined;
   onSelectKind?: (kind: InventoryEquipmentKind) => void;
 }): JSX.Element | null {
   const availableItems = match.me.inventory_available ?? [];
+  const skating = match.me.classic && shooterElapsedMs !== undefined
+    ? classicCondition(match.me.classic, shooterElapsedMs)
+    : liveCondition;
 
   return (
     <div
@@ -6440,7 +6633,7 @@ export function DuelInventoryMiniHud({
       {DUEL_INVENTORY_SLOTS.map((slot) => {
         const selectedItem = match.me.loadout.items.find((cur) => cur.kind === slot.kind);
         const selectedRemaining = selectedItem
-          ? duelInventoryItemRemaining(match, selectedItem, liveCondition)
+          ? duelInventoryItemRemaining(match, selectedItem, slot.kind === 'skates' ? skating : liveCondition)
           : 0;
         const item =
           selectedItem && !(slot.kind === 'stick' && selectedRemaining <= 0)
@@ -6454,15 +6647,14 @@ export function DuelInventoryMiniHud({
           : available
             ? artworkForInventoryItem(available)
             : placeholderArtworkForKind(slot.kind);
-        const remainingCharges = item ? duelInventoryItemRemaining(match, item, liveCondition) : 0;
-        const isSelected = item !== undefined;
+        const remainingCharges = item ? selectedRemaining : 0;
         const inventoryBadge = item
           ? duelInventoryBadgeLabel(item.kind, remainingCharges, item.resourceUnit)
           : null;
         const inventoryLow =
           item !== undefined &&
           isDuelInventoryLow(slot.kind, remainingCharges, item.lowStockThreshold);
-        const statusText = isSelected
+        const statusText = item
           ? formatInventoryResourceAmount(item.kind, remainingCharges, item.resourceUnit)
           : available
             ? 'не выбрано'
@@ -6491,26 +6683,9 @@ export function DuelInventoryMiniHud({
               display: 'block',
               cursor: interactive ? 'pointer' : 'default',
               ...DUEL_INVENTORY_ICON_GLASS_STYLE,
-              border: '1px solid rgba(255,255,255,0.82)',
-              boxShadow: isSelected
-                ? '0 0 0 1px rgba(255,255,255,0.72), 0 10px 22px rgba(15,23,42,0.18), inset 0 1.5px 0 rgba(255,255,255,0.92), inset 0 -8px 16px rgba(15,23,42,0.07)'
-                : DUEL_INVENTORY_ICON_GLASS_STYLE.boxShadow,
             }}
           >
-            <img
-              src={artwork}
-              alt=""
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                borderRadius: 999,
-                objectFit: 'cover',
-                filter: isSelected || available ? 'none' : 'grayscale(1)',
-                opacity: isSelected ? 1 : available ? 0.72 : 0.34,
-              }}
-            />
+            <EquipmentArt src={artwork} tier={equipmentTier(item ?? available)} size={31} />
             {inventoryBadge && (
               <FittedHudLabel aria-hidden="true" style={DUEL_INVENTORY_BADGE_STYLE}>
                 {inventoryBadge}
@@ -6673,6 +6848,12 @@ function DailyPlayView({
   const data = useDailyStore((s) => s.data)!;
   const deferredState = useDailyStore((s) => s.deferredState);
   const startPeriod = useDailyStore((s) => s.startPeriod);
+  const skater = data.career;
+  const preparing = !!skater && data.current_period === 0 && data.state === 'idle';
+  const inventory = useQuery({queryKey:['inventory','me'],queryFn:fetchMyInventory,
+    enabled: preparing && !!skater?.amateur});
+  const [choice, setChoice] = useState<{day:string|null; gear:CareerPatch} | null>(null);
+  const gear = choice?.day === data.day_date ? choice.gear : undefined;
   const pending = useDailyStore((s) => s.inFlight);
   const needsReconcile = useDailyStore((s) => s.needsReconcile);
   const optimisticAddShot = useDailyStore((s) => s.optimisticAddShot);
@@ -6766,10 +6947,10 @@ function DailyPlayView({
     0,
     data.amateur_unlock_goals_required ?? DEFAULT_AMATEUR_UNLOCK_GOALS_REQUIRED,
   );
-  const usesAmateurCourt =
+  const usesAmateurCourt = skater?.amateur ?? (
     profileQuery.data?.competitionLevel === 'amateur' ||
     profileQuery.data?.competitionLevel === 'professional' ||
-    (data.amateur_qualifying_goals ?? profileQuery.data?.amateurQualifyingGoals ?? data.lifetime_total_goals) >= amateurUnlockGoalsRequired;
+    (data.amateur_qualifying_goals ?? profileQuery.data?.amateurQualifyingGoals ?? data.lifetime_total_goals) >= amateurUnlockGoalsRequired);
   const dailyCourtBackground = usesAmateurCourt ? AMATEUR_DAILY_COURT_BACKGROUND : undefined;
   const caretaker=useCaretakerBreak(data,hasStatsModal,refresh,userId,usesAmateurCourt?"stadium":"yard");
   const trainingCooldownEndsAt = data.gameplay_lock?.ends_at
@@ -6791,8 +6972,8 @@ function DailyPlayView({
     isBreak || isClosed || hasStatsModal || isDailyLockedByTraining || isActiveDailyLocked;
   const handleStartPeriod = useCallback(async (): Promise<DailyStateResponse | null> => {
     if (!canStartPeriod || pending) return null;
-    return startPeriod();
-  }, [canStartPeriod, pending, startPeriod]);
+    return startPeriod(preparing && skater?.amateur ? gear : undefined);
+  }, [canStartPeriod, pending, startPeriod, preparing, skater, gear]);
 
   useEffect(() => {
     if ((!isBreak || !breakEndsAt) && !isClosed && !isDailyLockedByTraining) return undefined;
@@ -6848,7 +7029,44 @@ function DailyPlayView({
         showIceCar={shouldShowIceCar || caretaker.active}
         caretakerPlaying={caretaker.active || caretaker.completed}
         onCaretakerTap={caretaker.onTap}
-        rinkCover={caretaker.overlay}
+        rinkCover={preparing && canStartPeriod && skater ? (
+          <CareerSoloPanel skater={skater} withGear={skater.amateur}>
+            {skater.amateur && inventory.data?.preferences && (
+              <div className="daily-gear-row" role="group" aria-label="Инвентарь">
+                <strong><Backpack size={16} strokeWidth={1.6} aria-hidden="true" /> Инвентарь</strong>
+                <CareerMatchGear
+                  solo
+                  showLabels
+                  inventory={inventory.data}
+                  selection={{}}
+                  overrides={gear ?? {}}
+                  disabled={pending}
+                  change={patch => setChoice({
+                    day: data.day_date,
+                    gear: {
+                      ...gear,
+                      ...patch,
+                      replacementRules: { ...gear?.replacementRules, ...patch.replacementRules },
+                    },
+                  })}
+                />
+              </div>
+            )}
+          </CareerSoloPanel>
+        ) : caretaker.overlay}
+        iceFatigue={skater ? { skater } : undefined}
+        rightHudAddon={skater && !shouldSuppressRink && (
+          <IceIndicator gear value={skater.stick ? 100*skater.stick.remaining/skater.stick.capacity : 100}
+            label={skater.stick ? 'Клюшка · '+Math.ceil(skater.stick.remaining)+' бр.' : 'Клюшка · без ограничений'}/>
+        )}
+        initialSceneElapsedMs={skater?.sceneMs}
+        initialShooterElapsedMs={skater?.skaterMs}
+        resultPauseStartsAt={skater?.pauseStart}
+        resultPauseEndsAt={skater?.pauseEnd}
+        stickEffects={{ ...soloShotEffects(skater?.gearVersion, skater), aim: data.aim }}
+        freezeShooterInFlight={!!skater}
+        shooterMotionTime={skater ? (_scene,_pauses,ms)=>classicMotion(skater,ms).motion : undefined}
+        duelCondition={skater ? (elapsed,_speeds,_reusable,ms)=>classicCondition(skater,ms??elapsed) : undefined}
         statusNotice={caretaker.invitation}
         statusNoticeClassName="caretaker-invitation-notice"
         statusNoticeUnderScoreboard
@@ -6943,7 +7161,7 @@ function DailyPlayView({
           title={statsModal.state === 'closed' ? 'Игра завершена' : 'Итоги ежедневной игры'}
           ariaLabel={statsModal.state === 'closed' ? 'Игра завершена' : 'Итоги ежедневной игры'}
           closeLabel={statsModal.state === 'closed' ? 'Ок, вернусь завтра' : 'Продолжить'}
-          supplemental={<DailyResultFollowUp
+          supplemental={<><CareerGains levels={statsModal.snapshot.career?.gainedLevels} units={statsModal.snapshot.career?.gainedUnits}/><DailyResultFollowUp
             state={statsModal.snapshot}
             userId={userId}
             novice={profileQuery.data?.amateurTransitionStatus !== 'complete' &&
@@ -6957,7 +7175,7 @@ function DailyPlayView({
               handleStatsModalClose();
               navigate(`/?view=training&section=course&exercise=${encodeURIComponent(key)}&play=1`);
             }}
-          />}
+          /></>}
           onClose={handleStatsModalClose}
         />
       )}
@@ -7104,19 +7322,7 @@ function ClassicRinkLoadoutHud({
               WebkitTapHighlightColor: 'transparent',
             }}
           >
-            <img
-              src={item?.imageUrl || placeholderArtworkForKind(slot.kind)}
-              alt=""
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                display: 'block',
-                borderRadius: 999,
-                objectFit: 'cover',
-              }}
-            />
+            <EquipmentArt src={item ? artworkForInventoryItem(item) : placeholderArtworkForKind(slot.kind)} tier={equipmentTier(item)} size={31} />
             {inventoryBadge && (
               <span
                 aria-hidden="true"
@@ -7198,30 +7404,7 @@ function ClassicRinkLoadoutModal({
               boxShadow: 'none',
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: 14,
-                overflow: 'hidden',
-                border: '1px solid rgba(255,255,255,0.78)',
-                background: 'var(--liquid-inset-bg)',
-              }}
-            >
-              <img
-                src={placeholderArtworkForKind(kind)}
-                alt=""
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'block',
-                  objectFit: 'cover',
-                  filter: 'none',
-                  opacity: 1,
-                }}
-              />
-            </span>
+            <EquipmentArt src={placeholderArtworkForKind(kind)} />
             <span style={{ minWidth: 0, display: 'grid', gap: 5 }}>
               <strong style={{ minWidth: 0, fontSize: 15, fontWeight: 950, lineHeight: 1.12 }}>
                 {duelBaseEquipmentTitle(kind)}
@@ -7258,30 +7441,7 @@ function ClassicRinkLoadoutModal({
                 boxShadow: 'none',
               }}
             >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 14,
-                  overflow: 'hidden',
-                  border: '1px solid rgba(255,255,255,0.78)',
-                  background: 'var(--liquid-inset-bg)',
-                }}
-              >
-                <img
-                  src={item.imageUrl || placeholderArtworkForKind(kind)}
-                  alt=""
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'block',
-                    objectFit: 'cover',
-                    filter: 'none',
-                    opacity: 1,
-                  }}
-                />
-              </span>
+              <EquipmentArt src={artworkForInventoryItem(item)} tier={equipmentTier(item)} />
               <span style={{ minWidth: 0, display: 'grid', gap: 5 }}>
                 <strong style={{ minWidth: 0, fontSize: 15, fontWeight: 950, lineHeight: 1.12 }}>
                   {item.title}
@@ -7462,7 +7622,8 @@ function ClassicTournamentPlayView({
   const completedResult = data.result;
   const shouldShowSummary = statsModalState !== null || unseenPeriod !== null;
   const stats = statsModalState ? dailyGameStatsFromState(statsModalState) : null;
-  const duelCondition = createClassicTournamentCondition(data);
+  const skater = data.career;
+  const duelCondition = skater ? undefined : createClassicTournamentCondition(data);
   const showAmateurRestriction = (): void => {
     guardAmateurMutation(amateurAccess, () => undefined);
   };
@@ -7558,8 +7719,20 @@ function ClassicTournamentPlayView({
         }}
         applyState={applyState}
         applyResolvedState={applyClassicResolvedState}
-        duelCondition={duelCondition}
+        iceFatigue={skater ? { skater } : undefined}
+        duelCondition={skater ? (elapsed,_speeds,_reuse,ms) => classicCondition(skater,ms ?? elapsed) : duelCondition}
+        stickEffects={{ ...soloShotEffects(skater?.gearVersion, skater), aim: data.aim }}
+        shooterMotionTime={skater ? (_scene,_pauses,ms) => classicMotion(skater,ms).motion : undefined}
+        freezeShooterInFlight={!!skater}
+        initialSceneElapsedMs={skater?.sceneMs}
+        initialShooterElapsedMs={skater?.skaterMs}
+        initialFlightRemainingMs={skater?.flightRemainingMs}
+        resultPauseStartsAt={skater?.pauseStart}
+        resultPauseEndsAt={skater?.pauseEnd}
+        shotResultPauseMs={skater?.resultMs}
         longCourtBackground={AMATEUR_TOURNAMENT_COURT_BACKGROUND}
+        rinkCover={canStart && !shouldShowSummary && data.careerFatigue !== undefined
+          ? <CareerSoloPanel skater={{player:{fatigue:data.careerFatigue}}}/> : undefined}
         hudAddon={
           <ClassicRinkLoadoutHud
             state={data}
@@ -7867,7 +8040,8 @@ function CompletionRewardSection({ reward }: {
   </section>;
 }
 
-export function TrainingCompletionModal({ goals, shots, reward, comparison, onClose }: {
+export function TrainingCompletionModal({ goals, shots, reward, comparison, gainedLevels, onClose }: {
+  gainedLevels?:number[]|undefined;
   goals: number;
   shots: number;
   comparison?: CompletionComparisonData | null;
@@ -7877,12 +8051,16 @@ export function TrainingCompletionModal({ goals, shots, reward, comparison, onCl
   return <AccessibleModal title="Тренировка завершена" onClose={onClose}>
     <CompletionRewardSection reward={reward} />
     <p className="modal-copy" style={{ marginTop: 20 }}>Шайбы: {goals} из {shots}</p>
+    <OpenGains levels={gainedLevels}/>
     {comparison && <CompletionComparison data={comparison} />}
     <div className="modal-actions"><button type="button" className="modal-primary btn--cta" style={{ fontSize: 12, letterSpacing: '0.06em', paddingInline: 24 }} onClick={onClose}>{comparison ? completionButtonLabel(comparison) : 'Ок, вернусь завтра'}</button></div>
   </AccessibleModal>;
 }
 
-function TrainingPlayView({
+export function TrainingPlayView({
+  prepared,
+  preview = false,
+  onCancelSetup,
   onBack,
   selectedPeriod = 1,
   playEntranceOnMount = false,
@@ -7891,6 +8069,9 @@ function TrainingPlayView({
   onRouteTransitionConsumed,
 }: {
   onBack: () => void;
+  preview?: boolean;
+  prepared?: { keeper: 'own' | 'guest'; gear: CareerPatch };
+  onCancelSetup: () => void;
   selectedPeriod?: 1 | 2 | 3;
   playEntranceOnMount?: boolean;
   onEntranceConsumed?: () => void;
@@ -7924,7 +8105,26 @@ function TrainingPlayView({
   );
   const [now, setNow] = useState(Date.now());
   const [dismissedResult, setDismissedResult] = useState<string | null>(null);
-  const canShowTrainingDebugControls = initialTrainingDebugSettings.enabled;
+  const career=data?.career;
+  const [keeper,setKeeper]=useState<'own'|'guest'>(prepared?.keeper ?? (career?.ownGoalie?'own':'guest'));
+  const [entered,setEntered]=useState<string|null>(null);
+  const available = Math.max(0, Math.min(100,data?.shots_limit ?? 0) - (data?.shots_taken ?? 0));
+  const confirmed = useRef<TrainingStateResponse | null>(null);
+  const [entryStart, setEntryStart] = useState(0);
+  const [entryMs,setEntryMs]=useState(0);
+  const activeEntry=!!career && !!entered && entered===data?.training_seed;
+  const iceSeed = !preview && activeEntry && data?.state === 'active' ? entered : null;
+  useEffect(() => {
+    if (!iceSeed) return;
+    // A missed update expires server-side. The next shot also confirms presence.
+    const pulse = () => void updateTrainingPresence(iceSeed, true).catch(() => {});
+    const timer = window.setInterval(pulse, 20000);
+    return () => {
+      window.clearInterval(timer);
+      void updateTrainingPresence(iceSeed, false).catch(() => {});
+    };
+  }, [iceSeed]);
+  const canShowTrainingDebugControls = initialTrainingDebugSettings.enabled && !career;
   const trainingPeriodNumber = data?.selected_period ?? selectedPeriod;
   const trainingDefaultSpeeds = useMemo(
     () => speedOverridesForPeriod(trainingPeriodNumber, data?.period_speed_presets),
@@ -7933,7 +8133,13 @@ function TrainingPlayView({
   const effectiveTrainingSpeeds = trainingSpeedOverrides ?? trainingDefaultSpeeds;
   const isTrainingLocked = data?.gameplay_lock?.blocked === true;
   useGameplayLockRefresh(data?.gameplay_lock);
-  const canStartTraining = data?.state === 'idle' && !isTrainingLocked;
+  const canStartTraining = !isTrainingLocked && (data?.state === 'idle' ||
+    (!!career && data?.state==='active' && !activeEntry));
+
+  const [choices,setChoices]=useState<Partial<Record<'own'|'guest',CareerPatch>>>({});
+  const pending=useTrainingSessionStore(s=>s.inFlight);
+  const startError=useTrainingSessionStore(s=>s.error);
+  const choice=prepared?.gear ?? choices[keeper];
   const handleHitboxesChange = useCallback((next: boolean): void => {
     setHitboxesVisible(next);
     saveTrainingHitboxesVisible(next);
@@ -7948,8 +8154,17 @@ function TrainingPlayView({
   }, []);
   const handleStartTraining = useCallback(async (): Promise<TrainingStateResponse | null> => {
     if (!canStartTraining) return null;
-    return start(selectedPeriod);
-  }, [canStartTraining, selectedPeriod, start]);
+    if(!career)return start(selectedPeriod);
+    const started=await start(1,career.amateur ? keeper : 'guest',career.amateur ? choice : undefined);
+    if(started){
+      confirmed.current=started;
+      setEntryStart(started.shots_taken);
+      setEntryMs(Date.now());
+      setEntered(started.training_seed);
+      setNow(Date.now());
+    }
+    return started;
+  }, [canStartTraining, selectedPeriod, start,career,keeper,choice]);
   const submitTrainingShotAndRefreshDaily = useCallback(
     async (args: Parameters<typeof submitShot>[0]) => {
       const result = await submitShot(args);
@@ -7960,16 +8175,31 @@ function TrainingPlayView({
   );
 
   useEffect(() => {
-    if (data?.state !== 'closed' && !isTrainingLocked) return undefined;
+    if (data?.state !== 'closed' && !isTrainingLocked && !activeEntry) return undefined;
     const id = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(id);
-  }, [data?.state, isTrainingLocked]);
+  }, [data?.state, isTrainingLocked,activeEntry]);
 
   if (!data) return null;
 
   const isTrainingActive = data.state === 'active';
   const isTrainingClosed = data.state === 'closed';
-  const isTrainingPlayable = isTrainingActive && !isTrainingLocked;
+  const isTrainingPlayable = isTrainingActive && !isTrainingLocked && (!career||activeEntry);
+  const leaveIce = () => {
+    if (career && canStartTraining) {
+      if (!pending) onCancelSetup();
+      return;
+    }
+    // Wait for the authoritative shot before leaving the rink.
+    const last = confirmed.current;
+    if (activeEntry && last?.training_seed === entered && last.shots_taken !== data.shots_taken) return;
+    onBack();
+  };
+  const trainingTeam=career?.team;
+  const trainingEffects = openShotEffects(career?.gearVersion, career?.skater, career?.aim, trainingTeam);
+  const timeOnIce = activeEntry ? Math.max(0, now - entryMs) : 0;
+  const entryShots = activeEntry ? (confirmed.current?.shots_taken ?? entryStart) - entryStart : 0;
+  const enduranceBonus = openEndurancePercent(entryShots);
   const nextDayAt = new Date(data.next_day_starts_at).getTime();
   const nextDayRemaining = Math.max(0, nextDayAt - now);
   const lockEnd = data.gameplay_lock?.ends_at ? Date.parse(data.gameplay_lock.ends_at) : 0;
@@ -7990,25 +8220,76 @@ function TrainingPlayView({
   return (
     <>
       {isTrainingClosed && data.completion_reward && dismissedResult !== data.day_date && (
-        <TrainingCompletionModal goals={data.goals} shots={data.shots_taken} reward={data.completion_reward} comparison={data.completion_comparison ?? null} onClose={() => setDismissedResult(data.day_date)} />
+        <TrainingCompletionModal gainedLevels={career?.gainedLevels} goals={data.goals} shots={data.shots_taken} reward={data.completion_reward} comparison={data.completion_comparison ?? null} onClose={prepared ? onBack : () => setDismissedResult(data.day_date)} />
       )}
       <PlayView<TrainingStateResponse>
-        suppressedByModal={!isTrainingPlayable}
+        suppressedByModal={!isTrainingPlayable && !(prepared && canStartTraining)}
+        readyPresence={prepared && canStartTraining ? { playerReady: true, goalieReady: true } : undefined}
+        hideSoundAction={!!prepared}
+        rinkCover={!prepared && career && canStartTraining && (
+          <TrainingSetup
+            mode={career.amateur ? keeper : 'beginner'}
+            playerFatigue={data.preparation?.player ?? career.skater.player.fatigue}
+            goalieFatigue={data.preparation?.goalie ?? trainingTeam?.goalie.fatigue}
+            disabled={pending}
+            gear={choice ?? {}}
+            change={patch => setChoices(prev => ({ ...prev, [keeper]: mergeTrainingGear(prev[keeper], patch) }))}
+            error={startError}
+          >
+            {career.amateur && <>
+              <SegmentedTabs ariaLabel="Вратарь"
+                items={[{ id: 'guest', label: 'Клубный' }, { id: 'own', label: 'Свой' }]}
+                activeTab={keeper} onChange={setKeeper} disabled={pending} />
+              <p className="training-rink-hint" aria-live="polite">
+                {keeper === 'own' ? 'Устают оба. Запас питания общий.' :
+                  'Стандартный вратарь лиги. Твой вратарь отдыхает.'}
+              </p>
+            </>}
+            {available > 0 && (
+              <OpenRewards
+                shots={available}
+                own={career.amateur && keeper === 'own'}
+                skillUnits={data.preparation?.skillUnits}
+                playerRewards={data.preparation?.playerRewards}
+                goalieRewards={data.preparation?.goalieRewards}
+              />
+            )}
+          </TrainingSetup>
+        )}
         showIceCar={isTrainingClosed || isTrainingLocked}
         maintenanceMode="flood"
         playEntranceOnMount={isTrainingPlayable ? playEntranceOnMount : false}
         onEntranceConsumed={onEntranceConsumed}
         playRouteTransitionOnMount={playRouteTransitionOnMount}
         onRouteTransitionConsumed={onRouteTransitionConsumed}
-        onBack={onBack}
+        onBack={leaveIce}
         active={isTrainingPlayable}
         seed={data.training_seed}
         goalieId={data.goalie_id}
         periodNumber={data.selected_period ?? selectedPeriod}
         scoreboardPeriodNumber={1}
         scoreboardPeriodsTotal={1}
+        scoreboardModel={career && !isTrainingLocked && !isTrainingClosed ? ({ goals, shots }) => {
+          const percent = shots ? 100 * goals / shots : 0;
+          return { rows: [{ id: 'open', metrics: [
+            { id: 'goals', label: 'ГОЛЫ', value: String(goals) },
+            { id: 'shots', label: 'БРОСКИ', value: shots + '/' + data.shots_limit },
+            { id: 'accuracy', label: 'ТОЧНОСТЬ', value: shots ? percent.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%' : '—' },
+            { id: 'time', label: 'НА ЛЬДУ', value: formatMs(timeOnIce) },
+          ] }] };
+        } : undefined}
+        iceFatigue={career ? { skater: career.skater, ownGoalie: trainingTeam } : undefined}
+        stickEffects={trainingEffects}
+        shooterMotionTime={career ? (_scene,_pauses,ms)=>classicMotion(career.skater,ms).motion:undefined}
+        duelCondition={career ? (elapsed,_speeds,_reusable,ms)=>classicCondition(career.skater,ms??elapsed):undefined}
+        courtMotionTime={trainingTeam ? (target,ms)=>target==='goalie'?classicKeeperTime(trainingTeam,ms):ms : undefined}
+        shotResolver={trainingTeam ? context=>{
+          const shot=classicShot({attack:trainingTeam,defense:trainingTeam,practiceGap:trainingEffects.practiceGap,sceneMs:context.input.tapTime,
+            shooterMs:context.input.shooterTapTime??context.input.tapTime,seed:context.seed,index:context.shotIndex,offsets:context.phaseOffsets});
+          return {...shot.result,post:shot.post,contactMs:shot.flightMs,saveBox:shot.saveBox};
+        }:undefined}
         periodSpeedPresets={data.period_speed_presets}
-        speedOverrides={trainingSpeedOverrides ?? undefined}
+        speedOverrides={career ? undefined : trainingSpeedOverrides ?? undefined}
         sessionStartedAt={data.started_at}
         serverNow={data.server_now}
         receivedAtPerformanceMs={data.received_at_performance_ms}
@@ -8017,7 +8298,7 @@ function TrainingPlayView({
         shotsTotal={data.shots_limit}
         timer={trainingTimer}
         timerLabel={trainingTimerLabel}
-        scoreboardNotice={isTrainingLocked ? gameplayLockCopy(data.gameplay_lock!, now) : undefined}
+        scoreboardNotice={isTrainingLocked ? gameplayLockCopy(data.gameplay_lock!, now) : prepared && startError ? startError : undefined}
         shotButtonLabel={
           isTrainingPlayable
             ? undefined
@@ -8027,12 +8308,19 @@ function TrainingPlayView({
                 ? 'ЛЁД ГОТОВИТСЯ'
                 : 'ТРЕНИРОВКА ЗАВЕРШЕНА'
         }
-        inactiveAction={canStartTraining ? handleStartTraining : undefined}
-        entranceBeforeInactiveAction={true}
+        inactiveAction={canStartTraining && !pending ? handleStartTraining : undefined}
+        entranceBeforeInactiveAction={!career}
         backLabel="К тренировке"
+        statusNoticeUnderScoreboard
+        statusNotice={isTrainingPlayable && enduranceBonus > 0
+          ? `Серия ${entryShots} · +${enduranceBonus}% к выносливости`
+          : undefined}
         optimisticAddShot={optimisticAddShot}
         submitShot={submitTrainingShotAndRefreshDaily}
-        applyState={applyState}
+        applyState={next => {
+          if (activeEntry && next.training_seed === entered) confirmed.current = next;
+          applyState(next);
+        }}
         hitboxesVisible={hitboxesVisible}
         playerOptions={TRAINING_STREET_PLAYER_OPTIONS}
         goalieOptions={TRAINING_AMATEUR_GOALIE_OPTIONS}

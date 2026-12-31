@@ -1739,8 +1739,9 @@ describe('AdminScreen', () => {
       screen.getByRole('button', { name: 'Сохранить Восстановление между режимами' }),
     ).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
+    expect(screen.getByRole('button',{name:'Экономика карьеры'})).toBeInTheDocument();
     fireEvent.click(await screen.findByText('Любительская лига'));
-    expect(await screen.findByText(/Месячный рейтинг: общий зачёт и форматы/)).toBeInTheDocument();
+    expect(await screen.findByText(/Фиксированные награды для месяцев без опубликованной экономики карьеры/)).toBeInTheDocument();
     for (const label of ['Общий зачёт', 'Экспресс', 'Микс', 'Классика']) {
       expect(screen.getByText(`${label}: начислять награды`)).toBeInTheDocument();
     }

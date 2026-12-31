@@ -3,7 +3,7 @@ import type { GoalieOptions } from './renderer/Goalie.js';
 import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
 import { PERSPECTIVE_PLAYER_OPTIONS } from './perspectiveActors.js';
 
-export type CosmeticAppearanceMode = 'all' | 'player-only' | 'none' | 'training';
+export type CosmeticAppearanceMode = 'all' | 'player-only' | 'goalie-only' | 'none' | 'training';
 
 export function resolveCosmeticAppearance(
   player: PlayerOptions,
@@ -14,7 +14,7 @@ export function resolveCosmeticAppearance(
   mode: CosmeticAppearanceMode = 'all',
   opponentArenaBackground?: string | null,
 ) {
-  if (mode === 'none' || (mode !== 'training' && Object.values(player.spriteUrls ?? {}).some((url) => url.includes('street-player'))))
+  if (mode === 'none' || (mode !== 'training' && mode !== 'goalie-only' && Object.values(player.spriteUrls ?? {}).some((url) => url.includes('street-player'))))
     return { player, goalie };
   const basePlayer = mode === 'training' ? {
     ...player,
@@ -22,7 +22,7 @@ export function resolveCosmeticAppearance(
     shotSpriteUrls: PERSPECTIVE_PLAYER_OPTIONS.shotSpriteUrls,
   } : player;
   const nextPlayer: PlayerOptions =
-    sprites &&
+    mode !== 'goalie-only' && sprites &&
     [
       'ultimate-player-left',
       'ultimate-player-right',

@@ -36,7 +36,8 @@ export function OchkoStake({ onStarted }: { onStarted: (view: BarGameSnapshot) =
     };
   }, [retry]);
   const stars = Number(amount),
-    valid = !!offer && Number.isSafeInteger(stars) && stars >= 1 && stars <= offer.balance;
+    limit = Math.min(3, offer?.balance ?? 0),
+    valid = !!offer && Number.isSafeInteger(stars) && stars >= 1 && stars <= limit;
   const start = async () => {
     if (lock.current || !offer || (!valid && !pending.current)) return;
     lock.current = true;
@@ -88,7 +89,7 @@ export function OchkoStake({ onStarted }: { onStarted: (view: BarGameSnapshot) =
               type="number"
               inputMode="numeric"
               min="1"
-              max={offer.balance}
+              max={limit}
               step="1"
               value={amount}
               disabled={busy || uncertain}
@@ -96,7 +97,7 @@ export function OchkoStake({ onStarted }: { onStarted: (view: BarGameSnapshot) =
             />
             <Star style={{ color: currencyStarColor }} className="bar-ochko-stake-star" size={22} fill="currentColor" aria-hidden="true" />
           </div>
-          {!valid && <p className="modal-copy">Укажи целое число от 1 до {offer.balance}.</p>}
+          {!valid && <p className="modal-copy">Укажи целое число от 1 до {limit}.</p>}
         </>
       )}
       {error && (

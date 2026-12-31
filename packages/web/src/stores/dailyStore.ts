@@ -1,3 +1,4 @@
+import type { EquipmentPatch } from '../api/inventory.js';
 import { create } from 'zustand';
 import {
   fetchDailyState,
@@ -24,7 +25,7 @@ interface DailyStoreState {
   inFlight: boolean;
   needsReconcile: boolean;
   refresh: () => Promise<void>;
-  startPeriod: () => Promise<DailyStateResponse | null>;
+  startPeriod: (gear?:EquipmentPatch) => Promise<DailyStateResponse | null>;
   applyState: (next: DailyStateResponse) => void;
   setDeferredState: (next: DailyStateResponse) => void;
   applyDeferredState: () => void;
@@ -87,13 +88,13 @@ export const useDailyStore = create<DailyStoreState>()((set, get) => ({
     }
   },
 
-  startPeriod: async () => {
+  startPeriod: async (gear) => {
     if (get().inFlight) return null;
     const submittedState = get().data;
     set({ inFlight: true, error: null });
     try {
       const outcome = await withGameRequestReconciliation({
-        request: (signal) => startDailyPeriod({ signal }),
+        request: (signal) => startDailyPeriod({ signal, ...(gear ? {gear}: {}) }),
         reconcile: (signal) => fetchDailyState({ signal }),
         isReconciled: (state) => state.state !== 'idle',
         isRequestErrorDefinitive: isDefinitiveGameRequestError,

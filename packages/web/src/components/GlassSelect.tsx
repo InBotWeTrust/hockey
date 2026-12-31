@@ -8,6 +8,10 @@ import {
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
+const optionHeight = 38;
+const menuPadding = 6;
+type MenuRect = { top?: number; bottom?: number; left: number; width: number; maxHeight: number };
+
 export interface GlassSelectOption<T extends string> {
   value: T;
   label: string;
@@ -22,16 +26,14 @@ export function GlassSelect<T extends string>({
   buttonClassName,
 }: {
   value: T;
-  options: Array<GlassSelectOption<T>>;
+  options: readonly GlassSelectOption<T>[];
   onChange: (value: T) => void;
   ariaLabel: string;
   buttonClassName?: string;
 }): JSX.Element {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number } | null>(
-    null,
-  );
+  const [menuRect, setMenuRect] = useState<MenuRect | null>(null);
   const ref = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const listboxId = useId();
@@ -73,7 +75,10 @@ export function GlassSelect<T extends string>({
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>): void {
     if (event.key === 'Escape') {
-      if (open) event.preventDefault();
+      if (open) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       setOpen(false);
       return;
     }
@@ -103,8 +108,15 @@ export function GlassSelect<T extends string>({
   function updateMenuRect(): void {
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
+    const gap = 6;
+    const edge = 12;
+    const above = rect.top - gap - edge;
+    const below = window.innerHeight - rect.bottom - gap - edge;
+    const height = Math.min(280, options.length * optionHeight + 2 * (menuPadding + 1));
+    const upward = below < height && above > below;
     setMenuRect({
-      top: rect.bottom + 6,
+      ...(upward ? { bottom: window.innerHeight - rect.top + gap } : { top: rect.bottom + gap }),
+      maxHeight: Math.max(0, Math.min(280, upward ? above : below)),
       left: rect.left,
       width: rect.width,
     });
@@ -142,7 +154,7 @@ export function GlassSelect<T extends string>({
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, true);
     };
-  }, [open]);
+  }, [open, options.length]);
 
   return (
     <div ref={ref} style={{ position: 'relative', minWidth: 0 }}>
@@ -231,8 +243,8 @@ function GlassSelectMenu<T extends string>({
 }: {
   ariaLabel: string;
   id: string;
-  rect: { top: number; left: number; width: number };
-  options: Array<GlassSelectOption<T>>;
+  rect: MenuRect;
+  options: readonly GlassSelectOption<T>[];
   value: T;
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
@@ -253,13 +265,10 @@ function GlassSelectMenu<T extends string>({
       style={{
         position: 'fixed',
         zIndex: 3000,
-        top: rect.top,
-        left: rect.left,
-        width: rect.width,
-        maxHeight: 'min(280px, calc(var(--app-viewport-height, 100dvh) - 24px))',
+        ...rect,
         overflowY: 'auto',
         borderRadius: 18,
-        padding: 6,
+        padding: menuPadding,
         background: 'var(--liquid-modal-bg)',
         border: '1px solid var(--liquid-border)',
         boxShadow: 'var(--liquid-modal-shadow)',
@@ -291,7 +300,7 @@ function GlassSelectMenu<T extends string>({
             style={{
               width: '100%',
               minWidth: 0,
-              height: 38,
+              height: optionHeight,
               border: 'none',
               borderRadius: 12,
               background: active ? 'var(--liquid-inset-bg)' : 'transparent',

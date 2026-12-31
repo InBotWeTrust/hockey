@@ -115,7 +115,9 @@ export async function recordDuelFormatAchievements(client: PoolClient, matchId: 
                 ? (payload.periodTapTime ?? payload.tapTime)
                 : payload.tapTime,
             ),
-            flightMs: speed > 0 ? (PUCK_START.y - GOAL_OPENING.y) / speed : 0,
+            flightMs: asNumber(payload.marathonFlightMs, speed > 0 ? (PUCK_START.y - GOAL_OPENING.y) / speed : 0),
+            ...(typeof payload.marathonFlightMs === 'number'
+              ? { resultPauseMs: asNumber(payload.resultPauseMs, 1000) } : {}),
             travel: asNumber(payload.rhythmTravel),
             boardContacts: asNumber(payload.rhythmBoardContacts),
           };

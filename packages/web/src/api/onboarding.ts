@@ -27,6 +27,7 @@ export type OnboardingStep =
     };
 
 export interface OnboardingRequired {
+  starterSet?: boolean;
   chain: OnboardingChainKey;
   versionId: string;
   steps: OnboardingStep[];

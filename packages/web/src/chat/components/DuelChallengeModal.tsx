@@ -1,3 +1,4 @@
+import { InviteComparison } from '../../components/duel/InviteComparison.js';
 import {useAmateurAccess} from '../../amateur/useAmateurAccess.js';
 import { duelTemplateChoices } from '../../components/duel/duelTemplateChoices.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,6 +19,7 @@ import {
 } from '../../amateur/amateurAccess.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 
+import { DuelProfileLink } from '../../components/DuelProfileLink.js';
 interface DuelChallengeModalProps {
   opponentUserId: string;
   opponentName: string;
@@ -226,11 +228,10 @@ export function DuelChallengeModal({
     <AccessibleModal
       title="Тип дуэли"
       ariaLabel="Выбор типа дуэли"
-      copy={<>Выберите формат вызова для {opponentName}.</>}
       onRequestClose={onClose}
       closeBlocked={challengeMutation.isPending}
       backdropStyle={{
-        zIndex: 340,
+        zIndex: 260,
         alignItems: 'flex-start',
         paddingTop: 'calc(48px + var(--app-safe-top))',
       }}
@@ -253,7 +254,15 @@ export function DuelChallengeModal({
         </button>
       }
     >
-      <div style={{ display: 'grid', gap: 16 }}>
+      <div style={{ display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ minWidth: 0, fontSize: 14, fontWeight: 700 }}>
+            <DuelProfileLink id={opponentUserId} name={opponentName} />
+          </div>
+          <div style={{ flexShrink: 0 }}>
+            <InviteComparison key={opponentUserId} opponentId={opponentUserId} />
+          </div>
+        </div>
         <div style={{ display: 'grid', gap: 8 }}>
           {templatesQuery.isLoading && (
             <div className="glass" style={{ borderRadius: 18, padding: 14, color: 'var(--muted)' }}>
@@ -291,7 +300,7 @@ export function DuelChallengeModal({
                   }}
                   style={{
                     borderRadius: 18,
-                    padding: '12px 14px',
+                    padding: '10px 14px',
                     textAlign: 'left',
                     display: 'grid',
                     gap: 4,

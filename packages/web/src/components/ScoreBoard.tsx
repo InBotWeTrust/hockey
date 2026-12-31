@@ -1,4 +1,6 @@
 import { AvatarImage } from './AvatarImage.js';
+import {ChevronRight} from 'lucide-react';
+
 export type GameScoreboardMetricTone = 'default' | 'timer' | 'muted' | 'warning' | 'danger';
 export type GameScoreboardMetricEmphasis = 'default' | 'large' | 'small';
 
@@ -19,6 +21,7 @@ export interface GameScoreboardRow {
 }
 
 export interface GameScoreboardStatusLine {
+  onCompare?: () => void;
   id: string;
   label: string;
   value: string;
@@ -51,6 +54,7 @@ export interface ScoreBoardProps {
 }
 
 export interface ScoreBoardOpponent {
+  onCompare?: () => void;
   scoreSeparator?: string;
   scoreColumnWeight?: number;
   name: string;
@@ -116,6 +120,7 @@ export function buildGameScoreboardModel({
     ? {
         id: 'opponent',
         label: opponent.name,
+        ...(opponent.onCompare ? {onCompare:opponent.onCompare} : {}),
         value: `${opponent.shotsLabel ?? String(opponent.shots)} · ${opponent.time.toUpperCase()}`,
         avatarUrl: opponent.avatarUrl,
         tone: opponent.timeTone ?? 'muted',
@@ -142,6 +147,7 @@ export function GameScoreboard({
   notice,
   ariaLabel = 'Игровое табло',
 }: GameScoreboardProps): JSX.Element {
+  const StatusRow = statusLine?.onCompare ? 'button' : 'div';
   return (
     <section className="game-scoreboard game-scoreboard--stable-surface" aria-label={ariaLabel}>
       <div className="game-scoreboard__rows">
@@ -200,9 +206,11 @@ export function GameScoreboard({
         ))}
       </div>
       {statusLine && (
-        <div
+        <StatusRow
+          type={statusLine.onCompare ? 'button' : undefined}
+          onClick={statusLine.onCompare}
           className={`game-scoreboard__status-line game-scoreboard__status-line--${statusLine.tone ?? 'muted'}`}
-          aria-label={`${statusLine.id === 'opponent' ? 'Соперник' : 'Статус'}: ${statusLine.label}`}
+          aria-label={statusLine.onCompare ? `Сравнить с ${statusLine.label}` : `${statusLine.id === 'opponent' ? 'Соперник' : 'Статус'}: ${statusLine.label}`}
         >
           {statusLine.avatarUrl ? (
             <AvatarImage className="game-scoreboard__status-avatar" src={statusLine.avatarUrl} alt="" />
@@ -211,9 +219,14 @@ export function GameScoreboard({
               {statusLine.label.trim().charAt(0).toUpperCase() || '?'}
             </span>
           )}
-          <span className="game-scoreboard__status-label">{statusLine.label}</span>
+          {statusLine.onCompare ? (
+            <span className="game-scoreboard__compare">
+              <span className="game-scoreboard__status-label">{statusLine.label}</span>
+              <ChevronRight size={14} aria-hidden="true"/>
+            </span>
+          ) : <span className="game-scoreboard__status-label">{statusLine.label}</span>}
           <span className="game-scoreboard__status-value">{statusLine.value}</span>
-        </div>
+        </StatusRow>
       )}
       {notice && <div className="game-scoreboard__notice">{notice}</div>}
     </section>

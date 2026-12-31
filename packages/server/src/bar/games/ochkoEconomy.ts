@@ -6,7 +6,7 @@ export function chooseStake(balance: number, sample: number): number {
     throw new AppError('bar_no_stars', 'Для игры нужна хотя бы одна звезда.', 409);
   if (!Number.isFinite(sample) || sample < 0 || sample >= 1)
     throw new Error('Invalid random sample');
-  return 1 + Math.floor(sample * Math.min(30, balance));
+  return 1 + Math.floor(sample * Math.min(3, balance));
 }
 export function ochkoPayout(amount: number, winner: 0 | 1 | 'draw' | 'technical'): number {
   return winner === 0 ? amount * 2 : winner === 'draw' || winner === 'technical' ? amount : 0;

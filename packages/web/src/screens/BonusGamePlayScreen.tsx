@@ -10,6 +10,7 @@ import {cyberpunkNotice} from '../game/cyberpunkNotice';
 import {cyberpunkEarliestTap,sampleCyberpunkEnvironment,cyberpunkCrossings,cyberpunkShooterMotion,cyberpunkEnvironmentForHistory,type CyberpunkPanelEvent} from '@hockey/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  bonusShotEffects, classicCondition, classicMotion, classicRhythmPosition, type ClassicSkater,
   createSkiAttemptSampler, resolveSkiCourtShot, skiVisualAt, skiNotice, skiSnowStrength,
   type BonusChallengeShotPause,
   beachCleanupRules, beachWindMotion, beachWindClock, activeWind, sampleBeachPuddles,
@@ -37,6 +38,8 @@ import type {
   BonusPeriodRule,
 } from '../api/bonusGames.js';
 import { startBonusAttempt } from '../api/bonusGames.js';
+import { CareerMatchGear } from './CareerMatchGear.js';
+import { CareerSoloPanel, CareerGains } from './CareerSoloPanel.js';
 import { fetchMyInventory, type InventoryEquipmentKind } from '../api/inventory.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import type { GameScoreboardModel } from '../components/ScoreBoard.js';
@@ -414,6 +417,7 @@ export function BonusResult({
           <BonusResultMetric label="Попадания" value={`${accuracy}%`} />
         </div>
       ) : null}
+      <CareerGains levels={attempt.career?.gainedLevels} units={attempt.career?.gainedUnits}/>
       {kind === 'completed' && attempt.record && <dl className="bonus-game-record-result">
         {!enduranceRules && <div><dt>Время прохождения</dt><dd>{formatBonusRecord('speed',attempt.record)}</dd></div>}
         <div><dt>Личный рекорд</dt><dd>{formatBonusRecord(attempt.rules.skill_code,attempt.record.personalBest)}</dd></div>
@@ -506,7 +510,12 @@ function goalieConfigFor(attempt: BonusGameAttempt, rule: BonusPeriodRule): Goal
 function speedOverridesFor(
   rule: BonusPeriodRule,
   loadout: BonusGameAttempt['current_loadout'],
+  skater?: ClassicSkater,
 ): SpeedOverrides {
+  if (skater) return {
+    goalFreq: rule.goal_frequency, goalieFreq: rule.goalie_frequency,
+    shooterFreq: skater.shooterHz, puckSpeed: skater.puck,
+  };
   const effects = loadout?.items.map((item) => item.effects) ?? [];
   const sum = (key: keyof (typeof effects)[number]): number =>
     effects.reduce((total, effect) => total + effect[key], 0);
@@ -551,7 +560,19 @@ function BonusInventoryPicker({
           Не удалось загрузить инвентарь.
         </p>
       ) : null}
-      <div className="bonus-game-inventory-fields">
+      {inventory.data?.preferences ? (
+        <div className="bonus-career-gear">
+          <CareerMatchGear inventory={inventory.data} solo period overrides={{}}
+            selection={{stick:null,skates:null,nutrition:null,...selection}} disabled={busy}
+            change={patch=>onChange({
+              ...selection,
+              ...(patch.stickItemId !== undefined ? {stick:patch.stickItemId} : {}),
+              ...(patch.skatesItemId !== undefined ? {skates:patch.skatesItemId} : {}),
+              ...(patch.nutritionItemId !== undefined ? {nutrition:patch.nutritionItemId} : {}),
+            })}/>
+          <p className="modal-copy">Автозамена и питание по настройкам раздевалки.</p>
+        </div>
+      ) : <div className="bonus-game-inventory-fields">
         {kinds.map(({ kind, label }) => (
           <label key={kind}>
             <span>{label}</span>
@@ -571,7 +592,7 @@ function BonusInventoryPicker({
             </select>
           </label>
         ))}
-      </div>
+      </div>}
       <div className="modal-actions">
         <button type="button" className="btn btn--ghost" disabled={busy} onClick={onCancel}>
           Назад
@@ -605,6 +626,7 @@ export function BonusGamePlayScreen(): JSX.Element {
   const needsReconcile = useBonusGameStore((state) => state.needsReconcile);
   const receivedAtPerformanceMs = useBonusGameStore((state) => state.receivedAtPerformanceMs);
   const pendingShot = useBonusGameStore((state) => state.pendingShot);
+  const optimisticBase = useBonusGameStore((state) => state.optimisticShotBase);
   const loadCurrent = useBonusGameStore((state) => state.loadCurrent);
   const loadAttempt = useBonusGameStore((state) => state.loadAttempt);
   const applyPendingShot = useBonusGameStore((state) => state.applyPendingShot);
@@ -708,7 +730,10 @@ export function BonusGamePlayScreen(): JSX.Element {
     const pendingAttempt = pendingShot.attempt;
     const pendingRule = ruleForPeriod(pendingAttempt, pendingAttempt.current_period);
     if (pendingRule === null) return;
-    const puckSpeed = speedOverridesFor(pendingRule, pendingAttempt.current_loadout).puckSpeed;
+    const current = useBonusGameStore.getState().attempt;
+    const skater = current?.id === pendingAttempt.id && current.current_period === pendingAttempt.current_period
+      ? current.career?.skater : undefined;
+    const puckSpeed = speedOverridesFor(pendingRule, pendingAttempt.current_loadout, skater).puckSpeed;
     const dryFlightMs = (PUCK_START.y - GOAL_OPENING.y) / puckSpeed;
     const flightMs = pendingAttempt.rules.challenge_environment?.beach
       ? bonusPendingFlightMs(pendingAttempt, dryFlightMs) : dryFlightMs;
@@ -896,9 +921,12 @@ export function BonusGamePlayScreen(): JSX.Element {
   const handleStartPeriod = useCallback(async (): Promise<BonusGameAttempt | null> => {
     if (inFlight) return null;
     const result = await startPeriod(attempt?.rules.use_inventory ? inventorySelection : undefined);
-    if (result !== null) setInventoryOpen(false);
+    if (result !== null) {
+      setInventoryOpen(false);
+      if (attempt?.career) setInventorySelection({});
+    }
     return result;
-  }, [attempt?.rules.use_inventory, inFlight, inventorySelection, startPeriod]);
+  }, [attempt?.rules.use_inventory, attempt?.career, inFlight, inventorySelection, startPeriod]);
   const requestStartPeriod = useCallback(async (): Promise<BonusGameAttempt | null> => {
     if (attempt?.rules.use_inventory) {
       setInventoryOpen(true);
@@ -993,9 +1021,13 @@ export function BonusGamePlayScreen(): JSX.Element {
   if (rule === null || (isPeriodActive && attempt.period_started_at === null)) {
     return <ModeState role="alert" text="Не удалось прочитать правила активного периода." />;
   }
-  const clockBasis = isPeriodActive
-    ? deriveBonusGameClockBasis(attempt)
-    : { sceneElapsedMs: 0, shooterElapsedMs: 0 };
+  const skater = attempt.career?.skater;
+  const careerEffects = skater ? bonusShotEffects(attempt.game_core_version, skater) : undefined;
+  const clockBasis = deriveBonusGameClockBasis(skater && optimisticBase ? optimisticBase : attempt);
+  const pauseStart = Date.parse(clockBasis.resultPauseStartsAt ?? '');
+  const pauseEnd = Date.parse(clockBasis.resultPauseEndsAt ?? '');
+  const serverMs = Date.parse(attempt.server_now);
+  const currentMs = () => serverMs + Math.max(0, performance.now() - (receivedAtPerformanceMs ?? performance.now()));
   const periodEndsAt = isPeriodActive && attempt.period_ends_at
     ? Date.parse(attempt.period_ends_at)
     : undefined;
@@ -1006,7 +1038,7 @@ export function BonusGamePlayScreen(): JSX.Element {
   const idleTimerMs =
     attempt.rules.skill_code === 'speed' ? futureBonusPeriodDurationMs(attempt) : rule.duration_ms;
   const goalieConfig = goalieConfigFor(attempt, rule);
-  const speedOverrides = speedOverridesFor(rule, attempt.current_loadout);
+  const speedOverrides = speedOverridesFor(rule, attempt.current_loadout, skater);
   const initialEnvironment = attempt.rules.challenge_environment ?? null;
   const cleanupCache = beachCleanupCacheRef.current;
   if (initialEnvironment?.beach?.interactive && (cleanupCache?.source !== initialEnvironment ||
@@ -1061,7 +1093,7 @@ export function BonusGamePlayScreen(): JSX.Element {
         condition.puckSpeedDelta = speeds.puckSpeed * (condition.puckSpeedMultiplier - 1);
         return condition;
       };
-  const stickItem = attempt.current_loadout?.items.find((item) => item.kind === 'stick');
+  const stickItem = skater ? undefined : attempt.current_loadout?.items.find((item) => item.kind === 'stick');
   const arenaArtworkUrl = versionBonusGameArtwork(skiRules?'/bonus-games/arenas/ski-resort-slope.webp':attempt.arena.artwork_url);
   const goalieOptions = bonusGoalieOptions(attempt);
   const preloadAssets = [
@@ -1069,7 +1101,8 @@ export function BonusGamePlayScreen(): JSX.Element {
     goalieOptions.idleSpriteUrl!,
     goalieOptions.saveSpriteUrl!,
   ];
-  const clockRebaseKey = deriveBonusGameClockEpoch(attempt);
+  const epoch = deriveBonusGameClockEpoch(attempt);
+  const clockRebaseKey = skater ? `${epoch}:${attempt.career?.lastTapMs ?? ''}` : epoch;
   const terminalShotsTotal = attempt.rules.periods.reduce(
     (total, period) => total + (period.shots_limit ?? 0),
     0,
@@ -1184,12 +1217,24 @@ export function BonusGamePlayScreen(): JSX.Element {
         speedOverrides={speedOverrides}
         beachEnvironment={attempt.game_core_version >= 72 && attempt.rules.slug === 'challenge-beach'
           ? challengeEnvironment?.beach : undefined}
-        duelCondition={challengeCondition}
+        iceFatigue={skater ? { skater } : undefined}
+        duelCondition={skater ? (elapsed, _speeds, _reuse, ms) => classicCondition(skater, ms ?? elapsed) : challengeCondition}
+        freezeShooterInFlight={!!skater}
+        initialFlightRemainingMs={clockBasis.flightRemainingMs}
+        shotResultPauseMs={skater?.resultMs}
+        resultPauseStartsAt={clockBasis.resultPauseStartsAt}
+        resultPauseEndsAt={clockBasis.resultPauseEndsAt}
+        sceneTimeScale={skater ? () => {
+          const now = currentMs();
+          return now >= pauseStart && now < pauseEnd ? 0 : 1;
+        } : undefined}
         cyberpunkEnvironment={cyberRules?{rules:cyberRules,taps:attempt.current_period_panel_events??[]}:undefined}
         scoreboardDimmed={Boolean(cyberRules && cyberUiNow?.scene.outage)}
         rinkUnderlay={cyberRules&&cyberUiNow?<CyberpunkEffects scene={cyberUiNow.scene} layer="ice"/>:undefined}
-        shooterMotionTime={attempt.rules.skill_code==='rhythm' ? (time,local)=>rhythmMotionTime({},time,speedOverrides.shooterFreq,[...(attempt.current_period_shot_pauses??[]),...local.filter(p=>!(attempt.current_period_shot_pauses??[]).some(a=>Math.abs(a.tapTime-p.tapTime)<.001))]) : cyberRules ? (time,local)=>{const r=cyberRuntimeRef.current!;r.time=time;r.pauses=[...(attempt.current_period_shot_pauses??[]),...local.filter(p=>!(attempt.current_period_shot_pauses??[]).some(a=>Math.abs(a.tapTime-p.tapTime)<.001))];return cyberpunkShooterMotion(challengeEnvironment!,time,speedOverrides.shooterFreq,r.pauses);} : skiRuntime ? (time,local)=>{skiRuntime.time=time;skiRuntime.pauses=skiPauses(local);return skiRuntime.sampler.player(time,skiRuntime.pauses).clock;} : useMotionClock ? motionSamplerRef.current!.sample : undefined}
-        canStartAction={cyberRules || challengeEnvironment?.beach?.interactive ? () => {
+        shooterMotionTime={skater ? (_scene, _pauses, ms) => classicMotion(skater, ms).motion
+          : attempt.rules.skill_code==='rhythm' ? (time,local)=>rhythmMotionTime({},time,speedOverrides.shooterFreq,[...(attempt.current_period_shot_pauses??[]),...local.filter(p=>!(attempt.current_period_shot_pauses??[]).some(a=>Math.abs(a.tapTime-p.tapTime)<.001))]) : cyberRules ? (time,local)=>{const r=cyberRuntimeRef.current!;r.time=time;r.pauses=[...(attempt.current_period_shot_pauses??[]),...local.filter(p=>!(attempt.current_period_shot_pauses??[]).some(a=>Math.abs(a.tapTime-p.tapTime)<.001))];return cyberpunkShooterMotion(challengeEnvironment!,time,speedOverrides.shooterFreq,r.pauses);} : skiRuntime ? (time,local)=>{skiRuntime.time=time;skiRuntime.pauses=skiPauses(local);return skiRuntime.sampler.player(time,skiRuntime.pauses).clock;} : useMotionClock ? motionSamplerRef.current!.sample : undefined}
+        canStartAction={skater || cyberRules || challengeEnvironment?.beach?.interactive ? () => {
+          if (skater && currentMs() < pauseEnd) return false;
           const state = useBonusGameStore.getState();
           return !state.inFlight && !state.needsReconcile && !state.pendingShot;
         } : undefined}
@@ -1219,7 +1264,7 @@ export function BonusGamePlayScreen(): JSX.Element {
         statusNoticeTone={cyberRules?cyberUiNow?.tone:skiRuntime ? skiUi.tone : undefined}
         statusNoticeClassName="bonus-challenge-environment-notice"
         statusNoticeUnderScoreboard={!!cyberRules || !!skiRuntime || challengeEnvironment?.baseModifiers !== undefined}
-        stickEffects={{
+        stickEffects={careerEffects ?? {
           ...STICK_NEUTRAL,
           shotZoneMultiplier: stickItem?.effects.shotZoneMultiplier ?? 1,
         }}
@@ -1263,6 +1308,8 @@ export function BonusGamePlayScreen(): JSX.Element {
                     : 'НАЧАТЬ'
                   : undefined
         }
+        rinkCover={isIdle && !isBetweenPeriods && !previewRequired && !inventoryOpen && attempt.career ?
+          <CareerSoloPanel skater={attempt.career}/> : null}
         primaryActionBlocked={needsReconcile || Boolean(challengeEnvironment?.beach?.interactive && inFlight && !pendingShot)}
         inactiveAction={
           isIdle && !isBetweenPeriods && !previewRequired ? requestStartPeriod : undefined
@@ -1281,8 +1328,11 @@ export function BonusGamePlayScreen(): JSX.Element {
         periodEndsAt={periodEndsAt}
         scoreboardEndsAt={scoreboardEndsAt}
         onSceneClock={rhythmRules ? (_scene, shooter) => {
-          const travel = shooter * rule.shooter_frequency * 2 / 1000;
-          const boardContacts=countRhythmBoardContacts(shooter,rule.shooter_frequency,getSessionPhaseOffsets(attempt.attempt_seed).shooter);
+          const phase = getSessionPhaseOffsets(attempt.attempt_seed).shooter;
+          const { travel, boardContacts } = skater ? classicRhythmPosition(skater, shooter, phase) : {
+            travel: shooter * rule.shooter_frequency * 2 / 1000,
+            boardContacts: countRhythmBoardContacts(shooter, rule.shooter_frequency, phase),
+          };
           const lastGoalContacts=rhythmHistory.filter(shot=>shot.goal).at(-1)?.boardContacts??0;
           const expired=rhythmRules.boardContactLimit ? boardContacts-lastGoalContacts>=rhythmRules.boardContactLimit : travel-rhythmProjection!.lastGoalTravel>2+1e-9;
           if (rhythmProjection!.currentSeries > 0 && expired) {
@@ -1368,18 +1418,29 @@ export function BonusGamePlayScreen(): JSX.Element {
         onShotResolved={
           rhythmRules ? context=>{
             setRhythmAnimating(true);
-            rhythmPendingRef.current={index:context.shotIndex,travel:(context.input.shooterMotionTime??context.input.shooterTapTime??0)*rule.shooter_frequency*2/1000,boardContacts:countRhythmBoardContacts(context.input.shooterMotionTime??context.input.shooterTapTime??0,rule.shooter_frequency,getSessionPhaseOffsets(attempt.attempt_seed).shooter),goal:context.result.type==='goal'};
+            const motion = context.input.shooterMotionTime ?? context.input.shooterTapTime ?? 0;
+            const hz = skater?.shooterHz ?? rule.shooter_frequency;
+            rhythmPendingRef.current = {
+              index: context.shotIndex, travel: motion * hz * 2 / 1000,
+              boardContacts: countRhythmBoardContacts(motion, hz, getSessionPhaseOffsets(attempt.attempt_seed).shooter),
+              goal: context.result.type === 'goal',
+            };
             return {details:[]};
           } : isMarksmanship
             ? (context) => {
                 const classification = classifyMarksmanshipShot({
                   shotInput: context.input,
+                  ...(careerEffects ? { stickEffects: careerEffects } : {}),
                   goalie: context.goalieConfig,
                   seed: context.seed,
                   shotIndex: context.shotIndex,
                   phaseOffsets: context.phaseOffsets,
-                  earliestTapTime: cyberRules ? Math.max(earliestMarksmanshipTapRef.current,cyberpunkEarliestTap(attempt.current_period_shot_pauses??[])) : earliestMarksmanshipTapRef.current,
-                  shooterMotionAt:cyberRules?time=>cyberpunkShooterMotion(challengeEnvironment!,time,speedOverrides.shooterFreq,cyberRuntimeRef.current?.pauses??[]):undefined,
+                  earliestTapTime: skater && attempt.career?.lastTapMs != null
+                    ? attempt.career.lastTapMs + (PUCK_START.y - GOAL_OPENING.y) / skater.puck
+                    : cyberRules ? Math.max(earliestMarksmanshipTapRef.current,cyberpunkEarliestTap(attempt.current_period_shot_pauses??[])) : earliestMarksmanshipTapRef.current,
+                  shooterMotionAt: skater
+                    ? time => classicMotion(skater, Math.max(0, time - context.input.tapTime + (context.input.shooterTapTime ?? context.input.tapTime))).motion
+                    : cyberRules?time=>cyberpunkShooterMotion(challengeEnvironment!,time,speedOverrides.shooterFreq,cyberRuntimeRef.current?.pauses??[]):undefined,
                   courtCrossings:cyberRules?shot=>cyberpunkCrossings(shot,cyberRules,attempt.current_period_panel_events??[],context.phaseOffsets):undefined,
                   scoring: marksmanshipRules!.scoring,
                   previousGoals: marksmanshipGoalInputsRef.current,

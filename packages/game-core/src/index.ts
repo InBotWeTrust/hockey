@@ -1,3 +1,7 @@
+export * from './aim.js';
+export * from './officialTechnique.js';
+export * from './amateurClassic.js';
+export * from './keeperStyle.js';
 export { GAME_CORE_VERSION, isShotCoreVersionCompatible } from './version.js';
 export { OBSERVATION_BANK_VERSION, getObservationScene, validateObservationScene,
   evaluateObservationDecision, type ObservationScene, type ObservationStepKey,
@@ -26,7 +30,7 @@ export { evaluateAdvancedTrainingContinuousShot, findNextAdvancedTrainingWindow,
   ADVANCED_TRAINING_WINDOW_SCAN_STEP_MS, ADVANCED_TRAINING_WINDOW_SCAN_HORIZON_MS,
   type AdvancedTrainingContinuousContext, type AdvancedTrainingWindow,
 } from './advancedTrainingContinuous.js';
-export { getAdvancedTrainingEpisode, sampleAdvancedTrainingEpisode,
+export { GOALIE_WIDTH as EPISODE_GOALIE_WIDTH, getAdvancedTrainingEpisode, sampleAdvancedTrainingEpisode,
   evaluateAdvancedTrainingEpisodeShot, validateAdvancedTrainingEpisode,
   type AdvancedTrainingEpisodeProfile, type AdvancedTrainingEpisodeSample,
 } from './advancedTrainingEpisode.js';
@@ -72,6 +76,7 @@ export {
   PERSPECTIVE_COURT_VISUAL_X_CENTER,
   getPerspectiveCourtGoalOpening,
   getPerspectiveCourtGoalieHitbox,
+  perspectiveGoalieWidth,
   resolvePerspectiveCourtEmptyGoalShot,
   resolvePerspectiveCourtShot,
 } from './court/perspective.js';
@@ -241,4 +246,47 @@ export * from './caretaker/game.js';
 
 export * from './barGames/poolCue.js';
 export * from './barGames/poolReactions.js';
+export {
+  addAmateurSkillUnits,
+  amateurSkillLevel,
+  initialAmateurForm,
+  closeAmateurFormDay,
+  effectiveAmateurSkill,
+  amateurDuelSpeed,
+  type AmateurForm,
+} from './amateurProgression.js';
+export {
+  amateurActivity,
+  openDiscipline,
+  OPEN_ENDURANCE_TIERS,
+  openEndurancePercent,
+  type AmateurActivity,
+  type AmateurWearEvent,
+  type AmateurLoad,
+  type AmateurSkillGain,
+} from './amateurActivity.js';
+export {
+  applyAmateurLoad,
+  initialAmateurFatigue,
+  restAmateur,
+  useAmateurRecovery,
+  amateurGoalieWidthFactor,
+  type AmateurFatigue,
+} from './amateurFatigue.js';
+export {
+  amateurWear,
+  spendAmateurSlot,
+  spendAmateurNutrition,
+  type AmateurItem,
+  type AmateurMovement,
+  type AmateurNutritionFor,
+  type AmateurReplacement,
+} from './amateurWear.js';
+export * from './gym.js';
+export * as practiceDrills from './practice/drills.js';
+export * as practiceConeSpeed from './practice/coneSpeed.js';
+export * as practiceSlalom from './practice/slalom.js';
+export * as practiceDefense from './practice/motion.js';
+export * as practiceRewards from './practice/rewards.js';
+export * from './practice/replay.js';
 export { maxDuelStake, type DuelView } from './barGames/duelStake.js';

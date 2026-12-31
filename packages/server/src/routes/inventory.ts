@@ -1,3 +1,7 @@
+import { recoverCareerFatigue } from '../progression/career.js';
+import { activeGear, gearEffects } from '../progression/economy.js';
+import { careerCatalog, catalogForRevision } from '../progression/catalog.js';
+import { preferenceSchema, savePreferences, type Preferences } from '../progression/preferences.js';
 import type { VisitorState } from '@hockey/game-core';
 import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
@@ -28,6 +32,7 @@ interface InventoryItemRow {
   photo_url: string | null;
   currency_price: number;
   charges_per_purchase: number;
+  resource_capacity: number | null;
   low_stock_threshold: number;
   resource_unit: ResourceUnit;
   rarity: 'common' | 'rare' | 'epic' | 'legendary';
@@ -47,7 +52,25 @@ interface InventoryItemRow {
   charges_reserved: number;
 }
 
+interface GoalieInventoryItem {
+  id: string;
+  itemId: string;
+  kind: 'goalie_skates' | 'goalie_protection';
+  rarity: InventoryItemRow['rarity'];
+  resourceCapacity: number;
+  title: string;
+  resourceUnit: 'distance' | 'shot';
+  chargesAvailable: number;
+  chargesReserved: number;
+}
+
 interface InventoryState {
+  nutritionBonuses?: readonly number[];
+  replacementAllowed?: ReturnType<typeof gearEffects>['replacements'];
+  lastWear?: unknown;
+  preferences?: Preferences;
+  careerCatalog?: Awaited<ReturnType<typeof careerCatalog>>;
+  goalieItems?: GoalieInventoryItem[];
   visitorCard: VisitorState['card'];
   balances: {
     tokens: number;
@@ -57,6 +80,8 @@ interface InventoryState {
     stickItemId: string | null;
     skatesItemId: string | null;
     nutritionItemId: string | null;
+    goalieSkatesItemId?: string | null;
+    goalieProtectionItemId?: string | null;
   };
   items: Record<InventoryKind, InventoryItemDto[]>;
 }
@@ -72,6 +97,7 @@ interface InventoryItemDto {
   currencyPrice: number;
   starPrice: number;
   chargesPerPurchase: number;
+  resourceCapacity?: number;
   lowStockThreshold: number;
   resourceUnit: ResourceUnit;
   resourceLabel: string;
@@ -122,17 +148,23 @@ interface InventoryTransactionDto {
   createdAt: string;
 }
 
-const equipmentPatchSchema = z
-  .object({
+const equipmentPatchSchema = preferenceSchema
+  .extend({
     stickItemId: z.string().uuid().nullable().optional(),
     skatesItemId: z.string().uuid().nullable().optional(),
     nutritionItemId: z.string().uuid().nullable().optional(),
+    goalieSkatesItemId: z.string().uuid().nullable().optional(),
+    goalieProtectionItemId: z.string().uuid().nullable().optional(),
   })
   .refine(
     (value) =>
+      value.nutritionFor !== undefined ||
+      Object.keys(value.replacementRules ?? {}).length > 0 ||
       value.stickItemId !== undefined ||
       value.skatesItemId !== undefined ||
-      value.nutritionItemId !== undefined,
+      value.nutritionItemId !== undefined ||
+      value.goalieSkatesItemId !== undefined ||
+      value.goalieProtectionItemId !== undefined,
     'no changes',
   );
 
@@ -146,6 +178,14 @@ const useRecoveryKitSchema = z.object({
   buyIfNeeded: z.boolean().default(false),
   idempotencyKey: z.string().uuid(),
 });
+
+const recoverAthleteSchema = z.object({
+  action: z.literal('recover'),
+  role: z.enum(['player', 'goalie']),
+  itemId: z.string().uuid(),
+  idempotencyKey: z.string().uuid(),
+}).strict();
+const recoveryRequest = z.union([recoverAthleteSchema, useRecoveryKitSchema]);
 
 const transactionHistoryQuerySchema = z.object({
   filter: z.enum(['all', 'credit', 'debit', 'ruble']).default('all'),
@@ -299,6 +339,8 @@ function transactionSubtitle(
     }
   } else if (reason === 'recovery_kit_use') {
     parts.push('восстановление');
+    const points = Number(metadata.fatigue_reduction);
+    if (points > 0) parts.push(points < 0.1 ? 'Усталость снизилась менее чем на 0,1' : `Усталость −${points.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`);
     const recoveryMinutes = numberMetadata(metadata, 'recovery_minutes');
     if (recoveryMinutes > 0) parts.push(`−${recoveryMinutes} минут`);
   } else if (
@@ -454,11 +496,19 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
   const { rows: accountRows } = await client.query<{
     balance: number;
     stars: number;
+    has_goalie: boolean;
+    last_wear: unknown;
+    replacement_rules: Preferences['replacementRules'] | null;
+    nutrition_for: Preferences['nutritionFor'];
+    equipped_goalie_skates_instance_id: string | null;
+    equipped_goalie_protection_instance_id: string | null;
     equipped_stick_id: string | null;
     equipped_skates_id: string | null;
     equipped_nutrition_id: string | null;
   }>(
-    `select coalesce(c.balance, 0)::int as balance,
+    `select ac.goalie_id is not null as has_goalie, ac.last_wear, ac.replacement_rules, ac.nutrition_for,
+            e.equipped_goalie_skates_instance_id, e.equipped_goalie_protection_instance_id,
+            coalesce(c.balance, 0)::int as balance,
             coalesce(u.xp, 0)::int as stars,
             coalesce(e.equipped_stick_instance_id, e.equipped_stick_item_id) as equipped_stick_id,
             coalesce(e.equipped_skates_instance_id, e.equipped_skates_item_id) as equipped_skates_id,
@@ -466,6 +516,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
        from users u
        left join user_currency_account c on c.user_id = u.id
        left join user_equipment e on e.user_id = u.id
+       left join amateur_career ac on ac.user_id = u.id and ac.version=1
       where u.id = $1`,
     [userId],
   );
@@ -475,7 +526,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
   const { rows } = await client.query<InventoryItemRow>(
     `select coalesce(instance.id, i.id) as id,
             i.id as item_id,
-            instance.id as instance_id,
+            instance.id as instance_id, instance.resource_capacity,
             i.item_kind, i.title, i.description, i.photo_url, i.currency_price,
             i.charges_per_purchase, i.low_stock_threshold, i.resource_unit, i.rarity,
             i.power_score, i.duel_period_cost,
@@ -486,9 +537,9 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
             i.effect_fatigue_delay_ms, i.effect_fatigue_speed_multiplier,
             i.effect_recovery_minutes,
             case
-              when instance.id is not null then instance.charges_available
+              when instance.id is not null then instance.charges_available - instance.career_debt
               else coalesce(legacy.charges_available, 0)
-            end::int as charges_available,
+            end::float8 as charges_available,
             case
               when instance.id is not null then instance.charges_reserved
               else coalesce(legacy.charges_reserved, 0)
@@ -523,6 +574,7 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
       currencyPrice: Number(row.currency_price),
       starPrice: Math.ceil(Number(row.currency_price) / starDivisor),
       chargesPerPurchase: Number(row.charges_per_purchase),
+      ...(row.resource_capacity != null ? { resourceCapacity: row.resource_capacity } : {}),
       lowStockThreshold: Number(row.low_stock_threshold),
       resourceUnit: row.resource_unit,
       resourceLabel: resourceLabel(row.resource_unit, chargesAvailable),
@@ -554,8 +606,27 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
     return active?.id ?? null;
   };
 
+  const goalieItems = account.has_goalie ? (await client.query<GoalieInventoryItem>(
+    `select a.id,i.id as "itemId",i.item_kind as kind,i.title,i.resource_unit as "resourceUnit",i.rarity,
+            coalesce(a.resource_capacity,i.charges_per_purchase) as "resourceCapacity",
+            (a.charges_available-a.career_debt)::float8 as "chargesAvailable",a.charges_reserved as "chargesReserved"
+       from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
+      where a.user_id=$1 and i.deleted_at is null and i.item_kind in ('goalie_skates','goalie_protection')
+      order by i.item_kind,a.created_at,a.id`, [userId])).rows : undefined;
+  const goalieSelection = (kind: GoalieInventoryItem['kind'], id: string | null) =>
+    goalieItems?.find(item => item.kind === kind && item.id === id && item.chargesAvailable > 0)?.id ?? null;
   const card = (await client.query<{ purchased: boolean; active: boolean; expires_at: Date | null }>("select purchased_at is not null as purchased,coalesce(expires_at>clock_timestamp(),false) as active,expires_at from bar_visitor_accounts where user_id=$1", [userId])).rows[0];
+  const revision = account.replacement_rules ? await activeGear(client) : undefined;
+  const effects = gearEffects(revision);
   return {
+    ...(account.replacement_rules ? {
+      ...(account.last_wear ? { lastWear: account.last_wear } : {}),
+      careerCatalog: await catalogForRevision(client, revision),
+      replacementAllowed: effects.replacements,
+      ...(effects.bonuses ? { nutritionBonuses: effects.bonuses.nutrition } : {}),
+      preferences: {replacementRules:account.replacement_rules, nutritionFor:account.nutrition_for},
+    } : {}),
+    ...(goalieItems ? {goalieItems} : {}),
     visitorCard: { purchased: card?.purchased ?? false, active: card?.active ?? false, expiresAt: card?.expires_at?.toISOString() ?? null },
     balances: {
       tokens: Number(account.balance),
@@ -565,6 +636,10 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
       stickItemId: activeEquipmentId('stick', account.equipped_stick_id),
       skatesItemId: activeEquipmentId('skates', account.equipped_skates_id),
       nutritionItemId: activeEquipmentId('nutrition', account.equipped_nutrition_id),
+      ...(goalieItems ? {
+        goalieSkatesItemId: goalieSelection('goalie_skates', account.equipped_goalie_skates_instance_id),
+        goalieProtectionItemId: goalieSelection('goalie_protection', account.equipped_goalie_protection_instance_id),
+      } : {}),
     },
     items,
   };
@@ -695,6 +770,8 @@ async function purchaseInventoryItem(
   purchase: {
     currency: 'coins' | 'stars';
     expectedPriceStars?: number;
+    expectedPriceCoins?: number;
+    catalogVersion?: number;
     idempotencyKey?: string;
   } = { currency: 'coins' },
 ): Promise<InventoryState> {
@@ -714,10 +791,17 @@ async function purchaseInventoryItem(
     }
   }
 
+  const career = (await client.query('select 1 from amateur_career where user_id=$1 and version=1',[userId])).rowCount;
+  const offer = career ? (await careerCatalog(client)).find(item=>item.id===itemId) : undefined;
+  if (career && (!offer || !purchase.idempotencyKey || purchase.catalogVersion !== offer.catalogVersion ||
+      (purchase.currency === 'coins' ? purchase.expectedPriceCoins !== offer.currencyPrice : purchase.expectedPriceStars !== offer.starPrice)))
+    throw new AppError('catalog_changed', 'Условия покупки изменились. Проверь новую цену.', 409);
+  if (!career && purchase.catalogVersion !== undefined)
+    throw new AppError('conflict','Каталог недоступен.',409);
   const { rows: itemRows } = await client.query<{
     id: string;
     title: string;
-    item_kind: InventoryKind;
+    item_kind: InventoryKind | 'goalie_skates' | 'goalie_protection';
     currency_price: number;
     charges_per_purchase: number;
   }>(
@@ -725,16 +809,16 @@ async function purchaseInventoryItem(
        from admin_inventory_items
       where id = $1
         and deleted_at is null
-        and item_kind in ('stick', 'skates', 'nutrition', 'recovery')`,
-    [itemId],
+        and (item_kind in ('stick', 'skates', 'nutrition', 'recovery') or ($2 and item_kind in ('goalie_skates','goalie_protection')))
+      for share`,
+    [itemId, Boolean(offer)],
   );
   const item = itemRows[0];
   if (!item) throw new AppError('not_found', 'inventory item not found', 404);
 
-  const price = Number(item.currency_price);
-  const starDivisor = (await getGameSettings(client)).amateur.starInventoryPriceDivisor;
-  const starPrice = Math.ceil(price / starDivisor);
-  const charges = Number(item.charges_per_purchase);
+  const price = offer?.currencyPrice ?? Number(item.currency_price);
+  const starPrice = offer?.starPrice ?? Math.ceil(price / (await getGameSettings(client)).amateur.starInventoryPriceDivisor);
+  const charges = offer?.chargesPerPurchase ?? Number(item.charges_per_purchase);
   if (charges <= 0) {
     throw new AppError('conflict', 'inventory item is not purchasable', 409);
   }
@@ -768,8 +852,8 @@ async function purchaseInventoryItem(
 
   const { rows: instanceRows } = await client.query<{ id: string }>(
     `insert into user_inventory_instance
-       (user_id, inventory_item_id, charges_available, updated_at)
-     values ($1, $2, $3, now())
+       (user_id, inventory_item_id, charges_available, resource_capacity, updated_at)
+     values ($1, $2, $3, $3, now())
      returning id`,
     [userId, item.id, charges],
   );
@@ -808,6 +892,82 @@ async function purchaseInventoryItem(
   }
 
   return fetchInventoryState(client, userId);
+}
+
+async function recoverAthlete(
+  client: PoolClient,
+  userId: string,
+  input: z.infer<typeof recoverAthleteSchema>,
+) {
+  const { itemId, role, idempotencyKey } = input;
+  await assertFullAmateurAccess(client, userId);
+  await lockUserGameplay(client, userId);
+  // Serialize with purchases before changing the aggregate, then with match settlement.
+  await client.query('select id from users where id=$1 for update', [userId]);
+  const previous = await client.query<{
+    activity: { role: string; itemId: string };
+    result: { appliedPoints: number };
+  }>(
+    "select activity, result from amateur_career_event where user_id=$1 and source='recovery' and attempt_id=$2",
+    [userId, idempotencyKey],
+  );
+  const receipt = previous.rows[0];
+  if (receipt) {
+    if (receipt.activity.role !== role || receipt.activity.itemId !== itemId)
+      throw new AppError(
+        'conflict',
+        'Запрос уже использован для другого набора или спортсмена.',
+        409,
+      );
+    return { role, ...receipt.result, inventory: await fetchInventoryState(client, userId) };
+  }
+
+  const offer = (await careerCatalog(client)).find((item) => item.kind === 'recovery');
+  if (offer?.id !== itemId)
+    throw new AppError('recovery_unavailable', 'Этот набор недоступен.', 409);
+  const appliedPoints = await recoverCareerFatigue(client, userId, role);
+  const consumed = await client.query<{ id: string }>(
+    `update user_inventory_instance set charges_available=charges_available-1, updated_at=now()
+      where id=(
+        select id from user_inventory_instance
+         where user_id=$1 and inventory_item_id=$2 and charges_available-career_debt>=1
+         order by created_at,id limit 1 for update
+      ) returning id`,
+    [userId, itemId],
+  );
+  const instance = consumed.rows[0];
+  if (!instance) throw new AppError('recovery_empty', 'Наборы закончились.', 409);
+  await ensureInventoryRows(client, userId);
+  await syncLegacyInventoryAggregate(client, userId, itemId);
+  await client.query(
+    `insert into amateur_career_event(user_id,source,attempt_id,version,occurred_at,activity,result)
+     values ($1,'recovery',$2,1,$3,$4,$5)`,
+    [
+      userId,
+      idempotencyKey,
+      new Date(),
+      { role, itemId, instanceId: instance.id },
+      { appliedPoints },
+    ],
+  );
+  await client.query(
+    `insert into currency_ledger
+       (user_id, reason, available_delta, reserved_delta, balance_after, reserved_after, metadata)
+     select user_id, 'recovery_kit_use', 0, 0, balance, reserved_balance, $2
+     from user_currency_account where user_id=$1`,
+    [
+      userId,
+      {
+        title: role === 'player' ? 'Восстановление хоккеиста' : 'Восстановление вратаря',
+        item_kind: 'recovery',
+        inventory_item_id: itemId,
+        inventory_instance_id: instance.id,
+        role,
+        fatigue_reduction: appliedPoints,
+      },
+    ],
+  );
+  return { role, appliedPoints, inventory: await fetchInventoryState(client, userId) };
 }
 
 async function useRecoveryKit(
@@ -975,6 +1135,8 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
     if (!params.success) throw new AppError('bad_request', 'invalid inventory item id', 400);
     const body = z.object({
       currency: z.enum(['coins', 'stars']).default('coins'),
+      catalog_version: z.number().int().positive().optional(),
+      expected_price_coins: z.number().int().nonnegative().optional(),
       expected_price_stars: z.number().int().min(0).optional(),
       idempotency_key: z.string().uuid().optional(),
     }).safeParse(req.body ?? {});
@@ -987,6 +1149,8 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
       await client.query('begin');
       const state = await purchaseInventoryItem(client, req.user.id, params.data.itemId, {
         currency: body.data.currency,
+        ...(body.data.catalog_version === undefined ? {} : { catalogVersion: body.data.catalog_version }),
+        ...(body.data.expected_price_coins === undefined ? {} : { expectedPriceCoins: body.data.expected_price_coins }),
         ...(body.data.expected_price_stars === undefined ? {} : { expectedPriceStars: body.data.expected_price_stars }),
         ...(body.data.idempotency_key === undefined ? {} : { idempotencyKey: body.data.idempotency_key }),
       });
@@ -1001,7 +1165,7 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/inventory/recovery/use', { preHandler: [app.authenticate] }, async (req) => {
-    const body = useRecoveryKitSchema.safeParse(req.body);
+    const body = recoveryRequest.safeParse(req.body);
     if (!body.success) throw new AppError('bad_request', 'invalid recovery kit payload', 400);
 
     const client = await app.pg.connect();
@@ -1010,7 +1174,9 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
       if (body.data.action === 'start_classic') {
         await assertFullAmateurAccess(client, req.user.id);
       }
-      const result = await useRecoveryKit(client, req.user.id, body.data);
+      const result = body.data.action === 'recover'
+        ? await recoverAthlete(client, req.user.id, body.data)
+        : await useRecoveryKit(client, req.user.id, body.data);
       await client.query('commit');
       return result;
     } catch (err) {
@@ -1030,12 +1196,40 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
       await client.query('begin');
       await ensureInventoryRows(client, req.user.id);
 
+      if (parsed.data.replacementRules || parsed.data.nutritionFor)
+        await savePreferences(client, req.user.id, parsed.data);
       const assignments: string[] = [];
       const values: unknown[] = [req.user.id];
       const addAssignment = (column: string, value: string | null): void => {
         values.push(value);
         assignments.push(`${column} = $${values.length}`);
       };
+      const { goalieSkatesItemId, goalieProtectionItemId } = parsed.data;
+      if (goalieSkatesItemId !== undefined || goalieProtectionItemId !== undefined) {
+        const owner = await client.query(
+          `select 1 from amateur_career c join users u on u.id = c.user_id
+            where c.user_id = $1 and c.goalie_id is not null and u.amateur_onboarding_completed
+            for share of u, c`,
+          [req.user.id],
+        );
+        if (!owner.rowCount) throw new AppError('amateur_goalie_required', 'Вратарь пока недоступен.', 403);
+        for (const [kind, id] of [
+          ['goalie_skates', goalieSkatesItemId],
+          ['goalie_protection', goalieProtectionItemId],
+        ] as const) {
+          if (id === undefined) continue;
+          if (id !== null) {
+            const item = await client.query(
+              `select 1 from user_inventory_instance a join admin_inventory_items i on i.id = a.inventory_item_id
+                where a.user_id = $1 and a.id = $2 and i.item_kind = $3
+                  and i.deleted_at is null and a.charges_available > 0 for update of a`,
+              [req.user.id, id, kind],
+            );
+            if (!item.rowCount) throw new AppError('conflict', 'Предмет недоступен. Выбери другой.', 409);
+          }
+          addAssignment(`equipped_${kind}_instance_id`, id);
+        }
+      }
       if (parsed.data.stickItemId !== undefined) {
         const resolved =
           parsed.data.stickItemId === null
@@ -1076,7 +1270,7 @@ export const inventoryRoutes: FastifyPluginAsync = async (app) => {
         addAssignment('equipped_nutrition_item_id', resolved?.itemId ?? null);
       }
 
-      await client.query(
+      if (assignments.length) await client.query(
         `update user_equipment
             set ${assignments.join(', ')}
           where user_id = $1`,

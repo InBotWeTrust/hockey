@@ -114,6 +114,7 @@ export default defineConfig({
           manifest: entries.filter(entry => !/\.(js|css)$/.test(entry.url) || criticalAssets.has(entry.url)),
           warnings: [],
         })],
+        additionalManifestEntries: [{ url: '/achievements/thumbnails/city-tour.webp?v=20261231', revision: null }],
         runtimeCaching: [
           cosmeticsRuntimeCache,
           {

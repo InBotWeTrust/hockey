@@ -50,6 +50,7 @@ export interface ActivePlayoffTournamentGame {
 export type ActiveTournamentGame = ActiveClassicTournamentGame | ActivePlayoffTournamentGame;
 
 export interface ClassicTournamentState extends DailyStateResponse {
+  careerFatigue?: number;
   tournament_id: string;
   tournament_title: string;
   tournament_day: number;

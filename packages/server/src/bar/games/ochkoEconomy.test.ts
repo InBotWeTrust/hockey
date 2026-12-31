@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import type { PoolClient } from 'pg';
 import { chooseStake, ochkoPayout, settleOchko } from './ochkoEconomy.js';
-it('bounds random offers by balance and 30 and rejects an empty wallet', () => {
+it('bounds random offers by balance and 3 and rejects an empty wallet', () => {
   for (const balance of [1, 20, 30, 100])
     for (const sample of [0, 0.5, 0.999999]) {
       const n = chooseStake(balance, sample);
       expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(Math.min(balance, 30));
+      expect(n).toBeLessThanOrEqual(Math.min(balance, 3));
       expect(Number.isInteger(n)).toBe(true);
     }
   expect(() => chooseStake(0, 0)).toThrow();

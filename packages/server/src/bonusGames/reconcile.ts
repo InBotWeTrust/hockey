@@ -1,7 +1,10 @@
 import {BONUS_RHYTHM_SETTLEMENT_GRACE_MS} from './rhythm.js';
+import {bonusPeriodActivity, settleBonusCareer} from './career.js';
 import { settleBonusRecord } from './records.js';
 import type { PoolClient } from 'pg';
 import { AppError } from '../plugins/errors.js';
+import { spendCareerPeriod } from '../progression/wear.js';
+import type { PeriodLoadoutSnapshot } from '../inventory/periodLoadout.js';
 import { evaluateEnduranceDeadlines } from './endurance.js';
 import { grantFirstClearReward, lockBonusEconomyBalances } from './economy.js';
 import {
@@ -16,6 +19,7 @@ interface PeriodAggregate {
   shotsTaken: number;
   goals: number;
   totalPoints: number;
+  lastTap: number | null;
 }
 
 async function lockAttempt(client: PoolClient, attemptId: string): Promise<BonusGameAttemptRow> {
@@ -39,8 +43,9 @@ async function aggregatePeriod(
     shots_taken: number;
     goals: number;
     total_points: number;
+    last_tap: number | null;
   }>(
-    `select count(*)::int as shots_taken,
+    `select max((input_payload->>'tapTime')::float8) as last_tap, count(*)::int as shots_taken,
             count(*) filter (where server_result = 'goal')::int as goals,
             coalesce(sum(awarded_points), 0)::int as total_points
        from shot_session
@@ -54,6 +59,7 @@ async function aggregatePeriod(
     shotsTaken: Number(aggregate.shots_taken),
     goals: Number(aggregate.goals),
     totalPoints: Number(aggregate.total_points),
+    lastTap: aggregate.last_tap,
   };
 }
 
@@ -99,6 +105,28 @@ export async function closeBonusPeriod(
       closedReason,
     ],
   );
+  if (rows[0] && attempt.rules_snapshot.useInventory) {
+    const loadout = (
+      await client.query<{ snapshot: PeriodLoadoutSnapshot }>(
+        'select snapshot from bonus_game_period_loadout where attempt_id=$1 and period_number=$2',
+        [attempt.id, attempt.current_period],
+      )
+    ).rows[0]?.snapshot;
+    if (loadout?.items.length && loadout.items.every((item) => item.chargesConsumed === 0)) {
+      const activity = bonusPeriodActivity(attempt, attempt.current_period, durationMs, aggregate.shotsTaken, aggregate.lastTap);
+      await spendCareerPeriod(client, attempt.user_id, {
+        kind: 'bonus',
+        equipment: attempt.rules_snapshot.careerGear,
+        id: attempt.id,
+        period: attempt.current_period,
+        shots: aggregate.shotsTaken,
+        ...activity,
+        hz: attempt.rules_snapshot.careerSkaters?.[attempt.current_period]?.shooterHz ?? rulesForAttempt(attempt)[attempt.current_period - 1]!.shooterFrequency,
+        items: loadout.items,
+        endedAt,
+      });
+    }
+  }
   return rows[0] ?? null;
 }
 
@@ -231,5 +259,6 @@ export async function reconcileBonusAttempt(
     }
   }
 
+  if (current.state === 'closed') await settleBonusCareer(client,current);
   return current;
 }

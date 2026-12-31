@@ -1,4 +1,5 @@
 import { AvatarImage } from '../components/AvatarImage.js';
+import {CareerEconomy} from './CareerEconomy.js';
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -8498,6 +8499,8 @@ function SettingsPanel({
   onSaved: () => void;
 }): JSX.Element {
   const [sectionId, setSectionId] = useState<SettingsSectionId | null>(null);
+  const [economy,openEconomy]=useState(false);
+  if(economy)return <CareerEconomy back={()=>openEconomy(false)}/>;
   const activeSection = settingSections.find((section) => section.id === sectionId) ?? null;
   const sectionSettings =
     activeSection === null
@@ -8530,7 +8533,7 @@ function SettingsPanel({
         </div>
         {activeSection.id === 'amateur' && (
           <p className="glass" style={{ padding: 14, margin: 0, borderRadius: 14 }}>
-            Месячный рейтинг: общий зачёт и форматы Экспресс, Микс, Классика, Снайпер, Марафон и Ритм настраиваются отдельно.
+            Фиксированные награды для месяцев без опубликованной экономики карьеры. Общий зачёт и форматы Экспресс, Микс, Классика, Снайпер, Марафон и Ритм настраиваются отдельно.
             Выключенный зачёт остаётся в таблице, но наград и поздравления не даёт.
             Если все суммы места равны нулю, поздравления тоже не будет.
             Изменения действуют только для ещё не закрытого месяца; после закрытия настройки и выплаты фиксируются.
@@ -8572,6 +8575,7 @@ function SettingsPanel({
           gap: 10,
         }}
       >
+        <button type="button" className="glass" style={{borderRadius:20,padding:14,color:'inherit',fontWeight:750,gridColumn:'1/-1'}} onClick={()=>openEconomy(true)}>Экономика карьеры</button>
         {settingSections.map((section) => {
           const count = settings.filter(
             (setting) => setting.key.startsWith(`${section.id}.`) && !isHiddenGameSetting(setting),

@@ -1,6 +1,7 @@
 export const SCORED_DUEL_KINDS = ['sniper', 'marathon', 'rhythm'] as const;
 export type MarathonWindowMs = 4000 | 7000;
 export interface MarathonShot {
+  resultPauseMs?: number;
   startedMs: number;
   flightMs: number;
   goal: boolean;
@@ -19,13 +20,14 @@ export function projectMarathon(input: {
   windowMs: MarathonWindowMs;
   elapsedMs: number;
   shots: readonly MarathonShot[];
+  // Only checkpoint accepted shots. Polling must never commit a penalty ahead of a delayed shot.
+  previous?: MarathonProjection | undefined;
 }): MarathonProjection {
-  let score = 0,
-    goals = 0,
-    penalties = 0,
-    windowStartsMs = 0,
-    windowEndsMs = input.windowMs as number;
-  let lastContactMs: number | null = null;
+  let score = input.previous?.score ?? 0,
+    goals = input.previous?.goals ?? 0,
+    penalties = input.previous?.penalties ?? 0,
+    windowStartsMs = input.previous?.windowStartsMs ?? 0,
+    windowEndsMs = input.previous?.windowEndsMs ?? input.windowMs;
   const expire = (until: number, inclusive: boolean) => {
     const bound = Math.min(until, input.durationMs);
     while (inclusive ? windowEndsMs <= bound : windowEndsMs < bound) {
@@ -48,14 +50,13 @@ export function projectMarathon(input: {
       windowEndsMs = windowStartsMs + input.windowMs;
     }
     if (input.resetAfterShotPauseMs !== undefined) {
-      lastContactMs = shot.startedMs + shot.flightMs;
-      windowStartsMs = lastContactMs + input.resetAfterShotPauseMs;
-      windowEndsMs += input.resetAfterShotPauseMs;
+      const pause = shot.resultPauseMs ?? input.resetAfterShotPauseMs;
+      windowStartsMs = shot.startedMs + shot.flightMs + pause;
+      windowEndsMs += pause;
     }
   }
-  const showingResult = input.resetAfterShotPauseMs !== undefined && lastContactMs !== null &&
-    input.elapsedMs >= lastContactMs && input.elapsedMs < lastContactMs + input.resetAfterShotPauseMs;
-  if (!showingResult) expire(input.elapsedMs, true);
+  // The next deadline already includes the pause, even when resuming from a checkpoint.
+  expire(input.elapsedMs, true);
   return { score, goals, penalties, windowStartsMs, windowEndsMs };
 }
 export function compareScoredDuel(input: {

@@ -1,3 +1,4 @@
+import { TrainingReward } from '../screens/TrainingReward.js';
 import {useFunnelObservation} from '../analytics/noviceFunnel.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Star, TrendingUp } from 'lucide-react';
@@ -68,7 +69,26 @@ export function resolveInitialTrainingClientShot(
   );
 }
 
+function LessonRewards({ units, base, preview = false }: {
+  units: number[];
+  base: number[] | undefined;
+  preview?: boolean;
+}) {
+  if (!base) return null;
+  return (
+    <TrainingReward
+      title={preview ? 'Награда за тренировку' : 'Получено за тренировку'}
+      preview={preview}
+      rows={['Сила броска', 'Скорость', 'Выносливость'].map((name, i) => ({
+        name, gain: units[i] ?? 0, units: base[i],
+      }))}
+    />
+  );
+}
+
 export function InitialTrainingResult({
+  gains,
+  base,
   exercisePosition,
   reward,
   onNext,
@@ -76,6 +96,8 @@ export function InitialTrainingResult({
   onOpenTraining,
 }: {
   exercisePosition: number;
+  gains?: number[] | undefined;
+  base?: number[] | undefined;
   reward: { stars: number; experience: number } | null;
   onNext: () => void;
   onCourse: () => void;
@@ -94,6 +116,7 @@ export function InitialTrainingResult({
           Результат
         </div>
         <h2 className="modal-title">Упражнение завершено</h2>
+        {gains && <LessonRewards units={gains} base={base} />}
         {reward ? (
           <div className="initial-training-result__rewards" aria-label="Полученная награда">
             <span aria-label={`Звёзды: +${reward.stars}`} style={{ color: rewardColor('star') }}>
@@ -143,6 +166,8 @@ export function InitialTrainingPlay({
   const [completion, setCompletion] = useState<{
     reward: { stars: number; experience: number } | null;
   } | null>(null);
+  const [gains, setGains] = useState<number[]>();
+  const [showPartial, setShowPartial] = useState(false);
   const [showBriefing, setShowBriefing] = useState(true);
   const [showResult, setShowResult] = useState(false);
   const completionRef = useRef(completion);
@@ -175,6 +200,8 @@ export function InitialTrainingPlay({
     setError(null);
     clearFeedback();
     setCompletion(null);
+    setGains(undefined);
+    setShowPartial(false);
     setShowBriefing(true);
     setShowResult(false);
     if (startRequestRef.current?.exerciseKey !== exerciseKey) {
@@ -252,6 +279,8 @@ export function InitialTrainingPlay({
           claimed_result: claimedResult,
         });
         clearFeedback();
+        const earned = response.skill_gains;
+        if (earned?.some(Boolean)) setGains(current => earned.map((n,i)=>n+(current?.[i]??0)));
         setFeedback(response.feedback_code);
         feedbackTimerRef.current = window.setTimeout(() => {
           feedbackTimerRef.current = null;
@@ -306,10 +335,10 @@ export function InitialTrainingPlay({
   return (
     <>
       <PlayView<InitialTrainingShotState>
-        suppressedByModal={showBriefing || showResult}
+        suppressedByModal={showBriefing || showResult || showPartial}
         showIceCar={false}
-        onBack={onBack}
-        active={!showBriefing && !showResult}
+        onBack={() => gains && !completion ? setShowPartial(true) : onBack()}
+        active={!showBriefing && !showResult && !showPartial}
         seed={run.seed}
         goalieId={run.scene.goalie_id}
         goalieConfig={run.scene.goalie_config}
@@ -359,14 +388,22 @@ export function InitialTrainingPlay({
         <p className="bonus-game-preview-modal__condition">
           {exerciseBriefingGoal(run.exercise.key, run.target_goals)}
         </p>
+        {run.skill_rewards && <LessonRewards units={run.skill_rewards} base={run.skill_units} preview />}
         <div className="modal-actions">
           <button type="button" className="modal-primary btn btn--cta" onClick={() => setShowBriefing(false)}>
             Начать
           </button>
         </div>
       </AccessibleModal>
+      {showPartial && gains && !completion && <AccessibleModal title="Прогресс сохранён" onClose={onCourse}>
+        <p className="modal-copy">Зачтено голов · {run.goals} из {run.target_goals}</p>
+        <LessonRewards units={gains} base={run.skill_units} />
+        <div className="modal-actions"><button type="button" className="btn btn--cta" onClick={onCourse}>К упражнениям</button></div>
+      </AccessibleModal>}
       {showResult && completion && (
         <InitialTrainingResult
+          gains={gains}
+          base={run.skill_units}
           exercisePosition={run.exercise.position}
           reward={completion.reward}
           onNext={onNext}

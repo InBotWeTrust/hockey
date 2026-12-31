@@ -1,6 +1,7 @@
 import type { BonusRecordResult } from './records.js';
 import type {CyberpunkPanelEvent} from '@hockey/game-core';
 import type {
+  ClassicSkater,
   BeachCleanupEvent,
   BonusChallengeEnvironmentRules,
   GoalieConfig,
@@ -8,6 +9,7 @@ import type {
 } from '@hockey/game-core';
 import { z } from 'zod';
 import type { BonusQualificationRules } from './qualification.js';
+import type { EquipmentSnapshot } from '../progression/wear.js';
 import type { PeriodLoadoutSnapshot } from '../inventory/periodLoadout.js';
 
 export type BonusGameStatus = 'draft' | 'active' | 'archived';
@@ -243,7 +245,7 @@ export interface BonusGameAttemptRow {
   attempt_seed: string;
   game_core_version: number;
   definition_revision: number;
-  rules_snapshot: BonusRulesSnapshot;
+  rules_snapshot: BonusRulesSnapshot & { careerGear?: EquipmentSnapshot; careerSkaters?: Record<number, ClassicSkater> };
   reward_snapshot: BonusRewardSnapshot;
   arena_theme_id_snapshot: string;
   arena_snapshot: BonusArenaSnapshot;
@@ -341,6 +343,7 @@ export interface BonusGameDTO {
 }
 
 export interface BonusGameAttemptDTO {
+  career?: { player: { fatigue: number }; skater?: ClassicSkater; lastTapMs?: number | null; gainedUnits?: number[]; gainedLevels?: number[] };
   rhythmShots?: Array<{travel:number;boardContacts?:number;goal:boolean}>;
   record?: BonusRecordResult | null;
   id: string;

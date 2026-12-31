@@ -1,0 +1,95 @@
+button.icon-btn.career-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: #f6fbffa6;
+  border: 1px solid #ffffffcf;
+  color: #152b44;
+  backdrop-filter: blur(9px);
+  overflow: visible;
+  box-shadow:
+    inset 0 1px 3px #fff9,
+    0 2px 6px #19344a2e;
+}
+button.career-ring > svg:first-child {
+  position: absolute;
+  inset: -1px;
+  width: 40px;
+  height: 40px;
+}
+button.icon-btn.career-ring[aria-expanded='true'] {
+  /* Let the floating card sample the ice outside the button's bounds. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.career-ring-tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 16px;
+  align-items: baseline;
+  width: max-content;
+  max-width: 76vw;
+  padding: 11px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--liquid-border);
+  background: var(--liquid-modal-bg), #12182280;
+  color: #fff;
+  box-shadow: var(--liquid-shadow);
+  -webkit-backdrop-filter: var(--liquid-blur);
+  backdrop-filter: var(--liquid-blur);
+  font: 500 13px/1.3 var(--font-sans);
+  letter-spacing: normal;
+  text-align: left;
+  white-space: pre-line;
+  pointer-events: none;
+}
+.career-ring-tip:has(strong) {
+  color: #111827;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+.career-ring-tip strong {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  font-weight: 650;
+}
+.career-ring-tip b {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.career-ring[data-gear='true'] .career-ring-tip {
+  right: 0;
+  left: auto;
+}
+button.career-ring > .lucide-heart-pulse {
+  color: #c72442;
+  stroke-width: 1.35;
+}
+.career-ring-role {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  color: #152b44;
+  background: #f5fbfff2;
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 1px 3px #152b4440;
+}
+button.career-ring .career-ring-role svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.8;
+}

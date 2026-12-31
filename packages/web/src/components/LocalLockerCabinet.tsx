@@ -1,4 +1,7 @@
-import { Fragment, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { GradeDot } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
+import { equipped } from '../screens/careerLockerItems.js';
+import { Fragment, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMyInventory } from '../api/inventory.js';
 import { useAuthStore } from '../auth/authStore.js';
@@ -45,7 +48,13 @@ const variants: Record<string, Variant> = variantData.assets;
 const registeredUniforms: Record<string, LockerUniformRegistration> = uniformRegistration;
 
 /** Cabinet bound to actual ownership, equipment and stock. */
-export function LocalLockerCabinet({ level, onOpen }: { level: Level; onOpen?: (kind: LockerCategory) => void }): JSX.Element {
+export function LocalLockerCabinet({ level, onOpen, resources, showStock, children }: {
+  level: Level;
+  onOpen?: (kind: LockerCategory) => void;
+  showStock?: boolean;
+  resources?: Record<'stick' | 'skates' | 'nutrition', string>;
+  children?: ReactNode;
+}): JSX.Element {
   const shownLevel = level;
   const scene = useRef<HTMLDivElement>(null);
   const press = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -68,9 +77,25 @@ export function LocalLockerCabinet({ level, onOpen }: { level: Level; onOpen?: (
   }, []);
   const owner = useAuthStore(state => state.user?.id);
   const cosmetics = useCosmeticsStore(state => state.ownerId === owner ? state.data : null);
-  const inventory = useQuery({ queryKey: ['inventory', 'me'], queryFn: fetchMyInventory });
+  const inventory = useQuery({
+    queryKey: ['inventory', 'me'], queryFn: fetchMyInventory,
+    // Career cabinets share the live inventory query owned by the room.
+    enabled: !resources,
+  });
   const appearance = lockerCabinetAppearance(shownLevel, cosmetics, inventory.data);
+  if (resources && !showStock && !inventory.data?.equipped.nutritionItemId) appearance.nutrition = 'nutrition-empty';
   const stock = lockerCabinetStock(cosmetics, inventory.data);
+  function badge(kind: LockerCategory) {
+    if (resources && (kind === 'stick' || kind === 'skates' || kind === 'nutrition')) return resources[kind];
+    return stock[kind]?.toLocaleString('ru-RU') ?? '—';
+  }
+  function badgeDescription(kind: LockerCategory) {
+    if (resources && (kind === 'stick' || kind === 'skates' || kind === 'nutrition')) {
+      const value = resources[kind];
+      return value === '∞' ? 'Клубный инвентарь' : value === '—' ? 'Не выбрано' : 'Остаток ' + value;
+    }
+    return `${stockLabels[kind]}: ${stock[kind] ?? 'загружается'}`;
+  }
   const anchors: Record<string, {x:number;y:number}> = {
     uniform:{x:0.5,y:0.67}, top:{x:0.5,y:0.19}, jersey:{x:0.5,y:0.24}, folded:{x:0.5,y:0.67},
     stick:{x:0.1,y:0.855}, skates:{x:0.35,y:0.855}, recovery:{x:0.625,y:0.855},
@@ -137,13 +162,16 @@ export function LocalLockerCabinet({ level, onOpen }: { level: Level; onOpen?: (
             style={{ left: `${target.left}%`, top: `${target.top}%`, width: `${target.width}%`, height: `${target.height}%` }}>
             <span id={`locker-stock-${target.kind}`}
               className={`local-locker-cabinet__stock local-locker-cabinet__stock--${target.kind}${stock[target.kind] === 0 ? ' local-locker-cabinet__stock--empty' : ''}`}
-              aria-label={`${stockLabels[target.kind]}: ${stock[target.kind] ?? 'загружается'}`}
-              title={`${stockLabels[target.kind]}: ${stock[target.kind] ?? 'загружается'}`}>
+              aria-label={badgeDescription(target.kind)} title={badgeDescription(target.kind)}>
               <SectionNavigationIcon id={target.kind} label={stockLabels[target.kind]} />
-              <span aria-hidden="true">{stock[target.kind]?.toLocaleString('ru-RU') ?? '—'}</span>
+              <span aria-hidden="true">{badge(target.kind)}</span>
+              {resources && inventory.data && (target.kind === 'stick' || target.kind === 'skates' || target.kind === 'nutrition') && (
+                <GradeDot tier={equipmentTier(equipped(inventory.data, target.kind))} />
+              )}
             </span>
           </button>
         ))}
+        {children}
       </div>
     </section>
   );

@@ -4,6 +4,10 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { AccessibleModal } from './AccessibleModal.js';
 import {
   fetchTrainingHistory,
+  fetchGoalieHistory,
+  type GoalieHistorySession,
+  type GoalieHistoryResponse,
+  type TrainingHistoryResponse,
   type TrainingHistorySession,
   type TrainingHistorySummary,
 } from '../api/training.js';
@@ -60,27 +64,35 @@ function calendarDays(key: string): Array<number | null> {
   return [...Array.from<null>({ length: offset }).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
 }
 
-function summaryFor(sessions: TrainingHistorySession[]): TrainingHistorySummary {
-  const played = sessions.filter((session) => session.total_shots > 0);
+type Session = TrainingHistorySession | GoalieHistorySession;
+type Summary = TrainingHistorySummary | GoalieHistoryResponse['summary'];
+
+function score(item: Session | Summary): number {
+  return 'total_saves' in item ? item.total_saves : item.total_goals;
+}
+
+function summaryFor(sessions: Session[], goalie: boolean): Summary {
+  const played = sessions.filter((session) => session.total_shots > 0 || session.completed);
+  const total = played.reduce((sum, session) => sum + score(session), 0);
   return {
     played_trainings: played.length,
     completed_trainings: played.filter((session) => session.completed).length,
     total_shots: played.reduce((sum, session) => sum + session.total_shots, 0),
-    total_goals: played.reduce((sum, session) => sum + session.total_goals, 0),
+    ...(goalie ? { total_saves: total } : { total_goals: total }),
   };
 }
 
-function SummaryCard({ title, summary }: { title: string; summary: TrainingHistorySummary }): JSX.Element {
+function SummaryCard({ title, summary }: { title: string; summary: Summary }): JSX.Element {
   return (
     <article className="glass daily-history-summary" aria-label={`Статистика: ${title}`}>
       <div className="training-history-summary__header">
         <h2>{title}</h2>
-        <strong>{percent(summary.total_goals, summary.total_shots)} ({numberText(summary.total_goals)} из {numberText(summary.total_shots)})</strong>
+        <strong>{percent(score(summary), summary.total_shots)} ({numberText(score(summary))} из {numberText(summary.total_shots)})</strong>
       </div>
       <div className="training-history-summary__tiles">
         <SummaryTile label="Тренировки" value={numberText(summary.played_trainings)} />
         <SummaryTile label="Завершено" value={numberText(summary.completed_trainings)} />
-        <SummaryTile label="Голы" value={numberText(summary.total_goals)} />
+        <SummaryTile label={'total_saves' in summary ? 'Сейвы' : 'Голы'} value={numberText(score(summary))} />
       </div>
     </article>
   );
@@ -90,23 +102,24 @@ function SummaryTile({ label, value }: { label: string; value: string }): JSX.El
   return <div className="training-history-summary__tile"><span>{label}</span><strong>{value}</strong></div>;
 }
 
-export function TrainingHistorySection({ currentDayDate }: { currentDayDate: string | null }): JSX.Element {
+export function TrainingHistorySection({ currentDayDate, goalie = false }: { currentDayDate: string | null; goalie?: boolean }): JSX.Element {
   const latestMonth = currentDayDate?.slice(0, 7) ?? monthKeyNow();
   const [month, setMonth] = useState(latestMonth);
-  const [selected, setSelected] = useState<TrainingHistorySession | null>(null);
+  const [selected, setSelected] = useState<Session | null>(null);
   const history = useInfiniteQuery({
-    queryKey: ['training', 'history'],
-    staleTime: 30_000,
-    queryFn: ({ pageParam }) => fetchTrainingHistory(PAGE_SIZE, pageParam),
+    queryKey: ['training', 'history', goalie ? 'goalie' : 'player'],
+    staleTime: 0,
+    queryFn: ({ pageParam }): Promise<TrainingHistoryResponse | GoalieHistoryResponse> =>
+      goalie ? fetchGoalieHistory(PAGE_SIZE, pageParam) : fetchTrainingHistory(PAGE_SIZE, pageParam),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
   });
-  const sessions = history.data?.pages.flatMap((page) =>
+  const sessions = history.data?.pages.flatMap<Session>((page) =>
     Array.isArray(page.sessions) ? page.sessions : [],
   ) ?? [];
   const lifetime = history.data?.pages[0]?.summary;
   const monthSessions = sessions.filter((session) => session.day_date.startsWith(`${month}-`));
-  const monthSummary = useMemo(() => summaryFor(monthSessions), [monthSessions]);
+  const monthSummary = useMemo(() => summaryFor(monthSessions, goalie), [monthSessions, goalie]);
   const byDate = useMemo(() => new Map(sessions.map((session) => [session.day_date, session])), [sessions]);
 
   useEffect(() => setMonth(latestMonth), [latestMonth]);
@@ -141,7 +154,7 @@ export function TrainingHistorySection({ currentDayDate }: { currentDayDate: str
                 const status = session.completed ? 'completed' : 'incomplete';
                 const active = date === currentDayDate && !session.completed;
                 const statusText = session.completed ? 'тренировка завершена' : 'тренировка начата, но не завершена';
-                return <button key={date} type="button" className={`daily-calendar__day daily-calendar__day--${status}${active ? ' daily-calendar__day--active-today' : ''}`} aria-label={`${dayLabel(date)}: ${statusText}`} onClick={() => setSelected(session)}><span className="daily-calendar__day-number">{day}</span><span className="daily-calendar__goal-count" aria-label={`Забито шайб: ${session.total_goals}`}>{session.total_goals}</span></button>;
+                return <button key={date} type="button" className={`daily-calendar__day daily-calendar__day--${status}${active ? ' daily-calendar__day--active-today' : ''}`} aria-label={`${dayLabel(date)}: ${statusText}`} onClick={() => setSelected(session)}><span className="daily-calendar__day-number">{day}</span><span className="daily-calendar__goal-count" aria-label={`${goalie ? 'Сейвы' : 'Забито шайб'}: ${score(session)}`}>{score(session)}</span></button>;
               })}
             </div>
             <div className="daily-calendar__legend" aria-label="Обозначения календаря"><span><i className="daily-calendar__dot daily-calendar__dot--completed" />Завершена</span><span><i className="daily-calendar__dot daily-calendar__dot--incomplete" />Не завершена</span></div>
@@ -153,13 +166,14 @@ export function TrainingHistorySection({ currentDayDate }: { currentDayDate: str
   );
 }
 
-export function TrainingResultModal({ session, onClose, title }: { session: TrainingHistorySession; onClose: () => void; title?: string }): JSX.Element {
+export function TrainingResultModal({ session, onClose, title }: { session: Session; onClose: () => void; title?: string }): JSX.Element {
   const date = formattedDate(session.day_date);
   return <AccessibleModal title={title ?? date} ariaLabel={title ?? `Результат тренировки за ${date}`} onClose={onClose} headerAction={<button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}><X size={16} /></button>}>
+    {'skill' in session && <p className="modal-copy">{{ speed: 'Реакция', defense: 'Защита', endurance: 'Выносливость' }[session.skill]}</p>}
     <div className="daily-result-modal__summary training-result-modal__summary">
-      <div><span>Голы</span><strong>{session.total_goals} из {session.total_shots}</strong></div>
+      <div><span>{'total_saves' in session ? 'Сейвы' : 'Голы'}</span><strong>{score(session)} из {session.total_shots}</strong></div>
       <div><span>Броски</span><strong>{session.total_shots} из {session.shots_limit}</strong></div>
-      <div><span>Процент</span><strong>{percent(session.total_goals, session.total_shots)}</strong></div>
+      <div><span>Процент</span><strong>{percent(score(session), session.total_shots)}</strong></div>
     </div>
   </AccessibleModal>;
 }

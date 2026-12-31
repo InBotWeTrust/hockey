@@ -249,13 +249,17 @@ export async function loadDuelTemplateLifecycleSnapshot(
   };
 }
 
+// A regular Express period runs for its entire duration. Both players still
+// have to confirm their equipment after readiness, before their clocks start.
+const EXPRESS_SETUP_MS = 60_000;
+
 export function attemptDeadline(
   scheduledStartsAt: Date,
   readinessMinutes: number,
   template: DuelTemplateLifecycleSnapshot,
   gameDurationMinutes?: number,
 ): Date {
-  return calculateHardGameDeadline({
+  const deadline = calculateHardGameDeadline({
     plannedStartAt: scheduledStartsAt,
     readyCheckDurationMs: readinessMinutes * 60_000,
     ...(gameDurationMinutes === undefined
@@ -263,6 +267,9 @@ export function attemptDeadline(
       : { configuredGameDurationMs: gameDurationMinutes * 60_000 }),
     templateTiming: template,
   });
+  return gameDurationMinutes === undefined && template.duelKind === 'express'
+    ? new Date(deadline.getTime() + EXPRESS_SETUP_MS)
+    : deadline;
 }
 
 export async function insertRoundGameDays(
@@ -629,17 +636,12 @@ export async function settleEarnedTournamentAttemptForDuel(
     const replayReadinessExpiresAt = new Date(
       replayStartsAt.getTime() + replayReadyCheckDurationMs,
     );
-    const replayHardDeadlineAt = calculateHardGameDeadline({
-      plannedStartAt: replayStartsAt,
-      readyCheckDurationMs: replayReadyCheckDurationMs,
-      ...(isRegularReplay
-        ? {}
-        : {
-            configuredGameDurationMs:
-              positiveSnapshotInteger(context.round_rules, 'gameDurationMinutes', 20) * 60_000,
-          }),
-      templateTiming: { periodDurationsMs, breakDurationsMs },
-    });
+    const replayHardDeadlineAt = attemptDeadline(
+      replayStartsAt,
+      replayReadyCheckDurationMs / 60_000,
+      { duelTemplateId, duelKind: format, periodDurationsMs, breakDurationsMs, templateSnapshot: templateSnapshot.data },
+      isRegularReplay ? undefined : positiveSnapshotInteger(context.round_rules, 'gameDurationMinutes', 20),
+    );
     const settled = await client.query(
       `update tournament_fixture_attempt
           set status = 'settled', winner_participant_id = null, outcome = 'replay',

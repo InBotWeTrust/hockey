@@ -1,8 +1,8 @@
+import { aimRules } from './aim.js';
 import {
   PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE,
   PERSPECTIVE_COURT_GOAL_VISUAL_OFFSET_X_SCALE,
-  PERSPECTIVE_COURT_HITBOX_GOALIE_INSET,
-  PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE,
+  perspectiveGoalieWidth,
   PERSPECTIVE_COURT_HITBOX_GOAL_INSET,
   PERSPECTIVE_COURT_HITBOX_GOAL_WIDTH_SCALE,
   PERSPECTIVE_COURT_VISUAL_X_CENTER,
@@ -18,7 +18,7 @@ import { GOAL_OPENING, PUCK_START } from './rink.js';
 import type { SessionPhaseOffsets } from './session.js';
 import { simulateShooter } from './shooter/simulate.js';
 import { SHOOTER_FREQUENCY, SHOOTER_MAX_X, SHOOTER_MIN_X } from './shooter/types.js';
-import { GOALIE_HITBOX_EXPAND, GOAL_HITBOX_MARGIN } from './shot/resolve.js';
+import { GOAL_HITBOX_MARGIN } from './shot/resolve.js';
 import {
   PUCK_SPEED_PER_MS,
   STICK_NEUTRAL,
@@ -716,11 +716,7 @@ function geometryForShot(
   const visualX = (x: number): number =>
     PERSPECTIVE_COURT_VISUAL_X_CENTER +
     (x - PERSPECTIVE_COURT_VISUAL_X_CENTER) * PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE;
-  const goalieWidth = Math.max(
-    0,
-    (atCross.width + GOALIE_HITBOX_EXPAND) * PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
-      PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2,
-  );
+  const goalieWidth = perspectiveGoalieWidth(atCross.width, input.stickEffects?.career?.edge);
   const goalOffset =
     simulateGoal(effectiveGoalie, goalieCrossTime, input.phaseOffsets.goal).offsetX *
     PERSPECTIVE_COURT_GOAL_VISUAL_OFFSET_X_SCALE;
@@ -786,10 +782,8 @@ function measurementsForV4Shot(input: MarksmanshipShotInput, puckX: number): Mar
   const visualX = (x: number): number =>
     PERSPECTIVE_COURT_VISUAL_X_CENTER +
     (x - PERSPECTIVE_COURT_VISUAL_X_CENTER) * PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE;
-  const goalieHalfWidthAt = (width: number): number => Math.max(0,
-    (width + GOALIE_HITBOX_EXPAND) * PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
-    PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2,
-  ) / 2;
+  const goalieHalfWidthAt = (width: number): number =>
+    perspectiveGoalieWidth(width, input.stickEffects?.career?.edge) / 2;
   const goalieCenter = visualX(atCross.position.x);
   const goalieHalfWidth = goalieHalfWidthAt(atCross.width);
   const goalieMin = goalieCenter - goalieHalfWidth;
@@ -857,6 +851,13 @@ function measurementsForV5Shot(input: MarksmanshipShotInput, puckX: number): Mar
     goalieCrossTime,
   );
   const goal = getPerspectiveCourtGoalOpening(shot, effectiveGoalie, input.phaseOffsets, goalCrossTime);
+  const aim = input.stickEffects?.aim;
+  if (aim !== undefined) {
+    const center = (goal.xMin + goal.xMax) / 2;
+    const half = 44 - aimRules(aim, input.stickEffects?.career?.postCut).post;
+    goal.xMin = center - half;
+    goal.xMax = center + half;
+  }
   const shooterTime = ((input.shooterMotionAt?shot.shooterMotionTime:undefined) ?? shot.shooterTapTime ?? shot.tapTime) + input.phaseOffsets.shooter;
   const shooterAt = simulateShooter(shooterTime, shot.shooterFrequency).x;
   const shooterBefore = simulateShooter(shooterTime - 5, shot.shooterFrequency).x;
@@ -921,8 +922,12 @@ export function resolveMarksmanshipShotContext(
     ? measurementsForV4Shot(input, resultX(input, result)) : undefined;
   const v5Measurements = input.scoring.version === 5
     ? measurementsForV5Shot(input, resultX(input, result)) : undefined;
-  const v6Measurements = input.scoring.version === 6
+  const v6Measurements: MarksmanshipV6Measurements | undefined = input.scoring.version === 6
     ? measurementsForV5Shot(input, resultX(input, result)) : undefined;
+  if (input.stickEffects?.aim !== undefined && result.type === 'goal' && v6Measurements &&
+      v6Measurements.puckX >= v6Measurements.goalieMin && v6Measurements.puckX <= v6Measurements.goalieMax) {
+    v6Measurements.throughPads = true;
+  }
   const v4CounterDirection = v4Measurements === undefined ? undefined
     : classifyMarksmanshipV4Score(v4Measurements).availableTechniques.includes('counter_direction');
   const v5CounterDirection = v5Measurements === undefined || result.type !== 'goal' ? undefined

@@ -82,7 +82,7 @@ function scheduledTournamentLock(startsAt: Date, now: Date): GameplayLockState {
   };
 }
 
-function throwGameplayLock(state: GameplayLockState): never {
+export function throwGameplayLock(state: GameplayLockState): never {
   const until = state.endsAt === null ? '' : ` until ${state.endsAt.toISOString()}`;
   throw new AppError('conflict', `gameplay is locked${until}`, 409, {
     gameplayLock: state,
@@ -395,6 +395,8 @@ export async function getRecentGameplayRecovery(
          from shot_session ss
          left join amateur_duel_match m on m.id = ss.amateur_duel_match_id
         where ss.user_id = $1
+          -- Career players recover through fatigue. Tournament scheduling locks still apply.
+          and not exists (select 1 from amateur_career where user_id=$1 and version=1)
           and (
             ss.mode in ('training', 'daily')
             or (ss.mode = 'amateur_duel' and m.source <> 'tournament')

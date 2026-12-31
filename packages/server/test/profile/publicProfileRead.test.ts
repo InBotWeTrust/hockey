@@ -12,6 +12,13 @@ describe('compact public profile', () => {
         lifetime_shots_total: 100, lifetime_goals_total: 50, currency_balance: 10,
         star_balance: 5, experience_balance: 20, created_at: new Date('2026-01-01'), last_seen_at: null,
       }] };
+      if (sql.includes('from amateur_career where user_id=$1')) return { rows: [] };
+      if (sql.includes('from amateur_duel_comparison where user_id=$1 and opponent_id is null')) {
+        return { rows: [{
+          played: 3, wins: 1, draws: 1, goals: 7, shots: 21, saves: 5, activeMs: 180000,
+          recent: ['draw', 'loss', 'win'],
+        }] };
+      }
       if (sql.includes('from game_settings')) return { rows: [] };
       if (sql.includes('current_streaks.current_days')) return { rows: [{ current_days: 2, best_days: 5 }] };
       if (sql.includes('from user_achievements')) return {rows:[{count:3}]};
@@ -29,7 +36,12 @@ describe('compact public profile', () => {
     expect(result?.stats).toMatchObject({ goals: 50, accuracy: 50, playStreakDays: 2 });
     expect(calls.some(sql=>sql.includes('from user_achievements'))).toBe(true);
     expect(result?.trophyDetails).toBeUndefined();
-    expect(calls).toHaveLength(6);
+    expect(result?.classic).toBeUndefined();
+    expect(result?.duelStats).toMatchObject({ played: 3, goals: 7, recent: ['win', 'loss', 'draw'] });
+    expect(calls.filter(sql => sql.includes('from amateur_career '))).toHaveLength(1);
+    expect(calls.filter(sql => sql.includes('from amateur_duel_comparison '))).toHaveLength(1);
+    expect(calls.some(sql => /amateur_duel_(match|participant|shot)/.test(sql))).toBe(false);
+    expect(calls).toHaveLength(8);
     expect(calls.every(sql => !/\b(insert|update|delete)\b/i.test(sql))).toBe(true);
   });
 });

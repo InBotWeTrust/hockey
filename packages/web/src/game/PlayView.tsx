@@ -1,3 +1,6 @@
+import { contactPose, saveText, type SaveBox } from './savePose';
+import { IceFatigueRing } from './IceIndicator.js';
+import { IceContact } from './renderer/IceContact.js';
 import { SoundButton } from '../audio/SoundControls.js';
 import { useMatchAudio, venue } from '../audio/hockey.js';
 import { usePlayLayout } from './usePlayLayout';
@@ -11,7 +14,7 @@ import { scoredActiveDeltaMs } from '../components/duel/scoredClock.js';
 import { LONG_COURT_RINK_ASPECT_RATIO, LONG_COURT_GAME_LAYER_STYLE } from './matchCourt.js';
 export { LONG_COURT_GAME_LAYER_STYLE } from './matchCourt.js';
 import { PERSPECTIVE_PLAYER_OPTIONS, PERSPECTIVE_GOAL_OPTIONS, PERSPECTIVE_GOALIE_OPTIONS, PERSPECTIVE_PUCK_OPTIONS } from './perspectiveActors.js';
-export { PERSPECTIVE_PLAYER_OPTIONS, PERSPECTIVE_GOAL_OPTIONS, PERSPECTIVE_GOALIE_OPTIONS, PERSPECTIVE_PUCK_OPTIONS } from './perspectiveActors.js';
+export { TRAINING_AMATEUR_GOALIE_OPTIONS, PERSPECTIVE_PLAYER_OPTIONS, PERSPECTIVE_GOAL_OPTIONS, PERSPECTIVE_GOALIE_OPTIONS, PERSPECTIVE_PUCK_OPTIONS } from './perspectiveActors.js';
 import {resolveCyberpunkCourtShot,type WindGust,type CyberpunkRules,type CyberpunkPanelEvent} from '@hockey/game-core';
 import { SnowBurst } from './renderer/SnowBurst.js';
 import type { SkidVisual } from './loop.js';
@@ -31,7 +34,11 @@ import { cityFor } from '../audio/city.js';
 import { useCourtAudio } from '../audio/challenge.js';
 import { Home } from 'lucide-react';
 import {
+  type ClassicSkater,
+  type ClassicTeam,
   GOALIE_SIZE,
+  EPISODE_GOALIE_WIDTH,
+  getPerspectiveCourtGoalieHitbox,
   GOALIE_Y,
   GOAL_OPENING,
   PUCK_START,
@@ -40,7 +47,6 @@ import {
   SHOOTER_CENTER_X,
   STICK_NEUTRAL,
   deriveShotSeed,
-  getPerspectiveCourtGoalieHitbox,
   getDailyPeriodSpeedPreset,
   getGoalie,
   getSessionPhaseOffsets,
@@ -71,7 +77,7 @@ import {
 } from '../components/ScoreBoard.js';
 import { ResultModal, type ResultModalKind } from '../components/ResultModal.js';
 import type { Scale } from './coords.js';
-import { createGameLoop, type GameLoop, type SpeedOverrides } from './loop.js';
+import { createGameLoop, type GameLoop, type GameLoopClocks, type SpeedOverrides } from './loop.js';
 import { PixiStage } from './PixiStage.js';
 import { FittedNotice } from './FittedNotice.js';
 import { Goal, type GoalOptions } from './renderer/Goal.js';
@@ -117,7 +123,7 @@ export interface PlayShotContext {
   shooterX: number;
 }
 
-export type PlayShotResolver = (context: PlayShotContext) => ShotResult;
+export type PlayShotResolver = (context: PlayShotContext) => ShotResult & { contactMs?: number; post?: boolean; saveBox?: SaveBox | undefined };
 
 export interface PlayResultPresentation {
   title?: string;
@@ -238,6 +244,11 @@ export function duelPrimaryButtonLabel(
   return baseLabel;
 }
 
+function slowdownPercent(condition: DuelPlayerCondition | null, periodSpeedRatio: number) {
+  const speed = periodSpeedRatio * (condition?.shooterSpeedMultiplier ?? 1);
+  return Math.min(100, Math.max(0, Math.round((1 - speed) * 100)));
+}
+
 export function duelFatigueNoticeLabel(
   condition: DuelPlayerCondition | null,
   periodSpeedRatio = 1,
@@ -250,8 +261,8 @@ export function duelFatigueNoticeLabel(
   const effectiveSpeedRatio = periodSpeedRatio * (condition?.shooterSpeedMultiplier ?? 1);
   if (!isHeavy && !isTired && (!showPeriodFatigue || effectiveSpeedRatio >= 0.999)) return null;
   if (!Number.isFinite(effectiveSpeedRatio)) return null;
-  const slowdownPercent = Math.min(100, Math.max(0, Math.round((1 - effectiveSpeedRatio) * 100)));
-  return `${isHeavy ? 'Сильная усталость' : 'Усталость'} · замедление ${slowdownPercent}%`;
+  const slowdown = slowdownPercent(condition, periodSpeedRatio);
+  return `${isHeavy ? 'Сильная усталость' : 'Усталость'} · замедление ${slowdown}%`;
 }
 
 function sameDuelConditionUiState(
@@ -320,6 +331,7 @@ export interface PlayViewProps<TState> {
     | ((counters: { goals: number; shots: number; timer: string }) => GameScoreboardModel)
     | undefined;
   scoreboardAccessory?: ReactNode;
+  iceAccessory?: ReactNode;
   shotButtonLabel?: string | undefined;
   hidePrimaryAction?: boolean | undefined;
   observationAction?: ((sceneMs: number) => void) | undefined;
@@ -342,6 +354,8 @@ export interface PlayViewProps<TState> {
   receivedAtPerformanceMs?: number | undefined;
   initialSceneElapsedMs?: number | undefined;
   initialShooterElapsedMs?: number | undefined;
+  freezeShooterInFlight?: boolean;
+  initialFlightRemainingMs?: number | undefined;
   clockRebaseKey?: string | number | undefined;
   periodEndsAt?: number | undefined;
   resultPauseStartsAt?: string | undefined;
@@ -403,14 +417,19 @@ export interface PlayViewProps<TState> {
   canStartAction?: (() => boolean) | undefined;
   onBeachWaterTap?: ((x: number, y: number, time: number) => boolean | Promise<boolean>) | undefined;
   beachEnvironment?: BonusChallengeEnvironmentRules['beach'] | undefined;
-  shooterMotionTime?: ((sceneMs: number, pauses: readonly BonusChallengeShotPause[]) => number) | undefined;
+  shooterMotionTime?: ((sceneMs: number, pauses: readonly BonusChallengeShotPause[], shooterMs: number) => number) | undefined;
   duelCondition?:
     | ((
         elapsedMs: number,
         speeds: SpeedOverrides,
         reusable?: DuelPlayerCondition,
+        shooterMs?: number,
       ) => DuelPlayerCondition | null)
     | undefined;
+  iceFatigue?: {
+    skater?: ClassicSkater;
+    ownGoalie?: ClassicTeam | null | undefined;
+  } | undefined;
   hudAddon?: ReactNode;
   rightHudAddon?: ReactNode;
   statusNotice?: ReactNode;
@@ -474,12 +493,6 @@ export const TRAINING_COURSE_GOAL_OPTIONS: GoalOptions = {
   gateAspect: 1533 / 1026,
 };
 
-export const TRAINING_AMATEUR_GOALIE_OPTIONS: GoalieOptions = {
-  ...PERSPECTIVE_GOALIE_OPTIONS,
-  idleSpriteUrl: '/sprites/training-goalie-amateur.webp',
-  saveSpriteUrl: '/sprites/training-goalie-amateur-save.webp',
-};
-
 const PERSPECTIVE_HITBOX_OPTIONS: HitboxesOptions = {
   goalWidthScale: TRAINING_NEW_COURT_HITBOX_GOAL_WIDTH_SCALE,
   goalHeightScale: TRAINING_NEW_COURT_HITBOX_GOAL_HEIGHT_SCALE,
@@ -490,6 +503,8 @@ const PERSPECTIVE_HITBOX_OPTIONS: HitboxesOptions = {
 };
 
 interface PlaySessionTiming {
+  freezeShooterInFlight?: boolean;
+  initialFlightRemainingMs?: number | undefined;
   sessionStartedAt: string | null;
   serverNow: string | null;
   receivedAtPerformanceMs: number | null;
@@ -499,19 +514,21 @@ interface PlaySessionTiming {
   initialShooterElapsedMs?: number | null;
 }
 
-export function computeInitialPlayClocks(timing: PlaySessionTiming): {
-  sceneElapsedMs: number;
-  shooterElapsedMs: number;
-} {
+export function computeInitialPlayClocks(timing: PlaySessionTiming): GameLoopClocks {
   const receivedAt = timing.receivedAtPerformanceMs ?? performance.now();
   const wallElapsed = Math.max(0, performance.now() - receivedAt);
   const serverNowMsForPause = timing.serverNow ? Date.parse(timing.serverNow) : 0;
   const clientElapsed = scoredActiveDeltaMs(serverNowMsForPause, serverNowMsForPause + wallElapsed,
     timing.resultPauseStartsAt, timing.resultPauseEndsAt);
   if (timing.initialSceneElapsedMs != null && timing.initialShooterElapsedMs != null) {
+    // A snapshot can arrive while the puck is still travelling. Only the rink advances until contact.
+    // ISO timestamps lose the fractional part of a flight. Prefer the exact simulation duration.
+    const flight = timing.initialFlightRemainingMs ?? (timing.freezeShooterInFlight && timing.resultPauseStartsAt
+      ? Math.max(0, Date.parse(timing.resultPauseStartsAt) - serverNowMsForPause) : 0);
     return {
+      ...(flight > wallElapsed ? {remainingFlightMs: flight - wallElapsed} : {}),
       sceneElapsedMs: Math.max(0, timing.initialSceneElapsedMs) + clientElapsed,
-      shooterElapsedMs: Math.max(0, timing.initialShooterElapsedMs) + clientElapsed,
+      shooterElapsedMs: Math.max(0, timing.initialShooterElapsedMs) + Math.max(0, clientElapsed - flight),
     };
   }
   if (!timing.sessionStartedAt || !timing.serverNow) {
@@ -648,6 +665,7 @@ export function PlayView<TState>({
   scoreboardNotice,
   scoreboardModel,
   scoreboardAccessory,
+  iceAccessory,
   shotButtonLabel = 'БРОСОК',
   hidePrimaryAction = false,
   observationAction,
@@ -670,6 +688,8 @@ export function PlayView<TState>({
   receivedAtPerformanceMs,
   initialSceneElapsedMs,
   initialShooterElapsedMs,
+  freezeShooterInFlight = false,
+  initialFlightRemainingMs,
   clockRebaseKey,
   periodEndsAt,
   periodRemainingMs,
@@ -722,6 +742,7 @@ export function PlayView<TState>({
   courtMotionTime,
   skidVisual,
   beachGust,
+  iceFatigue,
   hudAddon,
   rightHudAddon,
   statusNotice,
@@ -804,6 +825,8 @@ export function PlayView<TState>({
     queuedPracticeShotRef.current = null;
   }, [active, clockRebaseKey, practiceShotWindow?.targetMs]);
   const sessionTimingRef = useRef<PlaySessionTiming>({
+    freezeShooterInFlight,
+    initialFlightRemainingMs,
     resultPauseStartsAt: resultPauseStartsAt ?? null,
     resultPauseEndsAt: resultPauseEndsAt ?? null,
     sessionStartedAt: sessionStartedAt ?? null,
@@ -813,6 +836,8 @@ export function PlayView<TState>({
     initialShooterElapsedMs: initialShooterElapsedMs ?? null,
   });
   sessionTimingRef.current = {
+    freezeShooterInFlight,
+    initialFlightRemainingMs,
     resultPauseStartsAt: resultPauseStartsAt ?? null,
     resultPauseEndsAt: resultPauseEndsAt ?? null,
     sessionStartedAt: sessionStartedAt ?? null,
@@ -837,6 +862,7 @@ export function PlayView<TState>({
   courtMotionTimeRef.current = courtMotionTime;
   const skidVisualRef = useRef(skidVisual);
   skidVisualRef.current = skidVisual;
+  const iceContactRef = useRef<IceContact | null>(null);
   const snowBurstRef = useRef<SnowBurst | null>(null);
   const challengeCue = beachGust ? 'gust' : skidVisual ? 'slope' : null;
   const city = cityFor(longCourtBackground);
@@ -1054,12 +1080,14 @@ export function PlayView<TState>({
   stickEffectsRef.current = stickEffects;
 
   const [, setNow] = useState(Date.now());
-  const [currentDuelCondition, setCurrentDuelCondition] = useState<DuelPlayerCondition | null>(
-    () =>
-      active && duelCondition
-        ? duelCondition(computeInitialElapsedMs(sessionTimingRef.current), speeds)
-        : null,
-  );
+  const initialCondition = () => {
+    if (!active || !duelCondition) return null;
+    const { sceneElapsedMs, shooterElapsedMs } = computeInitialPlayClocks(sessionTimingRef.current);
+    return duelCondition(sceneElapsedMs, speeds, undefined, shooterElapsedMs);
+  };
+  const [currentDuelCondition, setCurrentDuelCondition] = useState(initialCondition);
+  const skaterRing = useRef<((ms: number) => void) | null>(null);
+  const keeperRing = useRef<((ms: number) => void) | null>(null);
   const currentDuelConditionUiRef = useRef<DuelPlayerCondition | null>(currentDuelCondition);
 
   const syncCurrentDuelCondition = useCallback((condition: DuelPlayerCondition | null): void => {
@@ -1071,11 +1099,7 @@ export function PlayView<TState>({
 
   useEffect(() => {
     if (pixiReady && active) return;
-    syncCurrentDuelCondition(
-      active && duelCondition
-        ? duelCondition(computeInitialElapsedMs(sessionTimingRef.current), speeds)
-        : null,
-    );
+    syncCurrentDuelCondition(initialCondition());
   }, [
     active,
     duelCondition,
@@ -1085,6 +1109,8 @@ export function PlayView<TState>({
     pixiReady,
     speeds,
     syncCurrentDuelCondition,
+    initialSceneElapsedMs,
+    initialShooterElapsedMs,
   ]);
 
   const isDuelStumbling = currentDuelCondition?.stumbleActive === true;
@@ -1209,6 +1235,8 @@ export function PlayView<TState>({
       goalieRef.current?.destroy();
       playerRef.current?.destroy();
       puckRef.current?.destroy();
+      iceContactRef.current?.destroy();
+      iceContactRef.current = null;
       snowBurstRef.current?.destroy();
       snowBurstRef.current = null;
       beachWindRef.current?.destroy();
@@ -1506,6 +1534,8 @@ export function PlayView<TState>({
         layer.addChild(wind.container);
       }
       app.stage.addChild(layer);
+      iceContactRef.current?.destroy();
+      iceContactRef.current = new IceContact(app.ticker, layer, goalie.container);
 
       const refreshScale = (s: Scale): void => {
         scaleRef.current = s;
@@ -1542,17 +1572,16 @@ export function PlayView<TState>({
         },
         getTimeScale: (sceneMs) => shotAnimationInProgressRef.current
           ? 1 : sceneTimeScaleRef.current?.(sceneMs) ?? 1,
-        ...(courtMotionTimeRef.current ? { getCourtMotionTime: (target: 'goal' | 'goalie', ms: number) =>
-          courtMotionTimeRef.current!(target, ms) } : {}),
+        getCourtMotionTime: (target, ms) => courtMotionTimeRef.current?.(target, ms) ?? ms,
         getEpisodeSample: (sceneMs) => episodeSamplerRef.current?.(sceneMs) ?? null,
-        getDuelCondition: (elapsedMs, activeSpeeds, reusable) =>
-          duelConditionRef.current?.(elapsedMs, activeSpeeds, reusable) ?? null,
+        getDuelCondition: (elapsedMs, activeSpeeds, reusable, shooterMs) =>
+          duelConditionRef.current?.(elapsedMs, activeSpeeds, reusable, shooterMs) ?? null,
         // Ready lobbies create this loop before a format's motion hook is present.
         // Read availability dynamically, just like the callback's current implementation.
         get getShooterMotionTime() {
           return shooterMotionTimeRef.current
-            ? (ms: number, pauses: readonly BonusChallengeShotPause[]) =>
-                shooterMotionTimeRef.current!(ms, pauses)
+            ? (ms: number, pauses: readonly BonusChallengeShotPause[], shooterMs: number) =>
+                shooterMotionTimeRef.current!(ms, pauses, shooterMs)
             : undefined;
         },
         ...(skidVisualRef.current ? {
@@ -1560,7 +1589,7 @@ export function PlayView<TState>({
           onEntitiesRendered: (ms: number) => {
             const effect = skidVisualRef.current?.(ms) ?? null;
             const entity = effect?.target === 'goal' ? goal.container : effect?.target === 'goalie' ? goalie.container : player.container;
-            const sprite = entity.children[effect?.target === 'goal' ? 1 : 0];
+            const sprite = entity.children[0];
             if (effect) challengeEventsRef.current?.('slope', effect.target, ms, effect.ageMs,
               challengePan(entity.x + (sprite?.x ?? 0)));
             snowBurstRef.current?.update(effect?.ageMs ?? null, entity.x + (sprite?.x ?? 0),
@@ -1569,6 +1598,8 @@ export function PlayView<TState>({
         } : {}),
         onDuelConditionChange: syncCurrentDuelCondition,
         onClockTick: (sceneElapsedMs, shooterElapsedMs) => {
+          skaterRing.current?.(shooterElapsedMs);
+          keeperRing.current?.(sceneElapsedMs);
           if (waterRulesRef.current !== beachEnvironmentRef.current?.puddles && beachEnvironmentRef.current && beachWaterRef.current) {
             beachWaterRef.current.setRules(beachEnvironmentRef.current.puddles);
             waterRulesRef.current = beachEnvironmentRef.current.puddles;
@@ -1585,7 +1616,7 @@ export function PlayView<TState>({
           }
           if (beachWindRef.current) {
             const entity = wind === 'goal' ? goal.container : wind === 'goalie' ? goalie.container : player.container;
-            const sprite = entity.children[wind === 'goal' ? 1 : 0];
+            const sprite = entity.children[0];
             if (wind && gust) challengeEventsRef.current?.('gust', wind, sceneElapsedMs,
               sceneElapsedMs - gust.startMs, challengePan(entity.x + (sprite?.x ?? 0)));
             beachWindRef.current.update(sceneElapsedMs, wind, entity.x + (sprite?.x ?? 0),
@@ -1869,7 +1900,7 @@ export function PlayView<TState>({
 
     const tapTime = loop.getSceneT();
     const shooterTapTime = loop.getShooterT();
-    const duelShotCondition = duelConditionRef.current?.(tapTime, overrides) ?? null;
+    const duelShotCondition = duelConditionRef.current?.(tapTime, overrides, undefined, shooterTapTime) ?? null;
     if (duelShotCondition && !duelShotCondition.canShoot) return;
     const shooterMotionT = loop.getShooterMotionT();
     const effectiveShooterFreq = shooterMotionT !== undefined ? overrides.shooterFreq : Math.max(
@@ -1917,7 +1948,7 @@ export function PlayView<TState>({
     const cyberpunk=cyberpunkRef.current;
     const beachShot = cyberpunk?resolveCyberpunkCourtShot(input,activeCfg,seed,shotIndex,cyberpunk.rules,cyberpunk.taps,offsets): beachRules ? resolveBeachCourtShot(input, activeCfg, seed, shotIndex,
       sampleBeachPuddles(beachRules.puddles, tapTime), offsets, courtMotionTimeRef.current) : null;
-    const result: ShotResult = beachShot?.result ??
+    const result: ReturnType<PlayShotResolver> = beachShot?.result ??
       shotResolverRef.current?.({
         input,
         goalieConfig: activeCfg,
@@ -1937,13 +1968,13 @@ export function PlayView<TState>({
         phaseOffsets: offsets,
         shooterX: sx,
         result,
-        flightMs:beachShot?.flight.durationMs ?? (PUCK_START.y-GOAL_OPENING.y)/puckSpeed,
+        flightMs:result.contactMs ?? beachShot?.flight.durationMs ?? (PUCK_START.y-GOAL_OPENING.y)/puckSpeed,
       }) ?? null;
 
     let subText: string | null = null;
-    let saveCue: 'glove'|'pads'|'blocker'='pads';
+    let goalCenterX: number | undefined;
     let displayKind: ResultModalKind = result.type;
-    const flightMs = beachShot?.flight.durationMs ?? (PUCK_START.y - GOAL_OPENING.y) / puckSpeed;
+    const flightMs = result.contactMs ?? beachShot?.flight.durationMs ?? (PUCK_START.y - GOAL_OPENING.y) / puckSpeed;
     const visualFlightMs = reduceMotion && !shotResultPauseMs ? 0 : flightMs;
     const visualPauseMs = shotResultPauseMs ?? (reduceMotion ? 1 : SHOT_RESULT_PAUSE_MS);
     const rawGoalCross = tapTime + (beachShot?.flight.arrivalMsAtY(GOAL_OPENING.y) ?? flightMs);
@@ -1951,26 +1982,26 @@ export function PlayView<TState>({
     const rawGoalieCross = tapTime + (beachShot?.flight.arrivalMsAtY(GOALIE_Y) ?? (PUCK_START.y - GOALIE_Y) / puckSpeed);
     const tGoalieCross = courtMotionTimeRef.current?.('goalie', rawGoalieCross) ?? rawGoalieCross;
     const authoredEpisode = episodeSamplerRef.current !== undefined;
+    const episode = episodeSamplerRef.current?.(rawGoalieCross);
+    const box = result.saveBox ?? (episode
+      ? { centerX: episode.goalieX, xMin: episode.goalieX - EPISODE_GOALIE_WIDTH / 2, xMax: episode.goalieX + EPISODE_GOALIE_WIDTH / 2 }
+      : getPerspectiveCourtGoalieHitbox(input, activeCfg, seed, shotIndex, beachShot ? STICK_NEUTRAL : stickEffectsRef.current, offsets, tGoalieCross));
+    const pose = contactPose(result.type === 'save' ? result.goalieContact.x : sx, box);
     if (beachShot?.blockedByWater) {
       subText = 'Шайба застряла в луже';
     } else if (authoredEpisode) {
       subText = result.type === 'goal' ? 'Отличный бросок!'
         : result.type === 'save' ? 'Вратарь на месте!' : 'Мимо ворот';
     } else if (result.type === 'save') {
-      const gs = simulateGoalie(activeCfg, seed, shotIndex, tGoalieCross, offsets.goalie);
-      const box = beachShot ? getPerspectiveCourtGoalieHitbox(input,activeCfg,seed,shotIndex,STICK_NEUTRAL,offsets,tGoalieCross) : null;
-      const contactX = result.goalieContact.x;
-      const rel = box && (contactX<box.xMin || contactX>box.xMax) ? 0 : contactX-(box?.centerX??gs.position.x);
-      const sixth = box ? (box.xMax-box.xMin)/7 : gs.width / 6;
-      saveCue=rel < -sixth?'blocker':rel > sixth?'glove':'pads';
-      subText =
-        rel < -sixth
-          ? 'Уверенная игра блином'
-          : rel > sixth
-            ? 'Точно в ловушку!'
-            : 'Вратарь на месте!';
+      subText = saveText(pose);
     } else if (result.type === 'goal') {
       const goalOffsetAtCross = simulateGoal(activeCfg, tGoalCross, offsets.goal).offsetX;
+      const options = goalOptionsRef.current;
+      if (!beachShot && options.gateWidth === PERSPECTIVE_GOAL_OPTIONS.gateWidth) {
+        const limit = options.visualMaxOffsetX ?? Infinity;
+        const offset = goalOffsetAtCross * (options.visualOffsetXScale ?? 1);
+        goalCenterX = (GOAL_OPENING.xMin + GOAL_OPENING.xMax) / 2 + Math.max(-limit, Math.min(limit, offset));
+      }
       const oMin = GOAL_OPENING.xMin + goalOffsetAtCross;
       const oMax = GOAL_OPENING.xMax + goalOffsetAtCross;
       const rel = (sx - oMin) / (oMax - oMin);
@@ -1981,7 +2012,7 @@ export function PlayView<TState>({
     } else if (result.type === 'miss') {
       const goalOffsetAtCross = simulateGoal(activeCfg, tGoalCross, offsets.goal).offsetX;
       const dist = distanceToNewTrainingCourtGoalEdge(sx, goalOffsetAtCross);
-      if (dist <= TRAINING_NEW_COURT_POST_EDGE_DISTANCE) displayKind = 'post';
+      if (result.post ?? (dist <= TRAINING_NEW_COURT_POST_EDGE_DISTANCE)) displayKind = 'post';
       subText =
         displayKind === 'post'
           ? 'Штанга спасает!'
@@ -2033,19 +2064,28 @@ export function PlayView<TState>({
       y: puckShotPath.end.y - (puckOptionsRef.current?.flightVisualYOffset ?? 0)
         / (puckOptionsRef.current?.visualYScale ?? 1),
     } : puckShotPath.end;
-    const outcomeMotion = beachShot?.blockedByWater || (displayKind==='save'&&saveCue==='glove') ? null : puckOutcomeMotion(
+    const catches = (kind: ResultModalKind) => kind === 'save' && pose === 'glove';
+    const outcomeMotion = catches(displayKind) || beachShot?.blockedByWater ? null : puckOutcomeMotion(
       displayKind,
       outcomeContact,
       reduceMotion,
       puckSpeed,
       reboundObstacles,
+      goalCenterX,
     );
+    const showContact = (kind: ResultModalKind) => {
+      if (reduceMotion || beachShot) return;
+      const fx = iceContactRef.current;
+      if (kind === 'save') fx?.play('save');
+      else if (kind === 'post' || (kind === 'goal' && outcomeMotion?.start)) fx?.play('post');
+      else fx?.stop();
+    };
     const visualOutcomeDurationMs = outcomeMotion?.durationMs ?? 0;
     beachReleaseTimeRef.current = beachShot ? tapTime : null;
     const shotPan=(sx/RINK.width-.5)*1.5;
     matchSoundRef.current('shot',shotPan,Math.max(.5,Math.min(.94,puckSpeed)));
     if (visualFlightMs > 120) matchSoundRef.current('slide',shotPan,.14);
-    puck.playShot(puckShotPath.start, puckShotPath.end, loop.getRenderNow(), visualFlightMs,
+    puck.playShot(puckShotPath.start, outcomeMotion?.start ?? puckShotPath.end, loop.getRenderNow(), visualFlightMs,
       beachShot ? (elapsed) => beachRenderPoint(reduceMotion ? flightMs : elapsed) : undefined);
 
     const scheduleShotTimeout = (fn: () => void, delay: number): void => {
@@ -2062,36 +2102,43 @@ export function PlayView<TState>({
       if (continuousClockDuringResult) loop.endShooterPause(flightMs);
       else loop.beginScenePause();
       shotContactSceneTimeRef.current = null;
-      if (outcomeMotion && visualOutcomeDurationMs > 0) {
+      const visibleKind = authoritativeResultRef.current ?? displayKind;
+      goalie.setSavePose(visibleKind === 'save', pose);
+      showContact(visibleKind);
+      if (catches(visibleKind)) {
+        puck.holdInGlove(goalie);
+      } else if (visibleKind === displayKind && outcomeMotion && visualOutcomeDurationMs > 0) {
         puck.playOutcomeMotion(
-          outcomeContact,
+          outcomeMotion.start ?? outcomeContact,
           outcomeMotion.end,
           loop.getRenderNow(),
           visualOutcomeDurationMs,
           outcomeMotion.waypoint,
         );
       } else {
-        puck.holdAt(outcomeMotion?.end ?? puckShotPath.end, beachShot !== null && outcomeMotion === null);
+        puck.holdAt((visibleKind === displayKind && outcomeMotion) ? outcomeMotion.end : puckShotPath.end, beachShot !== null && outcomeMotion === null);
       }
-      if (freezeRenderingDuringResult && visualOutcomeDurationMs === 0) loop.detach();
+      if (freezeRenderingDuringResult && visualOutcomeDurationMs === 0) {
+        if (catches(visibleKind)) loop.refresh();
+        loop.detach();
+      }
       if (applyShotStateAtContact) {
         pendingMidShotApplyRef.current?.();
         pendingMidShotApplyRef.current = null;
       }
-      if (result.type === 'save') goalie.setSavePose(true);
       // Resolve sounds only after the visual contact transition, never on prediction.
       const audio=matchSoundRef.current;
       const fans=audienceRef.current;
       if(beachShot?.blockedByWater) audio('puddle',shotPan,.75);
-      else if(displayKind==='save'){
-        audio(saveCue,shotPan,.86);
+      else if(visibleKind==='save'){
+        audio(pose==='stick'?'blocker':pose==='glove'?'glove':'pads',shotPan,.86);
         audio('keeperMove',shotPan,.59,45);
         if(fans)audio('applause',0,fans*.55,170);
-      }else if(displayKind==='goal'){
+      }else if(visibleKind==='goal'){
         audio('net',shotPan,.85);
         if(fans)audio(fans>.3?'cheer':'applause',0,fans,150);
         if(fans>.6 && shotsTotal!==undefined && shotIndex===shotsTotal)audio('goalHorn',0,.32,220);
-      }else if(displayKind==='post'){
+      }else if(visibleKind==='post'){
         audio('post',shotPan,.78);
         if(fans)audio('gasp',0,fans*.7,155);
       }else if(outcomeMotion?.waypoint){
@@ -2106,19 +2153,19 @@ export function PlayView<TState>({
       setResultDisplayKind(authoritativeResultRef.current ?? displayKind);
       setResultPresentation(authoritativePresentationRef.current ?? localResultPresentation);
       setIsShowingResult(true);
-      const visibleKind = authoritativeResultRef.current ?? displayKind;
       if (visibleKind !== 'goal') triggerShotOutcomeHaptic(visibleKind);
       reportResultVisibility(true);
     }, visualFlightMs);
 
     if (freezeRenderingDuringResult && outcomeMotion && visualOutcomeDurationMs > 0) {
       scheduleShotTimeout(() => {
-        puck.holdAt(outcomeMotion.end);
+        if ((authoritativeResultRef.current ?? displayKind) === displayKind) puck.holdAt(outcomeMotion.end);
         loop.detach();
       }, visualFlightMs + visualOutcomeDurationMs);
     }
 
     scheduleShotTimeout(() => {
+      iceContactRef.current?.stop();
       if (!continuousClockDuringResult && !holdSceneAfterResult) {
         loop.endScenePause();
         loop.endShooterPause();
@@ -2129,7 +2176,7 @@ export function PlayView<TState>({
       }
       if (!holdSceneAfterResult) {
         puck.release();
-        if (result.type === 'save') goalie.setSavePose(false);
+        goalie.setSavePose(false);
         if (freezeRenderingDuringResult && tickerRef.current) loop.attach(tickerRef.current);
       } else {
         heldResultRef.current = true;
@@ -2178,7 +2225,17 @@ export function PlayView<TState>({
             displayKind,
             res.serverResult,
           );
+          const previousKind = authoritativeResultRef.current ?? displayKind;
           authoritativeResultRef.current = authoritativeDisplayKind;
+          if (resultVisibilityRef.current && (shotAnimationInProgressRef.current || heldResultRef.current) && goalie === goalieRef.current) {
+            goalie.setSavePose(authoritativeDisplayKind === 'save', pose);
+            if (previousKind !== authoritativeDisplayKind) {
+              if (shotAnimationInProgressRef.current) showContact(authoritativeDisplayKind);
+              if (!catches(authoritativeDisplayKind)) puck.holdAt(puckShotPath.end, beachShot !== null);
+              else puck.holdInGlove(goalie);
+              loop.refresh();
+            }
+          }
           setResultDisplayKind(authoritativeDisplayKind);
         }
         if (ownsVisual() && res.resultPresentation !== undefined) {
@@ -2312,7 +2369,9 @@ export function PlayView<TState>({
   const isDuelRestBlocked = isDuelShotBlocked && currentDuelCondition?.status === 'exhausted_stop';
   const effectiveShotButtonLabel = duelPrimaryButtonLabel(shotButtonLabel, currentDuelCondition);
   const firstPeriodSpeed = periodSpeedPresetFor(1, periodSpeedPresets).shooterFrequency;
-  const periodSpeedRatio = firstPeriodSpeed > 0 ? speeds.shooterFreq / firstPeriodSpeed : 1;
+  // Career speed is personal. A slower baseline than the league preset is not fatigue.
+  const periodSpeedRatio = !iceFatigue && firstPeriodSpeed > 0 ? speeds.shooterFreq / firstPeriodSpeed : 1;
+  const liveFatigue = active && !suppressedByModal ? iceFatigue : undefined;
   const showBeachCleanupHint = beachCleanupHint && !hasCleanedBeachWater && active &&
     (loopRef.current?.getSceneT() ?? 0) >= (beachEnvironment?.puddles[0]?.activeMs ?? Infinity) &&
     currentDuelCondition?.canShoot !== false;
@@ -2556,6 +2615,7 @@ export function PlayView<TState>({
             style={{
               position: 'absolute',
               inset: 0,
+              isolation: 'isolate',
               ...gameLayerStyle,
               ...routeGameStyle,
             }}
@@ -2586,7 +2646,7 @@ export function PlayView<TState>({
             </div>
           )}
           {rinkCover}
-          {hudAddon && (
+          {(hudAddon || liveFatigue?.skater) && (
             <div
               style={{
                 position: 'absolute',
@@ -2594,14 +2654,23 @@ export function PlayView<TState>({
                 bottom: 'clamp(16px, 3.4%, 30px)',
                 zIndex: 6,
                 maxWidth: '34%',
+                ...(liveFatigue?.skater && hudAddon ? { display: 'flex', flexDirection: 'column', gap: 8 } : {}),
                 pointerEvents: 'none',
                 ...routeGameStyle,
               }}
             >
+              {liveFatigue?.skater && (
+                <IceFatigueRing
+                  clockRef={skaterRing}
+                  skater={liveFatigue.skater}
+                  initialMs={initialShooterElapsedMs ?? 0}
+                  slowdown={slowdownPercent(currentDuelCondition, periodSpeedRatio)}
+                />
+              )}
               {hudAddon}
             </div>
           )}
-          {rightHudAddon && (
+          {(rightHudAddon || liveFatigue?.ownGoalie) && (
             <div style={{
               position: 'absolute',
               right: 'clamp(10px, 4.2%, 22px)',
@@ -2610,9 +2679,17 @@ export function PlayView<TState>({
               pointerEvents: 'none',
               ...routeGameStyle,
             }}>
+              {liveFatigue?.ownGoalie && (
+                <IceFatigueRing
+                  clockRef={keeperRing}
+                  ownGoalie={liveFatigue.ownGoalie}
+                  initialMs={initialSceneElapsedMs ?? 0}
+                />
+              )}
               {rightHudAddon}
             </div>
           )}
+          {iceAccessory}
           {!noticeInScoreboard && gameNotice}
         </div>
       </div>
@@ -2686,7 +2763,7 @@ export function PlayView<TState>({
       {isShowingResult && lastResult && !inlineResultNotice && (
         <ResultModal
           result={lastResult}
-          durationMs={reduceMotion ? 1 : SHOT_RESULT_PAUSE_MS}
+          durationMs={shotResultPauseMs ?? (reduceMotion ? 1 : SHOT_RESULT_PAUSE_MS)}
           subText={resultSubText}
           displayKind={resultDisplayKind ?? undefined}
           title={resultPresentation?.title ?? resultCopy?.[resultDisplayKind ?? lastResult.type]}

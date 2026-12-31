@@ -1,9 +1,12 @@
 import path from 'node:path';
+import { publishTestEquipment } from '../helpers/equipmentRevision.js';
+import {createCareerGoalie} from '../../src/progression/career.js';
 import { fileURLToPath } from 'node:url';
 import { GAME_CORE_VERSION } from '@hockey/game-core';
 import type { Pool, PoolClient } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { findOrCreateTelegramUser } from '../../src/auth/users.js';
+import { bonusOutcome } from '../../src/bonusGames/career.js';
 import { reconcileBonusAttempt } from '../../src/bonusGames/reconcile.js';
 import {
   BONUS_GAME_CATALOG_LOCK_CLASS_ID,
@@ -418,6 +421,113 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
     expect(revised.attempt.previewRequired).toBe(true);
   });
 
+  it('uses the highest confirmed bonus result even on the first clear',()=>{
+    const both = {personalImproved:true,globalImproved:true};
+    expect(bonusOutcome('completed',true,both)).toBe('globalRecord');
+    expect(bonusOutcome('completed',true,{...both,globalImproved:false})).toBe('personalRecord');
+    expect(bonusOutcome('completed',true,null)).toBe('firstClear');
+    expect(bonusOutcome('completed',false,null)).toBe('repeat');
+    expect(bonusOutcome('failed',true,both)).toBe('failed');
+    expect(bonusOutcome('abandoned',true,both)).toBe('abandoned');
+  });
+
+  it.each([false, true])('pins nutrition until the attempt ends with a published catalog at start=%s', async published => {
+    const userId = await createUser();
+    const game = await createGame({ sortOrder: 1, useInventory: true });
+    const nutrition = await createInventoryInstance(userId, await createInventoryItem('nutrition'), 5000);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    let cleanup = published ? await publishTestEquipment(pool) : undefined;
+    try {
+      const { attempt } = await startOrResumeBonusAttempt(pool, {
+        userId, gameId: game.id, now: NOW, seedSecret: SEED_SECRET,
+      });
+      const attemptId = attempt.id;
+      expect(attempt.rules).not.toHaveProperty('careerGear');
+      if (cleanup) {
+        await cleanup();
+        cleanup = undefined;
+      } else {
+        cleanup = await publishTestEquipment(pool);
+      }
+      await acknowledgeBonusPreview(pool, { userId, attemptId, dismissFuture: false, now: NOW });
+      await startBonusPeriod(pool, { userId, attemptId, loadout: { nutrition }, now: NOW });
+      await insertShot(pool, {
+        userId, attemptId, periodNumber: 1, shotIndex: 1, result: 'save', createdAt: NOW,
+      });
+      await abandonBonusAttempt(pool, { userId, attemptId, now: new Date(NOW.getTime() + 2000) });
+      const events = await pool.query(
+        "select result from amateur_career_event where user_id=$1 and source='bonus_period'", [userId],
+      );
+      expect(events.rows).toHaveLength(1);
+      expect(events.rows[0].result.wear.playerReduction).toBeCloseTo(published ? 0.07 : 0.09);
+    } finally {
+      await cleanup?.();
+    }
+  });
+
+  it('pins career bonus kit per period without changing the configured goalie', async () => {
+    const userId = await createUser();
+    const game = await createGame({ sortOrder: 1, useInventory: true });
+    const item = (await pool.query(
+      "select id from admin_inventory_items where item_kind='stick' and rarity='legendary' and deleted_at is null",
+    )).rows[0].id;
+    const stick = await createInventoryInstance(userId, item, 10);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const { attempt } = await startOrResumeBonusAttempt(pool, { userId, gameId: game.id, now: NOW, seedSecret: SEED_SECRET });
+    const params = { userId, attemptId: attempt.id, now: NOW };
+    await acknowledgeBonusPreview(pool, { ...params, dismissFuture: false });
+    const first = await startBonusPeriod(pool, { ...params, loadout: { stick } });
+    expect(first.career?.skater).toMatchObject({ puck: 0.896, shooterHz: 0.45, resultMs: 1000 });
+    expect(first.rules.periods[0]).toEqual(PERIODS[0]);
+    expect(first.rules).not.toHaveProperty('careerSkaters');
+    const next = new Date(+NOW + PERIODS[0]!.durationMs + 30001);
+    const second = await startBonusPeriod(pool, { ...params, now: next, loadout: {} });
+    expect(second.career?.skater?.puck).toBe(0.7);
+    expect(second.rules.periods[1]).toEqual(PERIODS[1]);
+  });
+
+  it('applies career wear only to confirmed bonus shots on abandonment', async () => {
+    const userId = await createUser();
+    const game = await createGame({ sortOrder: 1, useInventory: true });
+    const stick = await createInventoryInstance(userId, await createInventoryItem('stick'), 2);
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [userId]);
+    const created = await startOrResumeBonusAttempt(pool, {
+      userId,
+      gameId: game.id,
+      now: NOW,
+      seedSecret: SEED_SECRET,
+    });
+    const attemptId = created.attempt.id;
+    await acknowledgeBonusPreview(pool, { userId, attemptId, dismissFuture: false, now: NOW });
+    const started = await startBonusPeriod(pool, {
+      userId,
+      attemptId,
+      loadout: { stick },
+      now: NOW,
+    });
+    expect(started.currentLoadout?.items[0]?.chargesConsumed).toBe(0);
+    await insertShot(pool, {
+      userId,
+      attemptId,
+      periodNumber: 1,
+      shotIndex: 1,
+      result: 'save',
+      createdAt: NOW,
+    });
+    const abandoned = await abandonBonusAttempt(pool, { userId, attemptId, now: new Date(NOW.getTime() + 2000) });
+    expect(abandoned.career?.gainedUnits).toEqual([0,0,0]);
+    const events = await pool.query("select activity from amateur_career_event where user_id=$1 and source='bonus'",[userId]);
+    expect(events.rows).toMatchObject([{activity:{shots:1,outcome:'abandoned',activeMs:2000}}]);
+    expect(
+      (
+        await pool.query(
+          'select (charges_available-career_debt)::float8 as remaining from user_inventory_instance where id=$1',
+          [stick],
+        )
+      ).rows[0].remaining,
+    ).toBe(1.9);
+  });
+
   it('consumes an owned period loadout once and returns its immutable snapshot', async () => {
     const userId = await createUser();
     const game = await createGame({ sortOrder: 1, useInventory: true });
@@ -593,6 +703,26 @@ describe.skipIf(!hasIntegrationEnv)('bonus game attempt lifecycle', () => {
       goalWindowStartedAt: null,
       goalWindowEndsAt: null,
     });
+  });
+
+  it('settles a failed endurance attempt once without awarding qualification goals',async()=>{
+    const userId=await createUser();
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)',[userId]);
+    await pool.query('update users set daily_goals_total=100,amateur_onboarding_completed=true where id=$1',[userId]);
+    const client=await pool.connect();
+    try { await createCareerGoalie(client,userId); } finally { client.release(); }
+    const game=await createGame({sortOrder:1,skillCode:'endurance',targetGoals:1,periods:[ENDURANCE_PERIOD],breakDurationMs:0});
+    const {attempt}=await startOrResumeBonusAttempt(pool,{userId,gameId:game.id,now:NOW,seedSecret:SEED_SECRET});
+    expect(attempt.career?.player.fatigue).toBe(0);
+    await startAcknowledgedPeriod(userId,attempt.id,NOW);
+    await insertShot(pool,{userId,attemptId:attempt.id,periodNumber:1,shotIndex:1,result:'save',createdAt:NOW});
+    const end=new Date(NOW.getTime()+7000);
+    await Promise.all([reconcile(attempt.id,end),reconcile(attempt.id,end)]);
+    const events=await pool.query(`select activity,result,daily_goals_total from amateur_career_event e join users u on u.id=e.user_id
+      where e.attempt_id=$1 and e.source='bonus'`,[attempt.id]);
+    expect(events.rows).toMatchObject([{activity:{outcome:'failed',challenge:'endurance',activeMs:7000},
+      result:{gainedUnits:[0,0,450]},daily_goals_total:100}]);
+    expect(events.rows[0].result.player.total).toBeCloseTo(7000/150000);
   });
 
   it('fails endurance at the earlier goal deadline and clears its window', async () => {

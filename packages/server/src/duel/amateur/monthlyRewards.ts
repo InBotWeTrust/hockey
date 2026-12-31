@@ -1,3 +1,4 @@
+import { announcedFunds, awardAt, fundStandings, matchesPlayed, places } from './funds.js';
 import type { Pool, PoolClient } from 'pg';
 import { evaluateMonthlyRatingSettledAchievements } from '../../achievements/engine.js';
 import { AppError } from '../../plugins/errors.js';
@@ -34,12 +35,14 @@ export interface MonthlyRatingCongratulations extends Reward {
 
 /** Each completed month is a single atomic, immutable payout for every eligible player. */
 export async function reconcileCompletedMonthlyRating(pool: Pool, now: Date): Promise<void> {
+  await announcedFunds(pool,new Date(now.getTime()+10800000).toISOString().slice(0,7));
   for (;;) {
     const { rows: seasons } = await pool.query<{ season_key: string }>(
-      `select distinct m.season_key
-       from amateur_duel_match m
+      `select m.season_key from (
+          select season_key from amateur_duel_match where ranked and source <> 'tournament'
+          union select season_key from duel_fund_month
+       ) m
       where m.season_key < to_char($1::timestamptz at time zone 'Europe/Moscow', 'YYYY-MM')
-        and m.ranked and m.source <> 'tournament'
         and not exists (
           select 1 from monthly_duel_rating_season s where s.season_key = m.season_key
         )
@@ -88,7 +91,9 @@ export async function reconcileCompletedMonthlyRating(pool: Pool, now: Date): Pr
 
 async function settleSeason(client: PoolClient, seasonKey: string, now: Date): Promise<void> {
   const settings = (await getGameSettings(client)).amateur.monthlyRating;
-  const { rows } = await client.query<RatingRow>(
+  const fund=await announcedFunds(client,seasonKey);
+  const tables=fund?await fundStandings(client,seasonKey,false):undefined;
+  const { rows } = tables?{rows:tables.get('overall')!}:await client.query<RatingRow>(
     `with live as (
        select r.season_key, r.user_id, r.points, r.wins, r.draws, r.losses,
               r.goals_for, r.goals_against, r.matches_played, r.active_duration_seconds
@@ -122,10 +127,14 @@ async function settleSeason(client: PoolClient, seasonKey: string, now: Date): P
       [seasonKey],
   );
   const eligibleCount = rows.length;
-  const rewardedCount = Math.min(eligibleCount, 50, Math.max(3, Math.floor(eligibleCount * 0.2)));
+  const rewardedCount = places('overall',eligibleCount);
 
   const formatRows = new Map<RatingScope, RatingRow[]>();
   for (const scope of ['express', 'express_plus', 'classic', 'sniper', 'marathon', 'rhythm'] as const) {
+    if(tables){
+      formatRows.set(scope,tables.get(scope)!);
+      continue;
+    }
     const result = await client.query<RatingRow>(
       `with live as (
          select e.user_id, sum(e.points)::int as points, sum(e.wins)::int as wins,
@@ -166,11 +175,13 @@ async function settleSeason(client: PoolClient, seasonKey: string, now: Date): P
   await client.query(
     `insert into monthly_duel_rating_season
        (season_key, eligible_count, rewarded_count, closed_at, settings_snapshot) values ($1, $2, $3, $4, $5)`,
-    [seasonKey, eligibleCount, rewardedCount, now, JSON.stringify(settings)],
+    [seasonKey, eligibleCount, rewardedCount, now, JSON.stringify(fund??settings)],
   );
+  const leagueMatches=matchesPlayed(rows);
   for (const [index, row] of rows.entries()) {
     const place = index + 1;
-    const reward = monthlyRewardForPlace(settings, 'overall', place, rewardedCount);
+    const reward = fund ? awardAt(fund.rules.overall,place,place<=rewardedCount?leagueMatches:0)
+      : monthlyRewardForPlace(settings, 'overall', place, rewardedCount);
     await client.query(
       `insert into monthly_duel_rating_placement
          (season_key, user_id, place, points, wins, matches_played, active_duration_seconds,
@@ -204,9 +215,10 @@ async function settleSeason(client: PoolClient, seasonKey: string, now: Date): P
     });
   }
   for (const [scope, ranked] of formatRows) {
+    const games=matchesPlayed(ranked);
     for (const [index, row] of ranked.entries()) {
       const place = index + 1;
-      const reward = monthlyRewardForPlace(settings, scope, place, 1);
+      const reward = fund?awardAt(fund.rules[scope],place,games):monthlyRewardForPlace(settings, scope, place, 1);
       await client.query(
         `insert into monthly_duel_format_placement
            (season_key, scope, user_id, place, points, wins, draws, losses, goals_for, goals_against,

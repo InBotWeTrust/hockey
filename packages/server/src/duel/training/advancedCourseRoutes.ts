@@ -417,7 +417,7 @@ export const advancedTrainingCourseRoutes: FastifyPluginAsync<{
         `insert into advanced_training_shot
            (run_id, shot_index, scenario_id, input, server_result, evaluation, game_core_version)
          values ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7)`,
-        [run.id, body.shot_index, scenario.id, JSON.stringify(body.input), result.type, JSON.stringify({ ...evaluation, response }), GAME_CORE_VERSION],
+        [run.id, body.shot_index, scenario.id, JSON.stringify(body.input), result.type, JSON.stringify({ ...evaluation, response }), run.game_core_version],
       );
       return response;
     });

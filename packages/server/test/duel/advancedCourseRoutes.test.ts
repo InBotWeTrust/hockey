@@ -124,6 +124,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/advanced/*', () => {
       },
     });
 
+    await pool.query('update advanced_training_run set game_core_version=142 where id=$1', [first.json().state.run_id]);
     const repeated = await app.inject({
       method: 'POST',
       url: '/duel/training/advanced/board-side/start',
@@ -156,6 +157,8 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/advanced/*', () => {
       },
     });
     expect(shot.statusCode).toBe(200);
+    expect((await pool.query('select game_core_version from advanced_training_shot where run_id=$1',
+      [first.json().state.run_id])).rows).toEqual([{ game_core_version: 142 }]);
     expect(shot.json()).toMatchObject({
       situation_complete: true,
       state: { shots_taken: 1 },

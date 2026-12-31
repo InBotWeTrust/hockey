@@ -1,8 +1,10 @@
 import path from 'node:path';
+import { publishTestEquipment } from '../helpers/equipmentRevision.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Pool, PoolClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readCareer } from '../../src/progression/career.js';
 import { buildApp } from '../../src/app.js';
 import { createJwt } from '../../src/auth/jwt.js';
 import { applyMigrations } from '../../src/db/migrations.js';
@@ -306,18 +308,11 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
   });
 
   it('creates one resumable session and exposes it on the active-games board', async () => {
-    const first = await getClassicGameState(pool, {
-      userId: PLAYER_ID,
-      tournamentId: TOURNAMENT_ID,
-      now: NOW,
-      seedSecret: SEED_SECRET,
-    });
-    const second = await getClassicGameState(pool, {
-      userId: PLAYER_ID,
-      tournamentId: TOURNAMENT_ID,
-      now: NOW,
-      seedSecret: SEED_SECRET,
-    });
+    const opts = { userId: PLAYER_ID, tournamentId: TOURNAMENT_ID, now: NOW, seedSecret: SEED_SECRET };
+    const [first, second] = await Promise.all([
+      getClassicGameState(pool, opts),
+      getClassicGameState(pool, opts),
+    ]);
     const active = await listActiveClassicGames(pool, { userId: PLAYER_ID, now: NOW });
 
     expect(second.session_id).toBe(first.session_id);
@@ -334,12 +329,13 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
   });
 
   it('does not activate the Classic gameplay lock before the first accepted shot', async () => {
-    await getClassicGameState(pool, {
+    const preview = await getClassicGameState(pool, {
       userId: PLAYER_ID,
       tournamentId: TOURNAMENT_ID,
       now: NOW,
       seedSecret: SEED_SECRET,
     });
+    expect(preview.aim).toBeUndefined();
     await expect(
       getGameplayLockState(pool as unknown as PoolClient, {
         userId: PLAYER_ID,
@@ -472,6 +468,7 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       loadout: { stick: stickId },
     });
     expect(started.state).toBe('period_active');
+    expect(started.aim).toBe(0);
 
     await submitClassicGameShot(pool, {
       userId: PLAYER_ID,
@@ -488,6 +485,159 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       [started.session_id],
     );
     expect(stored.rows[0]!.puck_speed).toBeCloseTo(1.3, 8);
+  });
+
+  it.each([
+    ['common',0.812,0,0],['rare',0.868,0.5,0.125],['legendary',0.896,1,0.25],
+  ] as const)('uses the %s career kit in independent Classic, replacing the stick exactly once', async (rarity,puck,edge,postCut) => {
+    await configureIncompleteGamePolicy(pool,'all_shots');
+    await pool.query("insert into amateur_career(user_id,version,replacement_rules,nutrition_for) values ($1,1,$2,'player')",
+      [PLAYER_ID,{stick:'sameOrLower'}]);
+    const give = async (slot:string, grade:string, charges:number) => (await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+       select $1,id,$4 from admin_inventory_items where item_kind=$2 and rarity=$3 and deleted_at is null limit 1 returning id`,
+      [PLAYER_ID,slot,grade,charges])).rows[0].id;
+    const stick=await give('stick',rarity,1);
+    const spare=await give('stick','common',5);
+    const skates=await give('skates',rarity,200);
+    const nutrition=await give('nutrition',rarity,60000);
+    const opts={ userId:PLAYER_ID,tournamentId:TOURNAMENT_ID,now:NOW,seedSecret:SEED_SECRET };
+    const start=await startClassicGamePeriod(pool,{...opts,loadout:{ stick,skates,nutrition }});
+    expect(start.period_speed_presets[0]).toMatchObject({shooterFrequency:0.502,puckSpeedPerMs:puck,goalFrequency:0.55,goalieFrequency:0.65});
+    expect(start.career).toMatchObject({edge,postCut,skaterMs:0,sceneMs:0});
+    expect(start.loadout).not.toHaveProperty('careerPlan');
+    const play=(shotIndex:number,tapTime:number)=>submitClassicGameShot(pool,{...opts,shotIndex,
+      input:{tapTime,puckSpeedPerMs:4,shooterFrequency:2},claimedResult:'miss'});
+    vi.setSystemTime(+NOW+500);
+    const first=await play(1,500);
+    expect(first.state.career).toMatchObject({puck:0.812,edge,postCut:0});
+    expect(first.state.loadout.items.find(i=>i.kind==='stick')?.id).toBe(spare);
+    await expect(play(1,500)).rejects.toMatchObject({statusCode:409});
+    await expect(play(2,510)).rejects.toMatchObject({statusCode:409});
+    vi.setSystemTime(+NOW+3000);
+    const resumed=await getClassicGameState(pool,{...opts,now:new Date()});
+    expect(resumed.career?.skaterMs).toBeCloseTo(2000-520/puck,6);
+    await play(2,2000);
+    const resources = (await pool.query(
+      'select id,(charges_available-career_debt)::float8 as remaining from user_inventory_instance where user_id=$1',[PLAYER_ID])).rows;
+    const left=(id:string)=>resources.find(i=>i.id===id).remaining;
+    expect(left(stick)).toBe(0);
+    expect(left(spare)).toBe(4);
+    expect(left(skates)).toBeCloseTo(200-(2000-520/puck)*0.502*2/1000,5);
+    expect(left(nutrition)).toBe(58000);
+    const logs=await pool.query("select input_payload from shot_session where tournament_classic_session_id=$1 order by shot_index",[start.session_id]);
+    expect(logs.rows.map(r=>r.input_payload.puckSpeedPerMs)).toEqual([puck,0.812]);
+    expect(logs.rows.map(r=>r.input_payload.official.points)).toEqual([expect.any(Number),expect.any(Number)]);
+    const {readShotStatistics}=await import('../../src/profile/shotStatistics.js');
+    await pool.query("update tournament_classic_session set state='closed' where id=$1",[start.session_id]);
+    const stats=await readShotStatistics(pool,PLAYER_ID);
+    expect(stats.rateShots).toBe(2);
+    expect(stats.rateMs).toBeCloseTo(logs.rows[1].input_payload.official.elapsedMs);
+  });
+
+  it('pins stick replacement eligibility before a catalog update for a classic tournament', async () => {
+    await pool.query('insert into amateur_career(user_id,version,replacement_rules) values ($1,1,$2)',
+      [PLAYER_ID, { stick: 'same' }]);
+    const { rows } = await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+       select $1,id,1 from admin_inventory_items cross join generate_series(1,2)
+       where item_kind='stick' and rarity='common' and deleted_at is null limit 2 returning id`,
+      [PLAYER_ID],
+    );
+    const opts = { userId: PLAYER_ID, tournamentId: TOURNAMENT_ID, now: NOW, seedSecret: SEED_SECRET };
+    const cleanup = await publishTestEquipment(pool);
+    try {
+      await getClassicGameState(pool, opts);
+    } finally {
+      await cleanup();
+    }
+    await startClassicGamePeriod(pool, { ...opts, loadout: { stick: rows[0].id } });
+    await submitMiss(pool, 1, NOW);
+    const career = await pool.query('select last_wear from amateur_career where user_id=$1', [PLAYER_ID]);
+    expect(career.rows[0].last_wear.changes).toMatchObject([{ slot: 'stick', from: rows[0].id, to: null }]);
+  });
+
+  it('applies only player fatigue for independent classic periods even without gear', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [PLAYER_ID]);
+    const opts = { userId: PLAYER_ID, tournamentId: TOURNAMENT_ID, seedSecret: SEED_SECRET };
+    let now = NOW;
+    for (let period = 1; period <= 3; period++) {
+      vi.setSystemTime(now);
+      await startClassicGamePeriod(pool, { ...opts, now });
+      now = new Date(now.getTime() + 30000);
+      await submitMiss(pool, 1, now);
+      await getClassicGameState(pool, { ...opts, now });
+      const { rows } = await pool.query('select player from amateur_career where user_id=$1', [PLAYER_ID]);
+      // Two 15 minute breaks restore 3 points. Time on the ice never counts as rest.
+      expect(rows[0].player?.fatigue.total).toBeCloseTo((10 * period) / 3 - 1.5 * (period - 1), 6);
+      expect(rows[0].player.fatigue.floor).toBeCloseTo(period, 6);
+      for (const skill of rows[0].player.skills) expect(skill).toMatchObject({ units: 0, load: 0 });
+      now = new Date(now.getTime() + 15 * 60000);
+    }
+    const events = await pool.query('select source from amateur_career_event where user_id=$1', [PLAYER_ID]);
+    expect(events.rows).toEqual(Array(3).fill({ source: 'tournament_period' }));
+  });
+
+  it('does not charge fatigue for a classic timeout without shots', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [PLAYER_ID]);
+    const opts = { userId: PLAYER_ID, tournamentId: TOURNAMENT_ID, seedSecret: SEED_SECRET };
+    await startClassicGamePeriod(pool, { ...opts, now: NOW });
+    const now = new Date(NOW.getTime() + 60000);
+    vi.setSystemTime(now);
+    expect((await getClassicGameState(pool, { ...opts, now })).careerFatigue).toBe(0);
+  });
+
+  it('settles career wear once for an independent classic tournament period', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [PLAYER_ID]);
+    const stock = await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available)
+      select $1,id,1 from admin_inventory_items where item_kind='stick' and rarity='common' and deleted_at is null returning id`,
+      [PLAYER_ID],
+    );
+    const stick = stock.rows[0].id;
+    const opts = {
+      userId: PLAYER_ID,
+      tournamentId: TOURNAMENT_ID,
+      now: NOW,
+      seedSecret: SEED_SECRET,
+    };
+    const preview=await getClassicGameState(pool,opts);
+    expect(preview.careerFatigue).toBe(0);
+    await startClassicGamePeriod(pool, { ...opts, loadout: { stick } });
+    const version = (v: number) => pool.query(
+      'update tournament_classic_session set game_core_version=$2 where tournament_id=$1', [TOURNAMENT_ID, v],
+    );
+    await version(999);
+    await expect(submitClassicGameShot(pool, {
+      ...opts, shotIndex: 1, input: { tapTime: 0 }, claimedResult: 'miss',
+    })).rejects.toMatchObject({ statusCode: 409 });
+    await version(142);
+    await submitClassicGameShot(pool, {
+      ...opts,
+      shotIndex: 1,
+      input: { tapTime: 0 },
+      claimedResult: 'miss',
+    });
+    const next={ ...opts, now: new Date(NOW.getTime() + 1500000) };
+    await getClassicGameState(pool, next);
+    const repeated=await getClassicGameState(pool,next);
+    expect(repeated.inventory_consumption).toContainEqual(expect.objectContaining({id:stick,charges:1}));
+    const { rows } = await pool.query('select player from amateur_career where user_id=$1', [PLAYER_ID]);
+    expect(rows[0].player?.fatigue.total).toBeCloseTo(10 / 3, 6);
+    expect((await pool.query("select game_core_version from shot_session where user_id=$1 and mode='tournament_classic'",
+      [PLAYER_ID])).rows).toEqual([{ game_core_version: 142 }]);
+    expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='tournament_period'",[PLAYER_ID])).rows[0].n).toBe(1);
+    expect(
+      (
+        await pool.query('select charges_available from user_inventory_instance where id=$1', [
+          stick,
+        ])
+      ).rows[0].charges_available,
+    ).toBe(0);
+    expect(
+      (await pool.query('select last_wear from amateur_career where user_id=$1', [PLAYER_ID]))
+        .rows[0].last_wear,
+    ).toMatchObject({ source: 'tournament', changes: [{ slot: 'stick', to: null }] });
   });
 
   it('offers every available instance of the same inventory item', async () => {
@@ -1497,6 +1647,20 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       [PLAYER_ID],
     );
     expect(shots.rows).toEqual([{ mode: 'tournament_classic', shots: 1 }]);
+  });
+
+  it('counts rest from the period timeout even when the day job settles it hours later', async () => {
+    await configureIncompleteGamePolicy(pool, 'all_shots');
+    await pool.query('insert into amateur_career(user_id,version) values ($1,1)', [PLAYER_ID]);
+    const opts = { userId: PLAYER_ID, tournamentId: TOURNAMENT_ID, now: NOW, seedSecret: SEED_SECRET };
+    await startClassicGamePeriod(pool, opts);
+    await submitMiss(pool, 1, NOW);
+    const now = new Date('2030-09-01T21:00:00.000Z');
+    vi.setSystemTime(now);
+    await finalizeDueClassicTournamentDays(pool, { now, seedSecret: SEED_SECRET });
+    const { rows } = await pool.query('select player from amateur_career where user_id=$1', [PLAYER_ID]);
+    expect(rows[0].player.updatedMs).toBe(NOW.getTime() + 60000);
+    expect((await readCareer(pool, PLAYER_ID))?.player.fatigue.total).toBe(0);
   });
 
   it('finalizes a missed game once at the tournament-day deadline', async () => {

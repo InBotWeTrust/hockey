@@ -142,7 +142,7 @@ describe.skipIf(!hasIntegrationEnv)('Sniper and Marathon duel API', () => {
     });
     expect(response.statusCode).toBe(200);
     for (const kind of ['sniper', 'marathon']) {
-      const row = response.json().templates.find((t: any) => t.duel_kind === kind);
+      const row = response.json().templates.find((t: { duel_kind: string }) => t.duel_kind === kind);
       expect(row).toBeDefined();
       expect(row.period_speed_presets[0]).toMatchObject({
         goalFrequency: 0.5,
@@ -236,8 +236,8 @@ describe.skipIf(!hasIntegrationEnv)('Sniper and Marathon duel API', () => {
     });
     const history = calendar
       .json()
-      .days.flatMap((day: any) => day.matches)
-      .find((match: any) => match.id === id);
+      .days.flatMap((day: { matches: { id: string }[] }) => day.matches)
+      .find((match: { id: string }) => match.id === id);
     expect(history.my_score).toBe(first.json().participant.format_score);
     expect(history.duel_kind).toBe('sniper');
   });
@@ -422,16 +422,25 @@ describe.skipIf(!hasIntegrationEnv)('Sniper and Marathon duel API', () => {
     const joined = await join(2, [4000, 7000]);
     expect(joined.statusCode).toBe(200);
     expect(joined.json().match.rules.marathonWindowMs).toBe(4000);
+    expect(joined.json().match.rules.marathonSpeedStages).toBeUndefined();
     const reservations = await app.pg.query(
       "select count(*)::int as total from amateur_duel_limit_reservation where duel_kind='marathon'",
     );
     expect(reservations.rows[0].total).toBe(2);
   });
-  it.each([79999, 80000, 159999, 160000])('uses the lowered Marathon base before missing-energy fatigue at %i', async (time) => {
+  it.each([79999, 80000, 80001, 159999, 160000, 160001].flatMap(time =>
+    [false, true].map(legacy => ({ time, legacy })),
+  ))('applies Marathon fatigue at $time ms (legacy=$legacy)', async ({ time, legacy }) => {
     const invited = await challenge('marathon', 4000);
     const rules = invited.json().match.rules;
     const id = invited.json().match.id;
-    expect(rules.marathonSpeedStages.map((stage: any) => stage.startsAtMs)).toEqual([80000, 160000]);
+    if (legacy) {
+      // A previously created match retains the schedule in its own snapshot.
+      rules.marathonSpeedStages = [
+        { startsAtMs: 80000, shooterSpeedDelta: -0.05 },
+        { startsAtMs: 160000, shooterSpeedDelta: -0.1 },
+      ];
+    }
     for (const timing of [rules.noInventoryTiming.skates, rules.noInventoryTiming.nutrition]) {
       timing.stumbleDurationMinMs = timing.stumbleDurationMaxMs = 0;
       timing.fatigueGraceMs = timing.fatigueSlowdownStartMs = timing.fatigueHeavySlowdownStartMs = 0;
@@ -450,24 +459,27 @@ describe.skipIf(!hasIntegrationEnv)('Sniper and Marathon duel API', () => {
     const shot = { shot_index: 1, input: { tapTime: time, periodTapTime: time }, claimed_result: 'goal' };
     expect((await post('shot', 0, shot)).statusCode).toBe(200);
     const row = (await app.pg.query('select input_payload from shot_session where amateur_duel_match_id=$1', [id])).rows[0];
-    const delta = rules.marathonSpeedStages.filter((stage: any) => stage.startsAtMs <= time).at(-1)?.shooterSpeedDelta ?? 0;
+    const delta = !legacy || time < 80000 ? 0 : time < 160000 ? -0.05 : -0.1;
     expect(row.input_payload.shooterFrequency).toBeCloseTo((rules.periodSpeedPresets[0].shooterFrequency + delta) * 0.65, 4);
     expect(row.input_payload.goalFrequency).toBe(rules.periodSpeedPresets[0].goalFrequency);
     expect(row.input_payload.goalieFrequency).toBe(rules.periodSpeedPresets[0].goalieFrequency);
+    const restored = await app.inject({ url: `/duel/amateur/matches/${id}`, headers: players[0]!.headers });
+    const saved = restored.json().match.rules;
+    expect(saved.marathonWindowMs).toBe(4000);
+    expect(saved.marathonSpeedStages).toEqual(legacy ? rules.marathonSpeedStages : undefined);
     expect((await post('shot', 0, shot)).statusCode).toBe(200);
   });
 
-  it('gives an admin-created replacement Marathon template the frozen speed schedule', async () => {
+  it('omits retired speed stages from existing and replacement Marathon templates', async () => {
     await app.pg.query("update users set role='admin' where id=$1", [players[0]!.id]);
-    const existing = (await app.inject({ url: '/admin/duel-templates', headers: players[0]!.headers })).json().templates.find((t: any) => t.duelKind === 'marathon');
+    const existing = (await app.inject({ url: '/admin/duel-templates', headers: players[0]!.headers })).json().templates.find((t: { duelKind: string }) => t.duelKind === 'marathon');
     const response = await app.inject({ method: 'POST', url: '/admin/duel-templates', headers: players[0]!.headers, payload: {
       ...existing, sniperScoring: undefined, title: 'Replacement Marathon', isActive: false,
       startsAt: new Date(Date.now() - 1000).toISOString(), endsAt: new Date(Date.now() + 3600000).toISOString(),
     } });
     expect(response.statusCode).toBe(200);
-    expect(response.json().template.marathonSpeedStages).toEqual(existing.marathonSpeedStages);
-    const classic = (await app.pg.query("select marathon_speed_stages from amateur_duel_template where id=$1", [templates.classic])).rows[0];
-    expect(classic.marathon_speed_stages).toEqual(existing.marathonSpeedStages);
+    expect(existing.marathonSpeedStages).toBeUndefined();
+    expect(response.json().template.marathonSpeedStages).toBeUndefined();
   });
 
 });

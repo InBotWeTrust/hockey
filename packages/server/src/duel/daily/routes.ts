@@ -1,3 +1,7 @@
+import { readAim } from '../../profile/aim.js';
+import { officialShot } from '@hockey/game-core';
+import { assertShotVersion } from '../../progression/coreVersion.js';
+import { dailyCareerState, debitDailyStick, soloPlan, soloSpeeds, soloStart, type SoloPlan } from '../../progression/solo.js';
 import { rememberResultContext, readResultComparison, type ResultComparison } from '../resultComparison.js';
 import { grantCompletionReward, readCompletionReward } from '../completionRewards.js';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
@@ -5,7 +9,10 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import {
   GAME_CORE_VERSION,
-  STICK_NEUTRAL,
+  classicMotion,
+  PUCK_START,
+  GOAL_OPENING,
+  soloShotEffects,
   getGoalie,
   getSessionPhaseOffsets,
   resolvePerspectiveCourtShot,
@@ -24,6 +31,7 @@ import { appendEvent } from '../eventLog.js';
 import { deriveDailySeed, deriveShotSeed } from '../seed.js';
 import { reconcileDayPool, type DayPoolRow } from './reconcile.js';
 import {
+  CAREER_UNLOCK_GOALS,
   getConfiguredDailyPeriodSpeedPreset,
   getGameSettings,
   type GameSettings,
@@ -127,6 +135,8 @@ interface DailyHistorySummary {
 }
 
 interface DailyStateResponse {
+  aim?: number;
+  career?: NonNullable<Awaited<ReturnType<typeof dailyCareerState>>>['career'];
   completion_comparison?: ResultComparison | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: 'idle' | 'period_active' | 'break_active' | 'closed';
@@ -376,14 +386,18 @@ async function aggregateCurrentPeriod(
   client: PoolClient,
   dayPoolId: string,
   periodNumber: number,
-): Promise<{ shots: number; goals: number; lastTapTime: number | null }> {
+) {
   const { rows } = await client.query<{
     shots: string;
     goals: string;
+    flight_ms: number;
+    last_flight_ms: number;
     last_tap_time: string | null;
   }>(
     `select count(*)::int as shots,
             count(*) filter (where server_result = 'goal')::int as goals,
+            coalesce((array_agg((input_payload->>'flightMs')::float8 order by shot_index desc))[1],0) as last_flight_ms,
+            coalesce(sum((input_payload->>'flightMs')::float8),0)::float8 as flight_ms,
             (array_agg(
               (input_payload->>'tapTime')::double precision
               order by shot_index desc
@@ -395,6 +409,8 @@ async function aggregateCurrentPeriod(
   return {
     shots: Number(rows[0]!.shots),
     goals: Number(rows[0]!.goals),
+    flightMs: rows[0]!.flight_ms,
+    lastFlightMs: rows[0]!.last_flight_ms,
     lastTapTime: rows[0]!.last_tap_time === null ? null : Number(rows[0]!.last_tap_time),
   };
 }
@@ -443,6 +459,8 @@ async function buildState(
   const trainingCooldownEndsAtIso =
     gameplayLock?.reason === 'recent_gameplay' ? gameplayLock.ends_at : null;
   const previousGame = await fetchPreviousGameStats(client, userId);
+  const solo = await dailyCareerState(client,userId,pool,settings.daily.totalPeriods);
+  const unlockGoalsRequired = solo ? CAREER_UNLOCK_GOALS : settings.amateur.unlockGoalsRequired;
 
   if (pool === null) {
     const lifetime = await fetchLifetime(client, userId);
@@ -456,7 +474,7 @@ async function buildState(
       lifetime_total_shots: lifetime.shots,
       lifetime_total_goals: lifetime.goals,
       amateur_qualifying_goals: lifetime.qualifyingGoals,
-      amateur_unlock_goals_required: settings.amateur.unlockGoalsRequired,
+      amateur_unlock_goals_required: unlockGoalsRequired,
       period_started_at: null,
       period_ends_at: null,
       break_ends_at: null,
@@ -468,6 +486,7 @@ async function buildState(
       shots_per_period: settings.daily.shotsPerPeriod,
       total_periods: settings.daily.totalPeriods,
       period_speed_presets: settings.daily.periodSpeedPresets,
+      ...solo,
       recent_periods: [],
       previous_game: previousGame,
       training_cooldown_ends_at: trainingCooldownEndsAtIso,
@@ -483,6 +502,18 @@ async function buildState(
     const cur = await aggregateCurrentPeriod(client, pool.id, pool.current_period);
     currentShots = cur.shots;
     currentGoals = cur.goals;
+    if (solo && pool.period_started_at) {
+      const elapsed = Math.max(0, now.getTime() - pool.period_started_at.getTime());
+      const previousPauses = Math.max(0, cur.shots - 1) * 1000;
+      const contact = (cur.lastTapTime ?? 0) + previousPauses + cur.lastFlightMs;
+      const pause = cur.shots ? Math.min(1000, Math.max(0, elapsed - contact)) : 0;
+      solo.career.sceneMs = Math.max(0,elapsed - previousPauses - pause);
+      solo.career.skaterMs = Math.max(0,solo.career.sceneMs-cur.flightMs);
+      if (cur.shots && elapsed < contact + 1000) {
+        solo.career.pauseStart = new Date(pool.period_started_at.getTime()+contact).toISOString();
+        solo.career.pauseEnd = new Date(pool.period_started_at.getTime()+contact+1000).toISOString();
+      }
+    }
   }
   // lifetime_*_total in users only includes closed periods. Add the still-open
   // period's shots so the response stays in sync with what the player sees.
@@ -512,7 +543,7 @@ async function buildState(
     lifetime_total_shots: lifetimeStored.shots + currentShots,
     lifetime_total_goals: lifetimeStored.goals + currentGoals,
     amateur_qualifying_goals: lifetimeStored.qualifyingGoals,
-    amateur_unlock_goals_required: settings.amateur.unlockGoalsRequired,
+    amateur_unlock_goals_required: unlockGoalsRequired,
     period_started_at: periodStartedAt,
     period_ends_at: periodEndsAt,
     break_ends_at: breakEndsAt,
@@ -520,10 +551,12 @@ async function buildState(
     next_day_starts_at: nextDay,
     server_now: now.toISOString(),
     daily_seed: pool.daily_seed,
+    ...(pool.game_core_version >= 155 && pool.aim != null ? { aim: pool.aim } : {}),
     goalie_id: settings.daily.goalieId,
     shots_per_period: settings.daily.shotsPerPeriod,
     total_periods: settings.daily.totalPeriods,
     period_speed_presets: settings.daily.periodSpeedPresets,
+    ...solo,
     completion_reward: await readCompletionReward(client, 'daily', pool.id),
     completion_comparison: pool.state === 'closed' ? await readResultComparison(client, userId, 'daily', pool.id, pool.day_date, archived.shots, archived.goals) : null,
     recent_periods: recentPeriods,
@@ -651,8 +684,11 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
       });
       const reconciled = await reconcileDayPool(client, req.user.id, now, settings.daily);
       const { pool, timezone, localToday } = reconciled;
-
+      const parsed = soloStart.safeParse(req.body ?? {});
+      if (!parsed.success) throw new AppError('bad_request','Проверь инвентарь хоккеиста.',400);
       if (pool !== null) {
+        assertShotVersion(pool.game_core_version, !!pool.career_plan);
+        if (parsed.data.gear) throw new AppError('conflict','Выбор сохранён до конца игры.',409);
         if (pool.state !== 'idle') {
           throw new AppError('conflict', `cannot start period in state '${pool.state}'`, 409);
         }
@@ -678,10 +714,10 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
       const { rows } = await client.query<DayPoolRow>(
         `insert into day_pool
              (user_id, day_date, state, current_period,
-              period_started_at, game_core_version, daily_seed)
-           values ($1, $2, 'period_active', 1, $3, $4, $5)
+              period_started_at, game_core_version, daily_seed, career_plan, aim)
+           values ($1, $2, 'period_active', 1, $3, $4, $5, $6, $7)
         returning *`,
-        [req.user.id, localToday, now, GAME_CORE_VERSION, dailySeed],
+        [req.user.id, localToday, now, GAME_CORE_VERSION, dailySeed, await soloPlan(client,req.user.id,parsed.data.gear), (await readAim(client, req.user.id)).aim],
       );
       await appendEvent(client, req.user.id, 'day_pool_created', {
         day_pool_id: rows[0]!.id,
@@ -736,6 +772,7 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
           new AppError('conflict', `cannot submit shot in state '${pool.state}'`, 409),
         );
       }
+      assertShotVersion(pool.game_core_version, !!pool.career_plan);
       await assertDailyShotGameplayAllowed(client, req.user.id, now);
 
       const cur = await aggregateCurrentPeriod(client, pool.id, pool.current_period);
@@ -811,11 +848,23 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
       const shotSeed = deriveShotSeed(pool.daily_seed, pool.current_period, body.shot_index);
       const goalieCfg = getGoalie(settings.daily.goalieId);
       const phaseOffsets = getSessionPhaseOffsets(pool.daily_seed);
-      const periodSpeeds = getConfiguredDailyPeriodSpeedPreset(
+      const plan = pool.career_plan;
+      const skater = plan?.skater;
+      const shooterMs = body.input.shooterTapTime ?? body.input.tapTime;
+      if (skater && (shooterMs < 0 || shooterMs > body.input.tapTime + 1))
+        throw new AppError('bad_request','Некорректное время броска.',400);
+      const motion = skater && classicMotion(skater,shooterMs);
+      if (motion && !motion.canShoot) throw new AppError('conflict','Хоккеист восстанавливается.',409);
+      const periodSpeeds = skater ? soloSpeeds(plan as SoloPlan,pool.current_period) : getConfiguredDailyPeriodSpeedPreset(
         settings.daily.periodSpeedPresets,
         pool.current_period,
       );
       const shotInput = {
+        ...(motion ? {
+          shooterMotionTime: motion.motion,
+          flightMs: (PUCK_START.y - GOAL_OPENING.y) / periodSpeeds.puckSpeedPerMs,
+          stickPaid: true,
+        } : {}),
         tapTime: body.input.tapTime,
         ...(body.input.shooterTapTime !== undefined
           ? { shooterTapTime: body.input.shooterTapTime }
@@ -825,12 +874,13 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
         goalieFrequency: periodSpeeds.goalieFrequency,
         goalFrequency: periodSpeeds.goalFrequency,
       };
+      const effects = { ...soloShotEffects(pool.game_core_version, skater), aim: pool.game_core_version >= 155 ? pool.aim ?? undefined : undefined };
       const result = resolvePerspectiveCourtShot(
         shotInput,
         goalieCfg,
         shotSeed,
         body.shot_index,
-        STICK_NEUTRAL,
+        effects,
         phaseOffsets,
       );
       const serverResult: 'goal' | 'save' | 'miss' = result.type;
@@ -846,12 +896,20 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
           pool.current_period,
           body.shot_index,
           shotSeed,
-          JSON.stringify(shotInput),
+          JSON.stringify({
+            ...shotInput,
+            official: officialShot({
+              input: shotInput, skater, goalie: goalieCfg, seed: shotSeed, index: body.shot_index,
+              offsets: phaseOffsets, goal: serverResult === 'goal',
+              effects,
+            }),
+          }),
           serverResult,
           pool.game_core_version,
           now,
         ],
       );
+      if (plan?.skater) await debitDailyStick(client,req.user.id,pool.id,plan);
       await evaluateDailyShotAchievements(client, {
         userId: req.user.id,
         dayPoolId: pool.id,

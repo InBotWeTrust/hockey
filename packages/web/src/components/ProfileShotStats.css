@@ -1,0 +1,41 @@
+.profile-shot-stats {
+  min-width: 0;
+  width: 100%;
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.profile-shot-stats dl {
+  margin: 0;
+}
+.profile-shot-stats dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--liquid-border);
+}
+.profile-shot-stats dl > .profile-shot-stats__part {
+  border: none;
+  padding: 0 0 5px 12px;
+}
+.profile-shot-stats dd {
+  margin: 0;
+  font-weight: 600;
+}
+.profile-shot-stats small {
+  display: block;
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.profile-shot-stats dl > div:first-child {
+  border: 0;
+  padding-top: 0;
+}

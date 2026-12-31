@@ -104,7 +104,7 @@ async function moveToRewardsStep(): Promise<void> {
   for (let index = 0; index < 4; index += 1) {
     await clickNext();
   }
-  await screen.findByRole('button', { name: 'Применить рекомендуемые значения' });
+  await screen.findByRole('button', { name: 'Применить стандартные награды и взнос' });
 }
 
 async function clickNext(): Promise<void> {
@@ -220,6 +220,66 @@ describe('TournamentAdmin', () => {
     expect(screen.getByRole('spinbutton', { name: 'Звёзды награды плей-офф 4' })).toHaveValue(80);
   });
 
+  it('previews approved prizes and saves them only on request, preserving experience and fee', async () => {
+    const fetch = vi.spyOn(await import('../api/apiFetch.js'), 'apiFetch');
+    const update = vi
+      .spyOn(api, 'updateAdminTournament')
+      .mockResolvedValue({ tournament: newDraftTournament() });
+    await openNewTournamentWizard();
+    await moveToRewardsStep();
+    fetch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+      approvals: [
+        {
+          revision: 42,
+          tour: {
+            title: 'Cup',
+            fullPath: true,
+            cover: [100, 55, 30],
+            fee: 8000,
+            rounds: 3,
+            wins: 4,
+            participantLimit: 16,
+            headToHead: true,
+          },
+          plans: [4, 6, 7].map((length) => ({
+            length,
+            coins: 100 + length,
+            stars: 50,
+            stages: [
+              { key: 'regular', prizes: [{ coins: 100, stars: 10 }] },
+              { key: 'playoff', prizes: [{ coins: length, stars: 40 }] },
+            ],
+          })),
+        },
+      ],
+    });
+    fireEvent.click(screen.getByText('Из утверждённого расчёта'));
+    fireEvent.click(await screen.findByText('Повторить загрузку'));
+    expect(await screen.findByText(/Взнос в расчёте/)).toBeInTheDocument();
+    const coin = screen.getByRole('spinbutton', { name: 'Монеты награды плей-офф 1' });
+    expect(coin).toHaveValue(30400);
+    expect(screen.getByRole('tab', { name: 'Длинная' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Обычная' }));
+    expect(screen.getByText(/Игр в серии · 6/)).toBeInTheDocument();
+    expect(coin).toHaveValue(30400);
+    expect(
+      screen.getByText('Фонд черновика').parentElement?.textContent?.replace(/\s/g, ''),
+    ).toContain('Остатоксучётомзвёзд24000');
+    fireEvent.click(screen.getByRole('tab', { name: 'Длинная' }));
+    fireEvent.click(screen.getByText('Перенести в черновик'));
+    expect(coin).toHaveValue(7);
+    expect(
+      screen.getByText('Фонд черновика').parentElement?.textContent?.replace(/\s/g, ''),
+    ).toContain('Остатоксучётомзвёзд157393');
+    expect(screen.getByRole('spinbutton', { name: 'Опыт награды регулярки 1' })).toHaveValue(112);
+    expect(screen.getByRole('spinbutton', { name: 'Монеты награды регулярки 2' })).toHaveValue(0);
+    await waitFor(() => expect(update).toHaveBeenCalled(), { timeout: 2500 });
+    const body = JSON.stringify(update.mock.calls.at(-1));
+    expect(body).toContain('"entryFeeCoins":10000');
+    expect(body).toContain('"stars":40');
+    expect(api.publishAdminTournament).not.toHaveBeenCalled();
+  });
+
   it('waits for the initial preset before snapshotting a fast first create', async () => {
     let resolvePreset!: (preset: api.TournamentEconomyPreset) => void;
     vi.spyOn(api, 'fetchAdminTournaments').mockResolvedValue({ tournaments: [] });
@@ -278,7 +338,7 @@ describe('TournamentAdmin', () => {
 
     await openNewTournamentWizard();
     await moveToRewardsStep();
-    fireEvent.click(screen.getByRole('button', { name: 'Применить рекомендуемые значения' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Применить стандартные награды и взнос' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Монеты награды регулярки 1' }), {
       target: { value: '777' },
     });
@@ -310,7 +370,7 @@ describe('TournamentAdmin', () => {
 
     expect(
       await screen.findByText(
-        'Не удалось подобрать рекомендуемые значения. Проверьте лимит участников и попробуйте ещё раз.',
+        'Не удалось загрузить стандартные награды и взнос. Проверьте лимит участников и попробуйте ещё раз.',
       ),
     ).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
@@ -332,7 +392,7 @@ describe('TournamentAdmin', () => {
             rejectPreset = reject;
           }),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Применить рекомендуемые значения' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Применить стандартные награды и взнос' }));
       if (state === 'error')
         await act(async () => {
           rejectPreset(new Error('preset failed'));
@@ -455,7 +515,7 @@ describe('TournamentAdmin', () => {
         );
         for (let index = 0; index < 4; index += 1)
           fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Применить рекомендуемые значения' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Применить стандартные награды и взнос' }));
         if (state === 'error')
           await act(async () => {
             rejectPreset(new Error('preset failed'));
@@ -625,7 +685,7 @@ describe('TournamentAdmin', () => {
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Монеты награды плей-офф 1' }), {
       target: { value: '999' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Применить рекомендуемые значения' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Применить стандартные награды и взнос' }));
 
     await waitFor(() => expect(fetchPreset).toHaveBeenCalledTimes(2));
     expect(screen.getByRole('spinbutton', { name: 'Монеты награды регулярки 1' })).toHaveValue(

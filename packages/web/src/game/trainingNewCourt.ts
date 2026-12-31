@@ -52,17 +52,18 @@ export const TRAINING_NEW_COURT_HITBOX_GOALIE_HEIGHT_SCALE =
 export const TRAINING_NEW_COURT_HITBOX_GOALIE_INSET = PERSPECTIVE_COURT_HITBOX_GOALIE_INSET;
 export const TRAINING_NEW_COURT_POST_EDGE_DISTANCE = 6;
 
+export const trainingOpeningWidth = Math.max(
+  0,
+  (GOAL_OPENING.xMax - GOAL_HITBOX_MARGIN - (GOAL_OPENING.xMin + GOAL_HITBOX_MARGIN)) *
+    TRAINING_NEW_COURT_HITBOX_GOAL_WIDTH_SCALE -
+    TRAINING_NEW_COURT_HITBOX_GOAL_INSET * 2,
+);
+
 export function distanceToNewTrainingCourtGoalEdge(shooterX: number, goalOffsetX: number): number {
   const visualGoalOffsetX = goalOffsetX * TRAINING_NEW_COURT_GOAL_VISUAL_OFFSET_X_SCALE;
   const openingCenterX = (GOAL_OPENING.xMin + GOAL_OPENING.xMax) / 2 + visualGoalOffsetX;
-  const openingWidth = Math.max(
-    0,
-    (GOAL_OPENING.xMax - GOAL_HITBOX_MARGIN - (GOAL_OPENING.xMin + GOAL_HITBOX_MARGIN)) *
-      TRAINING_NEW_COURT_HITBOX_GOAL_WIDTH_SCALE -
-      TRAINING_NEW_COURT_HITBOX_GOAL_INSET * 2,
-  );
-  const left = openingCenterX - openingWidth / 2;
-  const right = openingCenterX + openingWidth / 2;
+  const left = openingCenterX - trainingOpeningWidth / 2;
+  const right = openingCenterX + trainingOpeningWidth / 2;
 
   if (shooterX < left) return left - shooterX;
   if (shooterX > right) return shooterX - right;

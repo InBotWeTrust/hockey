@@ -190,3 +190,27 @@ it('rebuilds cached geometry on resize and keeps flight trail and shadow visibil
   expect(dirty.mock.calls.length).toBe(0);
   puck.destroy();
 });
+
+it('follows the glove without an ice shadow or trail and releases for the next shot', () => {
+  const scale = {factor:2, offsetX:12, offsetY:17};
+  const puck = new Puck('right',{visualYScale:0.72,visualYOffset:205,flightVisualYOffset:-127});
+  const pocket = {x:620,y:180};
+  puck.playShot({x:300,y:560},{x:300,y:94},0,300);
+  puck.update(220,scale);
+  puck.holdInGlove({glovePoint:()=>pocket});
+  expect(puck.isFlying()).toBe(false);
+  expect(puck.isHeld()).toBe(true);
+  for(const x of [620,655]){
+    pocket.x=x;
+    puck.update(400,scale);
+    expect(puck.container.x).toBe(x);
+    expect(puck.container.y).toBe(180);
+    expect(puck.container.children[0]!.visible).toBe(false);
+    expect(puck.container.children[1]!.visible).toBe(false);
+  }
+  puck.release();
+  expect(puck.isHeld()).toBe(false);
+  puck.resetAtStart(scale,150);
+  expect(puck.container.x).toBe(puck.bladePoint(150).x*2+12);
+  puck.destroy();
+});

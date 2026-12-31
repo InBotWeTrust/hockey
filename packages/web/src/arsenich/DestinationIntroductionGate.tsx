@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { advancedTrainingVisible } from '../components/venueScenes.js';
 import { useLocation } from 'react-router-dom';
 import type { ArsenichDestinationKey } from '../api/arsenich.js';
 import { DestinationIntroduction } from './DestinationIntroduction.js';
@@ -16,7 +17,7 @@ export function destinationForLocation(
       if (params.get('play') === '1') return null;
       const section = params.get('section');
       if (section === 'course') return 'training-course';
-      if (section === 'advanced') return 'training-advanced';
+      if (section === 'advanced') return advancedTrainingVisible() ? 'training-advanced' : null;
       if (section === 'open') return 'training-open';
       return 'training';
     }

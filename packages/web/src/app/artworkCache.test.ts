@@ -129,7 +129,7 @@ describe('preloadArtwork', () => {
         ...Array.from({length:5},(_,i)=>`/section-panoramas/shop-${i}.webp`),
       cosmeticArtworkUrl('/shop/cosmetics/uniforms/red-line/locker.webp'),
       cosmeticArtworkUrl('/shop/cosmetics/arenas/toronto/cover.webp'),
-      '/inventory/recovery.webp?v=20260911-locker-equipment-v2',
+      cosmeticArtworkUrl('/locker-room/v1/recovery.webp'),
     ]);
   });
 
@@ -139,10 +139,10 @@ describe('preloadArtwork', () => {
 
     expect(profileArtworkUrls(profile, inventoryWithSelectedEquipment())).toEqual([
       '/avatars/player.webp',
-      '/inventory/stick.webp?v=20260911-locker-equipment-v2',
+      cosmeticArtworkUrl('/locker-room/v1/sticks/bronze.webp'),
       '/inventory/skates-custom.webp?v=20260911-locker-equipment-v2',
       '/inventory/nutrition-custom.webp?v=20260911-locker-equipment-v2',
-      '/inventory/recovery.webp',
+      cosmeticArtworkUrl('/locker-room/v1/recovery.webp'),
       '/achievements/thumbnails/first-goal.webp',
       '/icons/vk-community.png',
       '/icons/telegram-community-v2.png',

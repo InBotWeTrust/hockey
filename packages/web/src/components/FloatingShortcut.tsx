@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { useGameMenu } from '../city/GameMenuContext.js';
 import {acknowledgeShortcutHint, shortcutHintKey} from './shortcutHint.js';
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import './navigation-geometry.css';
@@ -13,6 +15,7 @@ function readPosition(prefix:string,owner?: string): Point | null {
   }
 }
 export function FloatingShortcut({owner,storagePrefix,visible=true,playing=false,side='right',initialTop,initialTopFraction,label,count,badgeLabel,neutralBadge=false,pulseBadge=false,className='',icon,onOpen}:{owner?:string|undefined;storagePrefix:string;visible?:boolean;playing?:boolean;side?:'left'|'right';initialTop?:number;initialTopFraction?:number;label:string;count:number;badgeLabel:string;neutralBadge?:boolean;pulseBadge?:boolean;className?:string;icon:ReactNode;onOpen:()=>void}):JSX.Element|null {
+  const { shortcutHost } = useGameMenu();
   const button = useRef<HTMLButtonElement>(null);
   const [point, setPoint] = useState<Point | null>(() => readPosition(storagePrefix,owner));
   const previousSide = useRef(side);
@@ -47,10 +50,10 @@ export function FloatingShortcut({owner,storagePrefix,visible=true,playing=false
     setPoint(saved);
   }, [owner,storagePrefix]);
   useLayoutEffect(() => {
-    if (!visible) return;
+    if (!visible || shortcutHost) return;
     const update = () => {
       const r = bounds();
-      if (!r) return;
+      if (!r || r.width < 60 || r.height < 60) return;
       const defaultY = initialTopFraction === undefined ? initialTop ?? r.height - 160 : r.height * initialTopFraction + (initialTop ?? 0);
       const sideChanged = previousSide.current !== side;
       previousSide.current = side;
@@ -71,18 +74,18 @@ export function FloatingShortcut({owner,storagePrefix,visible=true,playing=false
       observer?.disconnect();
       window.removeEventListener('resize', update);
     };
-  }, [visible, side, owner,storagePrefix,initialTop,initialTopFraction]);
+  }, [visible, shortcutHost, side, owner,storagePrefix,initialTop,initialTopFraction]);
   if (!visible) return null;
-  return (
+  const shortcut = (
     <button
       ref={button}
       type="button"
       className={`icon-btn floating-shortcut ${className}${playing ? ' floating-shortcut--playing' : ''}`}
       aria-label={label}
       title={label}
-      style={point ? { left: point.x, top: point.y, right: 'auto', bottom: 'auto' } : undefined}
+      style={!shortcutHost && point ? { left: point.x, top: point.y, right: 'auto', bottom: 'auto' } : undefined}
       onPointerDown={(e) => {
-        if (e.button !== 0 || e.isPrimary === false || drag.current) return;
+        if (shortcutHost || e.button !== 0 || e.isPrimary === false || drag.current) return;
         suppressClick.current = false;
         drag.current = {
           id: e.pointerId,
@@ -140,4 +143,5 @@ export function FloatingShortcut({owner,storagePrefix,visible=true,playing=false
       )}
     </button>
   );
+  return shortcutHost ? createPortal(shortcut, shortcutHost) : shortcut;
 }

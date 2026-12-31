@@ -1,3 +1,7 @@
+import { EquipmentArt } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
+import { InviteComparison } from '../components/duel/InviteComparison.js';
+import { DuelProfileLink } from '../components/DuelProfileLink.js';
 import { sound } from '../audio/world.js';
 import { starText } from '../components/starText.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
@@ -43,6 +47,7 @@ export type ModeInfoModalContent = { title: string; text: string };
 export type ArenaEntryKind = 'daily' | 'training' | 'duel' | 'classic' | 'bar';
 
 export interface ArenaEntry {
+  opponentId?: string;
   mapGroup?: 'daily'|'training'|'duel'|'tournament'|'bar';
   mapLabel?: string;
   mapTimer?: string;
@@ -566,6 +571,34 @@ export function GameHub({
     const invitePending =
       (acceptArenaDuelMut.isPending && acceptArenaDuelMut.variables === event.id) ||
       (declineArenaDuelMut.isPending && declineArenaDuelMut.variables === event.id);
+    const replyActions = isIncomingInvite ? (
+      <>
+        <button
+          type="button"
+          className="btn arena-duel-invite-action arena-duel-invite-action--decline"
+          disabled={invitePending}
+          onClick={() =>
+            guardAmateurMutation(amateurAccess, () => declineArenaDuelMut.mutate(event.id))
+          }
+          style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
+        >
+          Отклонить
+        </button>
+        <button
+          type="button"
+          className="btn arena-duel-invite-action arena-duel-invite-action--accept"
+          disabled={
+            invitePending || (event.source !== 'tournament' && event.duel_lock?.blocked === true)
+          }
+          onClick={() =>
+            guardAmateurMutation(amateurAccess, () => acceptArenaDuelMut.mutate(event.id))
+          }
+          style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
+        >
+          Принять
+        </button>
+      </>
+    ) : null;
     return {
       id: `duel-${event.id}`,
       mapGroup: event.source==='tournament'?'tournament':'duel',
@@ -589,6 +622,7 @@ export function GameHub({
         arenaActionId === `duel-${event.id}` ||
         isArenaLaunching ||
         invitePending,
+      opponentId: event.opponent.user_id,
       opponentName: event.opponent.display_name,
       opponentAvatarUrl: event.opponent.avatar_url,
       typeLabel: duelFormatLabel(event.rules),
@@ -603,30 +637,9 @@ export function GameHub({
             gap: 8,
           }}
         >
-          <button
-            type="button"
-            className="btn arena-duel-invite-action arena-duel-invite-action--decline"
-            disabled={invitePending}
-            onClick={() =>
-              guardAmateurMutation(amateurAccess, () => declineArenaDuelMut.mutate(event.id))
-            }
-            style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
-          >
-            Отклонить
-          </button>
-          <button
-            type="button"
-            className="btn arena-duel-invite-action arena-duel-invite-action--accept"
-            disabled={
-              invitePending || (event.source !== 'tournament' && event.duel_lock?.blocked === true)
-            }
-            onClick={() =>
-              guardAmateurMutation(amateurAccess, () => acceptArenaDuelMut.mutate(event.id))
-            }
-            style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
-          >
-            Принять
-          </button>
+          <InviteComparison key={event.id} opponentId={event.opponent.user_id} match={event}
+            actions={<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{replyActions}</div>} />
+          {replyActions}
         </div>
       ) : undefined,
       onEnter: () => void handleOpenDuel(event),
@@ -1327,6 +1340,7 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
               margin: '0 auto',
             }}
           >
+            <DuelProfileLink key={entry.id} id={entry.opponentId} name={entry.opponentName || entry.title} avatar={entry.opponentAvatarUrl}>
             <UserAvatar
               avatarUrl={entry.opponentAvatarUrl}
               name={entry.opponentName}
@@ -1337,6 +1351,7 @@ export function ArenaCubeFace({ entry }: { entry: ArenaEntry }): JSX.Element {
                 boxShadow: '0 0 12px rgba(72, 204, 255, 0.46)',
               }}
             />
+            </DuelProfileLink>
             <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div
                 className="arena-duel-opponent-name"
@@ -2452,10 +2467,9 @@ export const DUEL_INVENTORY_SLOTS = [
 ] as const;
 
 export const DUEL_INVENTORY_ICON_GLASS_STYLE: CSSProperties = {
-  background: 'var(--liquid-inset-bg)',
-  border: '1px solid rgba(255,255,255,0.82)',
-  boxShadow:
-    '0 0 0 1px rgba(15,23,42,0.07), 0 8px 18px rgba(15,23,42,0.14), inset 0 1.5px 0 rgba(255,255,255,0.88), inset 0 -8px 16px rgba(15,23,42,0.06)',
+  background: 'transparent',
+  border: 0,
+  boxShadow: 'none',
 };
 
 export function DuelInventorySlots({ match }: { match: AmateurDuelMatch }): JSX.Element {
@@ -2503,32 +2517,7 @@ export function DuelInventorySlots({ match }: { match: AmateurDuelMatch }): JSX.
               minWidth: 0,
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                width: iconSize,
-                height: iconSize,
-                borderRadius: 10,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                ...DUEL_INVENTORY_ICON_GLASS_STYLE,
-                opacity: item || hasAvailable ? 1 : 0.56,
-              }}
-            >
-              <img
-                src={artwork}
-                alt=""
-                style={{
-                  width: iconSize,
-                  height: iconSize,
-                  objectFit: 'cover',
-                  filter: hasAvailable || item ? 'none' : 'grayscale(1)',
-                  opacity: item ? 1 : hasAvailable ? 0.78 : 0.42,
-                }}
-              />
-            </span>
+            <EquipmentArt src={artwork} tier={equipmentTier(item ?? available)} size={iconSize} />
             <div style={{ minWidth: 0, width: '100%', textAlign: 'center' }}>
               <div
                 style={{
@@ -2672,6 +2661,9 @@ export function duelConsumedBeforePeriodItem(
   periodNumber: number,
   itemId: string,
 ): number {
+  // A tournament loadout starts at the remaining stock, including all earlier debits.
+  if (match.source === 'tournament' && match.me.classic && match.me.tournament_loadout_period === periodNumber)
+    return 0;
   return match.me.inventory_report
     .filter((report) => report.periodNumber < periodNumber)
     .flatMap((report) => report.consumed)
@@ -2680,6 +2672,8 @@ export function duelConsumedBeforePeriodItem(
 }
 
 export function duelConsumedForItem(match: AmateurDuelMatch, itemId: string): number {
+  if (match.source === 'tournament' && match.me.classic && match.me.tournament_loadout_period)
+    return duelConsumedForPeriodItem(match, match.me.tournament_loadout_period, itemId);
   return match.me.inventory_report
     .flatMap((report) => report.consumed)
     .filter((item) => item.id === itemId)

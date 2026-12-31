@@ -1,4 +1,5 @@
-import type { FightState } from '@hockey/game-core';
+import type { CareerPreferences } from './inventory.js';
+import type { ClassicTeam, DuelTotals, FightState } from '@hockey/game-core';
 import type {
   DailyPeriodSpeedPreset,
   DuelInventoryResourceUnit,
@@ -109,7 +110,7 @@ export interface AmateurDuelRules {
   rhythmBoardContactLimit?:3;
   rhythmMinimumSeries?:4;
   scoredClockVersion?: 2;
-  shotResultPauseMs?: 1000;
+  shotResultPauseMs?: number;
   marathonWindowMs?: 4000 | 7000;
   marathonSpeedStages?: Array<{ startsAtMs: number; shooterSpeedDelta: number }>;
   sniperScoring?: MarksmanshipScoringRules;
@@ -146,7 +147,27 @@ export interface AmateurDuelRules {
   tournamentLoadoutLifecycleVersion?: 1;
 }
 
+export interface DuelGearChange {
+  slot: 'stick' | 'skates' | 'nutrition' | 'goalie_skates' | 'goalie_protection';
+  from: string;
+  tier: 1 | 2 | 3 | null;
+}
+
+export type BreakGearChange = {
+  slot: DuelGearChange['slot'];
+  id: string | null;
+  period: number;
+  opponentPeriod: number;
+};
+export type BreakGear = Partial<Record<BreakGearChange['slot'], {
+  id: string; remaining: number; capacity: number; rarity: AmateurDuelLoadoutItem['rarity'];
+}>>;
 export interface AmateurDuelParticipant {
+  break_gear?: BreakGear;
+  break_balances?: Record<string,number>;
+  gear_changes?: DuelGearChange[];
+  classic?: ClassicTeam;
+  team?: ClassicTeam;
   uniform_sprites?: Record<string, string> | null;
   home_arena_artwork_url?: string | null;
   user_id: string;
@@ -284,6 +305,8 @@ export interface AmateurDuelMatch {
   settled_reason: string | null;
   accepted_at: string | null;
   settled_at: string | null;
+  gainedUnits?: number[];
+  gainedLevels?: number[];
   earned_reward?: { stars: number; experience: number } | null;
   fight_rewards?: Array<{ fight_id: string; won: boolean; stars: number; experience: number }>;
   created_at: string;
@@ -297,6 +320,22 @@ export interface AmateurDuelMatch {
   opponent: AmateurDuelParticipant;
 }
 
+type ComparisonSide = Pick<AmateurDuelParticipant,
+  'display_name' | 'avatar_url' | 'uniform_sprites' | 'home_arena_artwork_url' | 'classic' | 'team'>;
+
+export interface DuelComparison {
+  me: ComparisonSide;
+  opponent: ComparisonSide;
+  head_to_head?: { me: DuelTotals; opponent: DuelTotals };
+}
+
+export function previewDuelComparison(opponentId: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ opponent_user_id: opponentId });
+  return apiFetch<{ comparison: DuelComparison | null }>(
+    '/duel/amateur/challenge/comparison?' + query, { signal },
+  );
+}
+
 export interface AmateurDuelFight {
   reason?: string | null;
   revision?:number|string;
@@ -305,6 +344,7 @@ export interface AmateurDuelFight {
   starts_at:string|null; resolved_at:string|null; winner_user_id:string|null; engine_state:FightState|null;
 }
 export interface AmateurDuelMatchState extends AmateurDuelMatch {
+  head_to_head?: { me: DuelTotals; opponent: DuelTotals };
   state_revision?:number;
   fight_enabled?:boolean;
   fight_paused_at?:string|null;
@@ -357,7 +397,13 @@ export interface AmateurDuelHistoryResponse {
   matches: AmateurDuelMatch[];
 }
 
+export type FundReward = { coins:number;stars:number;tokens:number;experience:number };
 export interface AmateurDuelRatingResponse {
+  fund?: {
+    enabled:boolean;closed:boolean;matches:number;target:number;total:FundReward;
+    personal:{scope:string;place:number;value:FundReward}[];
+    awards:{place:number;current:FundReward}[];maxima:FundReward[];
+  };
   season_key: string;
   scope?: 'overall' | AmateurDuelKind;
   reward_rules?: {
@@ -460,10 +506,15 @@ export interface SubmitAmateurDuelShotResponse {
     goals: number;
   };
   current_period_inventory: AmateurDuelInventoryPeriodReport;
+  updated_loadout?: AmateurDuelLoadout;
   settled: boolean;
 }
 
 export interface AmateurDuelLoadoutSelection {
+  preferences?: Partial<CareerPreferences> & {
+    goalie_skates?: string | null;
+    goalie_protection?: string | null;
+  };
   stick?: string | null;
   skates?: string | null;
   nutrition?: string | null;
@@ -661,7 +712,7 @@ export function startAmateurDuelPeriod(
 
 export function updateAmateurDuelLoadout(
   matchId: string,
-  loadout: Pick<AmateurDuelLoadoutSelection, 'stick'>,
+  loadout: Pick<AmateurDuelLoadoutSelection, 'stick'> | BreakGearChange,
 ): Promise<{ match: AmateurDuelMatchState }> {
   return amateurMutation(
     apiFetch<{ match: AmateurDuelMatchState }>(`/duel/amateur/matches/${matchId}/loadout`, {

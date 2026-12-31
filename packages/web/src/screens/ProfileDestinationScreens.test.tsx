@@ -86,6 +86,9 @@ beforeEach(() => {
         { status: 200 },
       );
     }
+    if (url.endsWith('/api/me/shot-statistics')) {
+      return Response.json({recentShots:80, recentGoals:30, rhythmPercent:60, rateShots:120, rateGoals:42, rate:9.55, indexGames:0, bestIndex:null, disciplineDetails:{points:24,target:48,today:2,days:28}, aim:7.2, aimShots:80, shots:80, goals:30, edge:4, precise:2, perMinute:5.25, best:8, rhythm:4, index:null, discipline:50});
+    }
     if (url.endsWith('/api/inventory/me')) {
       return new Response(JSON.stringify(inventoryResponse), { status: 200 });
     }
@@ -171,11 +174,53 @@ describe('profile destination screens', () => {
     renderDestination('/profile/stats', <ProfileStatsScreen />);
     expect(await screen.findByRole('heading', { name: 'Статистика' })).toBeInTheDocument();
     expect(screen.getByText('120')).toBeInTheDocument();
+    expect((await screen.findByText('Меткость')).parentElement).toHaveTextContent('7,2%');
+    expect(screen.getByText(/Учтено 80 из 1 000/)).toHaveTextContent('8% от расчётной меткости');
+    expect(screen.getByText('Текущая точность').parentElement).toHaveTextContent('37,5%');
+    expect(screen.getByText('Ритм').parentElement).toHaveTextContent('60%');
+    expect(screen.getByText('Дисциплина').parentElement).toHaveTextContent('сегодня 2 из 3');
+    expect(screen.getByText('Скорострельность').parentElement).toHaveTextContent('5,25');
+    expect(screen.getByText('Скорострельность').parentElement).toHaveTextContent('120 из 1 000');
+    expect(screen.getByText('Скорострельность').parentElement).toHaveTextContent('9,55 из 100');
+    expect(screen.getByText('Индекс выносливости').parentElement).toHaveTextContent('—');
+    expect(screen.getByText('Дисциплина').parentElement).toHaveTextContent('50%');
     expect(
       screen.getByText(
         'Каждый уникальный бросок учитывается один раз — результаты турниров не дублируют ежедневную игру.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('keeps the lifetime totals and allows retrying just the detailed statistics', async () => {
+    const fetchNormally = vi.mocked(fetch).getMockImplementation()!;
+    let attempts = 0;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/me/shot-statistics') && ++attempts === 1) {
+        return Response.json({ error: 'unavailable' }, { status: 503 });
+      }
+      return fetchNormally(input, init);
+    });
+    renderDestination('/profile/stats', <ProfileStatsScreen />);
+    const retry = await screen.findByRole('button', { name: 'Повторить' });
+    expect(screen.getByText('120')).toBeVisible();
+    expect(screen.queryByText('Меткость')).toBeNull();
+    fireEvent.click(retry);
+    expect(await screen.findByText('Меткость')).toBeVisible();
+    expect(attempts).toBe(2);
+  });
+
+  it('does not present unmeasured historical goals as zero marksmanship', async () => {
+    const fetchNormally = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      String(input).endsWith('/me/shot-statistics')
+        ? Response.json({ shots: 0, goals: 0, edge: 0, precise: 0, discipline: null })
+        : fetchNormally(input, init),
+    );
+    renderDestination('/profile/stats', <ProfileStatsScreen />);
+    expect(await screen.findByText(/Подробности появятся/)).toBeVisible();
+    expect(screen.getByText('120')).toBeVisible();
+    expect(screen.queryByText('Меткость')).toBeNull();
+    expect(screen.queryByText('Дисциплина')).toBeNull();
   });
 
   it('shows equipped items and links to the existing shop', async () => {
@@ -203,6 +248,7 @@ describe('profile destination screens', () => {
     fireEvent.click(screen.getByRole('button', { name: /Клюшка: Точная клюшка/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Клюшка' });
     const selectedOption = within(dialog).getByRole('button', { name: /Точная клюшка/ });
+    expect(selectedOption.querySelector('[data-tier]')).toBeInTheDocument();
     expect(selectedOption.querySelector('.duel-equipment-option__check--selected svg')).toBeInTheDocument();
     fireEvent.click(selectedOption);
     expect(triggerHaptic).not.toHaveBeenCalled();
@@ -219,10 +265,10 @@ describe('profile destination screens', () => {
 
     const view = renderDestination('/profile/equipment', <ProfileEquipmentScreen />);
     expect(await screen.findByRole('heading', { name: 'Инвентарь' })).toBeInTheDocument();
-    expect(view.container.querySelector('img[src*="/inventory/stick-base.webp"]')).not.toBeNull();
-    expect(view.container.querySelector('img[src*="/inventory/skates-base.webp"]')).not.toBeNull();
+    expect(view.container.querySelector('img[src*="/locker-room/v1/stick.webp"]')).not.toBeNull();
+    expect(view.container.querySelector('img[src*="/locker-room/v1/skates.webp"]')).not.toBeNull();
     expect(
-      view.container.querySelector('img[src*="/inventory/nutrition-none.webp"]'),
+      view.container.querySelector('img[src*="/locker-room/v1/nutrition-empty.webp"]'),
     ).not.toBeNull();
   });
 
@@ -245,7 +291,7 @@ describe('profile destination screens', () => {
     expect(image).not.toBeNull();
 
     fireEvent.error(image!);
-    expect(image).toHaveAttribute('src', expect.stringContaining('/inventory/stick-base.webp'));
+    expect(image).toHaveAttribute('src', expect.stringContaining('/locker-room/v1/stick.webp'));
     const fallbackSource = image!.getAttribute('src');
     fireEvent.error(image!);
     expect(image).toHaveAttribute('src', fallbackSource);

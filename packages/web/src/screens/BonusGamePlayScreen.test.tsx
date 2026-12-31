@@ -4,6 +4,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  classicSkater,
+  deriveShotSeed,
+  getSessionPhaseOffsets,
+  resolvePerspectiveCourtShot,
   DEFAULT_MARKSMANSHIP_SCORING_RULES,
   DEFAULT_MARKSMANSHIP_V3_SCORING_RULES,
   DEFAULT_MARKSMANSHIP_V4_SCORING_RULES,
@@ -427,6 +431,92 @@ describe('BonusGamePlayScreen', () => {
     },
   );
 
+  it.each([
+    ['speed', 150, 1316.7, 'goal'],
+    ['accuracy', 150, 303.8, 'goal'],
+    ['endurance', 150, 1316.7, 'goal'],
+    ['rhythm', 150, 303.8, 'goal'],
+    ['marksmanship', 150, 2253.4, 'goal'],
+    ['marksmanship', 150, 568.6, 'goal'],
+    ['speed', 149, 1316.7, 'save'],
+    ['accuracy', 149, 303.8, 'miss'],
+  ] as const)('bonus gear in %s v%i at %f ms resolves as %s', async (skill, version, tapTime, expected) => {
+    const skater = classicSkater({ levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 }, { stick: 3, skates: 3 });
+    const base = skill === 'marksmanship' ? marksmanshipAttempt() : attempt();
+    const submitShot = vi.fn(async () => null);
+    setStore({ submitShot, attempt: {
+      ...base, game_core_version: version, current_period_shots_taken: 0,
+      career: { player: { fatigue: 0 }, skater, lastTapMs: null },
+      rules: {
+        ...base.rules, skill_code: skill, use_inventory: true,
+        qualification_rules: skill === 'marksmanship' ? {
+          type: 'points_in_time', activeTimeMs: 90_000, targetPoints: 4_000,
+          scoring: DEFAULT_MARKSMANSHIP_V6_SCORING_RULES,
+        } : base.rules.qualification_rules,
+      },
+    } });
+    renderScreen();
+    const props = playViewProbe.mock.lastCall?.[0];
+    expect(props.iceFatigue).toEqual({ skater });
+    const input = {
+      tapTime, shooterTapTime: tapTime, shooterMotionTime: tapTime,
+      shooterFrequency: props.speedOverrides.shooterFreq, puckSpeedPerMs: props.speedOverrides.puckSpeed,
+    };
+    const seed = deriveShotSeed(base.attempt_seed, base.current_period, 1);
+    const phaseOffsets = getSessionPhaseOffsets(base.attempt_seed);
+    const { goalieConfig, stickEffects } = props;
+    const result = resolvePerspectiveCourtShot(input, goalieConfig, seed, 1, stickEffects, phaseOffsets);
+    expect(result.type).toBe(expected);
+    if (skill === 'marksmanship') {
+      props.onShotResolved({ input, goalieConfig, seed, shotIndex: 1, phaseOffsets, stickEffects, result });
+      await act(async () => { await props.submitShot({ input, claimedResult: expected, shotIndex: 1 }); });
+      expect(submitShot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        predictedMarksmanship: expect.objectContaining({ result: expect.objectContaining({ type: expected }), opportunity: 'scored' }),
+      }));
+    }
+  });
+
+  it.each(['speed', 'accuracy', 'marksmanship', 'endurance', 'rhythm'] as const)(
+    'career bonus %s resumes a personal pause with the task goalie', skill => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      const skater = classicSkater({ levels: [0, 100, 0], forms: [100, 100, 100], fatigue: 0 }, {});
+      setStore({ attempt: attempt({
+        rules: { ...attempt().rules, skill_code: skill },
+        server_now: '2026-08-24T10:00:01.900Z',
+        current_period_shots_taken: 1,
+        career: { player: { fatigue: 0 }, skater, lastTapMs: 1000 },
+      }), receivedAtPerformanceMs: 1000 });
+      renderScreen();
+      const props = playViewProbe.mock.lastCall?.[0];
+      expect(props.speedOverrides).toEqual({ goalFreq: 0.5, goalieFreq: 0.55, shooterFreq: 0.65, puckSpeed: 0.7 });
+      expect(props.goalieConfig.pattern).toBe('sine');
+      expect(props.shotResultPauseMs).toBe(700);
+      expect(props.initialFlightRemainingMs).toBe(0);
+      expect(props.initialShooterElapsedMs).toBeCloseTo(1000);
+      expect(props.initialSceneElapsedMs).toBeCloseTo(1000 + 520 / 0.7);
+      expect(props.duelCondition(18000, {}, undefined, 18000).canShoot).toBe(false);
+      expect(props.shooterMotionTime(9000, [], 8000)).toBeCloseTo(7850);
+      expect(props.canStartAction()).toBe(false);
+      expect(props.sceneTimeScale(0)).toBe(0);
+      now.mockReturnValue(1600);
+      expect(props.canStartAction()).toBe(true);
+      expect(props.sceneTimeScale(0)).toBe(1);
+    },
+  );
+
+  it('passes the unrounded remaining flight to the loop on a bonus shot acknowledgement', () => {
+    const skater = classicSkater({ levels: [0, 100, 0], forms: [100, 100, 100], fatigue: 0 }, {});
+    setStore({ attempt: attempt({
+      server_now: '2026-08-24T10:00:01.100Z',
+      current_period_shots_taken: 1,
+      career: { player: { fatigue: 0 }, skater, lastTapMs: 1000 },
+    }) });
+    renderScreen();
+    const props = playViewProbe.mock.lastCall?.[0];
+    expect(props.initialFlightRemainingMs).toBeCloseTo(520 / 0.7 - 100, 8);
+    expect(props.initialShooterElapsedMs).toBeCloseTo(1000);
+  });
+
   it.each([-300000, 300000])('passes server-clock deadlines despite a %i ms device offset', (offset) => {
     const active = enduranceAttempt();
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(active.server_now) + offset);
@@ -800,6 +890,46 @@ describe('BonusGamePlayScreen', () => {
       expect(Array.from(rows[1]?.children ?? [], (card) => card.textContent)).toEqual(secondRowMetrics);
     },
   );
+
+  it('picks career items for a single bonus period without a dropdown',async()=>{
+    const base=attempt();
+    const startPeriod=vi.fn(async()=>null);
+    setStore({attempt:{...base,state:'idle',current_period:0,period_started_at:null,
+      career:{player:{fatigue:12}},rules:{...base.rules,use_inventory:true}},startPeriod});
+    const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+    client.setQueryData(['inventory','me'],{preferences:{replacementRules:{},nutritionFor:'both'},equipped:{},
+      items:{stick:[{id:'stick',title:'Тестовая клюшка',kind:'stick',rarity:'common',chargesAvailable:5,chargesPerPurchase:10,resourceUnit:'shot'}],skates:[],nutrition:[]}});
+    renderScreen(undefined,{queryClient:client});
+    fireEvent.click(screen.getByText('НАЧАТЬ'));
+    expect(screen.queryByRole('combobox')).toBeNull();
+    fireEvent.click(await screen.findByRole('button',{name:'Клюшка · ∞'}));
+    expect(screen.getByText('На этот период')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Тестовая клюшка'));
+    fireEvent.click(screen.getByText('Начать период'));
+    expect(startPeriod).toHaveBeenCalledWith({stick:'stick'});
+  });
+
+  it('shows only server-confirmed skill gains on a failed endurance attempt',()=>{
+    setStore({attempt:enduranceAttempt({status:'failed',state:'closed',closed_at:'2026-08-24T10:01:05.000Z',
+      career:{player:{fatigue:12},gainedUnits:[0,0,450],gainedLevels:[0,0,0.75]}})});
+    renderScreen();
+    expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+0,75');
+  });
+
+  it('shows a single unit of progress near the level cap without rounding to zero', () => {
+    setStore({attempt:enduranceAttempt({status:'failed',state:'closed',closed_at:'2026-08-24T10:01:05.000Z',
+      career:{player:{fatigue:12},gainedUnits:[0,0,1],gainedLevels:[0,0,0.00010016]}})});
+    renderScreen();
+    expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+0,0001');
+  });
+
+  it('labels legacy development points when the original level is unknown',async()=>{
+    setStore({attempt:enduranceAttempt({status:'failed',state:'closed',closed_at:'2026-08-24T10:01:05.000Z',
+      career:{player:{fatigue:12},gainedUnits:[0,0,450]}})});
+    renderScreen();
+    expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+1,5');
+    expect(within(screen.getByRole('dialog')).getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Очки развития');
+  });
 
   it('keeps the last authoritative survived time when the terminal DTO clears period timestamps', async () => {
     vi.useFakeTimers();

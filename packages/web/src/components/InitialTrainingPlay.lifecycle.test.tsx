@@ -116,6 +116,7 @@ describe('initial training completion lifecycle', () => {
   });
 
   it('shows the objective before the exercise starts', async () => {
+    testState.startExercise.mockResolvedValue({ ...run, skill_units: [0, 3000, 624000], skill_rewards: [120, 120, 0] });
     render(
       <InitialTrainingPlay
         exerciseKey="first-shot"
@@ -130,6 +131,10 @@ describe('initial training completion lifecycle', () => {
     await screen.findByTestId('play-view');
     const dialog = await screen.findByRole('dialog', { name: 'Первый бросок' });
     expect(dialog).toBeInTheDocument();
+    const preview = screen.getByRole('region', { name: 'Награда за тренировку' });
+    expect(preview).toHaveTextContent('Сила броска+0,2Уровень 0 → 0,2');
+    expect(preview).toHaveTextContent('Скорость+0,1Уровень 5 → 5,1');
+    expect(preview).toHaveTextContent('ВыносливостьМаксимум');
     const title = screen.getByRole('heading', { name: 'Первый бросок' });
     const description = screen.getByText('Попади в неподвижные пустые ворота.');
     expect(title.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -400,6 +405,15 @@ describe('initial training completion lifecycle', () => {
   });
 
   it('keeps the scene active until the final shot animation opens the result', async () => {
+    testState.startExercise.mockResolvedValue({ ...run, skill_units: [0, 3000, 624000], skill_rewards: [120, 120, 0] });
+    testState.submitShot.mockResolvedValueOnce({
+      server_result: 'goal',
+      feedback_code: 'goal_timing',
+      completed: true,
+      skill_gains: [60, 60, 0],
+      reward_granted: { stars: 1, experience: 1 },
+      state: { ...run, shots_taken: 10, goals: 10 },
+    });
     render(
       <InitialTrainingPlay
         exerciseKey="first-shot"
@@ -438,6 +452,9 @@ describe('initial training completion lifecycle', () => {
     act(() => testState.playViewProps?.onResultComplete());
 
     expect(await screen.findByRole('dialog', { name: 'Упражнение завершено' })).toBeInTheDocument();
+    const actual = screen.getByRole('region', { name: 'Получено за тренировку' });
+    expect(actual).toHaveTextContent('Скорость+0,05Уровень 5 → 5,05');
+    expect(actual).toHaveTextContent('ВыносливостьБез изменений');
     expect(testState.playViewProps?.suppressedByModal).toBe(true);
   });
 });

@@ -128,6 +128,21 @@ describe('Marathon continuous-period windows', () => {
       expect(project({...input,elapsedMs:3500}).windowEndsMs-3500).toBe(goal ? windowMs : windowMs-2500);
     }
   });
+  it.each([4000, 7000] as const)('resumes a %i ms window from the last shot without adding the pause twice', windowMs => {
+    const rules = { durationMs: 240000, windowMs, resetAfterShotPauseMs: 1000 };
+    const goal = { startedMs: 100, flightMs: 500, goal: true, resultPauseMs: 700 };
+    const save = { startedMs: windowMs + 790, flightMs: 500, goal: false, resultPauseMs: 700 };
+    const previous = project({ ...rules, elapsedMs: 100, shots: [goal] });
+    expect(previous.windowEndsMs).toBe(windowMs + 1300);
+    const checkpoint = project({ ...rules, previous, elapsedMs: save.startedMs, shots: [save] });
+    expect(checkpoint).toMatchObject({ score: 1, penalties: 0, windowEndsMs: windowMs + 2000 });
+    for (const elapsedMs of [windowMs + 1500, windowMs + 1999, windowMs + 2000, 240000]) {
+      const current = project({ ...rules, previous: checkpoint, elapsedMs, shots: [] });
+      expect(current).toEqual(project({ ...rules, elapsedMs, shots: [goal, save] }));
+      expect(current.score).toBe(elapsedMs < windowMs + 2000 ? 1 : 0);
+    }
+  });
+
   it('keeps legacy goal-only reset unchanged', () => {
     expect(project({durationMs:240000,windowMs:4000,elapsedMs:2800,shots:[{startedMs:2000,flightMs:500,goal:false}]}).windowEndsMs).toBe(4000);
   });

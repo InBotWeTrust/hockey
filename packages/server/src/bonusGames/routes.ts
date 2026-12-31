@@ -264,6 +264,7 @@ function toAttemptHttpDto(attempt: BonusGameAttemptDTO, now: Date) {
     current_goal_streak: attempt.currentGoalStreak,
     best_goal_streak: attempt.bestGoalStreak,
     preview_required: attempt.previewRequired,
+    ...(attempt.career ? {career:attempt.career}:{}),
     current_loadout: attempt.currentLoadout,
     record: attempt.record ?? null,
     reward_granted: attempt.rewardGranted,

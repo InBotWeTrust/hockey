@@ -174,6 +174,27 @@ describe('public bar projections', () => {
     expect(live.match?.players.map((p) => p.goals)).toEqual([2, 2]);
     expect(live.complete).toBe(true);
   });
+  it.each([[5999, 1], [6000, 0]] as const)('uses the personal Marathon pause on delayed screens at %i', async (elapsed, score) => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{
+        ...row, duel_kind: 'marathon', status: 'active', duel_status: 'active', match_group: 'online',
+        rules_snapshot: { ...row.rules_snapshot, totalPeriods: 1, marathonWindowMs: 4000,
+          scoredClockVersion: 2, shotResultPauseMs: 1000 },
+      }] })
+      .mockResolvedValueOnce({ rows: [
+        { ...player, period_started_at: new Date(now.getTime() - 3000 - elapsed) },
+        { ...player, user_id: 'b' },
+      ] })
+      .mockResolvedValueOnce({ rows: ['goal', 'save'].map((server_result, i) => ({
+        amateur_duel_match_id: 'match', user_id: 'a', server_result, awarded_points: 0,
+        input_payload: { tapTime: i ? 4090 : 100, periodTapTime: i ? 4790 : 100,
+          puckSpeedPerMs: 1, resultPauseMs: 700, marathonFlightMs: 500 },
+      })) })
+      .mockResolvedValueOnce({ rows: [] });
+    const live = await getBarLive({ query } as unknown as Pool, 'duel', 'match', now);
+    expect(live.match?.players[0]).toMatchObject({ goals: 1, shotsTaken: 2, score });
+  });
+
   it.each(['sniper', 'marathon'] as const)(
     'keeps %s spectator score separate from raw goals and delayed',
     async (kind) => {

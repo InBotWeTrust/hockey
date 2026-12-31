@@ -1,0 +1,61 @@
+.career-economy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.career-economy .chip {
+  justify-self: start;
+}
+.career-economy .glass {
+  border-radius: 18px;
+  padding: 14px;
+  min-width: 0;
+}
+.career-economy p {
+  color: var(--liquid-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.career-economy summary,
+.career-economy legend {
+  font-weight: 750;
+  cursor: pointer;
+}
+.career-economy fieldset {
+  border: 0;
+  border-top: 1px solid var(--liquid-border-soft);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px 0;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+.career-economy label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.career-economy input:not([type='checkbox']) {
+  background: var(--liquid-inset-bg);
+  border-radius: 12px;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--liquid-border-soft);
+  color: inherit;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+.career-economy .btn {
+  width: 100%;
+  margin-top: 6px;
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+}

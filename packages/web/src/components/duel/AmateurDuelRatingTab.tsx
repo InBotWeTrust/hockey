@@ -1,3 +1,4 @@
+import { DuelFund } from './DuelFund.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
@@ -97,6 +98,7 @@ export function AmateurDuelRatingTab({
             <ChevronRight size={16} />
           </button>
         </div>
+        {data?.fund && <DuelFund data={data} labels={RATING_SCOPES}/>}
         {rating.isLoading ? (
           <div className="duel-state-card">Загрузка рейтинга…</div>
         ) : rating.isError ? (
@@ -133,7 +135,11 @@ export function AmateurDuelRatingTab({
           <p>В зачёт входят только обычные завершённые дуэли. Турнирные игры не учитываются.</p>
           <p>Игрок попадает в таблицу после первой завершённой обычной дуэли за месяц.</p>
           <p>Места определяются по очкам, затем по очным встречам, числу матчей и победам.</p>
-          {data?.reward_rules?.enabled === false ? (
+          {data?.fund ? <>
+            <p>В фонд идут дуэли с бросками обоих игроков. Технические результаты и отмены исключены.</p>
+            <p>В общем зачёте награждаем 20% игроков с округлением вниз, от 3 до 50 мест в пределах числа участников. В каждом формате призы у первой тройки.</p>
+            <p>Жетоны за место фиксированы. Призы складываются после закрытия месяца по Москве.</p>
+          </> : data?.reward_rules?.enabled === false ? (
             <p>Награды за этот зачёт сейчас выключены.</p>
           ) : data?.reward_rules && Object.values(data.reward_rules).every((value) =>
             typeof value !== 'object' || value === null ||

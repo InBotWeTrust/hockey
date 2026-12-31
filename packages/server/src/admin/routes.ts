@@ -1,3 +1,4 @@
+import {registerEconomy} from './economy.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { Buffer } from 'node:buffer';
 import type { Pool, PoolClient } from 'pg';
@@ -2037,6 +2038,7 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (app, o
   );
 
   const adminPreHandlers = createAdminPreHandlers(app);
+  registerEconomy(app);
 
   await registerWeeklyChallengeAdminRoutes(app);
   await registerBonusGameAdminRoutes(

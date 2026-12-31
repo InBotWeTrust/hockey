@@ -36,7 +36,6 @@ import { DuelInviteToast } from '../components/DuelInviteToast.js';
 import { AmateurAccessToast } from '../amateur/AmateurAccessToast.js';
 import { UpdatePrompt } from '../components/UpdatePrompt.js';
 import { AndroidUpdateBanner } from '../components/AndroidUpdateBanner.js';
-import { WeeklyChallengeStartModal } from '../components/WeeklyChallengeStartModal.js';
 import { OfflineBanner } from '../chat/components/OfflineBanner.js';
 import { useChatSocket } from '../chat/useChatSocket.js';
 import { OnboardingGate } from '../onboarding/OnboardingGate.js';
@@ -55,6 +54,10 @@ function loadDailyScreen() {
   return import('../screens/DailyScreen.js');
 }
 
+const WeeklyChallengeStartModal = lazy(() =>
+  import('../components/WeeklyChallengeStartModal.js').then(module => ({ default: module.WeeklyChallengeStartModal })),
+);
+const GymScreen = lazy(() => import('../gym/GymScreen.js'));
 const DailyScreen = lazy(() => loadDailyScreen().then((module) => ({ default: module.DailyScreen })));
 const DemoScreen = lazy(() =>
   import('../screens/DailyScreen.js').then((module) => ({ default: module.DemoScreen })),
@@ -403,7 +406,11 @@ function AppScene(): JSX.Element {
       <GameInvites suppressed={location.pathname==='/sections'}/>
       <CardInviteToast suppressed={isOpenRinkRoute(location)||location.pathname==='/sections'} />
       <AmateurAccessToast />
-      <WeeklyChallengeStartModal enabled={weeklyStartModalEnabled} />
+      {weeklyStartModalEnabled && (
+        <ChunkLoadBoundary>
+          <Suspense fallback={null}><WeeklyChallengeStartModal enabled /></Suspense>
+        </ChunkLoadBoundary>
+      )}
       {androidReleaseAccess && <MandatoryAndroidUpdateModal />}
       {androidReleaseAccess && <AndroidUpdateBanner />}
       <div
@@ -438,6 +445,7 @@ function AppScene(): JSX.Element {
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/profile/friends" element={<PrivateRoute><ProfileFriendsScreen /></PrivateRoute>} />
+              <Route path="/gym" element={<PrivateRoute><GymScreen /></PrivateRoute>} />
               <Route path="/locker-room" element={<PrivateRoute><LockerRoomScreen /></PrivateRoute>} />
               <Route path="/profile/rewards" element={<PrivateRoute><ProfileRewardsScreen /></PrivateRoute>} />
               <Route path="/bar/games" element={<PrivateRoute><BarAccessGate><BarGamesPage/></BarAccessGate></PrivateRoute>}/>

@@ -362,6 +362,29 @@ describe('createGameLoop', () => {
     nowSpy.mockRestore();
   });
 
+  it('restores a player mid-flight and resumes movement only after contact', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const loop = makeLoop({
+      getGoalieConfig: () => stationaryCustomGoalie,
+      getInitialClocks: () => ({
+        sceneElapsedMs: 500,
+        shooterElapsedMs: 100,
+        remainingFlightMs: 300,
+      }),
+    });
+    const ticker = makeTicker();
+    loop.attach(ticker);
+    const tick = ticker.add.mock.calls[0]![0] as (ticker: Ticker) => void;
+    now.mockReturnValue(1200);
+    tick(ticker);
+    expect(loop.getShooterT()).toBe(100);
+    expect(loop.getSceneT()).toBe(700);
+    now.mockReturnValue(1400);
+    tick(ticker);
+    expect(loop.getShooterT()).toBe(200);
+    now.mockRestore();
+  });
+
   it('accounts for the intended flight pause instead of accumulated timer delay', () => {
     const nowSpy = vi.spyOn(performance, 'now');
     nowSpy.mockReturnValue(1_000);
