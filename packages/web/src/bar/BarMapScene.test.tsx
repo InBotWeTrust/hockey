@@ -28,7 +28,7 @@ it('preserves physical character interactions and cancels them during a pan',()=
 it.each(['morning','sunset','night'] as const)('uses the fresh %s panorama while preserving the game layers',phase=>{
  lighting.phase=phase;
  const view=render(<MemoryRouter><BarMapScene layered layout={createDefaultBarLayout()} activeSlotId="bar-1" onSelectSlot={vi.fn()} onAction={vi.fn()}/></MemoryRouter>);
- expect(view.container.querySelector('[data-bar-map-background]')).toHaveAttribute('src',`/bar/map-v41/${phase}-v1.webp`);
+ expect(view.container.querySelector('[data-bar-map-background]')).toHaveAttribute('src',`/bar/map-v42/${phase}-v1.webp`);
  expect(view.container.querySelectorAll('[data-map-character]')).toHaveLength(8);
  expect(view.container.querySelectorAll('[data-map-prop]')).toHaveLength(5);
 });
@@ -101,7 +101,7 @@ it('opens conversation on a character click and selects the return location',()=
 
 it('renders layered neutral masters and five independent game tables without switching back to old emotional furniture',()=>{
  const view=render(<MemoryRouter><BarMapScene layered layout={createDefaultBarLayout()} activeSlotId="bar-1" characterEmotions={{timofey:'joy'}} onSelectSlot={vi.fn()} onAction={vi.fn()}/></MemoryRouter>);
- expect(view.container.querySelector('[data-bar-map-background]')).toHaveAttribute('src','/bar/map-v41/day-v1.webp');
+ expect(view.container.querySelector('[data-bar-map-background]')).toHaveAttribute('src','/bar/map-v42/day-v1.webp');
  expect(view.container.querySelectorAll('[data-map-prop]')).toHaveLength(5);
  expect(view.container.querySelector('[data-map-character="arsenich"] img')).toHaveAttribute('src','/bar/map-v36/arsenich-neutral-v1.webp');
  for(const id of ['timofey','maria','grigory','daria'])expect(view.container.querySelector(`[data-map-character="${id}"] img`)).toHaveAttribute('src',`/bar/map-v30/${id}-neutral-v1.webp`);
@@ -154,4 +154,71 @@ it('wraps the novice TV within four games and restores seven for amateurs',()=>{
  expect(tv.getAttribute('aria-description')).toMatch(/^Дартс/);
  view.rerender(scene(false));
  expect(dots()).toBe(7);
+});
+
+it.each(['day','morning','sunset','night'] as const)('registers the depth panorama interactions in %s',phase=>{
+ lighting.phase=phase;
+ const layout=createDefaultBarLayout(),action=vi.fn(),talk=vi.fn(),staff=vi.fn(),shop=vi.fn();
+ const view=render(<MemoryRouter><BarMapScene layered novice={false} layout={layout} activeSlotId={layout.defaultSlotId} onSelectSlot={vi.fn()} onAction={action} onTalk={talk} onStaffRoom={staff} onVisitorShop={shop}/></MemoryRouter>);
+ const get=(id:string)=>view.container.querySelector<HTMLElement>(`[data-map-target="${id}"]`)!;
+ const check=(el:HTMLElement,x:number,y:number)=>{
+  expect((parseFloat(el.style.left)+parseFloat(el.style.width)/2)*18).toBeCloseTo(x,0);
+  expect((parseFloat(el.style.top)+parseFloat(el.style.height)/2)*6).toBeCloseTo(y,0);
+ };
+ const tv=get('scoreboard');
+ expect((parseFloat(tv.style.left)+parseFloat(tv.style.width))*18).toBeCloseTo(796,1);
+ expect((parseFloat(tv.style.top)+parseFloat(tv.style.height))*6).toBeCloseTo(100.5,1);
+ expect(tv.style.clipPath).toBe('polygon(0 6.25%, 100% 0, 100% 97%, 0 100%)');
+ check(get('television'),422,190);
+ check(get('terminal'),1075,190);
+ check(get('darts'),1742,173);
+ const door=view.container.querySelector<HTMLElement>('.bar-map-target--secret')!;
+ check(door,515,121);fireEvent.click(door);expect(staff).toHaveBeenCalledOnce();
+ for(const [id,game,owner] of [['armwrestling','armwrestling','oleg'],['television','broadcasts','broadcasts'],['billiards','billiards','veronika'],['battleship','battleship','timofey'],['checkers','checkers','arsenich'],['maria-cards','cards','maria'],['grigory-cards','ochko','grigory'],['darts','darts','daria']] as const){
+  fireEvent.click(get(id));expect(action).toHaveBeenLastCalledWith(game,owner);
+ }
+ fireEvent.click(get('club-cards'));expect(shop).toHaveBeenCalledOnce();
+ for(const id of ['oleg','igor','veronika','timofey','grigory','maria','daria','arsenich']){
+  fireEvent.click(view.container.querySelector(`[data-bar-character="${id}"]`)!);expect(talk).toHaveBeenLastCalledWith(id);
+ }
+ fireEvent.click(get('terminal'));expect(screen.getByRole('button',{name:'Закрыть терминал'})).toBeVisible();
+});
+
+it('pans with the conversation zoom from the current scroll position and returns there',()=>{
+ const layout=createDefaultBarLayout();
+ function Controlled(){
+  const [active,setActive]=useState(layout.slots.find(s=>s.occupantId==='veronika')!.id);
+  const [talk,setTalk]=useState(false);
+  return <MemoryRouter><BarMapScene layered layout={layout} activeSlotId={active} onSelectSlot={setActive}
+    hideIdentity={talk} onTalk={()=>setTalk(true)} onAction={vi.fn()}/>
+    <button onClick={()=>setTalk(false)}>End test</button></MemoryRouter>;
+ }
+ const view=render(<Controlled/>);
+ const viewport=view.container.querySelector<HTMLElement>('.bar-map-viewport')!;
+ const world=view.container.querySelector<HTMLElement>('.bar-map-world')!;
+ Object.defineProperty(viewport,'clientWidth',{value:390});
+ Object.defineProperty(world,'clientWidth',{value:1800});
+ viewport.scrollLeft=1100;
+ const scroll=vi.fn();viewport.scrollTo=scroll;
+ fireEvent.click(view.container.querySelector('[data-bar-character="timofey"]')!);
+ expect(scroll.mock.calls.every(([opts])=>opts.left===1100)).toBe(true);
+ const layers=world.querySelector<HTMLElement>('.bar-camera-layers')!;
+ expect(layers.style.getPropertyValue('--camera-zoom')).toBe('3.31');
+ const x=parseFloat(layers.style.getPropertyValue('--camera-x'));
+ expect(1152*3.31+x-1100).toBeCloseTo(195+12.6);
+ for(const selector of ['.bar-map-counter--sprite','.bar-map-background','[data-map-prop]','[data-map-character]','[data-map-target="scoreboard"]']){
+  expect(layers.querySelector(selector)).toBeTruthy();
+ }
+ fireEvent.click(screen.getByText('End test'));
+ expect(viewport.scrollLeft).toBe(1100);
+ expect(scroll.mock.calls.every(([opts])=>opts.left===1100)).toBe(true);
+});
+
+it('places the only speaker last in the scrolling row, outside the place selection',()=>{
+ const view=render(<MemoryRouter><BarMapScene layered layout={createDefaultBarLayout()} activeSlotId="bar-1" onSelectSlot={vi.fn()} onAction={vi.fn()}/></MemoryRouter>);
+ const row=view.container.querySelector('.bar-avatar-dock__slots')!;
+ expect(view.container.querySelectorAll('.sound-button')).toHaveLength(1);
+ expect(row.lastElementChild).toHaveClass('sound-button');
+ expect(row.lastElementChild).not.toHaveAttribute('data-slot');
+ expect(row.lastElementChild?.previousElementSibling).toHaveAttribute('data-slot');
 });

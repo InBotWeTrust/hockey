@@ -5,8 +5,8 @@ import {CharacterEmotionFigure} from './CharacterEmotionFigure.js';
 import {emotionFromSnapshot,type CharacterEmotion} from './characterEmotion.js';
 import type {ConversationSnapshot} from './conversationApi.js';
 import {BarIdentityPanel} from './BarIdentityPanel.js';
-import {createDefaultBarLayout} from '@hockey/game-core';
-import {BarAvatarDock} from './BarAvatarDock.js';
+import '../components/navigation-geometry.css';
+import './bar-panorama.css';
 import {ArrowLeft} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
@@ -123,10 +123,23 @@ export function BarStaffRoom() {
    {state.phase==='seated'&&<button className="bar-staff-room__talk-hit" aria-label="Поговорить с Элиной" onClick={()=>setTalking(true)}/>}
   </div>}
   {farewell&&state?.phase==='empty'&&<div className="bar-staff-room__status" role="status">{farewell}</div>}
-  {state?.phase==='seated'&&<section className="bar-staff-room__conversation-actions" aria-label="Элина"><BarIdentityPanel characterId="elina" profile={{name:'Элина',role:'Владелица бара',description:'Владелица бара.',avatar:'/bar/emotions/elina/neutral-v1.webp',composition:null}} actions={[]} onAction={()=>{}} onTalk={()=>setTalking(true)}/></section>}
+  {!talking&&<div className="bar-bottom-chrome bar-staff-room__menu">
+   {state?.phase==='seated'&&<section className="bar-space__actions" aria-label="Элина">
+    <BarIdentityPanel characterId="elina" profile={{name:'Элина',role:'Владелица бара',description:'Владелица бара.',avatar:'/bar/emotions/elina/neutral-v1.webp',composition:null}}
+     actions={[]} onAction={()=>{}} onTalk={()=>setTalking(true)}/>
+   </section>}
+   <nav className="bar-avatar-dock" aria-label="Меню кабинета">
+    <button className="bar-avatar-dock__exit" type="button" aria-label="Вернуться в бар" onClick={back}>
+     <span><ArrowLeft size={22} aria-hidden="true"/></span><small>Назад</small>
+    </button>
+    {state?.phase==='seated'&&<button className="bar-avatar-dock__item" type="button" aria-label="Элина" aria-current="page" onClick={()=>setTalking(true)}>
+     <span className="bar-avatar-dock__portrait" data-character="elina"><img src="/bar/emotions/elina/neutral-v1.webp" alt="" draggable={false}/></span>
+     <span className="bar-avatar-dock__label">Элина</span>
+    </button>}
+    <SoundButton room="bar"/>
+   </nav>
+  </div>}
   {talking&&state?.phase==='seated'&&<BarConversation character="elina" name="Элина" role="Владелица бара" avatar="/bar/emotions/elina/neutral-v1.webp" onClose={()=>setTalking(false)} onUpdate={conversationUpdated}/>}
-  <header className="bar-staff-room__header bonus-games-catalog__header"><button className="icon-btn catalog-header-back" type="button" aria-label="Вернуться в бар" onClick={back}><ArrowLeft size={16}/></button><h1 className="bonus-games-catalog__title screen-title-on-arena">Кабинет</h1><SoundButton room="bar" className="catalog-header-back" /></header>
-  {previewPose?.startsWith('scene-')&&<div className="bar-bottom-chrome bar-staff-room__preview-dock"><section className="bar-space__actions"><BarIdentityPanel profile={{...createDefaultBarLayout().profiles.maria,name:'Элина',role:'Директор'}} actions={['cards']} onTalk={()=>{}} onAction={()=>{}}/></section><BarAvatarDock layout={createDefaultBarLayout()} onSelectSlot={id=>{sessionStorage.setItem('bar-staff-return-slot',id);back();}}/></div>}
   {error&&<div className="bar-staff-room__status" role="alert">Не удалось проверить доступ. <button className="btn" onClick={()=>warning?void warn():setAttempt(v=>v+1)}>Повторить</button></div>}
  </main>;
 }
