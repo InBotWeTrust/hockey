@@ -634,3 +634,14 @@ it.each([false, true])('keeps the goalie hint after closing the player hint (reo
     expect(screen.queryByLabelText('Подсказка Арсенича')).toBeNull();
   }
 });
+
+it.each(['Хоккеист', 'Вратарь'])('keeps floating shortcuts outside the locker header for %s', async role => {
+  setupCareer();
+  mount();
+  await screen.findByRole('button', { name: 'Выбрать клюшку' });
+  fireEvent.click(screen.getByRole('tab', { name: role }));
+  const skip = screen.queryByLabelText('Пропустить знакомство');
+  if (skip) fireEvent.click(skip);
+  expect(await screen.findByRole('heading', { name: 'Раздевалка' })).toBeVisible();
+  expect(document.querySelector('.shortcut-dock')).toBeNull();
+});

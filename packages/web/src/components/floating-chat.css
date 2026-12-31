@@ -35,22 +35,3 @@
 @media (prefers-reduced-motion: reduce) {
   .floating-shortcut__badge--pulse { animation: none; }
 }
-
-.shortcut-dock {
-  display: flex;
-  gap: 5px;
-}
-.shortcut-dock:empty {
-  display: none;
-}
-.app-shell .shortcut-dock .floating-shortcut.icon-btn {
-  position: relative;
-  inset: auto;
-  z-index: auto;
-  min-width: 40px;
-  min-height: 40px;
-  width: 40px;
-  height: 40px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
