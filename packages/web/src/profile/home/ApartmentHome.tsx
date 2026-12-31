@@ -1,5 +1,6 @@
 import { SoundButton } from '../../audio/SoundControls.js';
 import { useScene } from '../../audio/world.js';
+import { panelBounds, panelImage } from './panelRoom.js';
 import { AvatarImage } from '../../components/AvatarImage.js';
 import { apartmentInteractiveObjects, type ApartmentShortcut } from './apartmentInteractiveObjects.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -41,7 +42,7 @@ import {
   type ApartmentSettingsSection,
 } from './ApartmentSettingsContext.js';
 import { useHorizontalPan } from '../../bar/useHorizontalPan.js';
-import { apartmentBounds, apartmentViewBox } from './apartmentTypes.js';
+import { apartmentBounds as legacyBounds, apartmentViewBox } from './apartmentTypes.js';
 import { ApartmentObjects } from './ApartmentObjects.js';
 
 const pages = [
@@ -61,20 +62,23 @@ const decorLabels: Record<DecorCategory, string> = {
   poster: 'Постер',
 };
 interface Appearance {
-  design: ApartmentDesignId;
+  design: ApartmentDesignId | 'panel';
   decor: DecorCategory[];
 }
 function readAppearance(key: string): Appearance {
   try {
-    const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<Appearance> | null;
+    const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as (Partial<Appearance> & { version?: number }) | null;
+    // Earlier clients saved the default base design on every visit.
+    const migrateBase = stored?.design === 'base' && stored.version !== 2;
+    const savedDesign = apartmentDesigns.find((d) => d.id === stored?.design);
     return {
-      design: apartmentDesigns.some((d) => d.id === stored?.design) ? stored!.design! : 'base',
+      design: migrateBase ? 'panel' : savedDesign?.id ?? 'panel',
       decor: Array.isArray(stored?.decor)
         ? stored.decor.filter((c) => decorCategories.includes(c))
         : [...decorCategories],
     };
   } catch {
-    return { design: 'base', decor: [...decorCategories] };
+    return { design: 'panel', decor: [...decorCategories] };
   }
 }
 
@@ -233,7 +237,11 @@ export function ApartmentHome({
   const preferenceKey = `apartment-appearance:${owner ?? 'guest'}`;
   const [appearance, setAppearance] = useState(() => readAppearance(preferenceKey));
   const [panSize, setPanSize] = useState({ width: 450, height: 840 });
-  const panScale = Math.max(panSize.width / apartmentBounds.viewportWidth, panSize.height / apartmentBounds.height);
+  const panelRoom = appearance.design === 'panel';
+  const apartmentBounds = panelRoom ? panelBounds : legacyBounds;
+  const panScale = panelRoom
+    ? Math.max(panSize.height, panSize.width, Math.min(2 * panSize.width, 1.18 * panSize.height)) / panelBounds.width
+    : Math.max(panSize.width / apartmentBounds.viewportWidth, panSize.height / apartmentBounds.height);
   useEffect(() => {
     const viewport = panRef.current;
     if (!viewport) return;
@@ -356,7 +364,7 @@ export function ApartmentHome({
   }, [panelOpen]);
   useEffect(() => {
     try {
-      localStorage.setItem(preferenceKey, JSON.stringify(appearance));
+      localStorage.setItem(preferenceKey, JSON.stringify({ ...appearance, version: 2 }));
     } catch {
       /* The preview remains usable when storage is unavailable. */
     }
@@ -401,12 +409,15 @@ export function ApartmentHome({
       >
         <div className="home-apartment__scroll-world" style={{ width: apartmentBounds.width * panScale }}>
           <div className="home-apartment__scroll-stage" style={{ height: apartmentBounds.height * panScale, top: (panSize.height - apartmentBounds.height * panScale) / 2 }}>
-          <ApartmentScene
+          {panelRoom ? (
+            <img className="home-apartment__scene" src={panelImage} draggable={false} alt="Квартира: Панельный дом" />
+          ) : <ApartmentScene
             design={design}
             decor={appearance.decor}
             trophyCount={Math.min(9, count)}
-          />
+          />}
           <ApartmentObjects
+            panelRoom={panelRoom}
             design={design}
             active={panelOpen ? page.id : null}
             activeShortcut={appearanceOpen ? 'appearance' : settingsSection === 'menu' ? undefined : settingsSection}
@@ -516,7 +527,7 @@ export function ApartmentHome({
         <section
           ref={panelRef}
           tabIndex={-1}
-          className={`home-apartment-panel${page.id === 'profile' ? ' home-apartment-panel--passport' : ''}${page.id === 'settings' ? ' home-apartment-panel--settings' : ''}${panelOpen ? ' is-open' : ''}`}
+          className={`home-apartment-panel${page.id === 'profile' ? ' home-apartment-panel--passport' : ''}${page.id === 'settings' ? ' home-apartment-panel--settings' : ''}${page.id === 'story' ? ' home-apartment-panel--story' : ''}${panelOpen ? ' is-open' : ''}`}
           aria-label={panelTitle}
           aria-hidden={!panelOpen}
         >
@@ -574,11 +585,18 @@ export function ApartmentHome({
                   Выбор сохраняется только на этом устройстве. Покупки пока не подключены.
                 </p>
                 <div className="home-apartment__designs" role="group" aria-label="Дизайн квартиры">
+                    <button aria-pressed={panelRoom} onClick={() => setAppearance((a) => ({ ...a, design: 'panel' }))}>
+                      <img src={panelImage} alt="" />
+                      <strong>Панельный дом</strong>
+                      <small>Гостиная с рабочим уголком</small>
+                    </button>
                   {apartmentDesigns.map((d) => (
                     <button
                       key={d.id}
-                      aria-pressed={appearance.design === d.id}
-                      onClick={() => setAppearance((a) => ({ ...a, design: d.id }))}
+                      aria-pressed={!panelRoom && appearance.design === d.id}
+                      onClick={() => {
+                        setAppearance((a) => ({ ...a, design: d.id }));
+                      }}
                     >
                       <img
                         src={
@@ -593,7 +611,7 @@ export function ApartmentHome({
                     </button>
                   ))}
                 </div>
-                <fieldset className="home-apartment__decor">
+                {!panelRoom && <fieldset className="home-apartment__decor">
                   <legend>Декор</legend>
                   {decorCategories.map((c) => (
                     <label key={c}>
@@ -612,7 +630,7 @@ export function ApartmentHome({
                       {decorLabels[c]}
                     </label>
                   ))}
-                </fieldset>
+                </fieldset>}
               </div>
             )}
           </div>

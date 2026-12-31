@@ -138,6 +138,16 @@ export default defineConfig({
             },
           },
           {
+            urlPattern: ({ url }) => url.origin === self.location.origin &&
+              /^\/apartment\/panel-room-v\d+\.webp$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hockey-apartment-v1',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 3, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+          {
             urlPattern: ({url}) => url.origin === self.location.origin && url.pathname.startsWith('/maps/studio-20261110/'),
             handler: 'CacheFirst',
             options: {
