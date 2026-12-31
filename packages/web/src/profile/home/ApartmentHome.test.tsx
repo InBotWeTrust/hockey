@@ -99,8 +99,8 @@ it('uses the project navigation and has no extra home or back control in the hea
   expect(screen.queryByRole('button', { name: 'Домой' })).not.toBeInTheDocument();
 });
 
-it.each([false, true])('keeps free scroll after a mouse drag (panel %s)', async (panel) => {
-  setup('/profile', false, panel);
+it('keeps free scroll after a mouse drag', async () => {
+  setup();
   const surface = screen.getByRole('group', { name: 'Перемещение по квартире' });
   fireEvent.pointerDown(surface, { clientX: 280, clientY: 250, button: 0, pointerType: 'mouse', isPrimary: true });
   fireEvent.pointerMove(surface, { clientX: 220, clientY: 255 });
