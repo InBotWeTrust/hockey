@@ -139,3 +139,19 @@ it('does not render removed novice characters or their game targets',()=>{
  expect(view.container.querySelector('[data-map-prop="maria-cards-table"]')).toHaveAttribute('src','/bar/novice-furniture-v1/cards-table.webp');
  expect(view.container.querySelector('[data-map-prop="grigory-cards-table"]')).toHaveAttribute('src','/bar/map-v36/cards-table-v1.webp');
 });
+
+it('wraps the novice TV within four games and restores seven for amateurs',()=>{
+ const layout=createDefaultBarLayout();
+ const scene=(novice:boolean)=><MemoryRouter><BarMapScene novice={novice} layered layout={layout} activeSlotId={layout.defaultSlotId} onSelectSlot={vi.fn()} onAction={vi.fn()}/></MemoryRouter>;
+ const view=render(scene(true));
+ const tv=view.container.querySelector('[data-map-target="scoreboard"]')!;
+ const dots=()=>tv.querySelectorAll('rect[height="3"][width="10"]').length;
+ expect(dots()).toBe(4);
+ expect(tv.getAttribute('aria-description')).toMatch(/^Дартс/);
+ fireEvent.wheel(tv,{deltaY:-40});
+ expect(tv.getAttribute('aria-description')).toMatch(/^Армрестлинг/);
+ fireEvent.wheel(tv,{deltaY:40});
+ expect(tv.getAttribute('aria-description')).toMatch(/^Дартс/);
+ view.rerender(scene(false));
+ expect(dots()).toBe(7);
+});

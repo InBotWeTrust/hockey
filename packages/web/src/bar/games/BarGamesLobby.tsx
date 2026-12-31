@@ -1,7 +1,7 @@
 import { starText } from '../../components/starText.js';
 import {StakeChoice,StakeAnswer} from '../DuelActions.js';
 import {PoolCueControl} from './PoolCueControl.js';
-import { useBarNovice, isRestrictedBarGame } from '../useBarNovice.js';
+import { useBarNovice, availableBarGames } from '../useBarNovice.js';
 import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -15,13 +15,14 @@ import { gameApi, type GamePickerPlayer } from './api.js';
 import { gameNames } from './content.js';
 import './games.css';
 import { useBarInvitation } from '../useBarInvitation.js';
-import {GAME_CHOICES} from '../barLobbyNavigation.js';
 export function BarGamesLobby({
+  novice: layoutNovice,
   initial = 'cards',
   embedded = false,
   onChoose,
   rating,
 }: {
+  novice?: boolean;
   initial?: BarGameId | 'cards';
   embedded?: boolean;
   rating?: {
@@ -30,11 +31,12 @@ export function BarGamesLobby({
   } | undefined;
   onChoose?: (id:BarGameId|'cards')=>void;
 }) {
-  const novice = useBarNovice();
-  const restricted = (id: string) => novice && isRestrictedBarGame(id);
+  const fetchedNovice = useBarNovice(layoutNovice === undefined);
+  const novice = layoutNovice ?? fetchedNovice;
+  const games = availableBarGames(novice);
   const [kind, setKind] = useState<BarGameId | 'cards'>(initial);
   useEffect(()=>setKind(initial),[initial]);
-  const activeKind = !rating && restricted(kind) ? 'darts' : kind;
+  const activeKind = games.some((game) => game.id === kind) ? kind : games[0]!.id;
   const [meetingTab, setMeetingTab] = useState<'find' | 'challenge'>('find');
   const invitation = useBarInvitation(!embedded);
   const openedInvitation = useRef<string | null>(null);
@@ -49,7 +51,7 @@ export function BarGamesLobby({
     <section className="bar-games-lobby">
       <div className="bar-game-selection">
         <div className="section-label">
-          Выбор игры · {GAME_CHOICES.length}
+          Выбор игры · {games.length}
           {rating && (
             <button type="button" className="section-info-btn duel-section-info-btn" aria-label="Правила рейтинга бара" onClick={rating.openRules}>
               <Info size={14} />
@@ -58,11 +60,7 @@ export function BarGamesLobby({
         </div>
         <SegmentedTabs
           scrollable
-          items={GAME_CHOICES.map((item) =>
-            !rating && restricted(item.id)
-              ? { ...item, label: 'Недоступно', disabled: true }
-              : { ...item, disabled: false },
-          ).sort((a, b) => Number(a.disabled) - Number(b.disabled))}
+          items={games}
           activeTab={activeKind}
           onChange={(id) => {setKind(id as typeof kind);onChoose?.(id as typeof kind)}}
           ariaLabel={rating ? "Зачёт рейтинга бара" : "Игра"}

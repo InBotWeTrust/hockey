@@ -21,6 +21,7 @@ export async function isBarNovice(app: FastifyInstance, userId: string): Promise
 export function registerBarNoviceAccess(app: FastifyInstance) {
   app.decorateRequest('barNovice', false);
   app.addHook('onRoute', (route) => {
+    const rating = route.url === '/bar/rating';
     const matchRoute = route.url === '/bar/games/matches/:id';
     const office = ['/bar/staff-room', '/bar/office-presence'].includes(route.url);
     const cards = route.url.startsWith('/bar/cards/');
@@ -31,6 +32,7 @@ export function registerBarNoviceAccess(app: FastifyInstance) {
       '/bar/games/invites/:id',
     ].includes(route.url);
     if (
+      !rating &&
       !matchRoute &&
       !office &&
       !cards &&
@@ -77,7 +79,8 @@ export function registerBarNoviceAccess(app: FastifyInstance) {
       ...existing,
       async (request: FastifyRequest) => {
         request.barNovice = await isBarNovice(app, request.user.id);
-        if (cards && request.barNovice)
+        const scope = rating ? (request.query as { scope?: string }).scope : undefined;
+        if (request.barNovice && (cards || (scope && amateurBarGames.has(scope))))
           throw new AppError('bar_game_unavailable', 'Доступно со статуса «Любитель»', 403);
         const body = request.body as
           | { kind?: string; userId?: string; action?: string }

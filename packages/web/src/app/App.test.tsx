@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { StrictMode } from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type * as PlayViewModule from '../game/PlayView.js';
 
@@ -159,6 +161,28 @@ describe('App routing + auth', () => {
       receivedAtPerformanceMs: null,
     });
     useAmateurAccessToastStore.setState({ toast: null, sequence: 0 });
+  });
+
+  it('keeps the original HTML shield and progress animation through player and map loading', async () => {
+    const html = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
+    const original = html.querySelector('.snow-launch')!;
+    const track = original.querySelector('.snow-launch__track');
+    const root = html.querySelector<HTMLElement>('#root')!;
+    document.body.append(...html.body.children);
+    try {
+      useAuthStore.getState().setSession({accessToken:'test',refreshToken:'test',user:{id:'map-entry',displayName:'Test',competitionLevel:'amateur'}});
+      vi.spyOn(globalThis,'fetch').mockImplementation(()=>new Promise<Response>(()=>{}));
+      render(<StrictMode><App /></StrictMode>, { container: root });
+      expect(document.querySelector('.snow-launch') === original).toBe(true);
+      await waitFor(() => expect(window.location.pathname).toBe('/sections'));
+      expect(document.querySelectorAll('.snow-launch')).toHaveLength(1);
+      expect(document.querySelector('.snow-launch__track') === track).toBe(true);
+      act(()=>{window.history.pushState({},'', '/profile');window.dispatchEvent(new PopStateEvent('popstate'));});
+      await waitFor(() => expect(original.isConnected).toBe(false));
+      expect(root).not.toHaveAttribute('inert');
+    } finally {
+      original.remove();
+    }
   });
 
   it('keeps the launch shield across the root redirect and slow map requests', async () => {
