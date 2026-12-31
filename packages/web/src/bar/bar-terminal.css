@@ -1,7 +1,14 @@
 .bar-map-scene .bar-map-target[data-map-target=scoreboard]{
  touch-action:none;user-select:none;-webkit-touch-callout:none;
- transform:rotate(-1.7deg);border-radius:1px;background:#070a10;
+ transform:rotate(var(--screen-angle,-1.7deg));border-radius:1px;background:#070a10;
  box-shadow:0 0 0 2px #141517,0 1px 3px 2px #120801b0;
+}
+/* The new frame has vertical sides and two different slopes. */
+.bar-map-scene[data-bar-map-preview="v30"] .bar-map-target[data-map-target=scoreboard] {
+ --screen-angle:0deg;box-shadow:none;
+}
+.bar-map-scene[data-bar-map-preview="v30"] .rating-tv {
+ inset:2% 0 1%;transform:skewY(-1.7deg);
 }
 .rating-tv {position:absolute;inset:1px;overflow:hidden;pointer-events:none;isolation:isolate}
 .rating-tv svg {display:block;width:100%;height:100%}
@@ -98,11 +105,10 @@
 }
 .bar-avatar-dock__item[aria-label="Трансляции"] .bar-avatar-dock__label {font-size:9px;letter-spacing:-.25px}
 .bar-map-scene .bar-map-target[data-map-target=scoreboard]{
- transition:transform var(--camera-motion),filter var(--camera-motion);
+ transition:filter var(--camera-motion);
  transform-origin:0 0;
 }
 .bar-map-scene[data-talking="yes"] .bar-map-target[data-map-target=scoreboard]{
- transform:translate3d(calc((var(--depth) - 1) * (113.25cqh - var(--pivot))),calc((var(--depth) - 1) * 4.35cqh + var(--lift) / .121),0) scale(var(--depth)) rotate(-1.7deg);
  filter:blur(1.7px) brightness(.77);
 }
 @media(min-width:784px) and (min-height:640px) {

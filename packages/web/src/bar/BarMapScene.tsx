@@ -44,11 +44,18 @@ const classicTargets:Target[]=[
  {id:'darts',owner:'daria',label:'Играть в дартс с Дарьей',box:[94.5,18,5.4,24],action:'darts'},
 ];
 const layeredPlaces:typeof classicPlaces={
- ...classicPlaces,igor:{x:38,floor:61,height:43},
+ ...classicPlaces,broadcasts:{x:422/18,floor:60,height:0},online:{x:1075/18,floor:60,height:0},igor:{x:38,floor:61,height:43},
  oleg:{x:8,floor:76,height:46},veronika:{x:51,floor:73,height:37},
  timofey:{x:64,floor:72,height:38},arsenich:{x:94.1,floor:75,height:37},
  maria:{x:84,floor:72.5,height:37},grigory:{x:74,floor:74,height:37},
  daria:{x:89,floor:64,height:40},
+};
+// Frame the whole room around the portrait. Offsets are fractions of room height.
+const portraits:Record<BarCharacter,{zoom:number;dx:number;top:number}>={
+ oleg:{zoom:3.04,dx:-.021,top:.08},igor:{zoom:2.82,dx:0,top:.073},
+ veronika:{zoom:3.48,dx:.085,top:.066},timofey:{zoom:3.31,dx:.021,top:.064},
+ grigory:{zoom:3.46,dx:.028,top:.046},maria:{zoom:3.43,dx:.016,top:.073},
+ daria:{zoom:4.03,dx:.027,top:.047},arsenich:{zoom:3.27,dx:-.006,top:.069},
 };
 const newCharacters=new Set(['timofey','arsenich','maria','grigory','daria']);
 // Traced in a 1800 x 600 view of the layered panorama. The older portraits have different poses.
@@ -65,13 +72,16 @@ const talkContours:Partial<Record<BarOccupantId,string>>={
 const mapBox=(x:number,y:number,w:number,h:number):Target['box']=>[x/18,y/6,w/18,h/6];
 // Cover the visible surface and front edge, leaving knees and hands available for conversation.
 const gameZones:Record<string,Target['box']>={
+ television:mapBox(332,141,180,98),
+ terminal:mapBox(1037,138,76,104),
+ scoreboard:mapBox(680,24.5,116,76),
  armwrestling:mapBox(244,294,199,76),
  battleship:mapBox(1056,333,102,71),
  checkers:mapBox(1635,351,153,79),
  'maria-cards':mapBox(1441,356,112,54),
  'grigory-cards':mapBox(1252,355,120,56),
  billiards:mapBox(871,103,112,157),
- darts:mapBox(1700,123,87,100),
+ darts:mapBox(1705,125,74,96),
  'club-cards':mapBox(763,186,55,49),
 };
 
@@ -85,7 +95,7 @@ const layeredProps=[
 const layeredTargets=classicTargets.map(target=>({...target,box:gameZones[target.id]??target.box}));
 const rectangle=([left,top,width,height]:Target['box']):CSSProperties=>({left:`${left}%`,top:`${top}%`,width:`${width}%`,height:`${height}%`});
 
-/** Local composition trial. Live bar contracts and the default scene remain unchanged. */
+/** Layered panorama and the archived flat preview share the same actions. */
 export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onAction,onTalk,onStaffRoom,onVisitorShop,onBack,notice,onPhysicalIncident,characterEmotions={},activityCounts={},onlineGame,onlineRequestKey,hideIdentity=false,conversationStarted=false,layered=false}:BarSceneProps&{layered?:boolean}){
  const places=layered?layeredPlaces:classicPlaces;
  const targets=layered?layeredTargets:classicTargets;
@@ -93,7 +103,7 @@ export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onActi
   (a.occupantId?places[a.occupantId]?.x??100:100)-(b.occupantId?places[b.occupantId]?.x??100:100))}:layout;
  const lighting=useBarLighting('map',layered);
  const background=layered?barMapBackground(lighting.phase):'/bar/map-v29/day-v1.webp';
- const viewport=useRef<HTMLDivElement>(null),world=useRef<HTMLDivElement>(null);
+ const viewport=useRef<HTMLDivElement>(null),world=useRef<HTMLDivElement>(null),camera=useRef<HTMLDivElement>(null);
  const {scene, status, retry}=useBarSceneReady();
  const incident=useRef(onPhysicalIncident);incident.current=onPhysicalIncident;
  const gestureTarget=useRef<BarCharacter|null>(null);
@@ -145,22 +155,36 @@ export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onActi
  const centered=(id:BarOccupantId)=>{const left=destination(id);return left===null||Math.abs((viewport.current?.scrollLeft??0)-left)<=4;};
  const focus=(id:BarOccupantId,behavior:ScrollBehavior='smooth')=>{
   const left=destination(id);if(left===null)return;
-  if(viewport.current&&world.current){
-   world.current.style.setProperty('--pivot',(left+viewport.current.clientWidth/2)+'px');
-  }
   viewport.current?.scrollTo?.({left,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':behavior});
  };
- const select=(id:BarOccupantId)=>{const next=layout.slots.find(s=>s.occupantId===id);if(next){if(owner!==id||!centered(id))gesture.cancel();if(id!=='online')setTerminalTab(null);if(owner===id)focus(id);onSelectSlot(next.id);}};
+ const select=(id:BarOccupantId,talking=false)=>{const next=layout.slots.find(s=>s.occupantId===id);if(next){if(owner!==id||!centered(id))gesture.cancel();if(id!=='online')setTerminalTab(null);if(owner===id&&!talking)focus(id);onSelectSlot(next.id);}};
  const ready=(id:BarOccupantId)=>{if(!layout.slots.some(s=>s.occupantId===id))return false;select(id);return true;};
  const act=(action:BarAction,id:BarOccupantId)=>{if(ready(id))onAction(action,id);};
- useLayoutEffect(()=>{if(owner)focus(owner,positioned.current?'smooth':'auto');positioned.current=true;if(owner!=='online')setTerminalTab(null);gesture.cancel();gestureTarget.current=null;},[owner]);
+ const talking=useRef(hideIdentity);talking.current=hideIdentity;
+ const frameConversation=(id:BarOccupantId)=>{
+  const el=viewport.current, room=world.current, layers=camera.current;
+  const place=places[id], portrait=portraits[id as BarCharacter];
+  if(!el||!room||!layers||!place||!portrait)return;
+  // Stop any dock momentum at this exact frame. The scroll offset survives closing.
+  const start=el.scrollLeft;
+  el.scrollTo?.({left:start,behavior:'instant'});
+  const {zoom,dx,top}=portrait;
+  const width=room.clientWidth,height=width/3;
+  const x=start+el.clientWidth/2+dx*height-zoom*width*place.x/100;
+  const y=height*(top-zoom*(place.floor-place.height)/100);
+  const minX=start+el.clientWidth-width*zoom;
+  layers.style.setProperty('--camera-x',Math.min(start,Math.max(minX,x))+'px');
+  layers.style.setProperty('--camera-y',y+'px');
+  layers.style.setProperty('--camera-zoom',String(zoom));
+ };
+ useLayoutEffect(()=>{if(owner&&!hideIdentity)focus(owner,positioned.current?'smooth':'auto');positioned.current=true;if(owner!=='online')setTerminalTab(null);gesture.cancel();gestureTarget.current=null;},[owner]);
  useEffect(()=>{if(onlineGame&&owner==='online'&&!hideIdentity){setGame(onlineGame);setTerminalInvitation(null);openTerminal();}},[onlineGame,onlineRequestKey,owner,hideIdentity]);
  useEffect(()=>()=>gesture.cancel(),[gesture]);
- useLayoutEffect(()=>{if(hideIdentity&&owner)focus(owner,"auto")},[hideIdentity]);
+ useLayoutEffect(()=>{if(hideIdentity&&owner)frameConversation(owner)},[hideIdentity,owner]);
  useEffect(()=>{
   const el=viewport.current;if(!el||typeof ResizeObserver==='undefined')return;
   let width=el.clientWidth,height=el.clientHeight;
-  const observer=new ResizeObserver(()=>{if(width===el.clientWidth&&height===el.clientHeight)return;width=el.clientWidth;height=el.clientHeight;gesture.cancel();if(active.current)focus(active.current,'auto');});observer.observe(el);return()=>observer.disconnect();
+  const observer=new ResizeObserver(()=>{if(width===el.clientWidth&&height===el.clientHeight)return;width=el.clientWidth;height=el.clientHeight;gesture.cancel();if(active.current){if(talking.current)frameConversation(active.current);else focus(active.current,'auto');}});observer.observe(el);return()=>observer.disconnect();
  },[]);
  return <>
  {status!=='ready' && <div className="bar-scene-loading">
@@ -180,7 +204,7 @@ export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onActi
    onPointerUp={e=>gesture.up(e.pointerId)} onPointerCancel={()=>gesture.cancel()}>
 
    <div ref={world} className="bar-map-world">
-    <div className="bar-camera-layers">
+    <div ref={camera} className="bar-camera-layers">
     {layered&&lighting.previous&&<img className="bar-map-background" src={barMapBackground(lighting.previous)} alt="" draggable={false}/>}
     <img key={background} className={`bar-map-background${layered&&lighting.previous?' bar-map-background--enter':''}`} data-bar-map-background src={background} alt="" draggable={false}/>
     {layered&&(['timofey','arsenich','maria'] as const).filter(id=>!layout.slots.some(slot=>slot.occupantId===id)).map(id=>{
@@ -194,12 +218,12 @@ export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onActi
      const width=place.height*2/9;
      return <Fragment key={s.id}><div className={`bar-map-character${id==='igor'?' bar-map-character--behind-counter':''}`} data-map-character={id}
       style={{left:`${place.x-width/2}%`,top:`${place.floor-place.height}%`,width:`${width}%`,height:`${place.height}%`}}
-      onClick={()=>{if(hideIdentity)return;select(id);onTalk?.(id as BarCharacter);}}>
+      onClick={()=>{if(hideIdentity)return;select(id,!!onTalk);onTalk?.(id as BarCharacter);}}>
       {layered&&newCharacters.has(id)?<img src={id==='arsenich'?'/bar/map-v36/arsenich-neutral-v1.webp':`/bar/map-v30/${id}-neutral-v1.webp`} alt="" draggable={false} style={{width:'100%',height:'100%',objectFit:'contain'}}/>:<CharacterEmotionFigure character={id} emotion={characterEmotions[id as BarCharacter]??'neutral'} fallback={composition} style={{width:'100%',height:'100%',objectFit:'contain'}} onFallbackError={()=>{}}/>}
      </div>
      {!hideIdentity&&<div className={`bar-map-character bar-map-character--hit${id==='igor'?' bar-map-character--behind-counter':''}`} data-map-character-hit={id}
       style={{left:`${place.x-width/2}%`,top:`${place.floor-place.height}%`,width:`${width}%`,height:`${place.height}%`}}
-      onClick={()=>{select(id);onTalk?.(id as BarCharacter);}}>
+      onClick={()=>{select(id,!!onTalk);onTalk?.(id as BarCharacter);}}>
       {layered&&talkContours[id]?(
        <svg className="bar-space__character-hit" style={{inset:0,width:'100%',height:'100%',overflow:'visible'}}
         viewBox={[(place.x-width/2)*18,(place.floor-place.height)*6,width*18,place.height*6].join(' ')}>
@@ -217,7 +241,7 @@ export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onActi
      return <img key={prop.id} data-map-prop={prop.id} className="bar-map-prop" src={empty&&emptyAsset?`/bar/novice-furniture-v1/${emptyAsset}.webp`:'asset' in prop?prop.asset:`/bar/map-v30/${prop.id}-v1.webp`} style={rectangle(prop.box)} alt="" draggable={false}/>;
     })}
     {targets.filter(target=>(!hideIdentity||target.id==='scoreboard')&&layout.slots.some(slot=>slot.occupantId===target.owner)).map(target=>target.id==='scoreboard'
-      ? <Scoreboard novice={novice} key={target.id} style={rectangle(target.box)} label={target.label} disabled={hideIdentity} paused={terminalOpen}
+      ? <Scoreboard novice={novice} key={target.id} style={layered?{...rectangle(target.box),clipPath:'polygon(0 6.25%, 100% 0, 100% 97%, 0 100%)'}:rectangle(target.box)} label={target.label} disabled={hideIdentity} paused={terminalOpen}
           selection={tvPinned?game:null} onChoose={chooseGame} onResume={resumeTv}
           onOpen={id=>{chooseGame(id);setTerminalSource('tv');setTerminalTab('rating');}}/>
       : <button key={target.id} className="bar-map-target" data-map-target={target.id} data-tabletop={layered&&layeredProps.some(prop=>prop.target===target.id)?true:undefined} disabled={hideIdentity} aria-label={target.label} style={rectangle(target.box)} onClick={()=>{
@@ -227,7 +251,7 @@ export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onActi
      else if(target.id==='club-cards')onVisitorShop?.();
     }}>{!hideIdentity&&<span className="bar-map-pulse" aria-hidden="true"><span className="bar-map-pulse__ring"/></span>}</button>)}
     {!hideIdentity&&layered&&<MapExitLink className="bar-map-target bar-map-exit">{null}</MapExitLink>}
-    {!hideIdentity&&onStaffRoom&&<button className="bar-map-target bar-map-target--secret" aria-label="Открыть служебную дверь" style={rectangle([27,16,3.3,8])} onClick={()=>onStaffRoom(layout.slots.find(s=>s.occupantId==='broadcasts')?.id??slot.id)}/>}
+    {!hideIdentity&&onStaffRoom&&<button className="bar-map-target bar-map-target--secret" aria-label="Открыть служебную дверь" style={rectangle(layered?mapBox(476,100,78,42):[27,16,3.3,8])} onClick={()=>onStaffRoom(layout.slots.find(s=>s.occupantId==='broadcasts')?.id??slot.id)}/>}
     </div>
    </div>
   </div>

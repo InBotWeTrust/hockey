@@ -1,0 +1,20 @@
+.chat-overlay__grabber {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.chat-overlay__grabber span {
+  width: 32px;
+  height: 4px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.45;
+}
