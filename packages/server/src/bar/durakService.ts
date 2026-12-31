@@ -1,3 +1,6 @@
+import { queueDuelResult } from './inviteChat.js';
+import { type Duel,checkOffer,confirmOffer,changed,fund,settle,presence,duelView } from './duelStakes.js';
+import { controlled, offline, reconnectMs, substitute, turnEnds } from './durakPresence.js';
 import { chooseMariaAction } from './mariaStrategy.js';
 import { createCharacterReactionPlan, observeMariaAction, queueCharacterReaction, tickCharacterReaction, type CharacterReactionPlan } from './characterReactions.js';
 import { emptyPoolReactions, type PoolReactions } from '@hockey/game-core';
@@ -21,6 +24,8 @@ type Match = {
   player_a: string;
   player_b: string;
   state: durak.Game & {
+    duel?: Duel;
+    seen?: number[];
     readiness?: { ready: string[]; expiresAt: number; startsAt: number | null; cancelled: boolean };
     telemetry?: DurakAchievementTelemetry;
   };
@@ -28,7 +33,21 @@ type Match = {
   ended_at: Date | null;
   created_at: Date;
 };
-type MariaMatch = { id:string; user_id:string; state:{ game: durak.Game; strategy?: 2; telemetry: DurakAchievementTelemetry; characterReactions?: CharacterReactionPlan }; deadline_at:Date|null; ended_at:Date|null; started_at:Date };
+type MariaMatch = {
+  id: string;
+  user_id: string;
+  state: {
+    seen?: number;
+    remaining?: number;
+    game: durak.Game;
+    strategy?: 2;
+    telemetry: DurakAchievementTelemetry;
+    characterReactions?: CharacterReactionPlan;
+  };
+  deadline_at: Date | null;
+  ended_at: Date | null;
+  started_at: Date;
+};
 export async function cardTransaction<T>(
   pool: Pool,
   run: (client: PoolClient, now: number) => Promise<T>,
@@ -64,6 +83,11 @@ async function save(
   deadline: number,
   now: number,
 ) {
+  if(game.result!==null&&!match.ended_at){
+    const stars=match.state.duel?.stars??0;
+    if(!stars||await settle(client,match.id,game.result,now))
+      queueDuelResult(client,{id:match.id,kind:'cards',a:match.player_a,b:match.player_b,winner:game.result,stars});
+  }
   if(durak.activePlayer(match.state)!==durak.activePlayer(game)) await resetCardReactions(client,'online',match.id);
   await client.query(
     'update bar_card_matches set state=$2, deadline_at=$3, ended_at=$4 where id=$1',
@@ -86,12 +110,14 @@ async function publishCardProgress(client:PoolClient,match:Match,game:Match['sta
   for(const p of [0,1] as const)await observeBarFeats(client,p===0?match.player_a:match.player_b,`${match.id}:${game.revision}:${p}`,new Date(now),game.telemetry.participated[p]?qualifiersForDurakPlayer(game.telemetry,p,eligible&&game.result===p):{},'online',{key:match.id,startedAt:match.created_at});
   if(game.result!==null)await recordBarGameResult(client,{eventId:match.id,game:'durak',startedAt:match.created_at,occurredAt:new Date(now),mode:'online',eligible,participants:([0,1] as const).map(p=>({userId:p===0?match.player_a:match.player_b,opponentId:p===0?match.player_b:match.player_a,won:game.result===p,eligible:game.telemetry!.participated[p]===true,outcome:game.result==='draw'?'draw':game.result===p?'win':'loss',qualifiers:qualifiersForDurakPlayer(game.telemetry!,p,eligible&&game.result===p)}))});
 }
-async function reconcile(client: PoolClient, match: Match, now: number): Promise<Match> {
+async function reconcile(client: PoolClient, match: Match, now: number,seat?:0|1): Promise<Match> {
   if (match.ended_at || !match.deadline_at) return match;
   const readiness = match.state.readiness;
   if (readiness) {
     if (readiness.startsAt !== null && now >= readiness.startsAt) {
       const game = { ...match.state };
+      if(game.duel?.stars)game.duel.seen=[readiness.startsAt,readiness.startsAt];
+      else game.seen = [readiness.startsAt, readiness.startsAt];
       delete game.readiness;
       match = await save(
         client,
@@ -112,15 +138,43 @@ async function reconcile(client: PoolClient, match: Match, now: number): Promise
   }
   if (!match.deadline_at) return match;
   let game=match.state,deadline=match.deadline_at.getTime();
+  const d=game.duel;
+  if(d?.seen){
+    const prior=JSON.stringify(d),elapsed=d.elapsed??0;
+    const winner=presence(d,now,seat);
+    if(winner!==null){
+      d.disconnected=true;
+      const end={...game,phase:'ended' as const,result:winner,revision:game.revision+1};
+      await publishCardProgress(client,match,end,now,false);
+      return save(client,match,end,0,now);
+    }
+    deadline+=(d.elapsed??0)-elapsed;
+    if(prior!==JSON.stringify(d))match=await save(client,match,game,deadline,now);
+    if(d.paused!==undefined)return match;
+  }
   for(let i=0;game.result===null&&deadline<=now&&i<1000;i++) {
-    const player=durak.activePlayer(game),action=durak.timeoutAction(game,player);
+    const player = durak.activePlayer(game);
+    const seen = game.seen?.[player];
+    if (
+      seen != null &&
+      offline(seen, now) &&
+      !controlled(seen, now) &&
+      !durak.automaticAction(game)
+    )
+      return save(client, match, game, seen + reconnectMs, now);
+    const action = controlled(seen, now)
+      ? substitute(game, player)
+      : durak.timeoutAction(game, player);
     if(!action)break;
     const next=durak.applyAction(game,player,action) as Match['state'];
     if(next===game)break;
     if(game.telemetry)next.telemetry=observeDurakGameTransition(game.telemetry,game,next,player,action);
     await publishCardProgress(client,match,next,now);
     if(durak.activePlayer(game)!==durak.activePlayer(next))await resetCardReactions(client,'online',match.id);
-    game=next;deadline+=durak.turnDuration(game);
+    game = next;
+    deadline = game.seen
+      ? turnEnds(game.seen[durak.activePlayer(game)], now, durak.turnDuration(game))
+      : deadline + durak.turnDuration(game);
   }
   return game===match.state?match:save(client,match,game,deadline,now);
 }
@@ -148,7 +202,7 @@ export async function assertFree(client: PoolClient, user: string, now: number) 
   if (match)
     throw new AppError('card_busy', 'Сначала заверши текущую партию.', 409, { matchId: match.id });
 }
-async function create(client: PoolClient, a: string, b: string, now: number) {
+async function create(client: PoolClient, a: string, b: string, now: number,stars?:number) {
   await assertBarGameAccess(client,a,'cards');
   await assertBarGameAccess(client,b,'cards');
   await assertFree(client, a, now);
@@ -164,6 +218,7 @@ async function create(client: PoolClient, a: string, b: string, now: number) {
       b,
       JSON.stringify({
         ...game,
+        ...(stars!==undefined?{duel:{stars}}:{}),
         telemetry: createDurakAchievementTelemetry(game),
         readiness: { ready: [], expiresAt: now + 60000, startsAt: null, cancelled: false },
       }),
@@ -186,11 +241,16 @@ export async function cardLobby(pool: Pool, user: string) {
       [user],
     );
     const invites = await client.query(
-      `select i.id,i.sender_id,i.receiver_id,i.expires_at,i.status,i.match_id,i.room_id,
-      (select (data->>'capacity')::int from bar_card_rooms where id=i.room_id) as capacity,
-      (select data->'formats' from bar_card_rooms where id=i.room_id) as capacities,
+      `select i.id,i.sender_id,i.receiver_id,i.expires_at,i.status,i.match_id,i.room_id,i.stars,i.counter_to is not null as counter,
+      (select chat_id from messages where metadata->>'type'='bar_game_invite' and metadata->>'inviteId'=i.id::text limit 1) as "chatId",
+      (room.data->>'capacity')::int as capacity, room.data->'formats' as capacities,
+      case when room.data ? 'party' then (exists(
+        select 1 from jsonb_array_elements_text(room.data->'seats') seat
+        where seat like 'bot:%' and seat is distinct from room.data#>>array['party','replacements',i.receiver_id::text]
+      ))::int end as cost,
       s.display_name as sender_name,s.avatar_url as sender_avatar_url,r.display_name as receiver_name
       from bar_card_invites i join users s on s.id=i.sender_id join users r on r.id=i.receiver_id
+      left join bar_card_rooms room on room.id=i.room_id
       where (i.sender_id=$1 or i.receiver_id=$1) and (i.status='pending' or (i.status='accepted' and i.created_at > $2))
       order by i.created_at desc limit 30`,
       [user, new Date(now - 600_000)],
@@ -238,21 +298,25 @@ export async function queueCards(pool: Pool, user: string, cancel = false) {
     return { matchId: null };
   });
 }
-export async function inviteCards(pool: Pool, user: string, receiver: string) {
+export async function inviteCards(pool: Pool, user: string, receiver: string,stars=0) {
   return cardTransaction(pool, async (client, now) => {
+    await checkOffer(client,user,stars);
     if (user === receiver) throw new AppError('card_self', 'Нельзя вызвать себя.', 400);
     const target = await client.query(
       "select id from users where id=$1 and account_kind='player' and blocked_at is null",
       [receiver],
     );
     if (!target.rowCount) throw new AppError('not_found', 'Игрок не найден.', 404);
+    await assertBarGameAccess(client, user, 'cards');
+    await assertBarGameAccess(client, receiver, 'cards', 'recipient');
     await assertFree(client, user, now);
     await assertFree(client, receiver, now);
-    const pending = await client.query<{ id: string; receiver_id: string }>(
-      "select id,receiver_id from bar_card_invites where sender_id=$1 and status='pending'",
+    const pending = await client.query<{ id: string; receiver_id: string; stars:number; room_id:string|null }>(
+      "select id,receiver_id,stars,room_id from bar_card_invites where sender_id=$1 and status='pending'",
       [user],
     );
     if (pending.rows[0]) {
+      if (pending.rows[0].stars!==stars||pending.rows[0].room_id)changed();
       if (pending.rows[0].receiver_id === receiver) return { id: pending.rows[0].id };
       throw new AppError('card_waiting', 'Отмени текущий вызов.', 409);
     }
@@ -270,10 +334,10 @@ export async function inviteCards(pool: Pool, user: string, receiver: string) {
       throw new AppError('card_waiting', 'Соперник уже в поиске игры.', 409);
     const id = randomUUID();
     await client.query(
-      'insert into bar_card_invites(id,sender_id,receiver_id,expires_at) values($1,$2,$3,$4)',
-      [id, user, receiver, new Date(now + BAR_INVITATION_MS)],
+      'insert into bar_card_invites(id,sender_id,receiver_id,expires_at,stars) values($1,$2,$3,$4,$5)',
+      [id, user, receiver, new Date(now + BAR_INVITATION_MS),stars],
     );
-    await createBarInviteMessage(pool, client, { id, senderId: user, receiverId: receiver, kind: 'cards', capacity: 2, expiresAt: new Date(now + BAR_INVITATION_MS), roomId: null });
+    await createBarInviteMessage(pool, client, { id, stars,senderId: user, receiverId: receiver, kind: 'cards', capacity: 2, expiresAt: new Date(now + BAR_INVITATION_MS), roomId: null });
     return { id };
   });
 }
@@ -281,11 +345,11 @@ export async function respondCards(
   pool: Pool,
   user: string,
   id: string,
-  action: 'accept' | 'decline' | 'cancel',
+  action: 'accept' | 'decline' | 'cancel',expected=0,
 ) {
   return cardTransaction(pool, async (client, now) => {
     const result = await client.query<{
-      sender_id: string;
+      stars:number;sender_id: string;
       receiver_id: string;
       status: string;
       match_id: string | null;
@@ -300,9 +364,10 @@ export async function respondCards(
       return { matchId: invite.match_id, roomId: invite.room_id };
     if (invite.status !== 'pending')
       throw new AppError('card_invite_expired', 'Вызов уже закрыт.', 409);
+    if(action==='accept')await confirmOffer(client,invite,expected);
     const matchId =
       action === 'accept' && !invite.room_id
-        ? await create(client, invite.sender_id, invite.receiver_id, now)
+        ? await create(client, invite.sender_id, invite.receiver_id, now,expected)
         : null;
     const roomId =
       action === 'accept' && invite.room_id
@@ -320,28 +385,46 @@ export async function getCardMatch(
   pool: Pool,
   user: string,
   id: string,
-  command?: { revision: number; action: durak.Action | 'surrender' | 'ready' },
+  command?: { revision: number; action: durak.Action | 'surrender' | 'ready' },preview=false,
 ) {
   return cardTransaction(pool, async (client, now) => {
     const result = await client.query<Match>('select * from bar_card_matches where id=$1', [id]);
     let match = result.rows[0];
     if (!match || ![match.player_a, match.player_b].includes(user))
       throw new AppError('not_found', 'Партия не найдена.', 404);
-    match = await reconcile(client, match, now);
     const player: durak.Player = match.player_a === user ? 0 : 1;
+    match = await reconcile(client,match,now,preview?undefined:player);
+    if(!match.ended_at&&command&&match.state.duel?.paused!==undefined&&command.action!=='surrender')
+      throw new AppError('reconnecting','Ждём возвращения соперника.',409);
+    const last = match.state.seen?.[player];
+    if (!match.ended_at && last != null && now - last >= 2000) {
+      match.state.seen![player] = now;
+      const returned = controlled(last, now) && durak.activePlayer(match.state) === player;
+      match = await save(
+        client,
+        match,
+        match.state,
+        returned ? now + durak.turnDuration(match.state) : match.deadline_at!.getTime(),
+        now,
+      );
+    }
     if (command && !match.ended_at && match.state.readiness) {
       if (command.action !== 'ready')
         throw new AppError('card_not_started', 'Подтвердите готовность.', 409);
       const readiness = match.state.readiness;
       if (!readiness.ready.includes(user) && readiness.startsAt === null) {
         readiness.ready.push(user);
-        if (readiness.ready.length === 2) readiness.startsAt = now + 5000;
+        if (readiness.ready.length === 2){
+          if(match.state.duel&&!await fund(client,match,'cards',match.state.duel,now))readiness.cancelled=true;
+          else readiness.startsAt=now+5000;
+        }
         match.state.revision++;
-        match.deadline_at = new Date(readiness.startsAt ?? readiness.expiresAt);
-        await client.query('update bar_card_matches set state=$2,deadline_at=$3 where id=$1', [
+        match.deadline_at = readiness.cancelled?null:new Date(readiness.startsAt ?? readiness.expiresAt);
+        if(readiness.cancelled)match.ended_at=new Date(now);
+        await client.query('update bar_card_matches set state=$2,deadline_at=$3,ended_at=$4 where id=$1', [
           id,
           JSON.stringify(match.state),
-          match.deadline_at,
+          match.deadline_at,match.ended_at,
         ]);
       }
     } else if (command && command.action === 'ready') {
@@ -370,7 +453,13 @@ export async function getCardMatch(
         (game as Match['state']).telemetry=telemetry;
       }
       await publishCardProgress(client,match,game,now,command.action!=='surrender');
-      match = await save(client, match, game, now + durak.turnDuration(game), now);
+      match = await save(
+        client,
+        match,
+        game,
+        turnEnds(match.state.seen?.[durak.activePlayer(game)], now, durak.turnDuration(game)),
+        now,
+      );
     }
     const opponent = await client.query<{ display_name: string; avatar_url: string | null }>(
       'select display_name,avatar_url from users where id=$1',
@@ -379,6 +468,7 @@ export async function getCardMatch(
     return {
       id,
       ...projectGame(match.state, player),
+      ...(match.state.duel?{duel:duelView(match.state.duel,now)}:{}),
       ...(match.state.readiness
         ? {
             hand: [],
@@ -398,6 +488,8 @@ export async function getCardMatch(
       deadline: match.deadline_at?.getTime() ?? null,
       serverNow: now,
       opponent: {
+        userId:player===0?match.player_b:match.player_a,
+        computer: !match.ended_at && controlled(match.state.seen?.[durak.other(player)], now),
         displayName: opponent.rows[0]!.display_name,
         avatarUrl: opponent.rows[0]!.avatar_url,
       },
@@ -407,8 +499,10 @@ export async function getCardMatch(
 export async function tickCardMatches(pool: Pool) {
   await cardTransaction(pool, async (client, now) => {
     const due = await client.query<Match>(
-      'select * from bar_card_matches where ended_at is null and deadline_at<=$1 order by deadline_at limit 50',
-      [new Date(now)],
+      `select * from bar_card_matches where ended_at is null and (deadline_at<=$1 or
+         least((state#>>'{duel,seen,0}')::bigint,(state#>>'{duel,seen,1}')::bigint)+60000<=$2)
+         order by deadline_at limit 50`,
+      [new Date(now),now],
     );
     for (const match of due.rows) await reconcile(client, match, now);
     const maria=await client.query<MariaMatch>('select * from bar_maria_matches where ended_at is null and deadline_at<=$1 limit 50',[new Date(now)]);
@@ -418,8 +512,14 @@ export async function tickCardMatches(pool: Pool) {
 }
 
 function mariaView(row: MariaMatch, now: number) {
-  return { id: row.id, ...projectGame(row.state.game, 0), deadline: row.deadline_at?.getTime() ?? null, serverNow: now,
-    opponent: { displayName: 'Мария', avatarUrl: '/bar/cards/avatar-v2.webp' } };
+  return {
+    id: row.id,
+    paused: row.state.remaining != null,
+    ...projectGame(row.state.game, 0),
+    deadline: row.deadline_at?.getTime() ?? null,
+    serverNow: now,
+    opponent: { displayName: 'Мария', avatarUrl: '/bar/cards/avatar-v2.webp' },
+  };
 }
 function mariaDuration(game:durak.Game) {return durak.activePlayer(game)===1?900:durak.turnDuration(game);}
 function mariaAction(game:durak.Game):durak.Action|undefined {
@@ -458,19 +558,42 @@ async function reconcileMaria(client: PoolClient, row: MariaMatch, now: number) 
   let deadline = row.deadline_at.getTime();
   for (let i=0;i<100 && game.result === null && deadline <= now;i++) {
     const actor = durak.activePlayer(game);
-    const action = actor === 1
-      ? (row.state.strategy === 2 ? chooseMariaAction(game) : mariaAction(game))
-      : durak.timeoutAction(game, actor);
+    if (
+      actor === 0 &&
+      row.state.seen != null &&
+      offline(row.state.seen, now) &&
+      !controlled(row.state.seen, now) &&
+      !durak.automaticAction(game)
+    ) {
+      deadline = row.state.seen + reconnectMs;
+      break;
+    }
+    const action =
+      actor === 1
+        ? row.state.strategy === 2
+          ? chooseMariaAction(game)
+          : mariaAction(game)
+        : controlled(row.state.seen, now)
+          ? substitute(game, actor)
+          : durak.timeoutAction(game, actor);
     if (!action) break;
     const next = durak.applyAction(game, actor, action);
     observeDurakGameTransition(row.state.telemetry, game, next, actor, action);
     if(durak.activePlayer(game)!==durak.activePlayer(next))await resetCardReactions(client,'maria',row.id);
     const event=observeMariaAction(game,next,now);
     if(event)row.state.characterReactions=queueCharacterReaction(row.state.characterReactions??createCharacterReactionPlan(`${row.id}:maria`,now),event);
-    game = next; deadline += mariaDuration(game);
+    game = next;
+    deadline =
+      row.state.seen == null
+        ? deadline + mariaDuration(game)
+        : turnEnds(
+            durak.activePlayer(game) === 0 ? row.state.seen : undefined,
+            now,
+            mariaDuration(game),
+          );
     await observeBarFeats(client,row.user_id,`${row.id}:${next.revision}`,new Date(now),row.state.telemetry.participated[0]?qualifiersForDurakPlayer(row.state.telemetry,0,next.result===0):{},'character',{key:row.id,startedAt:row.started_at});
   }
-  if (game !== row.state.game) {
+  if (game !== row.state.game || deadline!==row.deadline_at.getTime()) {
     row.state.game = game; row.deadline_at = game.result === null ? new Date(deadline) : null; row.ended_at = game.result === null ? null : new Date(now);
     await client.query('update bar_maria_matches set state=$2,deadline_at=$3,ended_at=$4 where id=$1',[row.id,JSON.stringify(row.state),row.deadline_at,row.ended_at]);
     if(game.result!==null)await saveMariaHistory(client,row,now);
@@ -487,18 +610,61 @@ export async function startMariaMatch(pool: Pool, user: string) {
     const id = randomUUID();
     await admitVisitorGame(client, user, 'maria', id, now);
     const game = durak.createGame(() => randomInt(0, 0x100000000) / 0x100000000);
-    const state = { game, strategy: 2 as const, telemetry: createDurakAchievementTelemetry(game), characterReactions:createCharacterReactionPlan(`${id}:maria`,now) };
+    const state = {
+      game,
+      seen: now,
+      strategy: 2 as const,
+      telemetry: createDurakAchievementTelemetry(game),
+      characterReactions: createCharacterReactionPlan(`${id}:maria`, now),
+    };
     const deadline = new Date(now + mariaDuration(game));
     await client.query('insert into bar_maria_matches(id,user_id,state,deadline_at) values($1,$2,$3,$4)',[id,user,JSON.stringify(state),deadline]);
     return mariaView({id,user_id:user,state,deadline_at:deadline,ended_at:null,started_at:new Date(now)}, now);
   });
 }
-export async function getMariaMatch(pool: Pool, user: string, id: string, command?: {revision:number; action:durak.Action|'surrender'}) {
+export async function getMariaMatch(
+  pool: Pool,
+  user: string,
+  id: string,
+  command?: { revision: number; action: durak.Action | 'surrender' | 'pause' | 'resume' },
+) {
   return cardTransaction(pool, async (client, now) => {
     const result = await client.query<MariaMatch>('select * from bar_maria_matches where id=$1 and user_id=$2 for update',[id,user]);
     let row=result.rows[0]; if(!row) throw new AppError('not_found','Партия не найдена.',404);
     row=await reconcileMaria(client,row,now);
+    if (!row.ended_at && row.state.seen != null && now - row.state.seen >= 2000) {
+      if (
+        row.deadline_at &&
+        controlled(row.state.seen, now) &&
+        durak.activePlayer(row.state.game) === 0
+      )
+        row.deadline_at = new Date(now + durak.turnDuration(row.state.game));
+      row.state.seen = now;
+      await client.query('update bar_maria_matches set state=$2,deadline_at=$3 where id=$1', [
+        id,
+        JSON.stringify(row.state),
+        row.deadline_at,
+      ]);
+    }
     if(command && !row.ended_at && command.revision===row.state.game.revision) {
+      if (command.action === 'pause' || command.action === 'resume') {
+        if (command.action === 'pause' && row.deadline_at) {
+          row.state.remaining = Math.max(0, row.deadline_at.getTime() - now);
+          row.deadline_at = null;
+        } else if (command.action === 'resume' && row.state.remaining != null) {
+          row.deadline_at = new Date(now + row.state.remaining);
+          delete row.state.remaining;
+        } else return mariaView(row, now);
+        row.state.game.revision++;
+        await client.query('update bar_maria_matches set state=$2,deadline_at=$3 where id=$1', [
+          id,
+          JSON.stringify(row.state),
+          row.deadline_at,
+        ]);
+        return mariaView(row, now);
+      }
+      if (row.state.remaining != null)
+        throw new AppError('card_paused', 'Сначала закрой статистику.', 409);
       const before=row.state.game;
       row.state.telemetry.participated[0]=true;
       const next=command.action==='surrender'?{...before,phase:'ended' as const,result:1 as const,revision:before.revision+1}:durak.applyAction(before,0,command.action);

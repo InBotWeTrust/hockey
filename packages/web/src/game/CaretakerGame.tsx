@@ -1,13 +1,22 @@
+import { SoundButton } from '../audio/SoundControls.js';
+import { LogOut } from 'lucide-react';
+import { AccessibleModal } from '../components/AccessibleModal.js';
+import { useCaretakerAudio } from '../audio/caretaker.js';
+import type { CaretakerVenue } from './caretakerPresentation.js';
+import { useChangeSound } from '../audio/world.js';
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import {actCaretaker,type CaretakerInput,type CaretakerState} from '../api/caretaker.js';
 import './caretaker.css';
 const titles={push:'Поддай ходу!',trail:'Чистая дорожка',piles:'Сугробы',turn:'Ловкий разворот',throw:'Снег за борт!'};
 const instructions={push:'Проводи вверх или вниз по стрелке – помоги очистить 5 полос.',trail:'Веди Григория по дорожке к голубой отметке. Очисти все три дорожки.',piles:'Удерживай подсвеченный сугроб, чтобы убрать снег. Всего их шесть.',turn:'Нажимай на лёд, когда отметка станет голубой. Нужно пять разворотов.',throw:'Проведи в сторону стрелки. Подбери силу по голубой шкале – выброси пять порций снега.'};
-export function CaretakerGame({initial,onExit,onComplete,send=actCaretaker}:{initial:CaretakerState;onExit:()=>void;onComplete:()=>void;send?:typeof actCaretaker}){
+export function CaretakerGame({initial,onExit,onComplete,send=actCaretaker,venue='yard'}:{venue?:CaretakerVenue;initial:CaretakerState;onExit:()=>void;onComplete:()=>void;send?:typeof actCaretaker}){
  const [state,setState]=useState(initial),[error,setError]=useState(''),[pending,setPending]=useState(false),[now,setNow]=useState(Date.now()),[power,setPower]=useState(0);
  const live=useRef(state);live.current=state;const mounted=useRef(true),busy=useRef(false),retry=useRef<{seq:number;input:CaretakerInput}|null>(null),pointer=useRef<{x:number;y:number;time:number}|null>(null),hold=useRef<ReturnType<typeof setInterval>|null>(null);
  const clock=useRef({server:Date.parse(initial.serverNow),local:Date.now()});
  const elapsed=now-clock.current.local+clock.current.server-Date.parse(state.startedAt),phase=(elapsed%5000)/5000;
+ const [rules,setRules]=useState(false);
+ useCaretakerAudio(venue,!rules&&!state.completed&&!error);
+  useChangeSound(state.progress,state.kind==='turn'?'skid':state.kind==='throw'?'snow':'shovel');
  const clearHold=()=>{if(hold.current!==null)clearInterval(hold.current);hold.current=null;pointer.current=null;};
  useEffect(()=>{mounted.current=true;const tick=setInterval(()=>setNow(Date.now()),100);const hidden=()=>{if(document.hidden)clearHold();};document.addEventListener('visibilitychange',hidden);return()=>{mounted.current=false;clearInterval(tick);clearHold();document.removeEventListener('visibilitychange',hidden);};},[]);
  async function submit(input:CaretakerInput){if(busy.current||live.current.completed)return;busy.current=true;setPending(true);const command=retry.current??{seq:live.current.seq+1,input};retry.current=command;try{const next=await send(live.current.attemptId,command.seq,command.input);if(!mounted.current)return;retry.current=null;clock.current={server:Date.parse(next.serverNow),local:Date.now()};setState(next);setError('');if(next.completed){clearHold();onComplete();}}catch(e){if(mounted.current){clearHold();setError(e instanceof Error?e.message:'Не удалось сохранить уборку.');}}finally{busy.current=false;if(mounted.current)setPending(false);}}
@@ -20,7 +29,22 @@ export function CaretakerGame({initial,onExit,onComplete,send=actCaretaker}:{ini
  const up=(e:PointerEvent<HTMLDivElement>)=>{const start=pointer.current,p=point(e);clearHold();setPower(0);if(start&&(state.kind==='push'||state.kind==='throw'||state.kind==='trail'))void submit({x:start.x,y:start.y,toX:p.x,toY:p.y,ms:Math.min(10000,Date.now()-start.time)});};
  const remaining=Math.max(0,Date.parse(state.readyAt)-(now-clock.current.local+clock.current.server));
  return <section className="caretaker-game" aria-label={titles[state.kind]} onPointerDown={e=>e.stopPropagation()}>
-  <header><strong>{titles[state.kind]}</strong><p>{state.completed?(remaining>0?`Лёд убран! Следующий период через ${Math.ceil(remaining/1000)} сек.`:'Лёд убран! Следующий период доступен.'):instructions[state.kind]}</p><progress aria-label="Уборка льда" value={state.progress} max={state.target}/></header>
+  <header>
+    <SoundButton room="work" />
+    <div>
+      <strong>{titles[state.kind]}</strong>
+      <progress aria-label="Уборка льда" value={state.progress} max={state.target}/>
+    </div>
+    <button className="icon-btn" aria-label="Правила игры" onClick={()=>{clearHold();setRules(true);}}>?</button>
+    <button className="icon-btn" aria-label="Выйти" onClick={()=>{clearHold();onExit();}}><LogOut size={18}/></button>
+    <p>{state.completed?(remaining>0?`Лёд убран! Следующий период через ${Math.ceil(remaining/1000)} сек.`:'Лёд убран! Следующий период доступен.'):instructions[state.kind]}</p>
+  </header>
+  {rules && <AccessibleModal title={titles[state.kind]} onRequestClose={()=>setRules(false)}>
+    <p className="modal-copy">{instructions[state.kind]}</p>
+    <div className="modal-actions">
+      <button className="modal-primary btn btn--cta" onClick={()=>setRules(false)}>Понятно</button>
+    </div>
+  </AccessibleModal>}
   <div className="caretaker-field" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={clearHold}>
    {state.kind==='trail'&&[.25,.5,.75].map(n=><i key={n} className="caretaker-lane" style={{left:`${n*100}%`,background:`linear-gradient(to bottom, transparent ${Math.max(0,Math.min(100,(state.progress-((n-.25)/.25)*20)*5))}%, #ffffff80 0)`}}/>)}
    {state.kind==='piles'&&Array.from({length:6},(_,i)=><i key={i} className={`caretaker-pile ${i===pile?'is-target':''}`} style={{left:`${i%2===0?25:75}%`,top:`${25+Math.floor(i/2)*25}%`,opacity:i<pile?0:1}}/>)}

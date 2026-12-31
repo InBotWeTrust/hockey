@@ -1,4 +1,7 @@
 import { sideUrl } from '../game/savePose';
+import { SoundButton } from '../audio/SoundControls';
+import {usePreferences,enabled} from '../audio/preferences';
+import { sound as cue, useScene, useArrival } from '../audio/world';
 /* eslint-env browser */
 import { usePlayLayout } from '../game/usePlayLayout';
 import { ornamentStory } from './Ornaments';
@@ -8,7 +11,7 @@ import { apiFetch } from '../api/apiFetch';
 import lights from './garland.json';
 import './style.css';
 import '../game/challengeFinale.css';
-import { Check, ChevronDown, Home, VolumeX, Star, TrendingUp, Target, X } from 'lucide-react';
+import { Check, ChevronDown, Home, Star, TrendingUp, Target, X } from 'lucide-react';
 import { FittedNotice } from '../game/FittedNotice';
 import { ResultModal } from '../components/ResultModal';
 import { SHOT_RESULT_PAUSE_MS } from '../game/shotTiming';
@@ -425,13 +428,19 @@ function Game({ data, update, close, onFinish }) {
   const [mode, set] = useState('preview'),
     [level, select] = useState(() => [1, 2, 3].find((n) => !cleared.has(n)) || 1),
     [exit, confirm] = useState(false),
-    [sound, toast] = useState(false),
+
     [error, fail] = useState(null),
     [busy, wait] = useState(false);
   const game = useRef(null),
     requestId = useRef(null),
     canvas = useRef(),
     [, refresh] = useState(0);
+  usePreferences();
+  const muted=!enabled('season');
+  const silent=useRef(muted);
+  silent.current=muted;
+  useScene(!muted&&mode==='play'?[['winter',.14]]:[],[],true,'season');
+  useArrival(!muted&&mode==='result'?(game.current?.status==='won'?'festive':'loss'):null);
   const city = mode === 'preview',
     idle = mode === 'idle',
     g = game.current,
@@ -469,7 +478,7 @@ function Game({ data, update, close, onFinish }) {
   }
   function launch() {
     if (idle) return start();
-    if (mode === 'play' && shoot(g)) g.taps.push(Math.round(g.t * ticksPerSecond));
+    if (mode === 'play' && shoot(g)) {if(!muted)cue('shot'); g.taps.push(Math.round(g.t * ticksPerSecond));}
   }
   async function saveWin() {
     fail(null);
@@ -492,11 +501,6 @@ function Game({ data, update, close, onFinish }) {
     if (mode === 'saving') void saveWin();
   }, [mode]);
   useEffect(() => {
-    if (!sound) return;
-    const id = setTimeout(() => toast(false), 1700);
-    return () => clearTimeout(id);
-  }, [sound]);
-  useEffect(() => {
     if (city || mode === 'saving' || mode === 'result') return;
     const draw = renderer(canvas.current, images, lights);
     let frame,
@@ -514,7 +518,10 @@ function Game({ data, update, close, onFinish }) {
         }
         if (mode === 'play' && !exit) {
           g.elapsed += Math.max(0, now - last);
+          const previousImpact=g.impact, goals=g.goals;
           advanceToTick(g, Math.floor((g.elapsed * ticksPerSecond) / 1000));
+          if(!silent.current && g.impact && previousImpact!==g.impact) cue(g.impact.helmet?'bucket':g.result==='snow'?'snowHit':'scatter');
+          if(!silent.current && g.goals>goals)cue('net');
           if (g.status !== 'playing') {
             ending ??= t;
             if (t - ending > (g.status === 'won' ? victoryDuration : 0.35)) {
@@ -597,20 +604,8 @@ function Game({ data, update, close, onFinish }) {
                       : 'ОТДЫХ'
                 : 'ИГРА ЗАВЕРШЕНА'}
           </button>
-          <button
-            className="icon-btn"
-            aria-label="Звук в разработке"
-            style={{ color: 'var(--muted)' }}
-            onClick={() => toast(true)}
-          >
-            <VolumeX size={22} />
-          </button>
+          <SoundButton room="season" className="icon-btn--dark sound-hockey" />
         </div>
-        {sound && (
-          <div className="ny-sound" role="status">
-            Звук в разработке
-          </div>
-        )}
       </main>
       {error && (
         <AccessibleModal title="Кубок Деда Мороза" copy={error} onClose={back}>

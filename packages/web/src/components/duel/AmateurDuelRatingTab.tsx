@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { fetchAmateurRating } from '../../api/amateurDuel.js';
 import type { UserPickerItem } from '../../chat/api.js';
-import { TournamentStandingsTable } from '../../tournament/TournamentStandingsTable.js';
+import { DuelRatingTable } from './DuelRatingTable.js';
 import { SegmentedTabs } from '../SegmentedTabs.js';
 import type { AmateurDuelKind } from '../../api/amateurDuel.js';
 import { AccessibleModal } from '../AccessibleModal.js';
@@ -108,12 +108,8 @@ export function AmateurDuelRatingTab({
         ) : rows.length === 0 ? (
           <p className="duel-rating-empty">Рейтинг появится после первых завершённых дуэлей.</p>
         ) : rows.length > 0 ? (
-          <TournamentStandingsTable
+          <DuelRatingTable
             rows={rows}
-            regularSource="head_to_head"
-            dailyMetric={null}
-            resultHeading="Очки"
-            variant="duel-rating"
             currentUserId={currentUserId}
             onPlayerClick={(row) =>
               onOpenProfile({

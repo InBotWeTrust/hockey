@@ -1,3 +1,5 @@
+import { InitialMapGate } from '../city/InitialMapGate.js';
+import { GameMenuProvider, useGameMenu } from '../city/GameMenuContext.js';
 import { BottomNav } from '../components/BottomNav.js';
 import { queryClient as appClient } from '../app/queryClient.js';
 import { apiFetch } from '../api/apiFetch.js';
@@ -317,6 +319,50 @@ describe('SectionsScreen', () => {
     vi.restoreAllMocks();
     useDailyStore.setState({ data: null, loading: false, error: null, inFlight: false });
     useTrainingSessionStore.setState({ data: null, loading: false, error: null, inFlight: false });
+  });
+
+  it('waits for the selected city, mounted artwork, weather and dock on first launch', async () => {
+    mockSectionsApi();
+    const city = deferredResponse(), weather = deferredResponse();
+    const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((request, options) => {
+      if (String(request).endsWith('/api/me/city')) return city.promise;
+      if (String(request).includes('/api/me/weather?')) return weather.promise.then(response => response.clone());
+      return normalFetch(request, options);
+    });
+    const descriptor = Object.getOwnPropertyDescriptor(Image.prototype, 'decode');
+    Object.defineProperty(Image.prototype, 'decode', {configurable: true, value: () => Promise.resolve()});
+    function Dock() {
+      const {setStatus} = useGameMenu();
+      return <button onClick={() => setStatus({label:null,urgent:false})}>Dock mounted</button>;
+    }
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const app = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/sections']}>
+      <GameMenuProvider><InitialMapGate authenticated><SectionsScreen/><Dock/></InitialMapGate></GameMenuProvider>
+    </MemoryRouter></QueryClientProvider>);
+    try {
+      await waitFor(() => expect(client.getQueryData(['profile','summary','u1'])).toBeDefined());
+      expect(screen.queryByLabelText('Карта района')).toBeNull();
+      expect(screen.getByLabelText('Загрузка приложения')).toBeVisible();
+      city.resolve(jsonResponse({city:{id:'1',name:'Москва',latitude:55.75,longitude:37.62,timeZone:'Europe/Moscow'}}));
+      const background = await screen.findByAltText('Зимний хоккейный район');
+      fireEvent.error(background);
+      fireEvent.click(await screen.findByText('Повторить'));
+      const retried = await screen.findByAltText('Зимний хоккейный район');
+      expect(retried).not.toBe(background);
+      fireEvent.load(retried);
+      expect(screen.getByLabelText('Загрузка приложения')).toBeVisible();
+      weather.resolve(jsonResponse({status:'fresh', weather:{kind:'overcast',temperature:-8,description:'Пасмурно',observedAt:new Date().toISOString()}}));
+      await screen.findByText('Пасмурно');
+      expect(screen.getByLabelText('Загрузка приложения')).toBeVisible();
+      fireEvent.click(screen.getByText('Dock mounted'));
+      await waitFor(() => expect(screen.queryByLabelText('Загрузка приложения')).toBeNull());
+      expect(screen.getByLabelText('Карта района')).toBeVisible();
+    } finally {
+      app.unmount();
+      if (descriptor) Object.defineProperty(Image.prototype, 'decode', descriptor);
+      else Reflect.deleteProperty(Image.prototype, 'decode');
+    }
   });
 
   it.each([

@@ -1,4 +1,5 @@
 import { InviteComparisonDialog } from './duel/InviteComparison.js';
+import { sound } from '../audio/world.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { useDuelInviteMatch, isDuelInviteMissing } from '../chat/useDuelInviteMatch.js';
 import { useAmateurAccess } from '../amateur/useAmateurAccess.js';
@@ -145,6 +146,7 @@ export function DuelInviteToast({
   const acceptMut = useMutation({
     mutationFn: (matchId: string) => acceptAmateurDuel(matchId),
     onSuccess: (_res, matchId) => {
+  sound('accepted');
       setToast(null);
       void queryClient.invalidateQueries({ queryKey: ['amateur-duel'] });
       navigate(`/?view=amateur&match=${encodeURIComponent(matchId)}&play=1`);

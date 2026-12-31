@@ -1,3 +1,4 @@
+import type {DuelView} from './duelStake.js';
 import type { PoolReactions } from './poolReactions.js';
 import {POOL_CUE_RULES,type PoolCueKind,type PoolCueInventory} from './poolCue.js';
 import * as darts from './darts.js';
@@ -638,6 +639,7 @@ export interface GameParticipant {
   avatarUrl: string | null;
 }
 export interface BarGameSnapshot {
+  duel?: DuelView;
   id: string;
   kind: BarGameId;
   character: GameCharacter | null;
@@ -647,6 +649,7 @@ export interface BarGameSnapshot {
   ready: GameReady | null;
   serverNow: number;
   rulesPaused?: boolean;
+  statsPaused?: boolean;
   poolCue?: PoolCueInventory;
   poolReactions?: PoolReactions & { serverNow: number };
   stake?: { amount: number; payout: number | null };
@@ -654,9 +657,10 @@ export interface BarGameSnapshot {
 export interface BarGameCommand {
   requestId: string;
   revision: number;
-  action: BarGameAction | { type: 'ready' } | { type: 'rules-pause'; paused: boolean };
+  action: BarGameAction | { type: 'ready' } | { type: 'rules-pause'; paused: boolean; stats?: boolean | undefined };
 }
 export interface BarGameInvite {
+  stars?: number; counter?: boolean; chatId?: string;
   id: string;
   kind: BarGameId;
   senderId: string;

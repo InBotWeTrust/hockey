@@ -74,6 +74,12 @@ it('keeps newer server state when an older poll arrives after a move', async () 
   expect(screen.getByRole('img', { name: 'Соперник с картами' })).toBeInTheDocument();
   expect(screen.queryByText('Олег (6)')).not.toBeInTheDocument();
 });
+it('offers head-to-head stats on the online opponent avatar',async()=>{
+  vi.mocked(api.snapshot).mockResolvedValue(view);
+  mount();
+  expect(await screen.findByRole('button',{name:'Личные встречи · Олег'})).toBeEnabled();
+});
+
 it('restores the persisted hand after a transient connection failure', async () => {
   vi.useFakeTimers();
   vi.mocked(api.snapshot).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(view);
@@ -102,14 +108,19 @@ it('waits for explicit readiness and hides the hand before starting', async () =
   expect(screen.getByRole('button', { name: 'Вы готовы' })).toBeDisabled();
 });
 
-it('returns to the current bar after closing the online game result',async()=>{
- vi.mocked(api.snapshot).mockResolvedValue({...view,phase:'ended',result:0});
+it.each([
+ [0, 'Предложить ещё раз'],
+ [1, 'Предложить реванш'],
+ ['draw', 'Предложить ещё раз'],
+] as const)('offers a new game and returns to the bar after result %s',async(result, label)=>{
+ vi.mocked(api.snapshot).mockResolvedValue({...view,phase:'ended',result,opponent:{...view.opponent,userId:'other'}});
  render(<MemoryRouter initialEntries={['/bar/cards/match/match']}><Routes>
   <Route path="/bar/cards/match/:id" element={<OnlineDurakScreen/>}/>
   <Route path="/bar" element={<div>Актуальный бар</div>}/>
   <Route path="/bar/cards/online" element={<div>Старый экран Дурак</div>}/>
  </Routes></MemoryRouter>);
- fireEvent.click(await screen.findByRole('button',{name:'Понятно'}));
+ expect(await screen.findByRole('button',{name:label})).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Вернуться в бар'}));
  expect(await screen.findByText('Актуальный бар')).toBeInTheDocument();
  expect(screen.queryByText('Старый экран Дурак')).not.toBeInTheDocument();
 });
@@ -142,4 +153,35 @@ it('a stalled readiness request releases the online card control',async()=>{
  await act(async()=>{await vi.advanceTimersByTimeAsync(60000);});
  expect(api.move).toHaveBeenCalledTimes(1);
  expect(screen.getByRole('button',{name:'Готов'})).toBeEnabled();
+});
+
+it('keeps the empty online card table and return control offscreen during the first read',()=>{
+  vi.mocked(api.snapshot).mockReturnValueOnce(new Promise(()=>{}));
+  mount();
+  expect(screen.getByRole('status').querySelector('.section-loading__puck')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it.each([
+  { duel: { stars: 50 }, text: 'Твой ход' },
+  { duel: { stars: 50, reconnectMs: 18000 }, text: 'Ждём возвращения · 18 с' },
+])('shows only the relevant online card notice: $text', async ({ duel, text }) => {
+  vi.mocked(api.snapshot).mockResolvedValue({ ...view, duel });
+  mount();
+  await screen.findByRole('region', { name: 'Меню игры' });
+  expect(screen.getByRole('status').textContent).toBe(text);
+});
+
+it.each([50, 0])('keeps the draw explanation and any refund in the same paragraph for %i stars', async (stars) => {
+  vi.mocked(api.snapshot).mockResolvedValue({ ...view, phase: 'ended', result: 'draw', duel: { stars } });
+  render(<MemoryRouter initialEntries={['/bar/cards/match/match']}><Routes>
+    <Route path="/bar/cards/match/:id" element={<OnlineDurakScreen />} />
+  </Routes></MemoryRouter>);
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Вы завершили игру одновременно.');
+  if (stars) {
+    expect(screen.getByText('Ставка возвращена').closest('p')).toHaveTextContent('Вы завершили игру одновременно.');
+  } else {
+    expect(dialog).not.toHaveTextContent('Ставка возвращена');
+  }
 });

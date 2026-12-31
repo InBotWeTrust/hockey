@@ -84,3 +84,37 @@ it.each(['drift','blizzard'] as const)('shows the launch preview again for a ret
  fireEvent.click(screen.getByRole('button',{name:'Правила игры'}));
  expect(screen.getByRole('dialog')).toBeInTheDocument();
 });
+
+it('places sound before progress and rules before exit', () => {
+  const onExit = vi.fn();
+  render(<DriftGame initial={initial} onExit={onExit} onComplete={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Начать уборку' }));
+  const progress = screen.getByRole('progressbar', { name: 'Очистка льда' });
+  const exit = screen.getByRole('button', { name: 'Выйти' });
+  const controls = progress.closest('header')!.children;
+  expect(controls[0]).toBe(screen.getByRole('button', { name: /ключить звук/ }));
+  expect(controls[1]).toContainElement(progress);
+  expect(controls[2]).toBe(screen.getByRole('button', { name: 'Правила игры' }));
+  expect(controls[3]).toBe(exit);
+  fireEvent.click(exit);
+  expect(onExit).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['yard', 'shovel', 'drift', ['yard', 'breeze']],
+  ['yard', 'shovel', 'blizzard', ['yard', 'breeze']],
+  ['stadium', 'shovel', 'drift', ['practiceIce']],
+  ['stadium', 'machine', 'drift', ['practiceIce', 'motor']],
+  ['stadium', 'shovel', 'blizzard', ['practiceIce']],
+  ['stadium', 'machine', 'blizzard', ['practiceIce', 'motor']],
+] as const)('uses the %s ambience independently of %s in %s', async (venue, equipment, variant, layers) => {
+  const audio = vi.spyOn(await import('../audio/world.js'), 'useScene');
+  render(<DriftGame venue={venue} equipment={equipment} initial={{...initial, variant, version:variant==='blizzard'?2:initial.version}} onExit={vi.fn()} onComplete={vi.fn()} />);
+  fireEvent.click(screen.getByText('Начать уборку'));
+  const [tracks, extras, active, room] = audio.mock.calls.at(-1)!;
+  expect(tracks.map(([key]) => key)).toEqual(layers);
+  expect(extras).toEqual(venue === 'yard' ? ['auto', 'walkers', 'kids'] : ['farSkate']);
+  expect([active, room]).toEqual([true, 'work']);
+  fireEvent.click(screen.getByRole('button', { name: 'Правила игры' }));
+  expect(audio.mock.calls.at(-1)![2]).toBe(false);
+});

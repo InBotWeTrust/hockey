@@ -1,3 +1,5 @@
+import {queryClient} from '../../app/queryClient.js';
+import { BarGameLoading } from '../games/BarGameSurface.js';
 import { withGameRequestTimeout } from '../../api/requestTimeout.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -22,6 +24,10 @@ export function OnlineDurakScreen() {
       next.revision < current.current.revision
     )
       return;
+    if(next.duel?.stars&&(current.current?.readiness?.startsAt!==next.readiness?.startsAt||current.current?.result!==next.result)){
+      void queryClient.invalidateQueries({queryKey:['profile']});
+      void queryClient.invalidateQueries({queryKey:['inventory']});
+    }
     current.current = next;
     offset.current = next.serverNow - Date.now();
     setView(next);
@@ -77,15 +83,7 @@ export function OnlineDurakScreen() {
       if (generation.current === ticket) setPending(false);
     }
   };
-  if (!view)
-    return (
-      <main className="screen bar-screen">
-        <p role="status">{error ?? 'Загружаем партию…'}</p>
-        <button className="btn btn--ghost" onClick={() => navigate('/bar', { replace: true })}>
-          Вернуться
-        </button>
-      </main>
-    );
+  if (!view || view.id !== id) return <BarGameLoading error={error}/>;
   if (view.readiness) {
     const r = view.readiness;
     const seconds = Math.max(
@@ -93,7 +91,7 @@ export function OnlineDurakScreen() {
       Math.ceil(((r.startsAt ?? r.expiresAt) - now - offset.current) / 1000),
     );
     return (
-      <DurakTable
+      <DurakTable key="ready" duel={view.duel}
         online
         opponent={view.opponent}
         error={error}
@@ -126,9 +124,11 @@ export function OnlineDurakScreen() {
   }
   const game = tableState(view);
   return (
-    <DurakTable
+    <DurakTable key="playing" duel={view.duel}
       online
-      opponent={view.opponent}
+      opponent={
+        view.opponent.computer ? { ...view.opponent, displayName: 'Компьютер' } : view.opponent
+      }
       error={error}
       controller={{
           reactionMatch:{kind:"online",id:view.id},
@@ -140,7 +140,7 @@ export function OnlineDurakScreen() {
           view.deadline === null
             ? null
             : Math.max(0, Math.ceil((view.deadline - now - offset.current) / 1000)),
-        thinking: pending || (game.result === null && activePlayer(game) === 1),
+        thinking: view.duel?.reconnectMs!==undefined||pending || (game.result === null && activePlayer(game) === 1),
       }}
     />
   );

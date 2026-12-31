@@ -28,6 +28,15 @@ function defaults() {
 }
 
 describe('ChatBubble — author tap', () => {
+  it('shows both currency stars in yellow and preserves the message text', () => {
+    const content = 'Дартс · по 20 ★ · банк 40 ★';
+    render(<ChatBubble {...defaults()} message={{ ...baseMessage, content }} />);
+    const stars = screen.getAllByText('★');
+    expect(stars).toHaveLength(2);
+    for (const star of stars) expect(star).toHaveStyle({ color: '#ffcb32' });
+    expect(stars[0]!.parentElement?.textContent).toBe(content);
+  });
+
   it('renders message time inside the bubble surface', () => {
     render(<ChatBubble {...defaults()} />);
 
@@ -237,4 +246,28 @@ describe('ChatBubble — author tap', () => {
       originalName: 'photo.webp',
     });
   });
+});
+
+it.each([
+  [true, 0, 'Предложить ещё раз'],
+  [false, 0, 'Предложить реванш'],
+  [true, 1, 'Предложить реванш'],
+  [false, 1, 'Предложить ещё раз'],
+  [false, 'draw', 'Предложить ещё раз'],
+] as const)('labels the duel action for the viewer (own=%s, winner=%s)', (isOwn, winner, label) => {
+  const metadata = { type: 'bar_duel_result', playerA: 'u1', playerB: 'u2', winner, kind: 'darts', stars: 0 };
+  render(<ChatBubble {...defaults()} isOwn={isOwn} message={{ ...baseMessage, metadata }} />);
+  expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+});
+
+it('starts the winner on a new line and keeps the prize together only in duel results', () => {
+  const content = 'Бильярд · Победитель — Александр Орлов · +50 ★';
+  const metadata = { type: 'bar_duel_result', playerA: 'u1', playerB: 'u2', winner: 0, kind: 'billiards', stars: 50 };
+  const { container, rerender } = render(<ChatBubble {...defaults()} message={{ ...baseMessage, content, metadata }} />);
+  expect(container.textContent).toContain('\nПобедитель — Александр Орлов');
+  const prize = screen.getByText('★').parentElement!.parentElement!;
+  expect(prize.textContent).toContain('+50 ★');
+  expect(prize).toHaveStyle({ whiteSpace: 'nowrap' });
+  rerender(<ChatBubble {...defaults()} message={{ ...baseMessage, content }} />);
+  expect(container.textContent).toContain(content);
 });

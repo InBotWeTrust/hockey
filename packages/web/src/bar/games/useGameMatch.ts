@@ -22,6 +22,8 @@ export function useGameMatch(id: string | undefined) {
     armQueued = useRef<Extract<BarGameAction, { type: 'arm-input' }> | null>(null);
   const seenStakes = useRef(new Set<string>());
   const recovering = useRef(false);
+  // A stats pause must follow the player's pending shot or cue selection, never replace it.
+  const queuedStats = useRef<boolean | null>(null);
   const queued = useRef<BarGameCommand['action'] | null>(null);
   const current = useRef(view);
   current.current = view;
@@ -35,8 +37,8 @@ export function useGameMatch(id: string | undefined) {
       offset.current = next.serverNow - Date.now();
       setNow(next.rulesPaused ? next.serverNow : Date.now() + offset.current);
       current.current = mergeGameSnapshot(current.current, next);
-      if (current.current === next && next.stake) {
-        const key = `${next.id}:${next.stake.amount}:${next.stake.payout}`;
+      if (current.current === next && (next.stake||next.duel?.stars)) {
+        const key = next.stake?`${next.id}:${next.stake.amount}:${next.stake.payout}`:`${next.id}:${next.ready?.startsAt===null?'pending':next.runtime.game.winner??'funded'}`;
         if (!seenStakes.current.has(key)) {
           seenStakes.current.add(key);
           void queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -51,6 +53,7 @@ export function useGameMatch(id: string | undefined) {
     const token = ++generation.current;
     pending.current = null;
     queued.current = null;
+    queuedStats.current = null;
     armAbort.current?.abort();
     armAbort.current = null;
     armSending.current = false;
@@ -86,7 +89,7 @@ export function useGameMatch(id: string | undefined) {
     };
     void refresh();
     const timer = setInterval(() => void refresh(), 500),
-      clock = setInterval(() => setNow(current.current?.rulesPaused ? current.current.serverNow : Date.now() + offset.current), 100);
+      clock = setInterval(() => setNow(current.current?.rulesPaused || current.current?.duel?.reconnectMs!==undefined ? current.current.serverNow : Date.now() + offset.current), 100);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       generation.current++;
@@ -136,6 +139,11 @@ export function useGameMatch(id: string | undefined) {
           const action = queued.current;
           queued.current = null;
           send(action);
+        } else if (!pending.current && queuedStats.current !== null) {
+          const paused = queuedStats.current;
+          queuedStats.current = null;
+          if (current.current?.runtime.game.winner === null && !!current.current.statsPaused !== paused)
+            send({type: 'rules-pause', stats: true, paused});
         }
       }
     }
@@ -193,6 +201,10 @@ export function useGameMatch(id: string | undefined) {
       return;
     }
     if (pending.current) {
+      if (action.type === 'rules-pause' && action.stats) {
+        queuedStats.current = action.paused;
+        return;
+      }
       if (
         action.type === 'rules-pause' || (pending.current.action.type === 'aim' &&
         action.type !== 'ready' &&
@@ -212,7 +224,7 @@ export function useGameMatch(id: string | undefined) {
     void deliver();
   };
   return {
-    view,
+    view: view?.id === id ? view : null,
     react: async (emoji:PoolReaction) => {
       if(!id) return;
       const attempt=reactionPending.current?.emoji===emoji && reactionPending.current.matchId===id ? reactionPending.current : {id:crypto.randomUUID(),emoji,matchId:id};

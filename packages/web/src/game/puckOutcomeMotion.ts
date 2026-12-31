@@ -13,6 +13,7 @@ export interface PuckOutcomeMotion {
   start?: Vec2;
   end: Vec2;
   durationMs: number;
+  secondaryContact?: boolean;
   waypoint?: {
     position: Vec2;
     progress: number;
@@ -156,6 +157,7 @@ function endBoardMissMotion(
   return {
     end,
     durationMs,
+    ...(obstacleT !== null ? { secondaryContact: true } : {}),
     waypoint: {
       position: impact,
       progress: impactDurationMs / (impactDurationMs + reboundDurationMs),

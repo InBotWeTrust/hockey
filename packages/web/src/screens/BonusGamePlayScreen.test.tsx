@@ -32,6 +32,7 @@ import {
 } from '../api/bonusGames.js';
 import { useAmateurAccessToastStore } from '../amateur/amateurAccessStore.js';
 import { useAuthStore } from '../auth/authStore.js';
+import * as bonusApi from '../api/bonusGames.js';
 import { useBonusGameStore } from '../stores/bonusGameStore.js';
 import type { GameScoreboardModel } from '../components/ScoreBoard.js';
 
@@ -740,6 +741,93 @@ describe('BonusGamePlayScreen', () => {
     },
   );
 
+  it.each(['animation', 'fallback', 'lost response', 'extended window'] as const)(
+    'checks the endurance deadline after %s without a reconnect',
+    async (mode) => {
+      vi.useFakeTimers();
+      let now = 1_000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const advance = async (ms: number) => {
+        now += ms;
+        await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      };
+      const extended = mode === 'extended window';
+      // A miss just before the siren keeps both deadlines. A goal can replace an expiring window.
+      const tapMs = extended ? 173_900 : 179_900;
+      const at = (offset: number) => new Date(Date.parse('2026-08-24T10:00:00Z') + tapMs + offset).toISOString();
+      const initial = enduranceAttempt({
+        server_now: at(0),
+        goal_window_started_at: at(-6_854),
+        goal_window_ends_at: at(146),
+        shots_taken: 22, current_period_shots_taken: 22, goals: 22,
+      });
+      const accepted = {
+        ...initial, shots_taken: 23, current_period_shots_taken: 23,
+        server_now: at(20),
+        ...(extended ? {
+          goals: 23, goal_window_started_at: at(1_416),
+          goal_window_ends_at: at(8_416),
+        } : {}),
+      };
+      const final = {
+        ...accepted, status: 'completed' as const, state: 'closed' as const, reward_granted: true,
+        server_now: at(extended ? 6_200 : 2_000), closed_at: initial.period_ends_at, period_ends_at: null,
+        goal_window_started_at: null, goal_window_ends_at: null,
+      };
+      const get = vi.spyOn(bonusApi, 'fetchBonusAttempt')
+        .mockResolvedValueOnce({ attempt: initial }).mockResolvedValue({ attempt: final });
+      const post = vi.spyOn(bonusApi, 'submitBonusShot');
+      const result = extended ? 'goal' : 'miss';
+      if (mode === 'lost response') post.mockImplementationOnce(() => new Promise(() => {}));
+      else post.mockResolvedValueOnce({
+        server_result: result, attempt: accepted, awarded_points: 0, total_points: 0,
+        difficulty_code: null, counter_direction: false, reward_granted: false,
+        balances: { coins: 20, stars: 5, experience: 10 },
+      });
+
+      // Exercise the real read lock and the deferred shot, mocking only the rink and transport.
+      useBonusGameStore.setState({
+        ...useBonusGameStore.getInitialState(), attempt: initial, receivedAtPerformanceMs: now,
+      }, true);
+      await act(async () => { renderScreen(); });
+      expect(get).toHaveBeenCalledTimes(1);
+      get.mockClear();
+      const rink = playViewProbe.mock.lastCall![0];
+      await act(async () => {
+        rink.optimisticAddShot(result);
+        void rink.submitShot({
+          shotIndex: 23, input: { tapTime: tapMs - 22_000, shooterTapTime: tapMs - 22 * 1_416 }, claimedResult: result,
+        });
+      });
+      await advance(416);
+      expect(get).not.toHaveBeenCalled();
+      expect(useBonusGameStore.getState().inFlight).toBe(true);
+      if (mode === 'animation' || extended) {
+        act(() => rink.onResultVisibilityChange(true));
+        await advance(1_000);
+        expect(get).not.toHaveBeenCalled();
+        act(() => {
+          rink.applyResolvedState(accepted);
+          rink.onResultVisibilityChange(false);
+        });
+      }
+      if (extended) {
+        await advance(4_000);
+        expect(get).not.toHaveBeenCalled();
+        expect(useBonusGameStore.getState().attempt?.status).toBe('active');
+      }
+      await advance(2_000);
+      // A lost POST response is reconciled first, then its result uses the fallback timer.
+      if (mode === 'lost response') await advance(2_000);
+      expect(useBonusGameStore.getState().pendingShot).toBeNull();
+      expect(screen.getByRole('dialog')).toHaveTextContent('Награда за первое прохождение');
+      await advance(32_000);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(useBonusGameStore.getState().attempt?.status).toBe('completed');
+    },
+  );
+
   it('reconciles an active endurance attempt when connectivity returns or the page becomes visible', () => {
     const loadAttempt = vi.fn(async () => enduranceAttempt());
     setStore({ attempt: enduranceAttempt(), loadAttempt });
@@ -840,7 +928,7 @@ describe('BonusGamePlayScreen', () => {
       career:{player:{fatigue:12},gainedUnits:[0,0,450]}})});
     renderScreen();
     expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+1,5');
-    await waitFor(() => expect(screen.getByText('Очки развития')).toBeVisible());
+    expect(within(screen.getByRole('dialog')).getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Очки развития');
   });
 
   it('keeps the last authoritative survived time when the terminal DTO clears period timestamps', async () => {

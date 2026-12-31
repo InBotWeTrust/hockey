@@ -137,6 +137,23 @@ export function validSpin(spin: Point | undefined): boolean {
   );
 }
 export function shoot(g: Game, s: Shot, pace: 'classic' | 'responsive' = 'responsive', recordFrames = true): Simulation {
+  return simulate(g, s, pace, recordFrames);
+}
+
+export interface PoolContact {
+  kind: 'balls' | 'cushion' | 'pocket';
+  ms: number;
+  x: number;
+  speed: number;
+}
+
+// Only local playback needs the contact timeline. Keep match payloads unchanged.
+export function shootWithContacts(g: Game, s: Shot, pace: 'classic' | 'responsive' = 'responsive') {
+  const contacts: PoolContact[] = [];
+  return { ...simulate(g, s, pace, true, contacts), contacts };
+}
+
+function simulate(g: Game, s: Shot, pace: 'classic' | 'responsive', recordFrames: boolean, contacts?: PoolContact[]): Simulation {
   if (
     g.winner !== null ||
     !validSpin(s.spin) ||
@@ -179,6 +196,7 @@ export function shoot(g: Game, s: Shot, pace: 'classic' | 'responsive' = 'respon
       b.x += v.x * dt;
       b.y += v.y * dt;
       if (POCKETS.some((p) => Math.hypot(b.x - p.x, b.y - p.y) < 0.059)) {
+        contacts?.push({ kind: 'pocket', ms: (ticks + 1) * dt * 1000, x: b.x, speed: Math.hypot(v.x, v.y) });
         b.pocketed = true;
         v.x = 0;
         v.y = 0;
@@ -187,6 +205,12 @@ export function shoot(g: Game, s: Shot, pace: 'classic' | 'responsive' = 'respon
         continue;
       }
       let rail = false;
+      if (contacts && (b.x < R || b.x > 1 - R || b.y < R || b.y > 2 - R)) {
+        contacts.push({
+          kind: 'cushion', ms: (ticks + 1) * dt * 1000, x: b.x,
+          speed: Math.abs(b.x < R || b.x > 1 - R ? v.x : v.y),
+        });
+      }
       if (b.x < R) {
         b.x = R;
         v.x = Math.abs(v.x) * 0.85;
@@ -233,6 +257,7 @@ export function shoot(g: Game, s: Shot, pace: 'classic' | 'responsive' = 'respon
         b.x += nx * overlap;
         b.y += ny * overlap;
         if (relative <= 0) continue;
+        contacts?.push({ kind: 'balls', ms: (ticks + 1) * dt * 1000, x: (a.x + b.x) / 2, speed: relative });
         const firstCueContact = events.firstContact === null && (a.id === 0 || b.id === 0);
         if (firstCueContact) events.firstContact = a.id === 0 ? b.id : a.id;
         const impulse = relative * 0.98;

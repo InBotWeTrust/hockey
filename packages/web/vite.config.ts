@@ -119,6 +119,16 @@ export default defineConfig({
           cosmeticsRuntimeCache,
           {
             urlPattern: ({ url }) => url.origin === self.location.origin &&
+              /^\/audio\/(?:rink|bar)\/[a-zA-Z0-9-]+\.mp3$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hockey-audio-v1',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 30, maxAgeSeconds: 86400 * 14 },
+            },
+          },
+          {
+            urlPattern: ({ url }) => url.origin === self.location.origin &&
               /^\/bar\/(?:map-v\d+|emotions\/[a-z]+|greetings|novice-furniture-v\d+)\/[\w-]+\.webp$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {

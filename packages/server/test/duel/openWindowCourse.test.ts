@@ -315,6 +315,30 @@ describe.skipIf(!hasIntegrationEnv)('open-window advanced course', () => {
     } });
   });
 
+  it('resumes a compatible core 141 observation without replacing the run or its progress', async () => {
+    const runId = randomUUID();
+    const attemptToken = randomUUID();
+    await pool.query(`insert into open_window_training_completion
+      (user_id, step_key, stage, reward_stars, reward_experience)
+      values ($1, 'notice_frame', 'notice', 0, 0)`, [userId]);
+    await pool.query(`insert into open_window_training_run
+      (id, user_id, step_key, state, phase, scene_variant, attempt_token, game_core_version,
+       bank_version, attempt_index, decision_index, sound_count, practice_decisions)
+      values ($1, $2, 'notice_motion', 'active', 'practice', 1, $3, 141, 4, 1, 1, 1, 1)`,
+    [runId, userId, attemptToken]);
+    const response = await app.inject({ method: 'POST',
+      url: '/duel/training/advanced/open-windows/notice_motion/start', headers: headers() });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      restarted_due_to_version: false,
+      state: {
+        run_id: runId, attempt_token: attemptToken, game_core_version: 141,
+        decision_index: 1, sound_count: 1, practice_decisions: 1,
+        scene: { id: 'observation-v1:paused-closed', gameCoreVersion: GAME_CORE_VERSION },
+      },
+    });
+  });
+
   it('rejects another player and restarts a run with stale simulation rules', async () => {
     const base = '/duel/training/advanced/open-windows/notice_frame';
     const started = await app.inject({ method: 'POST', url: `${base}/start`, headers: headers() });

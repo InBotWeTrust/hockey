@@ -233,6 +233,7 @@ describe('PlayView', () => {
       idleSpriteUrl:'/bonus-games/world-tour/goalkeepers/helsinki-ready.webp',
       saveSpriteUrl:'/bonus-games/world-tour/goalkeepers/helsinki-save.webp',
     })));
+    expect(view.container.querySelector('.sound-hockey')).toHaveClass('icon-btn--dark');
     view.rerender(<PlayView {...common} opponentArenaBackground={null}/>);
     await waitFor(()=>expect(appearanceProbe.goalie).toHaveBeenLastCalledWith(expect.objectContaining({
       idleSpriteUrl:'/sprites/test-goalie-black.webp',saveSpriteUrl:'/sprites/test-goalie-black-save.webp',

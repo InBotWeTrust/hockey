@@ -50,6 +50,8 @@ import {
 import { chatKeys } from '../../lib/queryKeys.js';
 import { useChatStore } from '../chatStore.js';
 import { useAuthStore } from '../../auth/authStore.js';
+import { SharePicker, canForward, shareLink, tableId } from '../components/SharePicker.js';
+import { copyText } from '../../platform/clipboard.js';
 import { ChatBubble } from '../components/ChatBubble.js';
 import { ChatInput } from '../components/ChatInput.js';
 import { ChatRoomHeader } from '../components/ChatRoomHeader.js';
@@ -435,6 +437,7 @@ export function ChatRoomScreen(): JSX.Element {
     anchorRect: DOMRect;
   } | null>(null);
   const [previewSender, setPreviewSender] = useState<UserPickerItem | null>(null);
+  const [forward, setForward] = useState<ChatMessageDTO | null>(null);
   const [editingMessage, setEditingMessage] = useState<ChatMessageDTO | null>(null);
   const [editingPost, setEditingPost] = useState<ChatMessageDTO | null>(null);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
@@ -1798,12 +1801,28 @@ export function ChatRoomScreen(): JSX.Element {
         </AccessibleModal>
       )}
 
+      {forward && <SharePicker source={{ message: forward }} close={() => setForward(null)} />}
       <MessageActionsMenu
         open={actionTarget !== null}
         anchorRect={actionTarget?.anchorRect ?? null}
         isOwn={actionIsOwn}
         onReply={() => actionMessage && onReplyTo(actionMessage)}
-        onEdit={() => actionMessage && onEditMessage(actionMessage)}
+        {...(actionMessage && canForward(actionMessage)
+          ? { onForward: () => setForward(actionMessage) }
+          : {})}
+        {...(actionMessage
+          ? {
+              onCopy: () =>
+                void copyText(
+                  tableId(actionMessage) || !actionMessage.content
+                    ? shareLink({ message: actionMessage })
+                    : actionMessage.content,
+                ),
+            }
+          : {})}
+        {...(actionMessage && !actionMessage.metadata?.forwardedAuthor && !['bar_game_invite','bar_game_invite_status','bar_duel_result'].includes(String(actionMessage.metadata?.type)) && !tableId(actionMessage)
+          ? { onEdit: () => onEditMessage(actionMessage) }
+          : {})}
         onDelete={() => actionMessage && onDeleteId(actionMessage.id)}
         onPickEmoji={onPickEmojiFromMenu}
         onMoreEmoji={onMoreEmoji}

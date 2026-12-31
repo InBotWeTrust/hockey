@@ -15,6 +15,7 @@ import { IceIndicator } from '../game/IceIndicator.js';
 import { CareerGains, CareerSoloPanel } from './CareerSoloPanel.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import type { EquipmentPatch as CareerPatch } from '../api/inventory.js';
+import { useArrival } from '../audio/world.js';
 import { amateurDuelCourtBackground } from '../game/matchCourt.js';
 import { CompletionComparison, completionButtonLabel, type CompletionComparisonData } from '../components/CompletionComparison.js';
 import {useCaretakerBreak} from '../game/useCaretakerBreak.js';
@@ -4583,6 +4584,8 @@ export function DuelResultModal({
   const replay = match.outcome === 'draw' && tournamentAttempt?.attempt?.kind === 'replay' &&
     tournamentAttempt.attempt.duelMatchId !== match.id;
   const nextGame = replay ? null : tournamentAttempt?.nextGame ?? null;
+  useArrival(match.status!=='settled'||match.outcome==='double_loss'?null:match.outcome==='draw'?'draw':
+    match.winner_user_id===match.me.user_id?'win':'loss');
   const nextGameDisplay =
     nextGame === null ? null : tournamentNextGameDisplay(nextGame.breakEndsAt, now);
   return createPortal(

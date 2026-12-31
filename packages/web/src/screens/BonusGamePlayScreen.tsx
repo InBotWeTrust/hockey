@@ -1,3 +1,4 @@
+import { useArrival, sound } from '../audio/world.js';
 import {countRhythmBoardContacts,getSessionPhaseOffsets,projectRhythm, getBonusChallengeShooterMotionTime as rhythmMotionTime} from '@hockey/game-core';
 import {FittedNotice} from '../game/FittedNotice.js';
 import { EnduranceTimer, enduranceTimerTone } from '../components/EnduranceTimer.js';
@@ -266,6 +267,7 @@ export function BonusResult({
 }): JSX.Element {
   // Persisted results retain their original awards after the reward change.
   const equalRecordRewards = attempt.record?.stars === attempt.record?.experience;
+  useArrival(kind==='abandoned'?null:kind==='failed'?'loss':attempt.record?.personalImproved?'record':'win');
   const title = kind === 'completed' ? 'Игра пройдена' : 'Попытка завершена';
   const enduranceRules =
     attempt.rules.qualification_rules.type === 'survive_goal_windows'
@@ -715,6 +717,7 @@ export function BonusGamePlayScreen(): JSX.Element {
     if (marksmanshipScoreTimeoutRef.current !== null) {
       window.clearTimeout(marksmanshipScoreTimeoutRef.current);
     }
+    if(parts) sound('technique',.28);
     setMarksmanshipScoreParts(parts);
     marksmanshipScoreTimeoutRef.current = window.setTimeout(() => {
       setMarksmanshipScoreParts(null);
@@ -861,10 +864,19 @@ export function BonusGamePlayScreen(): JSX.Element {
       const deadlineElapsed =
         authoritativeClock.totalRemainingMs === 0 ||
         (!enduranceGoalTimerPaused && authoritativeClock.goalRemainingMs === 0);
-      if (!enduranceElapsedRequestedRef.current && deadlineElapsed) {
-        enduranceElapsedRequestedRef.current = true;
-        void refreshAttempt();
-      }
+      if (!deadlineElapsed || enduranceElapsedRequestedRef.current) return;
+      // A shot can lock reads between ticks. Recheck the live snapshot before consuming
+      // the deadline: applying a miss can keep both timestamps unchanged.
+      const current = useBonusGameStore.getState();
+      if (
+        current.attempt !== activeEnduranceAttempt ||
+        current.inFlight ||
+        current.pendingShot !== null ||
+        current.needsReconcile ||
+        current.loading
+      ) return;
+      enduranceElapsedRequestedRef.current = true;
+      void refreshAttempt();
     };
     update();
     const intervalId = window.setInterval(update, 100);
@@ -1228,8 +1240,8 @@ export function BonusGamePlayScreen(): JSX.Element {
         } : undefined}
         courtMotionTime={skiRuntime ? (target,time)=>skiRuntime.sampler.court(target,time,skiRuntime.pauses) : challengeEnvironment?.beach?.interactive ? (target, time) =>
           beachWindClock(challengeEnvironment.beach!.interactive!.wind, target, time) : undefined}
-        beachWindTarget={challengeEnvironment?.beach?.interactive ? time =>
-          activeWind(challengeEnvironment.beach!.interactive!.wind, time)?.target ?? null : undefined}
+        beachGust={challengeEnvironment?.beach?.interactive ? time =>
+          activeWind(challengeEnvironment.beach!.interactive!.wind, time) : undefined}
         beachCleanupHint={Boolean(challengeEnvironment?.beach?.interactive) && !attempt.current_period_cleanup_events?.length}
         onBeachWaterTap={challengeEnvironment?.beach?.interactive ? (x, y, time) => {
           const puddle = sampleBeachPuddles(challengeEnvironment.beach!.puddles, time).reverse().find(p => p.active &&
@@ -1457,7 +1469,7 @@ export function BonusGamePlayScreen(): JSX.Element {
         resultCopy={isMarksmanship ? { goal: 'ГОЛ', save: 'СЭЙВ', miss: 'МИМО' } : undefined}
         onResultVisibilityChange={(visible) => {
           if(rhythmRules) {
-            if(visible && rhythmPendingRef.current) setRhythmVisible({attemptId:attempt.id,...rhythmPendingRef.current});
+            if(visible && rhythmPendingRef.current) {if(rhythmPendingRef.current.goal)sound('series',.33);setRhythmVisible({attemptId:attempt.id,...rhythmPendingRef.current});}
             if(!visible){setRhythmAnimating(false);if(rhythmExpired===attempt.id)void refreshAttempt();}
           }
           if (isEndurance && isPeriodActive) handleEnduranceResultVisibility(visible);

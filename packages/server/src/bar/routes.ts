@@ -1,3 +1,4 @@
+import { barRating, barRatingQuery } from "./rating.js";
 import fp from 'fastify-plugin';
 import { assertBarAccess } from './olegFightService.js';
 import { joinBarChat } from './chat.js';
@@ -19,6 +20,16 @@ const querySchema = z
   .refine((q) => (q.kind === undefined) === (q.id === undefined));
 
 const plugin: FastifyPluginAsync<{ accessSecret: string }> = async (app, options) => {
+  app.get("/bar/rating", { preHandler: [app.authenticate] }, async (req) => {
+    const query = barRatingQuery.parse(req.query);
+    await assertBarAccess(app.pg, req.user.id);
+    const key = `bar:rating:v1:${query.scope}:${query.season_key}`;
+    const cached = await app.redis.get(key);
+    if (cached !== null) return JSON.parse(cached) as unknown;
+    const result = await barRating(app.pg, query);
+    await app.redis.set(key, JSON.stringify(result), 'EX', 10);
+    return result;
+  });
   app.post('/bar/:kind/:id/chat', { preHandler: [app.authenticate] }, async (req) => {
     const { kind, id } = z
       .object({ kind: z.enum(['duel', 'tournament']), id: z.string().uuid() })

@@ -1,3 +1,5 @@
+import { starText } from '../../components/starText.js';
+import {StakeChoice,StakeAnswer} from '../DuelActions.js';
 import {PoolCueControl} from './PoolCueControl.js';
 import { useBarNovice, isRestrictedBarGame } from '../useBarNovice.js';
 import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
@@ -6,34 +8,33 @@ import { useNavigate } from 'react-router-dom';
 import type { BarGameId, BarGameLobby, BarGameSnapshot } from '@hockey/game-core';
 import { OnlineDurakLobby } from '../cards/OnlineDurakLobby.js';
 import { SegmentedTabs } from '../../components/SegmentedTabs.js';
-import { ChevronRight, Search, X } from 'lucide-react';
+import { ChevronRight, Info, Search, X } from 'lucide-react';
 import { UserAvatar } from '../../chat/components/UserAvatar.js';
 import { useAuthStore } from '../../auth/authStore.js';
 import { gameApi, type GamePickerPlayer } from './api.js';
 import { gameNames } from './content.js';
 import './games.css';
 import { useBarInvitation } from '../useBarInvitation.js';
-const GAME_CHOICES = [
-  { id: 'cards', label: 'Карты' },
-  { id: 'darts', label: 'Дартс' },
-  { id: 'billiards', label: 'Бильярд' },
-  { id: 'checkers', label: 'Шашки' },
-  { id: 'ochko', label: 'Очко' },
-  { id: 'armwrestling', label: 'Армрестлинг' },
-  { id: 'battleship', label: 'Морской бой' },
-] satisfies Array<{ id: BarGameId | 'cards'; label: string }>;
-
+import {GAME_CHOICES} from '../barLobbyNavigation.js';
 export function BarGamesLobby({
   initial = 'cards',
   embedded = false,
+  onChoose,
+  rating,
 }: {
   initial?: BarGameId | 'cards';
   embedded?: boolean;
+  rating?: {
+    openRules: () => void;
+    render: (game: BarGameId | 'cards') => React.ReactNode;
+  } | undefined;
+  onChoose?: (id:BarGameId|'cards')=>void;
 }) {
   const novice = useBarNovice();
   const restricted = (id: string) => novice && isRestrictedBarGame(id);
   const [kind, setKind] = useState<BarGameId | 'cards'>(initial);
-  const activeKind = restricted(kind) ? 'darts' : kind;
+  useEffect(()=>setKind(initial),[initial]);
+  const activeKind = !rating && restricted(kind) ? 'darts' : kind;
   const [meetingTab, setMeetingTab] = useState<'find' | 'challenge'>('find');
   const invitation = useBarInvitation(!embedded);
   const openedInvitation = useRef<string | null>(null);
@@ -43,37 +44,48 @@ export function BarGamesLobby({
       setKind(invitation.kind);
     }
   }, [invitation]);
+  useEffect(()=>{document.querySelector('.bar-game-selection [aria-selected=true]')?.scrollIntoView?.({block:"nearest",inline:"nearest"})},[activeKind,novice]);
   return (
     <section className="bar-games-lobby">
       <div className="bar-game-selection">
-        <div className="section-label">Выбор игры · {GAME_CHOICES.length}</div>
+        <div className="section-label">
+          Выбор игры · {GAME_CHOICES.length}
+          {rating && (
+            <button type="button" className="section-info-btn duel-section-info-btn" aria-label="Правила рейтинга бара" onClick={rating.openRules}>
+              <Info size={14} />
+            </button>
+          )}
+        </div>
         <SegmentedTabs
           scrollable
           items={GAME_CHOICES.map((item) =>
-            restricted(item.id)
+            !rating && restricted(item.id)
               ? { ...item, label: 'Недоступно', disabled: true }
               : { ...item, disabled: false },
           ).sort((a, b) => Number(a.disabled) - Number(b.disabled))}
           activeTab={activeKind}
-          onChange={(id) => setKind(id as typeof kind)}
-          ariaLabel="Игра"
+          onChange={(id) => {setKind(id as typeof kind);onChoose?.(id as typeof kind)}}
+          ariaLabel={rating ? "Зачёт рейтинга бара" : "Игра"}
         />
       </div>
-      {activeKind==='billiards'&&<PoolCueControl/>}
-      {activeKind === 'cards' ? (
-        <OnlineDurakLobby
-          embedded={embedded}
-          meetingTab={meetingTab}
-          onMeetingTabChange={setMeetingTab}
-        />
-      ) : (
-        <NewGameLobby
-          key={activeKind}
-          kind={activeKind}
-          meetingTab={meetingTab}
-          onMeetingTabChange={setMeetingTab}
-        />
-      )}
+      {rating?.render(activeKind)}
+      <div className="bar-terminal-games" hidden={!!rating}>
+        {activeKind==='billiards'&&<PoolCueControl/>}
+        {activeKind === 'cards' ? (
+          <OnlineDurakLobby
+            embedded={embedded}
+            meetingTab={meetingTab}
+            onMeetingTabChange={setMeetingTab}
+          />
+        ) : (
+          <NewGameLobby
+            key={activeKind}
+            kind={activeKind}
+            meetingTab={meetingTab}
+            onMeetingTabChange={setMeetingTab}
+          />
+        )}
+      </div>
     </section>
   );
 }
@@ -99,6 +111,7 @@ export function NewGameLobby({
   };
   const [q, setQ] = useState('');
   const [players, setPlayers] = useState<GamePickerPlayer[]>([]);
+  const [stars,setStars]=useState(0);
   const [selected, setSelected] = useState<GamePickerPlayer | null>(null);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +121,15 @@ export function NewGameLobby({
   const open = (id: string) => navigate(`/bar/games/match/${id}`);
   const invites = state?.invites.filter((i) => i.kind === kind && i.status === 'pending') ?? [];
   const searchActive = !!state?.searching;
+  const pendingInvite = invites[0] ?? state?.invites.find(i => i.status === 'pending');
+  const challengeBlock = state?.matchId
+    ? 'Сначала заверши текущую партию.'
+    : state?.searching
+      ? 'Сначала останови поиск в игре «' + gameNames[state.searching] + '».'
+      : pendingInvite
+        ? (pendingInvite.senderId === userId ? 'Отмени приглашение или дождись ответа' : 'Ответь на приглашение') +
+          ' в игре «' + gameNames[pendingInvite.kind] + '».'
+        : null;
   useEffect(() => {
     const token = ++generation.current;
     let reading = false;
@@ -144,7 +166,7 @@ export function NewGameLobby({
     if (!state?.matchId) return;
     let alive = true;
     void gameApi
-      .read(state.matchId)
+      .read(state.matchId,undefined,true)
       .then((match) => {
         if (alive) setActiveMatch(match);
       })
@@ -246,7 +268,7 @@ export function NewGameLobby({
             >
               <UserAvatar avatarUrl={null} name={name} size={42} fontSize={16} />
               <div className="online-durak-invite__identity">
-                <div className="duel-card-heading">
+                {i.stars&&outgoing?<small>{starText('Ставка ' + i.stars + ' ★')}</small>:null}<div className="duel-card-heading">
                   <div className="duel-card-opponent-name">{name}</div>
                   {outgoing && <span className="duel-card-status">Ждём ответ</span>}
                 </div>
@@ -264,7 +286,7 @@ export function NewGameLobby({
                     <X size={18} aria-hidden="true" />
                   </button>
                 ) : (
-                  <>
+                  i.stars!==undefined?<StakeAnswer stars={i.stars} cards={false} id={i.id} busy={busy} answer={action=>void run(async()=>{const r=await gameApi.respond(i.id,action,i.stars);if(r.matchId)open(r.matchId)})}/>: <>
                     <button
                       className="btn duel-invite-action duel-invite-action--decline"
                       disabled={busy}
@@ -341,7 +363,7 @@ export function NewGameLobby({
                         key={player.userId}
                         style={{ width: 58, flex: '0 0 58px' }}
                         className={`duel-quick-pick__opponent${selected?.userId === player.userId ? ' duel-quick-pick__opponent--active' : ''}`}
-                        onClick={() => setSelected(player)}
+                        onClick={() => {setStars(0);setSelected(player)}}
                         disabled={player.busy}
                         aria-label={opponentLabel(player)}
                         aria-pressed={selected?.userId === player.userId}
@@ -387,7 +409,7 @@ export function NewGameLobby({
                   type="button"
                   className="glass online-durak-player"
                   key={player.userId}
-                  onClick={() => setSelected(player)}
+                  onClick={() => {setStars(0);setSelected(player)}}
                   disabled={player.busy}
                   aria-label={opponentLabel(player)}
                   aria-pressed={selected?.userId === player.userId}
@@ -396,19 +418,16 @@ export function NewGameLobby({
                   <strong>{player.displayName}</strong>
                 </button>
               ))}
+            {selected && !challengeBlock && <StakeChoice stars={stars} change={setStars} />}
+            {selected && challengeBlock && (
+              <p role="status" className="bar-duel-challenge__error">{challengeBlock}</p>
+            )}
             <button
               className="btn btn--cta"
-              disabled={
-                busy ||
-                !state ||
-                !selected ||
-                searchActive ||
-                !!state.matchId ||
-                !!state.invites.some((i) => i.status === 'pending')
-              }
-              onClick={() => selected && void run(() => gameApi.invite(kind, selected.userId))}
+              disabled={busy || !state || !selected || !!challengeBlock}
+              onClick={() => selected && void run(() => gameApi.invite(kind, selected.userId,...(stars?[stars]:[])))}
             >
-              {selected ? `Вызвать: ${selected.displayName}` : 'Выберите соперника'}
+              {selected&&stars?starText('Вызвать на '+stars+' ★'):selected ? `Вызвать: ${selected.displayName}` : 'Выберите соперника'}
             </button>
           </section>
         )}

@@ -1,5 +1,6 @@
 const MAX_DESTINATION_LENGTH = 1024;
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+const TABLE_PATH = new RegExp(`^/bar/cards/join/${UUID_PATTERN}$`, 'i');
 const CHAT_PATH = new RegExp(`^/chat/${UUID_PATTERN}$`, 'i');
 const DUEL_PATH = /^\/duel\/[a-z0-9][a-z0-9_-]{0,63}$/i;
 const STATIC_PATHS = new Set([
@@ -76,8 +77,14 @@ export function resolveInternalDestination(value: string): string {
     const parsed = new URL(value, 'https://app.internal');
     if (parsed.origin !== 'https://app.internal' || parsed.hash) return '/';
     if (parsed.pathname === '/') return isAllowedRootQuery(parsed.searchParams) ? value : '/';
+    if (
+      CHAT_PATH.test(parsed.pathname) &&
+      new RegExp(`^[?]goto=${UUID_PATTERN}$`, 'i').test(parsed.search)
+    )
+      return value;
     if (parsed.search) return '/';
     if (
+      TABLE_PATH.test(parsed.pathname) ||
       STATIC_PATHS.has(parsed.pathname) ||
       CHAT_PATH.test(parsed.pathname) ||
       DUEL_PATH.test(parsed.pathname)
@@ -88,4 +95,22 @@ export function resolveInternalDestination(value: string): string {
     return '/';
   }
   return '/';
+}
+
+export function resolveSharedDestination(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    if (
+      url.origin !== 'https://ultimatehockey.ru' ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      !(TABLE_PATH.test(url.pathname) || CHAT_PATH.test(url.pathname))
+    )
+      return null;
+    const destination = resolveInternalDestination(url.pathname + url.search);
+    return destination === '/' ? null : destination;
+  } catch {
+    return null;
+  }
 }

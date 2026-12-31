@@ -1,3 +1,5 @@
+import { duelNotice } from '../DuelActions.js';
+import { OpponentStats } from './OpponentStats.js';
 import { PoolReactionBubble } from './PoolReactions.js';
 import { BarHelpIcon } from '../BarHelpIcon.js';
 import { useRef, type ReactNode } from 'react';
@@ -95,6 +97,7 @@ export function GameMenu({
   now,
   onExit,
   onRules,
+  onStatsPause,
   notice,
   onRetry,
   equipmentControl,
@@ -103,6 +106,7 @@ export function GameMenu({
   view: BarGameSnapshot;
   now: number;
   onExit?: (() => void) | undefined;
+  onStatsPause?: ((paused: boolean) => void) | undefined;
   onRules?: (() => void) | undefined;
   notice?: string | null | undefined;
   onRetry?: (() => void) | undefined;
@@ -364,6 +368,13 @@ export function GameMenu({
                 size={30}
                 alt={`Аватар: ${view.participants[other]!.displayName}`}
               />
+                {g.winner === null && !view.ready?.cancelled && (
+                  <OpponentStats match={{kind:'game',id:view.id}} game={g.kind}
+                    seconds={view.ready ? Math.max(0, Math.ceil(((view.ready.startsAt ?? view.ready.expiresAt) - now)/1000)) : seconds}
+                    clockLabel={view.ready ? 'До старта' : g.kind === 'ochko' || g.kind === 'armwrestling' ? 'Время' : g.turn === player ? 'Твой ход' : 'Ход соперника'}
+                    pause={view.character && onStatsPause ? {paused:!!view.statsPaused, change:onStatsPause, error:notice} : undefined}
+                    me={view.participants[player]!} opponent={view.participants[other]!}/>
+                )}
                 <PoolReactionBubble event={view.poolReactions?.events[other]} serverNow={view.poolReactions?.serverNow ?? 0}/>
               </div>
             </div>
@@ -390,7 +401,7 @@ export function GameMenu({
           data-tone={notice ? 'warning' : tone}
           className="duel-fatigue-notice initial-training-feedback-notice--scoreboard durak-turn-notice"
         >
-          {notice ?? feedback}
+          {notice ?? duelNotice(view.duel) ?? feedback}
           {notice && onRetry && (
             <button className="bar-game-notice-retry" onClick={onRetry}>
               Повторить отправку

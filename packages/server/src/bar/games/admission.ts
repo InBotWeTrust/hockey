@@ -1,3 +1,5 @@
+import { presence,settle,type Duel } from '../duelStakes.js';
+import { queueDuelResult } from '../inviteChat.js';
 import { updateCharacterReactions } from './characterReactions.js';
 import type { CharacterReactionPlan } from '../characterReactions.js';
 import { hiddenNoviceCharacters } from '../noviceAccess.js';
@@ -18,10 +20,11 @@ import { settleOchko } from './ochkoEconomy.js';
 import { observeNonDurakTransition, type NonDurakTelemetry } from './achievementObservations.js';
 import { AppError } from '../../plugins/errors.js';
 export interface MatchData {
+  duel?:Duel;
   runtime: Runtime;
   poolReactions?: PoolReactions;
   characterReactions?: CharacterReactionPlan;
-  rulesClock?: { elapsed: number; pausedAt: number | null };
+  rulesClock?: { elapsed: number; pausedAt: number | null; stats?: boolean };
   ready: GameReady | null;
   starter: 0 | 1;
   stake?: { amount: number; payout: number | null };
@@ -88,7 +91,14 @@ export async function persist(client: PoolClient, row: MatchRow, now: number, be
     }
   }
   if (ended) {
-    await settleOchko(client, row, now);
+    if(row.character)await settleOchko(client, row, now);
+    const winner=row.data.runtime.game.winner;
+    if(row.player_b&&winner!==null&&!row.data.ready&&!row.ended_at){
+      const stars=row.data.duel?.stars??0;
+      if(!stars||await settle(client,row.id,winner,now)){
+        queueDuelResult(client,{id:row.id,kind:row.kind,a:row.player_a,b:row.player_b,winner,stars});
+      }
+    }
     if (row.character && (row.data.ready?.cancelled || row.data.runtime.reason === 'technical'))
       await refundVisitorReceipt(client, row.player_a, row.id, 'game');
   }
@@ -100,10 +110,12 @@ export async function persist(client: PoolClient, row: MatchRow, now: number, be
   row.ended_at = ended ? new Date(now) : null;
 }
 export function matchTime(row: MatchRow, now: number): number {
+  const d=row.data.duel;
+  if(d?.seen)return (d.paused??now)-(d.elapsed??0);
   const clock = row.character ? row.data.rulesClock : undefined;
   return clock ? (clock.pausedAt ?? now) - clock.elapsed : now;
 }
-export async function reconcile(client: PoolClient, row: MatchRow, now: number): Promise<MatchRow> {
+export async function reconcile(client: PoolClient, row: MatchRow, now: number,player?:0|1): Promise<MatchRow> {
   if (row.ended_at) {
     if(updateCharacterReactions(row,now,matchTime(row,now)))await client.query('update bar_game_matches set data=$2 where id=$1',[row.id,JSON.stringify(row.data)]);
     return row;
@@ -157,12 +169,47 @@ export async function reconcile(client: PoolClient, row: MatchRow, now: number):
           prior.game as unknown as barBattleship.State,
         ) as unknown as typeof prior.game;
       row.data.runtime.revision = prior.revision + 1;
+      if(row.data.duel?.stars)row.data.duel.seen=[ready.startsAt,ready.startsAt];
       row.data.ready = null;
     } else if (ready.startsAt === null && now >= ready.expiresAt) {
       ready.cancelled = true;
       await persist(client, row, wallNow);
       return row;
     } else return row;
+  }
+  const duel=row.data.duel;
+  if(duel?.seen){
+    const previous=JSON.stringify(duel);
+    const pool = row.kind === 'billiards';
+    const elapsed = duel.elapsed ?? 0;
+    const runtime = row.data.runtime;
+    const winner = presence(duel, wallNow, player, pool ? runtime.animationStart + elapsed : undefined);
+    if(winner!==null){
+      duel.disconnected=true;
+      const prior=row.data.runtime;
+      row.data.runtime={...prior,game:{...prior.game,winner},reason:winner==='draw'?'technical':'inactivity',
+        animationUntil:matchTime(row,wallNow),revision:prior.revision+1};
+      await persist(client,row,wallNow,prior);
+      return row;
+    }
+    now = matchTime(row, wallNow);
+    if (pool && duel.paused === undefined && (duel.elapsed ?? 0) > elapsed &&
+        runtime.deadline < now + 3000) {
+      // Keep at least three seconds to aim, without stacking time on repeated reads.
+      row.data.runtime = { ...runtime, deadline: now + 3000 };
+      await persist(client, row, wallNow);
+      return row;
+    }
+    if(!ready&&previous!==JSON.stringify(duel))
+      await client.query("update bar_game_matches set data=jsonb_set(data,'{duel}',$2::jsonb) where id=$1",[row.id,JSON.stringify(duel)]);
+    if(duel.paused!==undefined){
+      if(ready)await persist(client,row,wallNow);
+      return row;
+    }
+    // A tick can hit the deadline before the five-second disconnect threshold.
+    // Wait for both seats to confirm the deadline or for presence to detect a gap.
+    if (pool && now >= runtime.deadline && Math.min(...duel.seen) < runtime.deadline + elapsed)
+      return row;
   }
   const before = row.data.runtime;
   const transitions: Array<[Runtime, Runtime]> = [];
@@ -172,8 +219,7 @@ export async function reconcile(client: PoolClient, row: MatchRow, now: number):
   } catch (error) {
     if (
       !row.character &&
-      (row.kind !== 'ochko' ||
-        !row.data.stake ||
+      (!(row.data.duel?.stars || (row.kind==='ochko'&&row.data.stake)) ||
         !(error instanceof Error) ||
         error.message !== 'Unsupported game version')
     )

@@ -289,3 +289,4 @@ export * as practiceSlalom from './practice/slalom.js';
 export * as practiceDefense from './practice/motion.js';
 export * as practiceRewards from './practice/rewards.js';
 export * from './practice/replay.js';
+export { maxDuelStake, type DuelView } from './barGames/duelStake.js';

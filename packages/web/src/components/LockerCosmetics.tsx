@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { DuelEquipmentSelectionRadio } from './duel/DuelLockerTab.js';
 import './locker-cosmetics.css';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -57,6 +58,7 @@ export function LockerCosmetics({ controlsRef, hideControls = false }: {
     setError(null);
     try {
       const result = await selectCosmetic(kind, draft);
+  if (kind==='uniform') sound('clothes');
       if (useAuthStore.getState().user?.id !== owner) return;
       useCosmeticsStore.getState().accept(owner, result);
       void query.invalidateQueries({ queryKey: ['home-arenas'] });

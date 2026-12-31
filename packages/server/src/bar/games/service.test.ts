@@ -4,6 +4,11 @@ import { barBattleship as sea } from '@hockey/game-core';
 import { ENGINE_VERSION, createMatch, type BarGameId } from '@hockey/game-core';
 import { readGame, actGame, startComputer, searchGamePlayers } from './service.js';
 import { defaultVisitorSettings } from '../visitorRules.js';
+// The in-memory match fixture has no chat schema. Real deliveries are covered in integration.test.
+vi.mock('../../chat/service.js',()=>({
+  findOrCreateDM:vi.fn(async()=>({chatId:'dm'})),
+  sendMessage:vi.fn(async()=>({id:'result',chatId:'dm'})),
+}));
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -355,4 +360,24 @@ it('charges one carbon shot for the break after a pregame switch and a retried c
   expect(result.runtime.poolShot?.cueKind).toBe('carbon');
   expect(result.poolCue?.remainingShots).toBe(2);
   expect((await actGame(pool, 'a', 'match', input)).poolCue?.remainingShots).toBe(2);
+});
+
+it('restores a stats pause separately from rules and clears it on resume', async () => {
+  const { pool, row } = fixture('billiards');
+  Object.assign(row, { character: 'veronika', player_b: null });
+  row.data.runtime.computer = true;
+  const initial = await readGame(pool, 'a', 'match');
+  const frozen = await actGame(pool, 'a', 'match', {
+    requestId: 'pause', revision: initial.runtime.revision,
+    action: { type: 'rules-pause', paused: true, stats: true },
+  });
+  vi.setSystemTime(121000);
+  expect(await readGame(pool, 'a', 'match')).toMatchObject({
+    rulesPaused: true, statsPaused: true, serverNow: frozen.serverNow,
+  });
+  const resumed = await actGame(pool, 'a', 'match', {
+    requestId: 'resume', revision: frozen.runtime.revision, action: { type: 'rules-pause', paused: false },
+  });
+  expect(resumed.statsPaused).toBeFalsy();
+  expect(resumed.serverNow).toBe(frozen.serverNow);
 });

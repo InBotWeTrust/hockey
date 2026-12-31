@@ -16,6 +16,7 @@ it.each(['darts','checkers','billiards'] as const)('confirms readiness on the %s
   expect(screen.getByRole('status')).toHaveTextContent('Ждём соперника');
   fireEvent.click(screen.getByRole('button',{name:'Готов'}));
   expect(send).toHaveBeenCalledWith({type:'ready'});
+  expect(screen.getByRole('button', { name: /ключить звук/ })).toBeEnabled();
   expect(screen.queryByRole('slider',{name:'Сила удара'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Выбрать точку удара'})).toBeNull();
 });

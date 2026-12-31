@@ -1,3 +1,5 @@
+import { sound } from '../../audio/world.js';
+import { currencyStarColor } from '../../components/starText.js';
 import { visitorChanged } from '../visitorApi.js';
 import { Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -51,6 +53,7 @@ export function OchkoStake({ onStarted }: { onStarted: (view: BarGameSnapshot) =
       const result = await gameApi.startOchkoStake(input);
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      sound('stake');
       onStarted(result);
       pending.current = null;
       setUncertain(false);
@@ -73,11 +76,11 @@ export function OchkoStake({ onStarted }: { onStarted: (view: BarGameSnapshot) =
           <p className="modal-copy">
             Григорий предлагает{' '}
             <span className="bar-ochko-star-value" aria-label={formatRussianCount(offer.stars, 'звезда', 'звезды', 'звёзд')}>
-              {offer.stars.toLocaleString('ru-RU')}<Star size={18} fill="currentColor" aria-hidden="true" />
+              {offer.stars.toLocaleString('ru-RU')}<Star style={{ color: currencyStarColor }} size={18} fill="currentColor" aria-hidden="true" />
             </span>
             <br />Твой баланс:{' '}
             <span className="bar-ochko-star-value" aria-label={formatRussianCount(offer.balance, 'звезда', 'звезды', 'звёзд')}>
-              {offer.balance.toLocaleString('ru-RU')}<Star size={18} fill="currentColor" aria-hidden="true" />
+              {offer.balance.toLocaleString('ru-RU')}<Star style={{ color: currencyStarColor }} size={18} fill="currentColor" aria-hidden="true" />
             </span>
           </p>
           <div className="bar-ochko-stake-amount">
@@ -92,7 +95,7 @@ export function OchkoStake({ onStarted }: { onStarted: (view: BarGameSnapshot) =
               disabled={busy || uncertain}
               onChange={(e) => setAmount(e.target.value)}
             />
-            <Star className="bar-ochko-stake-star" size={22} fill="currentColor" aria-hidden="true" />
+            <Star style={{ color: currencyStarColor }} className="bar-ochko-stake-star" size={22} fill="currentColor" aria-hidden="true" />
           </div>
           {!valid && <p className="modal-copy">Укажи целое число от 1 до {limit}.</p>}
         </>

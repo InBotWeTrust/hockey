@@ -249,10 +249,12 @@ export function CheckersField({
   send,
   player = 0,
   motion = null,
+  onLocalStep,
   animationStart = 0,
   now = 0,
 }: {
   motion?: CheckersMotion | null;
+  onLocalStep?: (step: CheckersMotion, at: number) => void;
   animationStart?: number;
   now?: number;
   game: barCheckers.Game;
@@ -321,13 +323,15 @@ export function CheckersField({
     if (!candidates.length) return;
     const final = candidates.some((m) => m.length === next.length);
     acceptedAt.current = null;
+    const step: CheckersMotion = {
+      board: [...preview],
+      path: [path[path.length - 1]!, i],
+      actor: game.turn,
+      durationMs: CHECKERS_STEP_MS,
+    };
+    onLocalStep?.(step, now);
     setLocal({
-      data: {
-        board: [...preview],
-        path: [path[path.length - 1]!, i],
-        actor: game.turn,
-        durationMs: CHECKERS_STEP_MS,
-      },
+      data: step,
       origin: gameKey,
       fullPath: next,
       startedAt: now,
@@ -913,11 +917,26 @@ export function PoolField({
       </svg>
       <svg className="bar-pool-cue-overlay" viewBox="-.15 -.13 1.3 2.28" aria-hidden="true" {...cuePointerHandlers}>{cueGraphic}</svg>
       </div>
-      {equipmentControl}
-      <div className="bar-pool-controls" aria-hidden={pregame || undefined}>
-        <label className="bar-pool-power bar-pool-power--pull">
+      <div className="bar-pool-controls">
+        <button
+          className="bar-pool-spin-button"
+          aria-hidden={pregame || undefined}
+          aria-label="Выбрать точку удара"
+          disabled={pregame || disabled || game.ballInHand}
+          onClick={() => setSpinOpen(true)}
+        >
+          <span className="bar-pool-spin-ball">
+            <span
+              className="bar-pool-spin-dot"
+              style={{ left: `${50 + visibleSpin.x * 50}%`, top: `${50 + visibleSpin.y * 50}%` }}
+            />
+          </span>
+        </button>
+        <label aria-hidden={pregame || undefined} className="bar-pool-power bar-pool-power--pull">
           <span>
-            Оттяни и отпусти <strong>{Math.round(displayPower * 100)}%</strong>
+            <span className="bar-pool-pull-hint">Оттяни и отпусти</span>
+            <span className="bar-pool-pull-short">Сила</span>
+            <strong>{Math.round(displayPower * 100)}%</strong>
           </span>
           <input
             type="range"
@@ -976,19 +995,7 @@ export function PoolField({
             }}
           />
         </label>
-        <button
-          className="bar-pool-spin-button"
-          aria-label="Выбрать точку удара"
-          disabled={pregame || disabled || game.ballInHand}
-          onClick={() => setSpinOpen(true)}
-        >
-          <span className="bar-pool-spin-ball">
-            <span
-              className="bar-pool-spin-dot"
-              style={{ left: `${50 + visibleSpin.x * 50}%`, top: `${50 + visibleSpin.y * 50}%` }}
-            />
-          </span>
-        </button>
+        {equipmentControl}
       </div>
       {spinOpen && !pregame && (
         <PoolSpinPicker

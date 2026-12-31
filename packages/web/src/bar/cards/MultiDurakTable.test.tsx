@@ -1,4 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { ApiError } from '../../api/apiFetch.js';
+import * as rooms from './roomApi.js';
+import { waitFor, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MultiDurakTable } from './MultiDurakTable.js';
@@ -108,11 +110,36 @@ it('shows readiness on the table without dealing cards or enabling moves', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Готов' }));
   expect(send).toHaveBeenCalledWith({ type: 'ready' });
 });
+it.each([3, 4, 5, 6])('rotates every perspective without renumbering %i seats', (capacity) => {
+  const seats = Array.from({ length: capacity }, (_, i) => ({
+    ...base.seats[0]!, userId: String(i), displayName: 'Player ' + i,
+  }));
+  const ui = (player: number) => (
+    <MemoryRouter>
+      <MultiDurakTable view={{ ...base, capacity, seats, game: { ...base.game!, player } }}
+        userId={String(player)} busy={false} error={null} now={1000} onCommand={vi.fn()} />
+    </MemoryRouter>
+  );
+  const { container, rerender } = render(ui(0));
+  for (let player = 0; player < capacity; player++) {
+    rerender(ui(player));
+    const nodes = container.querySelectorAll('.durak-multi-seat');
+    const self = nodes[capacity === 3 ? 1 : capacity === 4 ? 2 : capacity - 2]!;
+    expect(self).toHaveAttribute('data-self', 'true');
+    expect(self.querySelector('.durak-seat-position')?.textContent).toBe(String(player + 1));
+    expect(container.querySelector('[aria-current="step"]')).toHaveTextContent('Player 0');
+    for (const node of nodes) {
+      const index = Number(node.querySelector('.durak-seat-position')?.textContent) - 1;
+      expect(node).toHaveTextContent('Player ' + index);
+    }
+  }
+});
+
 it('places six seats around the table and marks self separately from taking', () => {
   const seats = Array.from({ length: 6 }, (_, i) => ({ userId: String(i), displayName: `Player ${i}`, avatarUrl: null, count: 6, status: 'playing' }));
   const { container } = render(<MemoryRouter><MultiDurakTable view={{ ...base, capacity: 6, seats,
     game: { ...base.game!, player: 1, defender: 1, taking: true } }} busy={false} error={null} now={1000} onCommand={vi.fn()} /></MemoryRouter>);
-  expect(Array.from(container.querySelectorAll('.durak-seat-position')).map(el => el.textContent)).toEqual(['1', '2', '3', '6', '5', '4']);
+  expect(Array.from(container.querySelectorAll('.durak-seat-position')).map(el => el.textContent)).toEqual(['4', '5', '6', '3', '2', '1']);
   expect(container.querySelector('[data-self="true"]')).toHaveAttribute('data-taking', 'true');
   expect(screen.getByText('Берёт карты')).toBeInTheDocument();
 });
@@ -201,4 +228,93 @@ it('allows scrolling the hand while card actions are disabled', () => {
   fireEvent.wheel(hand, { deltaY: 10, deltaX: 100 });
   expect(hand.scrollLeft).toBe(48);
   expect(send).not.toHaveBeenCalled();
+});
+it('keeps early finishers as spectators and shows standings only on completion', async () => {
+  const won = {
+    ...base,
+    game: { ...base.game!, result: 'won', hand: [] },
+    seats: base.seats.map((s, i) => (i ? s : {
+      ...s, status: 'won', place: 1, avatarUrl: '/bar/cards/avatar-v2.webp',
+    })),
+  };
+  const ui = (view: RoomView) => (
+    <MemoryRouter>
+      <MultiDurakTable view={view} busy={false} error={null} now={1000} onCommand={vi.fn()} />
+    </MemoryRouter>
+  );
+  const { rerender } = render(ui(won));
+  const rows = await screen.findAllByRole('listitem');
+  expect(rows[0]!.querySelector('img')).toHaveAttribute('src', '/bar/cards/avatar-v2.webp');
+  expect(rows[1]!.querySelector('.user-avatar__initial')).toHaveAttribute('data-initial', 'Б');
+  fireEvent.click(screen.getByRole('button', { name: 'Наблюдать' }));
+  expect(screen.queryByText('Итоги партии')).not.toBeInTheDocument();
+  rerender(
+    ui({
+      ...won,
+      status: 'ended',
+      seats: won.seats.map((s, i) => ({
+        ...s,
+        place: [1, 3, 2][i]!,
+        status: i === 1 ? 'lost' : 'won',
+      })),
+    }),
+  );
+  await waitFor(() => expect(screen.getByText('Итоги партии')).toBeVisible());
+  expect(screen.getAllByRole('listitem').map((row) =>
+    row.querySelector('.user-avatar__initial')?.getAttribute('data-initial'),
+  )).toEqual(['А', 'Е', 'Б']);
+  expect(screen.getAllByRole('listitem').map((n) => n.textContent)).toEqual([
+    '1АлександрПобеда',
+    '2ЕгорПобеда',
+    '3БорисС картами',
+  ]);
+});
+it('marks only the live turn, and distinguishes the defender when someone else throws', () => {
+  const ui = (turn: number, phase: 'throw' | 'defend') => (
+    <MemoryRouter>
+      <MultiDurakTable
+        view={{ ...base, game: { ...base.game!, phase, turn } }}
+        busy={false}
+        error={null}
+        now={1000}
+        onCommand={vi.fn()}
+      />
+    </MemoryRouter>
+  );
+  const { container, rerender } = render(ui(2, 'throw'));
+  const active = () => container.querySelectorAll('.durak-multi-seat[aria-current="step"]');
+  expect(active()).toHaveLength(1);
+  expect(active()[0]).toHaveTextContent('Егор');
+  expect(screen.queryByText('Ход')).not.toBeInTheDocument();
+  expect(container.querySelector('[data-defender="true"]')).toHaveTextContent('Борис');
+  rerender(ui(1, 'defend'));
+  expect(active()).toHaveLength(1);
+  expect(active()[0]).toHaveTextContent('Борис');
+});
+
+it.each([
+  ['bar_game_limit', ['a'], 'Александр'],
+  ['card_rematch_limit', ['b'], 'Борис'],
+  ['card_rematch_limit', ['b', 'a'], 'Александр, Борис'],
+] as const)('explains a blocked rematch and leaves editing available (%s)', async (code, limitedPlayerIds, text) => {
+  const request = vi.spyOn(rooms, 'createParty').mockRejectedValue(new ApiError(409, code, '', { limitedPlayerIds }));
+  try {
+    const view: RoomView = {
+      ...base,
+      status: 'ended',
+      game: { ...base.game!, result: 'won' },
+      seats: base.seats.map((s, i) => ({ ...s, status: i === 2 ? 'lost' : 'won', place: i + 1 })),
+    };
+    render(
+      <MemoryRouter>
+        <MultiDurakTable view={view} busy={false} error={null} now={1000} onCommand={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByText('Реванш тем же составом'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Закончились попытки на игры с персонажами');
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByText('Изменить состав')).toBeEnabled();
+  } finally {
+    request.mockRestore();
+  }
 });

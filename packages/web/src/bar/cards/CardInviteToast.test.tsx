@@ -1,10 +1,12 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { apiFetch } from '../../api/apiFetch.js';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CardInviteToast } from './CardInviteToast.js';
 import { incomingInvites, useCardInvites } from './cardInvites.js';
 import { useAuthStore } from '../../auth/authStore.js';
 import * as api from './onlineApi.js';
+vi.mock('../../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
 vi.mock('./onlineApi.js', () => ({ lobby: vi.fn(), respond: vi.fn() }));
 const invitation = {
   id: 'i',
@@ -39,7 +41,7 @@ it('opens an invited table with its format in the notification', async () => {
   vi.mocked(api.lobby).mockResolvedValue({
     matchId: null,
     searching: false,
-    invites: [{ ...invitation, room_id: 'room', capacity: 5 }],
+    invites: [{ ...invitation, room_id: 'room', capacity: 5, cost: 1 }],
   });
   vi.mocked(api.respond).mockResolvedValue({ matchId: null, roomId: 'room' });
   render(
@@ -51,6 +53,7 @@ it('opens an invited table with its format in the notification', async () => {
     </MemoryRouter>,
   );
   await act(async () => {});
+  expect(screen.getByText(/1 попытку.*Марии/)).toBeVisible();
   expect(screen.getByText(/стол на 5/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Принять' }));
   await act(async () => {});
@@ -145,4 +148,23 @@ it('revalidates deferred invitations before showing them after a game', async ()
  vi.mocked(api.lobby).mockResolvedValue({matchId:null,searching:false,invites:[]});
  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Выйти из игры'})));
  expect(screen.queryByRole('button',{name:'Принять'})).not.toBeInTheDocument();
+});
+
+it.each([
+  [false, 'Приглашает сыграть в карты на 35 ★'],
+  [true, 'Встречное предложение · Дурак на 35 ★'],
+] as const)('shows the amount in the card invitation and the balance below it (counter=%s)', async (counter, description) => {
+  vi.mocked(api.lobby).mockResolvedValue({
+    matchId: null,
+    searching: false,
+    invites: [{ ...invitation, capacity: 2, stars: 35, counter }],
+  });
+  vi.mocked(apiFetch).mockResolvedValue({ balance: 500, limit: 100, allowed: true });
+  render(<MemoryRouter><CardInviteToast previewUserId="b" /></MemoryRouter>);
+  await screen.findByRole('button', { name: 'Принять за 35 ★' });
+  const toast = screen.getByRole('status');
+  expect(toast).toHaveTextContent(description);
+  await waitFor(() => expect(screen.getByText(/Приглашает сыграть в карты|Встречное предложение/)).toHaveTextContent('Баланс: 500 ★'));
+  expect(screen.getByRole('button', { name: 'Изменить ставку' })).toHaveClass('stake-toast-offer');
+  expect(screen.getByRole('button', { name: 'Принять за 35 ★' })).toHaveClass('stake-toast-accept');
 });

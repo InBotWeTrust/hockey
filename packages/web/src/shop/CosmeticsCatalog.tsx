@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import { AmateurPurchaseRequirement } from './AmateurPurchaseRequirement.js';
 import type { ReactNode } from 'react';
 import { ShopCatalogHeading } from './ShopCatalogHeading.js';
@@ -72,6 +73,7 @@ export function CosmeticsCatalog({ kind, balance }: { kind: CosmeticKind; balanc
       const result = await action();
       if (useAuthStore.getState().user?.id !== owner) return;
       useCosmeticsStore.getState().accept(owner, result);
+  if(purchase) sound('purchase');
       setPurchase(null);
       requestRef.current = null;
       void query.invalidateQueries({ queryKey: ['inventory'] });

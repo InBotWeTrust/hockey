@@ -1,7 +1,10 @@
+import { starText } from '../../components/starText.js';
+import {StakeChoice,StakeAnswer} from '../DuelActions.js';
+import { price } from './partyPrice.js';
 import { BarPlayerAvatar, opponentLabel } from '../BarPlayerAvatar.js';
 import { AppToast } from '../../components/AppToast.js';
 import { DuelKindPreferenceButton } from '../../components/DuelKindPreferenceButton.js';
-import { joinRoom, roomInvite } from './roomApi.js';
+import { createParty, joinRoom, roomInvite } from './roomApi.js';
 import { AccessibleModal } from '../../components/AccessibleModal.js';
 import { computerOpponents, type ComputerOpponentId } from './computerOpponents.js';
 import { ComputerOpponentCarousel } from './ComputerOpponentCarousel.js';
@@ -23,6 +26,7 @@ import {
 } from './onlineApi.js';
 import '../bar.css';
 import './durak.css';
+import './party.css';
 export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabChange }: { embedded?: boolean; meetingTab?:'find'|'challenge'; onMeetingTabChange?:(tab:'find'|'challenge')=>void }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,6 +44,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
     return () => clearInterval(timer);
   }, []);
   const [developmentToast, setDevelopmentToast] = useState(false);
+  const [builder, setBuilder] = useState(false);
   const [capacity, setCapacity] = useState(2);
   const [formats, setFormats] = useState([2]);
   const [localTab,setLocalTab]=useState<'find'|'challenge'>('find');
@@ -50,6 +55,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [quick, setQuick] = useState<PickerPlayer[]>([]);
+  const [stars,setStars]=useState(0);
   const [selectedPlayer, setSelectedPlayer] = useState<PickerPlayer | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchingPlayers, setSearchingPlayers] = useState(false);
@@ -163,7 +169,10 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
       )
     : null;
   const searchActive = !!state?.searching && searchRemaining !== 0;
+  const pendingInvite = state?.invites.some((i) => i.status === 'pending');
   const outgoing = state?.invites.some((i) => i.status === 'pending' && i.sender_id === userId);
+  const builderReason = searchActive ? 'Сначала останови поиск.'
+    : pendingInvite ? (outgoing ? 'Сначала отмени приглашение.' : 'Сначала ответь на приглашение.') : null;
   return (
     <main
       className={`screen bar-screen online-durak-lobby online-durak-lobby--panorama online-durak-lobby--${mode}${embedded ? ' online-durak-lobby--embedded' : ''}`}
@@ -293,13 +302,13 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     fontSize={16}
                   />
                   <div className="online-durak-invite__identity">
-                    <div className="duel-card-heading"><div className="duel-card-opponent-name">
+                    {i.stars&&i.sender_id===userId?<small>{starText('Ставка ' + i.stars + ' ★')}</small>:null}<div className="duel-card-heading"><div className="duel-card-opponent-name">
                       {i.sender_id === userId ? i.receiver_name : i.sender_name}
                     </div>{i.sender_id === userId && <span className="duel-card-status">Ждём ответ</span>}</div>
                     <div className="duel-card-meta">
                       Подкидной дурак · 36 карт{i.capacity ? ` · ${i.capacity} игроков` : ''}
                     </div>
-
+                    {i.cost != null && <small>{price(i.cost)}</small>}
                   </div>
                   <div className="online-durak-invite__actions">
                     {i.sender_id === userId ? (
@@ -312,7 +321,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                         <X size={18} aria-hidden="true"/>
                       </button>
                     ) : (
-                      <>
+                      i.stars!==undefined&&!i.room_id?<StakeAnswer stars={i.stars} cards={true} id={i.id} busy={busy} answer={action=>void run(()=>respond(i.id,action,i.stars))}/>: <>
                         <button
                           className="btn duel-invite-action duel-invite-action--decline"
                           disabled={busy}
@@ -332,6 +341,63 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                   </div>
                 </div>
               ))}
+            <button
+              type="button"
+              className="btn btn--cta"
+              disabled={busy || !state || !!builderReason}
+              onClick={() => setBuilder(true)}
+            >
+              Собрать свой стол
+            </button>
+            {builderReason && <p className="party-builder-reason" role="status">{builderReason}</p>}
+            {builder && (
+              <AccessibleModal
+                title="Дурак · свой стол"
+                onRequestClose={() => setBuilder(false)}
+                headerAction={
+                  <button
+                    className="icon-btn"
+                    aria-label="Закрыть"
+                    onClick={() => setBuilder(false)}
+                  >
+                    <X size={18} />
+                  </button>
+                }
+              >
+                <p className="modal-copy">
+                  Сколько мест вместе с тобой? Можно начать и неполным составом.
+                </p>
+                <div className="party-capacity" role="group" aria-label="Количество мест">
+                  {[2, 3, 4, 5, 6].map((n) => (
+                    <DuelKindPreferenceButton
+                      key={n}
+                      label={String(n)}
+                      checked={capacity === n}
+                      active={capacity === n}
+                      disabled={busy}
+                      onClick={() => setCapacity(n)}
+                    />
+                  ))}
+                </div>
+                <p className="modal-copy">
+                  Друзей и персонажей выберешь дальше. Только с друзьями — бесплатно.
+                  Если за столом есть персонаж, при старте каждый тратит одну попытку.
+                </p>
+                {builderReason && <p role="alert" className="modal-copy">{builderReason}</p>}
+                <div className="modal-actions">
+                  <button
+                    className="modal-primary btn btn--cta"
+                    disabled={busy || !!builderReason}
+                    onClick={() => {
+                      setBuilder(false);
+                      void run(() => createParty(capacity));
+                    }}
+                  >
+                    Создать стол
+                  </button>
+                </div>
+              </AccessibleModal>
+            )}
             <SegmentedTabs
               items={[
                 { id: 'find', label: 'Найти' },
@@ -359,7 +425,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     active={tab === 'find' ? formats.includes(n) : capacity === n}
                     disabled={busy || searchActive}
                     onClick={() => {
-                      if (tab === 'challenge') setCapacity(n);
+                      if (tab === 'challenge') {setStars(0);setCapacity(n);}
                       else
                         setFormats((current) =>
                           current.includes(n)
@@ -515,7 +581,7 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     type="button"
                     className="glass online-durak-player"
                     key={player.userId}
-                    onClick={() => setSelectedPlayer(player)}
+                    onClick={() => {setStars(0);setSelectedPlayer(player)}}
                     disabled={player.busy}
                     aria-label={opponentLabel(player)}
                   >
@@ -523,20 +589,21 @@ export function OnlineDurakLobby({ embedded = false, meetingTab, onMeetingTabCha
                     <strong>{player.displayName}</strong>
                   </button>
                 ))}
-                <button
+                {selectedPlayer&&capacity===2&&<StakeChoice stars={stars} change={setStars}/>}
+            <button
                   className="btn btn--cta"
                   disabled={busy || !selectedPlayer || !!outgoing || !!state?.searching}
                   onClick={() =>
                     selectedPlayer &&
                     void run(async () => {
-                      if (capacity === 2) return invite(selectedPlayer.userId);
+                      if (capacity === 2) return invite(selectedPlayer.userId,...(stars?[stars]:[]));
                       const result = await joinRoom(capacity, false);
                       await roomInvite(result.roomId, selectedPlayer.userId);
                       return result;
                     })
                   }
                 >
-                  {selectedPlayer ? `Вызвать: ${selectedPlayer.displayName}` : 'Выберите соперника'}
+                  {selectedPlayer&&stars&&capacity===2?starText('Вызвать на '+stars+' ★'):selectedPlayer ? `Вызвать: ${selectedPlayer.displayName}` : 'Выберите соперника'}
                 </button>
               </section>
             )}

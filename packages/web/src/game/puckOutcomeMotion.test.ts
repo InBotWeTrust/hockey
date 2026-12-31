@@ -80,6 +80,7 @@ describe('puckOutcomeMotion', () => {
       { minX: 220, maxX: 240, minY: 50, maxY: 70 },
     ]);
 
+    expect(motion?.secondaryContact).toBe(true);
     expect(motion?.end).toEqual({ x: 230, y: 50 });
     expect(motion?.durationMs).toBeLessThan(265);
   });

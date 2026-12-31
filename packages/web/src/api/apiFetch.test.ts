@@ -45,7 +45,7 @@ describe('apiFetch', () => {
       const messages: Record<string, string> = {
         bar_insufficient_funds: 'Не хватает монет или звёзд для покупки.',
         bar_price_changed: 'Условия покупки изменились. Обнови товары.',
-        bar_game_limit: 'На сегодня игр с персонажами больше нет.',
+        bar_game_limit: 'На сегодня закончились попытки на игры с персонажами.',
         conversation_limit: 'Сообщения закончились. Можно докупить запас у Игоря.',
       };
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -57,6 +57,32 @@ describe('apiFetch', () => {
       });
     },
   );
+
+  it.each([
+    ['bar_recipient_busy', 'Соперник уже играет'],
+    ['bar_invite_incoming', 'Соперник уже пригласил тебя'],
+    ['bar_invite_outgoing', 'Ты уже отправил приглашение'],
+    ['stake_changed', 'Условия изменились'],
+    ['stake_limit', 'Лимит ставки'],
+  ])('explains bar challenge conflict %s', async (code, reason) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockJson({ error: { code, message: 'internal detail' } }, { status: 409 }),
+    );
+    await expect(apiFetch('/bar/games/invites')).rejects.toMatchObject({
+      code, message: expect.stringContaining(reason),
+    });
+  });
+
+  it('explains why the opponent cannot receive a bar invitation', async () => {
+    const code = 'bar_recipient_game_locked';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockJson({ error: { code, message: 'not localized' } }, { status: 403 }),
+    );
+    await expect(apiFetch('/bar/games/invites', { method: 'POST' })).rejects.toMatchObject({
+      code,
+      message: 'Приглашение не отправлено. Игра откроется сопернику, когда он получит статус «Любитель».',
+    });
+  });
 
   it('uses the canonical production API origin inside the Android shell', async () => {
     Object.defineProperty(globalThis, '__HOCKEY_NATIVE__', {

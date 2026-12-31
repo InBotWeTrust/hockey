@@ -138,3 +138,28 @@ it('redacts restricted lobby data and rejects direct saved online matches for a 
   ).toBe(403);
   await app.close();
 });
+
+it.each([
+  ['/bar/games/invites', 'checkers'],
+  ['/bar/games/invites', 'battleship'],
+  ['/bar/cards/invites', 'cards'],
+  ['/bar/cards/profile-invites', 'cards'],
+])('explains a locked recipient before handling %s (%s)', async (url, kind) => {
+  const app = Fastify();
+  app.decorate('pg', { query: vi.fn(async () => ({ rows: [{ completed: true, allowed: false }] })) } as unknown as Pool);
+  registerBarNoviceAccess(app);
+  const send = vi.fn(async () => ({ ok: true }));
+  app.post(url, { preHandler: async (req) => { req.user = { id: 'sender' }; } }, send);
+  try {
+    for (const stars of [0, 5]) {
+      const response = await app.inject({ method: 'POST', url, payload: {
+        userId: '11111111-1111-4111-8111-111111111111', kind, stars,
+      } });
+      expect(response.statusCode).toBe(403);
+      expect(response.json().message).toContain('сопернику');
+    }
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
+});

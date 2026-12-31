@@ -10,6 +10,7 @@ import {FloatingChatShortcut} from '../components/FloatingChatShortcut.js';
 import {useChatUnreadActivity} from '../components/useChatUnreadActivity.js';
 import { SectionLoading } from '../components/SectionLoading.js';
 import { VenuePanorama } from '../components/VenuePanorama.js';
+import {InitialMapGate} from '../city/InitialMapGate.js';
 import {GameEntryRoute} from './GameEntryRoute.js';
 import { useApplicationTheme } from './theme.js';
 import { BarAccessGate } from '../bar/BarAccessGate.js';
@@ -34,7 +35,6 @@ import { DuelInviteToast } from '../components/DuelInviteToast.js';
 import { AmateurAccessToast } from '../amateur/AmateurAccessToast.js';
 import { UpdatePrompt } from '../components/UpdatePrompt.js';
 import { AndroidUpdateBanner } from '../components/AndroidUpdateBanner.js';
-import { WeeklyChallengeStartModal } from '../components/WeeklyChallengeStartModal.js';
 import { OfflineBanner } from '../chat/components/OfflineBanner.js';
 import { useChatSocket } from '../chat/useChatSocket.js';
 import { OnboardingGate } from '../onboarding/OnboardingGate.js';
@@ -53,6 +53,9 @@ function loadDailyScreen() {
   return import('../screens/DailyScreen.js');
 }
 
+const WeeklyChallengeStartModal = lazy(() =>
+  import('../components/WeeklyChallengeStartModal.js').then(module => ({ default: module.WeeklyChallengeStartModal })),
+);
 const GymScreen = lazy(() => import('../gym/GymScreen.js'));
 const DailyScreen = lazy(() => loadDailyScreen().then((module) => ({ default: module.DailyScreen })));
 const DemoScreen = lazy(() =>
@@ -169,6 +172,9 @@ const ProfileStorySeriesScreen = lazy(() =>
 );
 const BarGameScreen = lazy(()=>import('../bar/games/BarGameScreen.js').then(m=>({default:m.BarGameScreen})));
 const BarGamesPage = lazy(()=>import('../bar/games/CharacterLaunch.js').then(m=>({default:m.BarGamesPage})));
+const PartyInviteScreen = lazy(() =>
+  import('../bar/cards/PartyInvite.js').then((m) => ({ default: m.PartyInviteScreen })),
+);
 const DurakRoomScreen = lazy(() => import('../bar/cards/DurakRoomScreen.js').then(m => ({default:m.DurakRoomScreen})));
 const OnlineDurakScreen = lazy(() => import('../bar/cards/OnlineDurakScreen.js').then(m => ({default:m.OnlineDurakScreen})));
 const DurakScreen = lazy(() => import('../bar/cards/DurakScreen.js').then((m) => ({ default: m.DurakScreen })));
@@ -399,7 +405,11 @@ function AppScene(): JSX.Element {
       <GameInvites suppressed={location.pathname==='/sections'}/>
       <CardInviteToast suppressed={isOpenRinkRoute(location)||location.pathname==='/sections'} />
       <AmateurAccessToast />
-      <WeeklyChallengeStartModal enabled={weeklyStartModalEnabled} />
+      {weeklyStartModalEnabled && (
+        <ChunkLoadBoundary>
+          <Suspense fallback={null}><WeeklyChallengeStartModal enabled /></Suspense>
+        </ChunkLoadBoundary>
+      )}
       {androidReleaseAccess && <MandatoryAndroidUpdateModal />}
       {androidReleaseAccess && <AndroidUpdateBanner />}
       <div
@@ -429,8 +439,9 @@ function AppScene(): JSX.Element {
           </div>
         )}
         <div className="app-content">
+          <ChunkLoadBoundary><InitialMapGate authenticated={Boolean(user)}>
           <VenuePanorama level={user ? profileQuery.data?.competitionLevel ?? user.competitionLevel ?? null : null} owner={user?.id ?? null}>
-          <ChunkLoadBoundary><Suspense fallback={<RouteLoading />}>
+          <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/profile/friends" element={<PrivateRoute><ProfileFriendsScreen /></PrivateRoute>} />
               <Route path="/gym" element={<PrivateRoute><GymScreen /></PrivateRoute>} />
@@ -439,6 +450,7 @@ function AppScene(): JSX.Element {
               <Route path="/bar/games" element={<PrivateRoute><BarAccessGate><BarGamesPage/></BarAccessGate></PrivateRoute>}/>
               <Route path="/bar/games/match/:id" element={<PrivateRoute><BarAccessGate><BarGameScreen/></BarAccessGate></PrivateRoute>}/>
               <Route path="/bar/cards/online" element={<PrivateRoute><BarAccessGate><Navigate to="/bar" replace /></BarAccessGate></PrivateRoute>} />
+              <Route path="/bar/cards/join/:id" element={<PrivateRoute><BarAccessGate><PartyInviteScreen /></BarAccessGate></PrivateRoute>} />
               <Route path="/bar/cards/room/:id" element={<PrivateRoute><BarAccessGate><DurakRoomScreen /></BarAccessGate></PrivateRoute>} />
               <Route path="/bar/cards/match/:id" element={<PrivateRoute><BarAccessGate><OnlineDurakScreen /></BarAccessGate></PrivateRoute>} />
               <Route path="/bar/cards/computer/:opponentId" element={<PrivateRoute><BarAccessGate><BarRevealedCharacterGate><DurakScreen /></BarRevealedCharacterGate></BarAccessGate></PrivateRoute>} />
@@ -687,8 +699,9 @@ function AppScene(): JSX.Element {
                 }
               />
             </Routes>
-          </Suspense></ChunkLoadBoundary>
+          </Suspense>
           </VenuePanorama>
+          </InitialMapGate></ChunkLoadBoundary>
         </div>
         {user&&<GlobalGames/>}
         {user&&<FloatingChatShortcut owner={user.id} unreadCount={unreadMessageCount}/>}

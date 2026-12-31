@@ -1,3 +1,4 @@
+import { checkOffer,confirmOffer,fund,duelView } from '../duelStakes.js';
 import { createCharacterReactionPlan } from '../characterReactions.js';
 import {readPoolCue,equipPoolCue} from '../poolCueService.js';
 import { searchBarPlayers } from '../playerSearch.js';
@@ -55,7 +56,7 @@ async function load(
   user: string,
   id: string,
   now: number,
-  beforeReconcile?: (row: MatchRow) => void,
+  beforeReconcile?: (row: MatchRow) => void,preview=false,
 ) {
   const { rows } = await c.query<MatchRow>(
     'select * from bar_game_matches where id=$1 for update',
@@ -65,7 +66,7 @@ async function load(
   if (!r || (r.player_a !== user && r.player_b !== user))
     throw new AppError('not_found', 'Партия не найдена.', 404);
   beforeReconcile?.(r);
-  return reconcile(c, r, now);
+  return reconcile(c,r,now,preview?undefined:user===r.player_a?0:1);
 }
 async function view(
   c: PoolClient,
@@ -114,8 +115,10 @@ async function view(
     ...({ poolReactions: { ...(r.data.poolReactions ?? emptyPoolReactions()), serverNow: now } }),
     ...(r.kind==='billiards'&&runtime.engineVersion>=26?{poolCue:await readPoolCue(c,user)}:{}),
     ...(r.data.stake ? { stake: r.data.stake } : {}),
+    ...(r.data.duel?{duel:duelView(r.data.duel,now)}:{}),
     ready: r.data.ready,
     serverNow: matchTime(r, now),
+    ...(r.character && r.data.rulesClock?.pausedAt != null && r.data.rulesClock.stats ? { statsPaused: true } : {}),
     rulesPaused: !!r.character && r.data.rulesClock?.pausedAt != null,
   };
 }
@@ -140,6 +143,7 @@ async function create(
   now: number,
   id: string = randomUUID(),
   starter: 0 | 1 = randomInt(2) as 0 | 1,
+  stars?:number,
 ) {
   await assertBarGameAccess(c, a, kind);
   if (b) await assertBarGameAccess(c, b, kind);
@@ -153,6 +157,7 @@ async function create(
     player_b: b,
     character,
     data: {
+      ...(stars!==undefined?{duel:{stars}}:{}),
       runtime: createMatch(kind, starter, kind === 'armwrestling' && character ? now + 3000 : now, character !== null, randomInt(0x100000000)),
       achievementStartedAt: character && kind !== 'battleship' ? now : null,
       starter,
@@ -216,8 +221,8 @@ export async function startComputer(
     return view(c, row, user, now);
   });
 }
-export const readGame = (pool: Pool, user: string, id: string) =>
-  tx(pool, async (c, now) => view(c, await load(c, user, id, now), user, now));
+export const readGame = (pool: Pool, user: string, id: string,preview=false) =>
+  tx(pool, async (c, now) => view(c, await load(c, user, id, now,undefined,preview), user, now));
 export const actGame = (pool: Pool, user: string, id: string, input: BarGameCommand) =>
   tx(pool, async (c, now) => {
     let storedRevision = -1;
@@ -254,6 +259,7 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
       rate[player].push(now);
       row.data.inputRate = rate;
     }
+    if(row.data.duel?.paused!==undefined && input.action.type!=='surrender')throw conflict();
     if(input.action.type==='pool-cue'){
       if(row.kind!=='billiards'||row.data.runtime.engineVersion<26||row.data.rulesClock?.pausedAt!=null)throw conflict();
       if(row.data.ready){if(row.data.ready.startsAt!==null||row.data.ready.cancelled)throw conflict();}
@@ -263,10 +269,14 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
     } else if (input.action.type === 'rules-pause') {
       if (!row.character || row.player_b !== null || player !== 0) throw conflict();
       const clock = row.data.rulesClock ?? { elapsed: 0, pausedAt: null };
-      if (input.action.paused && clock.pausedAt === null) clock.pausedAt = now;
+      if (input.action.paused && clock.pausedAt === null) {
+        clock.pausedAt = now;
+        clock.stats = !!input.action.stats;
+      }
       if (!input.action.paused && clock.pausedAt !== null) {
         clock.elapsed += now - clock.pausedAt;
         clock.pausedAt = null;
+        delete clock.stats;
       }
       row.data.rulesClock = clock;
       row.data.runtime.revision++;
@@ -276,12 +286,16 @@ export const actGame = (pool: Pool, user: string, id: string, input: BarGameComm
       if (!ready || ready.cancelled || ready.startsAt !== null) throw conflict();
       if (row.kind === 'battleship' && !barBattleship.validFleet((row.data.runtime.game as unknown as barBattleship.State).fleets[player])) throw new AppError('fleet_incomplete', 'Расставь все 12 кораблей', 409);
       if (!ready.players.includes(player)) ready.players.push(player);
-      if (ready.players.length === 2) ready.startsAt = matchTime(row, now) + 5000;
+      if (ready.players.length === 2) {
+        if(row.data.duel&&row.player_b&&!await fund(c,{id,player_a:row.player_a,player_b:row.player_b},row.kind,row.data.duel,now))ready.cancelled=true;
+        else ready.startsAt=matchTime(row,now)+5000;
+      }
       row.data.runtime.revision++;
     } else {
       if (row.data.rulesClock?.pausedAt != null && input.action.type !== 'surrender') throw conflict();
       if (row.data.ready && input.action.type !== 'surrender' && !(row.kind==='battleship'&& !row.data.ready.players.includes(player)&&row.data.ready.startsAt===null&&(input.action.type==='naval-configure'||input.action.type==='naval-shuffle'||input.action.type==='naval-deploy'))) throw conflict();
-      if (input.action.type === 'surrender' && row.data.ready) {
+      if (input.action.type==='surrender' && row.data.ready && row.data.duel && row.data.ready.startsAt===null) row.data.ready.cancelled=true;
+      else if (input.action.type === 'surrender' && row.data.ready) {
         row.data.ready = null;
         row.data.runtime = {
           ...row.data.runtime,
@@ -335,6 +349,7 @@ export const gameLobby = (pool: Pool, user: string) =>
       [user],
     );
     const invitations = await c.query<{
+      stars:number;counter_to:string|null;chat_id:string;
       id: string;
       kind: BarGameId;
       sender_id: string;
@@ -346,11 +361,11 @@ export const gameLobby = (pool: Pool, user: string) =>
       match_id: string | null;
       expires_at: Date;
     }>(
-      `select i.*,s.display_name as sender_name,s.avatar_url as sender_avatar_url,r.display_name as receiver_name from bar_game_invites i join users s on s.id=i.sender_id join users r on r.id=i.receiver_id where (i.sender_id=$1 or i.receiver_id=$1) and (i.status='pending' or (i.status='accepted' and i.created_at>$2)) order by i.created_at desc limit 30`,
+      `select i.*,(select chat_id from messages where metadata->>'type'='bar_game_invite' and metadata->>'inviteId'=i.id::text limit 1) as chat_id,s.display_name as sender_name,s.avatar_url as sender_avatar_url,r.display_name as receiver_name from bar_game_invites i join users s on s.id=i.sender_id join users r on r.id=i.receiver_id where (i.sender_id=$1 or i.receiver_id=$1) and (i.status='pending' or (i.status='accepted' and i.created_at>$2)) order by i.created_at desc limit 30`,
       [user, new Date(now - 600000)],
     );
     const invites: BarGameInvite[] = invitations.rows.map((i) => ({
-      id: i.id,
+      id: i.id, stars:i.stars,counter:!!i.counter_to,chatId:i.chat_id,
       kind: i.kind,
       senderId: i.sender_id,
       receiverId: i.receiver_id,
@@ -403,41 +418,56 @@ export const queueGame = (pool: Pool, user: string, kind: BarGameId, cancel = fa
   });
 export const searchGamePlayers = (pool: Pool, user: string, q: string) =>
   tx(pool, (c, now) => searchBarPlayers(c, user, q, new Date(now)));
-export const inviteGame = (pool: Pool, user: string, target: string, kind: BarGameId) =>
+export const inviteGame = (pool: Pool, user: string, target: string, kind: BarGameId,stars=0) =>
   tx(pool, async (c, now) => {
     await prune(c, now);
+    await checkOffer(c,user,stars);
     if (target === user) throw new AppError('bad_request', 'Выбери другого игрока.', 400);
     const targetRow = await c.query(
       "select id from users where id=$1 and account_kind='player' and blocked_at is null",
       [target],
     );
     if (!targetRow.rows.length) throw new AppError('not_found', 'Игрок не найден.', 404);
+    await assertBarGameAccess(c, user, kind);
+    await assertBarGameAccess(c, target, kind, 'recipient');
     await assertFree(c, user, now);
-    await assertFree(c, target, now);
-    const duplicate = await c.query<{ id: string }>(
-      "select id from bar_game_invites where sender_id=$1 and receiver_id=$2 and kind=$3 and status='pending'",
+    try {
+      await assertFree(c, target, now);
+    } catch (error) {
+      if (!(error instanceof AppError) || !['bar_game_busy', 'card_busy'].includes(error.code))
+        throw error;
+      throw new AppError('bar_recipient_busy', 'Соперник уже играет или сидит за столом.', 409);
+    }
+    const duplicate = await c.query<{ id: string;stars:number;sender_id:string }>(
+      "select id,stars,sender_id from bar_game_invites where ((sender_id=$1 and receiver_id=$2) or (sender_id=$2 and receiver_id=$1)) and kind=$3 and status='pending'",
       [user, target, kind],
     );
-    if (duplicate.rows[0]) return { id: duplicate.rows[0].id };
+    const existing = duplicate.rows[0];
+    if (existing) {
+      if (existing.sender_id !== user)
+        throw new AppError('bar_invite_incoming', 'Соперник уже пригласил тебя. Ответь в чате.', 409);
+      if (existing.stars !== stars)
+        throw new AppError('bar_invite_outgoing', 'Ты уже отправил приглашение с другой ставкой.', 409);
+      return { id: existing.id };
+    }
     const id = randomUUID();
     await c.query(
-      'insert into bar_game_invites(id,kind,sender_id,receiver_id,expires_at) values($1,$2,$3,$4,$5)',
-      [id, kind, user, target, new Date(now + BAR_INVITATION_MS)],
+      'insert into bar_game_invites(id,kind,sender_id,receiver_id,expires_at,stars) values($1,$2,$3,$4,$5,$6)',
+      [id, kind, user, target, new Date(now + BAR_INVITATION_MS),stars],
     );
-    await createBarInviteMessage(pool, c, { id, senderId: user, receiverId: target, kind, capacity: 2, expiresAt: new Date(now + BAR_INVITATION_MS), roomId: null });
+    await createBarInviteMessage(pool, c, { id, stars,senderId: user, receiverId: target, kind, capacity: 2, expiresAt: new Date(now + BAR_INVITATION_MS), roomId: null });
     return { id };
   });
 export const respondGame = (
   pool: Pool,
   user: string,
   id: string,
-  action: 'accept' | 'decline' | 'cancel',
+  action: 'accept' | 'decline' | 'cancel',expected=0,
 ) =>
   tx(pool, async (c, now) => {
     await prune(c, now);
     const result = await c.query<{
-      id: string;
-      sender_id: string;
+      id:string;stars:number;sender_id: string;
       receiver_id: string;
       kind: BarGameId;
       status: string;
@@ -451,7 +481,8 @@ export const respondGame = (
       throw new AppError('bar_invite_expired', 'Приглашение уже недоступно.', 409);
     let matchId: string | null = null;
     if (action === 'accept') {
-      const row = await create(c, invite.sender_id, invite.receiver_id, invite.kind, null, now);
+      await confirmOffer(c,invite,expected);
+      const row = await create(c, invite.sender_id, invite.receiver_id, invite.kind, null, now,undefined,undefined,expected);
       matchId = row.id;
     }
     await c.query('update bar_game_invites set status=$2,match_id=$3 where id=$1', [
@@ -491,7 +522,7 @@ export const localCards = (pool: Pool, user: string, id: string, leave = false, 
 export const tickGames = (pool: Pool) =>
   tx(pool, async (c, now) => {
     const { rows } = await c.query<MatchRow>(
-      `select * from bar_game_matches where ended_at is null and (character is null or data->'rulesClock'->>'pausedAt' is null) and (case when data->'ready' is not null and data->'ready'<>'null'::jsonb then coalesce((data->'ready'->>'startsAt')::bigint,(data->'ready'->>'expiresAt')::bigint) when kind in ('ochko','armwrestling') then (data->'runtime'->>'deadline')::bigint when (data->'runtime'->>'computer')::boolean and (data->'runtime'->'game'->>'turn')::int=1 then (data->'runtime'->>'animationUntil')::bigint else (data->'runtime'->>'deadline')::bigint end) + coalesce((data->'rulesClock'->>'elapsed')::bigint,0)<=$1 order by created_at limit 100`,
+      `select * from bar_game_matches where ended_at is null and (character is null or data->'rulesClock'->>'pausedAt' is null) and ((data#>'{duel,seen}' is not null and least((data#>>'{duel,seen,0}')::bigint,(data#>>'{duel,seen,1}')::bigint)+60000<=$1) or (case when data->'ready' is not null and data->'ready'<>'null'::jsonb then coalesce((data->'ready'->>'startsAt')::bigint,(data->'ready'->>'expiresAt')::bigint) when kind in ('ochko','armwrestling') then (data->'runtime'->>'deadline')::bigint when (data->'runtime'->>'computer')::boolean and (data->'runtime'->'game'->>'turn')::int=1 then (data->'runtime'->>'animationUntil')::bigint else (data->'runtime'->>'deadline')::bigint end) + coalesce((data->'rulesClock'->>'elapsed')::bigint,0)+coalesce((data#>>'{duel,elapsed}')::bigint,0)<=$1) order by created_at limit 100`,
       [now],
     );
     for (const row of rows) await reconcile(c, row, now);

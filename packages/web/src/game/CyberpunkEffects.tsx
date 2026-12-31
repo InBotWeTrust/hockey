@@ -1,8 +1,11 @@
+import { useChangeSound } from '../audio/world.js';
 import {useEffect,useState} from 'react';
 import {cyberpunkStripBounds,CYBERPUNK_STRIPS,type sampleCyberpunkEnvironment} from '@hockey/game-core';
 import {projectBeachWaterY} from './beachWaterVisuals';
 type Scene=ReturnType<typeof sampleCyberpunkEnvironment>;
 export function CyberpunkEffects({scene,layer,onTap,busy=false}:{scene:Scene;layer:'ice'|'panel';onTap?:()=>void;busy?:boolean}){
+ useChangeSound(scene.activeStrip?.id,'strip',layer==='ice'&&!!scene.activeStrip);
+ useChangeSound(!!scene.outage,'outage',layer==='ice');
  if(layer==='panel') return <CyberpunkPanel scene={scene} onTap={onTap} busy={busy}/>;
  const event=scene.activeStrip??scene.warningStrip;
  const strip=event?CYBERPUNK_STRIPS[event.strip]:null;

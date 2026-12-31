@@ -1,4 +1,11 @@
-import { BarInviteActions, parseBarInvite } from './BarInviteActions.js';
+import type {BarGameId} from '@hockey/game-core';
+import { Rematch } from '../../bar/DuelActions.js';
+import { starText } from '../../components/starText.js';
+import { ChatLinks } from './ChatLinks.js';
+import { PartyInvite } from '../../bar/cards/PartyInvite.js';
+import { tableId } from './SharePicker.js';
+import { parseBarInvite } from '../../bar/inviteMetadata.js';
+import { BarInviteActions } from './BarInviteActions.js';
 import { memo, useState, type ReactNode } from 'react';
 import { Check, CheckCheck, FileText } from 'lucide-react';
 import type { ChatAttachmentDTO, ChatMessageDTO } from '../api.js';
@@ -124,6 +131,8 @@ function ChatBubbleImpl({
   const className = isOwn ? 'glass-dark chat-reading-surface chat-bubble--own' : 'glass chat-reading-surface';
   const align = isOwn ? 'flex-end' : 'flex-start';
   const radius = isOwn ? '20px 20px 4px 20px' : '20px 20px 20px 4px';
+  const table = message.isDeleted ? null : tableId(message);
+  const final=message.isDeleted||message.metadata?.type!=='bar_duel_result'?null:message.metadata;
   const barInvite = message.isDeleted ? null : parseBarInvite(message.metadata);
   const attachments = message.isDeleted ? [] : messageAttachments(message.metadata);
   const text = message.isDeleted
@@ -133,6 +142,7 @@ function ChatBubbleImpl({
       : attachments.length > 0
         ? ''
         : messageBodyPreview(message);
+  const result = final ? text.match(/^(.+?) · (Победитель — .+?)(?: (· \+\d+ ★))?$/u) : null;
   const showAvatarAndName = showAuthor && !isOwn;
 
   const displayLabel = message.senderDisplayName ?? 'Участник';
@@ -252,6 +262,11 @@ function ChatBubbleImpl({
             {displayLabel}
           </button>
         )}
+        {!message.isDeleted && typeof message.metadata?.forwardedAuthor === 'string' && (
+          <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4 }}>
+            Переслано · {message.metadata.forwardedAuthor}
+          </div>
+        )}
         {message.replyToId && replyTo && (
           <ReplyPreview
             senderName={replyTo.senderName}
@@ -333,7 +348,17 @@ function ChatBubbleImpl({
           </div>
         )}
         <div style={{ position: 'relative' }}>
-          {text.length > 0 && <span style={{ whiteSpace: 'pre-wrap' }}>{text}</span>}
+          {text.length > 0 && (
+            <span style={{ whiteSpace: 'pre-wrap' }}>
+              {result ? (
+                <>
+                  {result[1]}
+                  {result[3] && <span style={{ display: 'inline-block', marginInlineStart: '0.3em', whiteSpace: 'nowrap' }}>{starText(result[3])}</span>}
+                  <ChatLinks text={'\n' + result[2]} />
+                </>
+              ) : <ChatLinks text={text} />}
+            </span>
+          )}
           <span
             aria-hidden="true"
             style={{
@@ -363,6 +388,8 @@ function ChatBubbleImpl({
           onToggle={(emoji) => onReact(message.id, emoji)}
         />
         {!message.isDeleted && <TournamentAnnouncementAction metadata={message.metadata} />}
+        {final&&<Rematch lost={final.winner === (isOwn ? 1 : 0)} userId={String(isOwn?final.playerB:final.playerA)} kind={final.kind as BarGameId|'cards'} stars={Number(final.stars)}/>}
+        {table&&<PartyInvite id={table} personal={!!barInvite}/>}
         {barInvite && <div style={{ marginTop: 12 }}><BarInviteActions key={barInvite.inviteId} invite={barInvite} isOwn={isOwn}/></div>}
         {actionSlot && <div style={{ marginTop: 8 }}>{actionSlot}</div>}
       </div>

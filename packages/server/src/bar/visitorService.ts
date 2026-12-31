@@ -201,6 +201,19 @@ export async function completeVisitorMessage(db: PoolClient, user: string, id: s
   if (!receipt.rows.length)
     throw new AppError('conversation_stale', 'Ответ устарел. Отправь сообщение ещё раз.', 409);
 }
+export async function assertVisitorAttempt(
+  db: PoolClient,
+  user: string,
+  character: string,
+  now: number,
+  locked?: VisitorAccount,
+) {
+  const account = locked ?? (await visitorAccount(db, user, now));
+  const { settings } = await readVisitorSettings(db);
+  const state = visitorSnapshot(account, settings, now);
+  if ((state.games.byCharacter[character] ?? 0) <= 0)
+    throw new AppError('bar_game_limit', 'На сегодня закончились попытки на игры с персонажами.', 429, state);
+}
 export async function admitVisitorGame(
   db: PoolClient,
   user: string,
@@ -225,10 +238,7 @@ export async function admitVisitorGame(
       throw new AppError('bar_game_changed', 'Эта партия уже завершена.', 409);
     return;
   }
-  const { settings } = await readVisitorSettings(db);
-  const state = visitorSnapshot(account, settings, now);
-  if ((state.games.byCharacter[character] ?? 0) <= 0)
-    throw new AppError('bar_game_limit', 'На сегодня игр с персонажем больше нет.', 429, state);
+  await assertVisitorAttempt(db, user, character, now, account);
   await db.query(
     `update bar_visitor_accounts set games_used=jsonb_set(games_used,array[$2],to_jsonb(coalesce((games_used->>$2)::integer,0)+1)) where user_id=$1`,
     [user, character],

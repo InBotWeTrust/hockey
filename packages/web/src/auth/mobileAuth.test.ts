@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from './authStore.js';
-import { handleMobileAuthDeepLink, startMobileAuth } from './mobileAuth.js';
+import {
+  initializeMobileAuthDeepLinks,
+  handleMobileAuthDeepLink,
+  startMobileAuth,
+} from './mobileAuth.js';
 
 describe('Android mobile authentication', () => {
   const secureSession = { save: vi.fn(), load: vi.fn(), clear: vi.fn() };
@@ -49,6 +53,34 @@ describe('Android mobile authentication', () => {
     expect(browser.open).toHaveBeenCalledWith({
       url: 'https://ultimatehockey.ru/mobile-auth/telegram?attempt=attempt-1',
     });
+  });
+
+  it('opens shared tables on cold launch and message links on resume without starting authentication', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const launch = '/bar/cards/join/' + id;
+    const message = '/chat/' + id + '?goto=' + id;
+    const listener = vi.fn();
+    vi.stubGlobal('Capacitor', {
+      Plugins: {
+        SecureSession: secureSession,
+        Browser: browser,
+        App: {
+          getLaunchUrl: async () => ({ url: 'https://ultimatehockey.ru' + launch }),
+          addListener: listener,
+        },
+      },
+    });
+    const oldPath = window.location.pathname + window.location.search;
+    try {
+      await initializeMobileAuthDeepLinks();
+      expect(window.location.pathname).toBe(launch);
+      listener.mock.calls[0]![1]({ url: 'https://ultimatehockey.ru' + message });
+      expect(window.location.pathname + window.location.search).toBe(message);
+      expect(secureSession.load).not.toHaveBeenCalled();
+      expect(browser.open).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, '', oldPath);
+    }
   });
 
   it('ignores links outside the exact verified completion path', async () => {

@@ -281,12 +281,15 @@ function transactionCategory(reason: string): TransactionCategory {
     reason === 'tournament_reward'
   )
     return 'reward';
-  if (reason.startsWith('duel_')) return 'duel';
+  if (reason.startsWith('duel_')||reason.startsWith('bar_duel_')) return 'duel';
   if (reason === 'admin_adjustment') return 'adjustment';
   return 'other';
 }
 
 export function transactionTitle(reason: string, metadata: Record<string, unknown>): string {
+  if (reason === 'bar_duel_stake') return 'Ставка в игре бара';
+  if (reason === 'bar_duel_payout') return 'Выигрыш в игре бара';
+  if (reason === 'bar_duel_refund') return 'Возврат ставки в баре';
   if (reason === 'bar_ochko_stake') return 'Ставка в Очке';
   if (reason === 'bar_ochko_payout') return 'Выигрыш в Очке';
   if (reason === 'bar_ochko_refund') return 'Возврат ставки в Очке';
@@ -322,6 +325,10 @@ function transactionSubtitle(
   metadata: Record<string, unknown>,
 ): string {
   const parts = [createdAt.toISOString()];
+  if(reason.startsWith('bar_duel_')){
+    const games:Record<string,string>={cards:'Дурак',darts:'Дартс',billiards:'Бильярд',checkers:'Шашки',battleship:'Морской бой',armwrestling:'Армрестлинг',ochko:'Очко'};
+    return [...parts,games[stringMetadata(metadata,'game')??'']??'Бар',stringMetadata(metadata,'opponent')].filter(Boolean).join(' · ');
+  }
   if (reason === 'inventory_purchase') {
     const itemKind = stringMetadata(metadata, 'item_kind');
     const chargesAdded = numberMetadata(metadata, 'charges_added');

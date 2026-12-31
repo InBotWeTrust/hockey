@@ -1,8 +1,10 @@
+import type {DuelView} from '@hockey/game-core';
 import { coalesceLobbyRequest } from '../lobbyRequest.js';
 import { useCardInvites } from './cardInvites.js';
 import { apiFetch } from '../../api/apiFetch.js';
 import type { Action, Card, Game, Player, Suit } from './rules.js';
 export type OnlineSnapshot = {
+  duel?:DuelView;
   readiness?: {
     selfReady: boolean;
     opponentReady: boolean;
@@ -24,14 +26,16 @@ export type OnlineSnapshot = {
   result: Game['result'];
   deadline: number | null;
   serverNow: number;
-  opponent: { displayName: string; avatarUrl: string | null };
+  opponent: { userId?:string;computer?: boolean; displayName: string; avatarUrl: string | null };
 };
 export type Invite = {
+  stars?:number;counter?:boolean;chatId?:string;
   id: string;
   sender_id: string;
   receiver_id: string;
   sender_name: string;
   room_id?: string | null;
+  cost?: number | null;
   capacity?: number | null;
   capacities?: number[] | null;
   sender_avatar_url?: string | null;
@@ -59,21 +63,21 @@ export const searchPlayers = (q: string) =>
   apiFetch<PickerPlayer[]>(`/bar/cards/players?q=${encodeURIComponent(q)}`);
 export const queue = (cancel = false) =>
   apiFetch<{ matchId: string | null }>('/bar/cards/queue', { method: cancel ? 'DELETE' : 'POST' });
-export const invite = (userId: string) =>
-  apiFetch('/bar/cards/invites', { method: 'POST', body: JSON.stringify({ userId }) });
-export const respond = async (id: string, action: 'accept' | 'decline' | 'cancel') => {
+export const invite = (userId: string,stars=0) =>
+  apiFetch('/bar/cards/invites', { method: 'POST', body: JSON.stringify({ userId,...(stars?{stars}:{}) }) });
+export const respond = async (id: string, action: 'accept' | 'decline' | 'cancel',stars=0) => {
   const result = await apiFetch<{ matchId: string | null; roomId?: string | null }>(
     `/bar/cards/invites/${id}`,
     {
       method: 'POST',
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action,...(action==='accept'&&stars?{stars}:{}) }),
     },
   );
   useCardInvites.getState().remove(id);
   if (action === 'accept') useCardInvites.getState().setIncoming([]);
   return result;
 };
-export const snapshot = (id: string, signal?: AbortSignal) => apiFetch<OnlineSnapshot>(`/bar/cards/matches/${id}`, { ...(signal ? { signal } : {}) });
+export const snapshot = (id: string, signal?: AbortSignal,preview=false) => apiFetch<OnlineSnapshot>(`/bar/cards/matches/${id}${preview?'?preview=1':''}`, { ...(signal ? { signal } : {}) });
 export const move = (id: string, revision: number, action: Action | 'surrender' | 'ready', signal?: AbortSignal) =>
   apiFetch<OnlineSnapshot>(`/bar/cards/matches/${id}`, {
     ...(signal ? { signal } : {}),

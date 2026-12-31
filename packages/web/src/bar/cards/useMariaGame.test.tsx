@@ -1,4 +1,6 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { DurakScreen } from './DurakScreen.js';
+import { act, cleanup, render, screen, renderHook, waitFor } from '@testing-library/react';
 import { it, expect, vi, afterEach } from 'vitest';
 import { useMariaGame } from './useMariaGame.js';
 import type { mariaViewToGame} from './mariaApi.js';
@@ -231,4 +233,32 @@ it('does not restore an older poll after replay starts', async () => {
   await act(async () => { result.current.controller!.restart(); });
   await act(async () => { finishRead(view(1)); });
   expect(result.current.controller?.reactionMatch?.id).toBe('replay');
+});
+
+it('shows the head-to-head control in a server-backed game against Maria', async () => {
+  vi.mocked(mariaApi.start).mockResolvedValue(view(0));
+  render(
+    <MemoryRouter initialEntries={['/bar/cards/computer/maria']}>
+      <Routes>
+        <Route path="/bar/cards/computer/:opponentId" element={<DurakScreen />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('button', { name: 'Личные встречи · Мария' })).toBeEnabled();
+});
+
+it('uses the confirmed Maria revision to resume a paused table', async () => {
+  vi.mocked(mariaApi.start).mockResolvedValue(view(0));
+  vi.mocked(mariaApi.move)
+    .mockResolvedValueOnce({...view(1),paused:true,deadline:null})
+    .mockResolvedValueOnce(view(2));
+  const {result}=renderHook(()=>useMariaGame());
+  await waitFor(()=>expect(result.current.controller).not.toBeNull());
+  await act(async()=>result.current.controller!.setPaused!(true));
+  expect(result.current.controller?.paused).toBe(true);
+  await act(async()=>result.current.controller!.setPaused!(false));
+  expect(result.current.controller?.paused).toBe(false);
+  expect(vi.mocked(mariaApi.move).mock.calls.map(call=>call.slice(0,3))).toEqual([
+    ['match',0,'pause'],['match',1,'resume'],
+  ]);
 });

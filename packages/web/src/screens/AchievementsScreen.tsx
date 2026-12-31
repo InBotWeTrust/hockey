@@ -1,3 +1,4 @@
+import { sound } from '../audio/world.js';
 import '../achievements/barAchievements.css';
 import { useOnboardingGate } from '../onboarding/OnboardingGate.js';
 import { SectionLoading } from '../components/SectionLoading.js';
@@ -309,6 +310,7 @@ export function AchievementsScreen({
   const claimMutation = useMutation({
     mutationFn: (achievementId: string) => (dataSource?.claim ?? claimAchievement)(achievementId),
     onSuccess: (response) => {
+      sound(response.stage?.opened != null?'level':'achievement');
       triggerHaptic('success');
       queryClient.setQueryData(achievementKeys.all, {
         achievements: achievements.map((achievement) =>

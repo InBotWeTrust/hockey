@@ -1,3 +1,4 @@
+import {preferences} from '../audio/preferences.js';
 import { getTelegramMiniApp } from '../auth/telegramMiniApp.js';
 
 export type FeedbackRuntime = 'telegram-mini-app' | 'standalone-pwa' | 'browser';
@@ -85,6 +86,7 @@ export function runWebVibrationDiagnostic(): WebVibrationDiagnostic {
 }
 
 export function triggerHaptic(kind: HapticKind): void {
+  if (!preferences().vibration) return;
   if (document.visibilityState === 'hidden') return;
 
   try {
@@ -109,6 +111,7 @@ export function triggerHaptic(kind: HapticKind): void {
 }
 
 export function triggerShotOutcomeHaptic(kind: ShotOutcomeHapticKind): void {
+  if (!preferences().vibration) return;
   if (document.visibilityState === 'hidden') return;
 
   try {

@@ -1,0 +1,174 @@
+.sound-settings,
+.sound-group,
+.sound-levels {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  color: var(--ink);
+}
+.sound-settings {
+  margin: 0;
+  gap: 0;
+}
+.sound-settings h3 {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--liquid-ink);
+  line-height: 1.3;
+  margin: 22px 0 5px;
+  text-shadow: none;
+}
+.sound-settings .sound-group {
+  gap: 0;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--liquid-inset-bg);
+  border: 1px solid var(--liquid-border);
+}
+.sound-settings .sound-group > button[role='switch'] {
+  background: transparent !important;
+  border: none !important;
+  padding: 11px 0 !important;
+  border-radius: 0 !important;
+}
+.sound-settings .sound-group > :is(button[role='switch'], .sound-levels):not(:first-child) {
+  border-top: 1px solid var(--liquid-border-soft) !important;
+}
+.sound-levels {
+  padding: 12px 0 6px;
+  gap: 6px;
+}
+.sound-panel .sound-levels {
+  padding-inline: 12px;
+}
+.sound-levels label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 750;
+}
+.sound-levels output {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.sound-levels input {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: linear-gradient(to right, #2678c5 var(--fill), var(--liquid-border-soft) var(--fill))
+    center / 100% 5px no-repeat;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.sound-levels input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #163e6926;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #102e5338;
+}
+.sound-levels input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 1px solid #163e6926;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #102e5338;
+}
+.sound-help {
+  color: var(--liquid-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0 0 12px;
+  text-align: left;
+}
+.sound-panel .sound-help {
+  margin-inline: 12px;
+}
+.modal-card.sound-panel {
+  max-height: calc(100dvh - 44px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sound-panel .sound-group {
+  margin-top: 12px;
+  text-align: left;
+}
+.icon-btn.sound-button {
+  flex: none;
+  padding: 0;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.sound-button svg {
+  pointer-events: none;
+}
+.icon-btn.sound-button.sound-hockey {
+  width: 56px;
+  height: 56px;
+  border-radius: 20px;
+}
+.sound-hockey svg {
+  width: 22px;
+  height: 22px;
+}
+:root .app-shell :is(.section-scene__panel, .district-panel) > .sound-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: inherit;
+  border: var(--navigation-border);
+  background: rgba(225, 235, 255, 0.08);
+  box-shadow: none;
+}
+.section-scene__panel > .sound-button + .section-scene__navigation {
+  margin-right: 38px;
+}
+.district-panel:not(.district-panel--collapsed) .district-dock {
+  margin-right: 36px;
+}
+.app-shell .district-panel.district-panel--collapsed > .sound-button {
+  left: calc(100% + 10px);
+  top: 10px;
+  background: var(--liquid-card-bg);
+}
+.bar-space__header > .sound-button,
+.bar-staff-room__header > .sound-button {
+  margin-left: auto;
+  pointer-events: auto;
+}
+.bar-space__header > .sound-button {
+  position: static;
+}
+
+.district .district-panel {
+  overflow: visible;
+}
+.district .district-dock {
+  border-radius: 0 0 25px 25px;
+}
+.bar-space .bar-space__header:has(.sound-button) {
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+.sound-group button[role='switch'][aria-checked='true'] > span[aria-hidden='true'] {
+  background: #2678c5 !important;
+}
+.sound-group button[role='switch'] > span[aria-hidden='true'] > span {
+  background: white !important;
+}
+.sound-group button[role='switch']:focus-visible {
+  outline: 2px solid #2678c5 !important;
+}

@@ -111,7 +111,7 @@ export function keeperDimensions(defense: number, fatigue: number, protectionBon
 export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit, legacy = false) {
   const protection = keeperProtectionBonus(kit);
   if (!legacy && goalie.style) {
-    const { style: _style, ...symmetric } = goalie;
+    const symmetric = { ...goalie }; delete symmetric.style;
     goalie = symmetric;
   }
   const g = skill(goalie, 0),

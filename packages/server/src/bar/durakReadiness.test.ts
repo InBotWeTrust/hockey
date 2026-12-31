@@ -149,3 +149,22 @@ it.each([2, 3, 4, 5, 6])('renews every action at a %i-person table and preserves
   const pass = await commandCardRoom(pool, data.seats[take.game!.turn]!, 'room', take.revision, { type: 'move', action: { type: 'pass' } });
   expect(pass.game!.deadline).toBe(capacity === 2 ? 60000 : 50000);
 });
+it('protects the turn for a minute, then lets the computer play and restores the returning player', async () => {
+  const { pool, match } = fixture();
+  await getCardMatch(pool, 'a', 'match', { revision: 0, action: 'ready' });
+  await getCardMatch(pool, 'b', 'match', { revision: 0, action: 'ready' });
+  vi.setSystemTime(105000);
+  const actor = match.state.attacker === 0 ? 'a' : 'b';
+  const other = actor === 'a' ? 'b' : 'a';
+  const start = await getCardMatch(pool, actor, 'match');
+  vi.setSystemTime(146000);
+  const grace = await getCardMatch(pool, other, 'match');
+  expect(grace.revision).toBe(start.revision);
+  expect(grace.deadline).toBe(165000);
+  vi.setSystemTime(165000);
+  const taken = await getCardMatch(pool, other, 'match');
+  expect(taken.opponent.computer).toBe(true);
+  expect(taken.revision).toBeGreaterThan(start.revision);
+  expect((await getCardMatch(pool, actor, 'match')).result).toBeNull();
+  expect((await getCardMatch(pool, other, 'match')).opponent.computer).toBe(false);
+});

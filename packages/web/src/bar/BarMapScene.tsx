@@ -1,22 +1,26 @@
+import { SoundButton } from '../audio/SoundControls.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import {useBarSceneReady} from './useBarSceneReady.js';
 import {MapExitLink} from '../components/MapExitLink.js';
-import {useEffect,useLayoutEffect,useRef,useState,Fragment,type CSSProperties} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,Fragment,type CSSProperties} from 'react';
 import {barActionsFor,isBarAssetPath,type BarAction,type BarOccupantId} from '@hockey/game-core';
-import {ArrowLeft,X} from 'lucide-react';
+import {BarTerminal,Scoreboard,type TerminalTab} from './BarTerminal';
+import type {OnlineBarGame} from './barLobbyNavigation';
+import {ArrowLeft} from 'lucide-react';
 import type {BarSceneProps} from './BarScene.js';
 import {CharacterEmotionFigure} from './CharacterEmotionFigure.js';
 import {CharacterHitArea} from './CharacterHitArea.js';
 import {barCharacters,type BarCharacter} from './conversationApi.js';
 import {BarAvatarDock} from './BarAvatarDock.js';
 import {BarIdentityPanel} from './BarIdentityPanel.js';
-import {BarGamesLobby} from './games/BarGamesLobby.js';
 import {useHorizontalPan} from './useHorizontalPan.js';
 import {useBarLighting} from './barLighting.js';
 import {barMapBackground} from './barMapArtwork.js';
 import {CharacterGesture} from './characterGesture.js';
 import {useBarInvitation,type PendingBarInvitation} from './useBarInvitation.js';
 import './bar-map-scene.css';
+import './bar-terminal.css';
+import './hall-camera.css';
 
 // Coordinates belong to the full 2172 x 724 source, independent of viewport width.
 const classicPlaces:Partial<Record<BarOccupantId,{x:number;floor:number;height:number}>>={
@@ -31,7 +35,7 @@ const classicTargets:Target[]=[
  {id:'armwrestling',owner:'oleg',label:'Играть в армрестлинг с Олегом',box:[3.5,46,11,30],action:'armwrestling'},
  {id:'television',owner:'broadcasts',label:'Открыть трансляции',box:[18.3,22.5,10,18],action:'broadcasts'},
  {id:'club-cards',owner:'igor',label:'Клубные карты',box:[42.3,32,3.3,8]},
- {id:'scoreboard',owner:'igor',label:'Спортивный счёт',box:[37.5,4,7.6,14]},
+ {id:'scoreboard',owner:'igor',label:'Рейтинг бара',box:[37.75,4.35,6.65,12.1]},
  {id:'billiards',owner:'veronika',label:'Играть в бильярд с Вероникой',box:[49.8,23,5,30],action:'billiards'},
  {id:'terminal',owner:'online',label:'Открыть терминал',box:[57.5,23,4.5,17]},
  {id:'battleship',owner:'timofey',label:'Играть в морской бой с Тимофеем',box:[64,48,4.6,12],action:'battleship'},
@@ -48,15 +52,38 @@ const layeredPlaces:typeof classicPlaces={
  daria:{x:89,floor:64,height:40},
 };
 const newCharacters=new Set(['timofey','arsenich','maria','grigory','daria']);
-// The tabletop and all its legs are one independent sprite; click targets cover only the game.
+// Traced in a 1800 x 600 view of the layered panorama. The older portraits have different poses.
+const talkContours:Partial<Record<BarOccupantId,string>>={
+ oleg:'M124 179H165L170 208L166 219L187 233L205 317L197 341L202 401L224 437L212 453H175L166 361L158 330L145 345L144 399L110 403L99 329L84 286L91 246L121 220Z',
+ igor:'M664 110H700L704 136L701 150L720 165L726 210L714 221H646L642 183L650 161L667 151Z',
+ veronika:'M890 219H918L923 249L917 257L946 266L961 306L946 331L951 429L922 436L890 435L894 321L863 312L872 279L886 259Z',
+ timofey:'M1128 210H1164L1169 254L1196 262L1216 311L1207 329L1190 428L1161 426L1159 344L1132 340L1118 395L1095 389L1101 328L1089 305L1108 266L1129 254Z',
+ grigory:'M1310 232L1350 226L1358 263L1382 275L1402 320L1382 341L1394 417L1355 432L1334 355L1320 420L1291 424L1297 337L1263 308L1282 273L1307 265Z',
+ maria:'M1492 218L1531 216L1539 259L1559 274L1580 320L1567 333L1541 303L1540 342L1527 428L1490 429L1490 303L1467 331L1456 315L1475 270L1496 258Z',
+ daria:'M1584 147L1625 145L1634 185L1641 232L1626 281L1613 377L1581 378L1587 284L1572 236L1569 199L1582 184Z',
+ arsenich:'M1672 231H1713L1718 265L1743 280L1761 325L1745 354L1740 425L1704 420L1696 365L1683 434L1651 437L1658 347L1629 329L1649 280L1668 269Z',
+};
+const mapBox=(x:number,y:number,w:number,h:number):Target['box']=>[x/18,y/6,w/18,h/6];
+// Cover the visible surface and front edge, leaving knees and hands available for conversation.
+const gameZones:Record<string,Target['box']>={
+ armwrestling:mapBox(244,294,199,76),
+ battleship:mapBox(1056,333,102,71),
+ checkers:mapBox(1635,351,153,79),
+ 'maria-cards':mapBox(1441,356,112,54),
+ 'grigory-cards':mapBox(1252,355,120,56),
+ billiards:mapBox(871,103,112,157),
+ darts:mapBox(1700,123,87,100),
+ 'club-cards':mapBox(763,186,55,49),
+};
+
 const layeredProps=[
- {id:'armwrestling-table',target:'armwrestling',box:[13.3,45.4,11.4,33.6],game:[13.9,45.4,10.2,12]},
- {id:'battleship-table',target:'battleship',box:[57.7,54,7.5,23],game:[59,54,4.5,10]},
- {id:'checkers-table',target:'checkers',box:[90.8,57,8.6,24.3],game:[91.5,57,7.2,9]},
- {id:'maria-cards-table',target:'maria-cards',asset:'/bar/map-v36/cards-table-v1.webp',box:[79.2,59.5,8,17.5],game:[80,59.5,6.4,7]},
- {id:'grigory-cards-table',target:'grigory-cards',asset:'/bar/map-v36/cards-table-v1.webp',box:[68.5,59,8.8,19.2],game:[69.4,59,7,8]},
-] satisfies {id:string;target:string;asset?:string;box:Target['box'];game:Target['box']}[];
-const layeredTargets=classicTargets.map(target=>({...target,box:layeredProps.find(prop=>prop.target===target.id)?.game??(target.id==='darts'?[95.2,22,4.3,13.5]:target.box)}));
+ {id:'armwrestling-table',target:'armwrestling',box:[13.3,45.4,11.4,33.6]},
+ {id:'battleship-table',target:'battleship',box:[57.7,54,7.5,23]},
+ {id:'checkers-table',target:'checkers',box:[90.8,57,8.6,24.3]},
+ {id:'maria-cards-table',target:'maria-cards',asset:'/bar/map-v36/cards-table-v1.webp',box:[79.2,59.5,8,17.5]},
+ {id:'grigory-cards-table',target:'grigory-cards',asset:'/bar/map-v36/cards-table-v1.webp',box:[68.5,59,8.8,19.2]},
+] satisfies {id:string;target:string;asset?:string;box:Target['box']}[];
+const layeredTargets=classicTargets.map(target=>({...target,box:gameZones[target.id]??target.box}));
 const rectangle=([left,top,width,height]:Target['box']):CSSProperties=>({left:`${left}%`,top:`${top}%`,width:`${width}%`,height:`${height}%`});
 
 /** Local composition trial. Live bar contracts and the default scene remain unchanged. */
@@ -73,8 +100,20 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
  const gestureTarget=useRef<BarCharacter|null>(null);
  const [gesture]=useState(()=>new CharacterGesture(()=>{if(gestureTarget.current)incident.current?.(gestureTarget.current);}));
  const pan=useHorizontalPan(viewport,()=>gesture.cancel());
+ useEffect(()=>{const el=viewport.current;if(!el)return;const wheel=(e:WheelEvent)=>{if(e.ctrlKey||e.metaKey||!e.cancelable||Math.abs(e.deltaY)<=Math.abs(e.deltaX)||hideIdentity||el.scrollWidth<=el.clientWidth)return;e.preventDefault();el.scrollLeft+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientWidth:1)};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[hideIdentity]);
  const positioned=useRef(false);
- const [terminalOpen,setTerminalOpen]=useState(false);
+ const [game,setGame]=useState<OnlineBarGame>(onlineGame??'cards');
+ const [tvPinned,setTvPinned]=useState(false);
+ const resumeTv=useCallback(()=>setTvPinned(false),[]);
+ const chooseGame=(id:OnlineBarGame)=>{setGame(id);setTvPinned(true);};
+ const [terminalTab,setTerminalTab]=useState<TerminalTab|null>(null);
+ const terminalOpen=terminalTab!==null;
+ const [terminalSource,setTerminalSource]=useState<'terminal'|'tv'>('terminal');
+ const nearTerminal=terminalOpen&&terminalSource==='terminal'&&!hideIdentity;
+ const openTerminal=()=>{
+   setTerminalSource('terminal');
+   setTerminalTab('play');
+ };
  const slot=layout.slots.find(s=>s.id===activeSlotId)??layout.slots[0]!;
  const owner=slot.occupantId,profile=owner?layout.profiles[owner]:null;
  const incomingInvitation=useBarInvitation(owner==='online'&&!hideIdentity);
@@ -84,24 +123,41 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
  useEffect(()=>{
   if(owner!=='online'||!incomingInvitation||openedInvitation.current===incomingInvitation.id)return;
   openedInvitation.current=incomingInvitation.id;setTerminalInvitation(incomingInvitation);
-  if(!terminalDismissed.current)setTerminalOpen(true);
+  if(!terminalDismissed.current){
+   setGame(incomingInvitation.kind);
+   openTerminal();
+  }
  },[owner,incomingInvitation]);
  const active=useRef(owner);active.current=owner;
  const destination=(id:BarOccupantId)=>{
   const x=places[id]?.x;if(x===undefined||!viewport.current||!world.current)return null;
-  return Math.max(0,Math.min(world.current.clientWidth-viewport.current.clientWidth,world.current.clientWidth*x/100-viewport.current.clientWidth/2));
+  const width=viewport.current.clientWidth,room=world.current.clientWidth;
+  const person=room*x/100;
+  let left=person-width/2;
+  // On narrow screens keep the nearby pad or dartboard in reach alongside the person.
+  if(layered&&(id==='oleg'||id==='daria')){
+   const [start,,span]=id==='oleg'?gameZones.armwrestling!:gameZones.darts!;
+   const gameCenter=room*(start+span/2)/100;
+   const margin=id==='oleg'?32:Math.min(76,room*span/200);
+   left=Math.max(left,Math.min(person-width*.20,gameCenter+margin-width));
+  }
+  return Math.max(0,Math.min(room-width,left));
  };
  const centered=(id:BarOccupantId)=>{const left=destination(id);return left===null||Math.abs((viewport.current?.scrollLeft??0)-left)<=4;};
  const focus=(id:BarOccupantId,behavior:ScrollBehavior='smooth')=>{
   const left=destination(id);if(left===null)return;
+  if(viewport.current&&world.current){
+   world.current.style.setProperty('--pivot',(left+viewport.current.clientWidth/2)+'px');
+  }
   viewport.current?.scrollTo?.({left,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':behavior});
  };
- const select=(id:BarOccupantId)=>{const next=layout.slots.find(s=>s.occupantId===id);if(next){if(owner!==id||!centered(id))gesture.cancel();if(owner!==id)setTerminalOpen(false);if(owner===id)focus(id);onSelectSlot(next.id);}};
+ const select=(id:BarOccupantId)=>{const next=layout.slots.find(s=>s.occupantId===id);if(next){if(owner!==id||!centered(id))gesture.cancel();if(id!=='online')setTerminalTab(null);if(owner===id)focus(id);onSelectSlot(next.id);}};
  const ready=(id:BarOccupantId)=>{if(!layout.slots.some(s=>s.occupantId===id))return false;select(id);return true;};
  const act=(action:BarAction,id:BarOccupantId)=>{if(ready(id))onAction(action,id);};
- useLayoutEffect(()=>{if(owner)focus(owner,positioned.current?'smooth':'auto');positioned.current=true;if(owner!=='online')setTerminalOpen(false);gesture.cancel();gestureTarget.current=null;},[owner]);
- useEffect(()=>{if(onlineGame&&owner==='online'&&!hideIdentity){setTerminalInvitation(null);setTerminalOpen(true);}},[onlineGame,onlineRequestKey,owner,hideIdentity]);
+ useLayoutEffect(()=>{if(owner)focus(owner,positioned.current?'smooth':'auto');positioned.current=true;if(owner!=='online')setTerminalTab(null);gesture.cancel();gestureTarget.current=null;},[owner]);
+ useEffect(()=>{if(onlineGame&&owner==='online'&&!hideIdentity){setGame(onlineGame);setTerminalInvitation(null);openTerminal();}},[onlineGame,onlineRequestKey,owner,hideIdentity]);
  useEffect(()=>()=>gesture.cancel(),[gesture]);
+ useLayoutEffect(()=>{if(hideIdentity&&owner)focus(owner,"auto")},[hideIdentity]);
  useEffect(()=>{
   const el=viewport.current;if(!el||typeof ResizeObserver==='undefined')return;
   let width=el.clientWidth,height=el.clientHeight;
@@ -113,7 +169,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
     ? <SectionLoading message="Не удалось загрузить бар." retry={retry}/>
     : <SectionLoading message="Загружаем бар…"/>}
  </div>}
- <main ref={scene} aria-busy={status!=='ready'} className="bar-space bar-map-scene" data-bar-map-preview={layered?'v30':'v29'} data-bar-lighting={lighting.phase}>
+ <main ref={scene} data-near-terminal={nearTerminal?"yes":"no"} data-focus={owner} data-talking={hideIdentity?"yes":"no"} aria-busy={status!=='ready'} className="bar-space bar-map-scene" data-bar-map-preview={layered?'v30':'v29'} data-bar-lighting={lighting.phase}>
   <div ref={viewport} className="bar-map-viewport" aria-label="Панорама бара" tabIndex={0} {...pan}
    onContextMenu={e=>{if((e.target as Element).closest('[data-bar-character]'))e.preventDefault();}}
    onPointerDown={e=>{
@@ -125,6 +181,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
    onPointerUp={e=>gesture.up(e.pointerId)} onPointerCancel={()=>gesture.cancel()}>
 
    <div ref={world} className="bar-map-world">
+    <div className="bar-camera-layers">
     {layered&&lighting.previous&&<img className="bar-map-background" src={barMapBackground(lighting.previous)} alt="" draggable={false}/>}
     <img key={background} className={`bar-map-background${layered&&lighting.previous?' bar-map-background--enter':''}`} data-bar-map-background src={background} alt="" draggable={false}/>
     {layered&&(['timofey','arsenich','maria'] as const).filter(id=>!layout.slots.some(slot=>slot.occupantId===id)).map(id=>{
@@ -144,7 +201,12 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
      {!hideIdentity&&<div className={`bar-map-character bar-map-character--hit${id==='igor'?' bar-map-character--behind-counter':''}`} data-map-character-hit={id}
       style={{left:`${place.x-width/2}%`,top:`${place.floor-place.height}%`,width:`${width}%`,height:`${place.height}%`}}
       onClick={()=>{select(id);onTalk?.(id as BarCharacter);}}>
-      <CharacterHitArea character={id as BarCharacter} x={50} y={50} style={{inset:0,width:'100%',height:'100%'}}/>
+      {layered&&talkContours[id]?(
+       <svg className="bar-space__character-hit" style={{inset:0,width:'100%',height:'100%',overflow:'visible'}}
+        viewBox={[(place.x-width/2)*18,(place.floor-place.height)*6,width*18,place.height*6].join(' ')}>
+        <path data-bar-character={id} d={talkContours[id]}/>
+       </svg>
+      ):<CharacterHitArea character={id as BarCharacter} x={50} y={50} style={{inset:0,width:'100%',height:'100%'}}/>}
      </div>}
      </Fragment>;
     })}
@@ -155,24 +217,34 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
      const emptyAsset=prop.id==='battleship-table'?'battleship-table':prop.id==='checkers-table'?'checkers-table':prop.id==='maria-cards-table'?'cards-table':null;
      return <img key={prop.id} data-map-prop={prop.id} className="bar-map-prop" src={empty&&emptyAsset?`/bar/novice-furniture-v1/${emptyAsset}.webp`:'asset' in prop?prop.asset:`/bar/map-v30/${prop.id}-v1.webp`} style={rectangle(prop.box)} alt="" draggable={false}/>;
     })}
-    {!hideIdentity&&targets.filter(target=>layout.slots.some(slot=>slot.occupantId===target.owner)).map(target=><button key={target.id} className="bar-map-target" data-map-target={target.id} aria-label={target.label} style={rectangle(target.box)} onClick={()=>{
+    {targets.filter(target=>(!hideIdentity||target.id==='scoreboard')&&layout.slots.some(slot=>slot.occupantId===target.owner)).map(target=>target.id==='scoreboard'
+      ? <Scoreboard key={target.id} style={rectangle(target.box)} label={target.label} disabled={hideIdentity} paused={terminalOpen}
+          selection={tvPinned?game:null} onChoose={chooseGame} onResume={resumeTv}
+          onOpen={id=>{chooseGame(id);setTerminalSource('tv');setTerminalTab('rating');}}/>
+      : <button key={target.id} className="bar-map-target" data-map-target={target.id} data-tabletop={layered&&layeredProps.some(prop=>prop.target===target.id)?true:undefined} disabled={hideIdentity} aria-label={target.label} style={rectangle(target.box)} onClick={()=>{
      if(!ready(target.owner))return;
      if(target.action)onAction(target.action,target.owner);
-     else if(target.id==='terminal')setTerminalOpen(true);
+     else if(target.id==='terminal')openTerminal();
      else if(target.id==='club-cards')onVisitorShop?.();
-    }}><span className="bar-map-pulse" aria-hidden="true"><span className="bar-map-pulse__ring"/></span></button>)}
+    }}>{!hideIdentity&&<span className="bar-map-pulse" aria-hidden="true"><span className="bar-map-pulse__ring"/></span>}</button>)}
     {!hideIdentity&&layered&&<MapExitLink className="bar-map-target bar-map-exit">{null}</MapExitLink>}
     {!hideIdentity&&onStaffRoom&&<button className="bar-map-target bar-map-target--secret" aria-label="Открыть служебную дверь" style={rectangle([27,16,3.3,8])} onClick={()=>onStaffRoom(layout.slots.find(s=>s.occupantId==='broadcasts')?.id??slot.id)}/>}
+    </div>
    </div>
   </div>
-  <header className="bar-space__header bonus-games-catalog__header">{onBack&&<button className="icon-btn catalog-header-back" aria-label="Назад" onClick={onBack}><ArrowLeft size={16}/></button>}<h1 className="screen-title-on-arena">Бар «4-й период»</h1></header>
+  <header className="bar-space__header bonus-games-catalog__header">{onBack&&<button className="icon-btn catalog-header-back" aria-label="Назад" onClick={onBack}><ArrowLeft size={16}/></button>}<h1 className="screen-title-on-arena">Бар «4-й период»</h1><SoundButton room="bar" /></header>
   {notice&&<div className="bar-space__notice">{notice}</div>}
-  {terminalOpen&&<section className="bar-space__actions bar-space__actions--terminal" aria-label="Играть онлайн"><div className="bar-terminal-header"><span>Играть онлайн</span><button className="icon-btn" aria-label="Закрыть терминал" onClick={()=>{terminalDismissed.current=true;setTerminalOpen(false);}}><X size={19}/></button></div><BarGamesLobby key={terminalInvitation?.id??'manual'} initial={terminalInvitation?.kind??onlineGame??'cards'} embedded/></section>}
+  {terminalTab&&!hideIdentity&&<BarTerminal
+    key={terminalInvitation?.id??'manual'}
+    tab={terminalTab} select={setTerminalTab} initial={game} onChoose={chooseGame}
+    close={()=>{terminalDismissed.current=true;setTerminalTab(null);}}
+  />}
   {!hideIdentity&&<div className={`bar-bottom-chrome${terminalOpen?' bar-bottom-chrome--terminal-open':''}`}>
    <section className="bar-space__actions" aria-live="polite" hidden={terminalOpen}>{profile&&owner&&<BarIdentityPanel key={owner} profile={profile} characterId={owner} actions={barActionsFor(owner)} conversationStarted={conversationStarted}
     {...(onTalk&&barCharacters.includes(owner as BarCharacter)?{onTalk:()=>onTalk(owner as BarCharacter)}:{})}
-    onAction={action=>{if(owner==='online')setTerminalOpen(true);else act(action,owner);}}/>}</section>
-   <BarAvatarDock layout={dockLayout} activeSlotId={activeSlotId} activityCounts={activityCounts} onSelectSlot={id=>{const next=layout.slots.find(s=>s.id===id);if(next?.occupantId)select(next.occupantId);}}/>
+    onAction={action=>{if(owner==='online')openTerminal();else act(action,owner);}}/>}</section>
+   <BarAvatarDock layout={dockLayout} activeSlotId={activeSlotId} activityCounts={activityCounts} onSelectSlot={id=>{const next=layout.slots.find(s=>s.id===id);if(next?.occupantId){select(next.occupantId);if(next.occupantId==='online')openTerminal();}}}/>
   </div>}
- </main></>;
+ </main>
+ </>;
 }

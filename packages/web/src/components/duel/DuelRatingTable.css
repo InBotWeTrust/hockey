@@ -1,0 +1,19 @@
+/* Keep the sticky row in the same container as the standings. */
+.tournament-details__content.duel-rating-table-card:has(> .tournament-standing-table--duel-rating) {
+  display: flex;
+  flex-direction: column;
+}
+
+.duel-rating-table-card > .duel-rating-pin {
+  flex: none;
+}
+
+.duel-rating-pin {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--liquid-solid-bg);
+  box-shadow: 0 -3px 10px rgb(0 0 0 / 14%);
+}

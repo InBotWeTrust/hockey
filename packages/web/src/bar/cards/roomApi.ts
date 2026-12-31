@@ -1,7 +1,16 @@
 import { apiFetch } from '../../api/apiFetch.js';
-import type { durakTable } from '@hockey/game-core';
+import type { BarCharacterId, durakTable } from '@hockey/game-core';
 import type { Card, Suit, Pair } from './rules.js';
 export type RoomView = {
+  party?: boolean;
+  open?: boolean;
+  free?: number;
+  cost?: number;
+  failure?: string;
+  solo?: boolean;
+  paused?: boolean;
+  fast?: boolean;
+  line?: { at: number; seat: string; text: string; reaction: string };
   id: string;
   owner: string;
   capacity: number;
@@ -15,9 +24,13 @@ export type RoomView = {
   revision: number;
   serverNow: number;
   pending: string[];
-  invitations?: { id: string; userId: string; displayName: string; avatarUrl?: string | null }[];
+  invitations?: { replace?: string; id: string; userId: string; displayName: string; avatarUrl?: string | null }[];
   left?: boolean;
   seats: {
+    character?: BarCharacterId;
+    place?: number;
+    computer?: boolean;
+    reserved?: boolean;
     userId: string;
     displayName: string;
     avatarUrl: string | null;
@@ -42,22 +55,55 @@ export type RoomView = {
   };
 };
 export type RoomCommand =
-  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'ready' }
+  | { type: 'fill' | 'edit' | 'fast' }
+  | { type: 'bot'; character: string; replace?: string }
+  | { type: 'remove'; seat: string }
+  | { type: 'open'; open: boolean }
+  | { type: 'stats'; paused: boolean }
+  | { type: 'leave' | 'renew' | 'pause' | 'propose' | 'start' | 'ready' }
   | { type: 'move'; action: durakTable.TableAction };
 export const joinRoom = (capacity: number | number[], searching = true) =>
   apiFetch<{ roomId: string }>('/bar/cards/rooms', {
     method: 'POST',
     body: JSON.stringify({ capacity, searching }),
   });
-export const readRoom = (id: string, signal?: AbortSignal) => apiFetch<RoomView>(`/bar/cards/rooms/${id}`, { ...(signal ? { signal } : {}) });
-export const roomCommand = (id: string, revision: number, command: RoomCommand, signal?: AbortSignal) =>
+export const readRoom = (id: string, signal?: AbortSignal) =>
+  apiFetch<RoomView>(`/bar/cards/rooms/${id}`, { ...(signal ? { signal } : {}) });
+export const roomCommand = (
+  id: string,
+  revision: number,
+  command: RoomCommand,
+  signal?: AbortSignal,
+) =>
   apiFetch<RoomView>(`/bar/cards/rooms/${id}`, {
     ...(signal ? { signal } : {}),
     method: 'POST',
     body: JSON.stringify({ revision, command }),
   });
-export const roomInvite = (id: string, userId: string) =>
+export const roomInvite = (id: string, userId: string, replace?: string) =>
   apiFetch(`/bar/cards/rooms/${id}/invites`, {
     method: 'POST',
-    body: JSON.stringify({ userId }),
+    body: JSON.stringify({ userId, replace }),
   });
+
+export const createParty = (capacity: number, rematch?: string, repeat = true) =>
+  apiFetch<{ roomId: string }>('/bar/cards/parties', {
+    method: 'POST',
+    body: JSON.stringify({ capacity, rematch, repeat }),
+  });
+export type PartyInfo = {
+  id: string;
+  seats: string[];
+  status: RoomView['status'];
+  member: boolean;
+  personal: boolean;
+  personalInviteId?: string;
+  replaces?: string;
+  open: boolean;
+  capacity: number;
+  cost: number;
+  free: number;
+};
+export const inspectParty = (id: string) => apiFetch<PartyInfo>('/bar/cards/parties/' + id);
+export const joinParty = (id: string) =>
+  apiFetch<{ roomId: string }>('/bar/cards/parties/' + id + '/join', { method: 'POST' });

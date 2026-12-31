@@ -1,25 +1,14 @@
+import {StakeAnswer} from '../../bar/DuelActions.js';
+import type { BarInviteMetadata } from '../../bar/inviteMetadata.js';
+export type { BarInviteMetadata } from '../../bar/inviteMetadata.js';
 import { useBarMenuStore } from '../../bar/barMenuStore.js';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import type { BarGameId } from '@hockey/game-core';
 import { gameApi } from '../../bar/games/api.js';
 import { respond as respondCards } from '../../bar/cards/onlineApi.js';
 import { chatKeys } from '../../lib/queryKeys.js';
-export type BarInviteMetadata = {
-  type: 'bar_game_invite'; inviteId: string; kind: BarGameId | 'cards'; senderId: string; receiverId: string;
-  capacity: number; capacities?: number[]; expiresAt: string; status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
-  matchId: string | null; roomId: string | null;
-};
-const kinds = ['cards', 'darts', 'checkers', 'billiards', 'ochko', 'armwrestling', 'battleship'];
-export function parseBarInvite(value: unknown): BarInviteMetadata | null {
-  if (!value || typeof value !== 'object') return null;
-  const m = value as Record<string, unknown>;
-  if (m.type !== 'bar_game_invite' || typeof m.inviteId !== 'string' || !kinds.includes(String(m.kind)) || typeof m.senderId !== 'string' || typeof m.receiverId !== 'string' || typeof m.capacity !== 'number' || typeof m.expiresAt !== 'string' || !Number.isFinite(Date.parse(m.expiresAt)) || !['pending', 'accepted', 'declined', 'cancelled', 'expired'].includes(String(m.status)) || !(m.matchId === null || typeof m.matchId === 'string') || !(m.roomId === null || typeof m.roomId === 'string')) return null;
-  if (m.capacities !== undefined && (!Array.isArray(m.capacities) || !m.capacities.length || m.capacities.some(n => typeof n !== 'number' || !Number.isInteger(n) || n < 2 || n > 6))) return null;
-  return m as BarInviteMetadata;
-}
-const statusCopy = { pending: 'Ожидаем ответа', accepted: 'Приглашение принято', declined: 'Приглашение отклонено', cancelled: 'Приглашение отменено', expired: 'Срок приглашения истёк' };
+const statusCopy = { countered:'Получено встречное предложение', pending: 'Ожидаем ответа', accepted: 'Приглашение принято', declined: 'Приглашение отклонено', cancelled: 'Приглашение отменено', expired: 'Срок приглашения истёк' };
 export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata; isOwn: boolean }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -57,7 +46,7 @@ export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata;
     if (lock.current || status !== 'pending' || Date.now() >= Date.parse(invite.expiresAt)) return;
     lock.current = true; setBusy(true); setError(null);
     try {
-      const result = invite.kind === 'cards' ? await respondCards(invite.inviteId, action) : await gameApi.respond(invite.inviteId, action);
+      const result = invite.kind === 'cards' ? await respondCards(invite.inviteId, action,...(invite.stars?[invite.stars]:[])) : await gameApi.respond(invite.inviteId, action,...(invite.stars?[invite.stars]:[]));
       setLocal({ ...invite, lobbyAtResponse: useBarMenuStore.getState()[lobbyKey], status: action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'cancelled', matchId: result.matchId, roomId: 'roomId' in result && typeof result.roomId === 'string' ? result.roomId : null });
       void qc.invalidateQueries({ queryKey: chatKeys.all });
     } catch (e) {
@@ -73,7 +62,7 @@ export function BarInviteActions({ invite, isOwn }: { invite: BarInviteMetadata;
     {status === 'pending' ? <>
       <div style={{fontSize:12,opacity:.8}}>{isOwn ? 'Ожидаем ответа' : 'Приглашение в игру'} · {remaining}</div>
       <div style={{display:'flex',gap:8}}>
-        {isOwn ? <button className="btn btn--ghost" style={buttonStyle} disabled={busy} onClick={() => void answer('cancel')}>Отменить приглашение</button> : <>
+        {isOwn ? <button className="btn btn--ghost" style={buttonStyle} disabled={busy} onClick={() => void answer('cancel')}>Отменить приглашение</button> : invite.stars!==undefined&&!invite.roomId?<StakeAnswer id={invite.inviteId} cards={invite.kind==='cards'} stars={invite.stars} busy={busy} answer={action=>void answer(action)} done={()=>setLocal({...invite,status:'countered',lobbyAtResponse:null})}/>:<>
           <button className="btn btn--ghost" style={buttonStyle} disabled={busy} onClick={() => void answer('decline')}>Отклонить</button>
           <button className="btn btn--cta" style={buttonStyle} disabled={busy} onClick={() => void answer('accept')}>Принять</button>
         </>}

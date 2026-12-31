@@ -1756,6 +1756,14 @@ describe('DailyScreen', () => {
     ).toEqual({ label: 'Следующая игра:', value: '8 сентября в 13:00 (мск)', countdown: false });
   });
 
+  it('switches from tomorrow to a countdown exactly at Moscow midnight', () => {
+    const next = '2026-09-05T21:03:00.000Z';
+    expect(tournamentNextGameDisplay(next, Date.parse('2026-09-05T20:59:59.999Z')))
+      .toEqual({ label: 'Следующая игра:', value: 'Завтра в 00:03 (мск)', countdown: false });
+    expect(tournamentNextGameDisplay(next, Date.parse('2026-09-05T21:00:00Z')))
+      .toEqual({ label: 'Следующая игра через:', value: '03:00', countdown: true });
+  });
+
   it('keeps the countdown for the next game on the same Moscow day', () => {
     expect(
       tournamentNextGameDisplay('2026-09-05T11:00:00.000Z', Date.parse('2026-09-05T10:55:10.000Z')),
@@ -4869,8 +4877,9 @@ describe('DailyScreen', () => {
     expect(scoreboardText.indexOf('ГОЛЫ')).toBeGreaterThan(scoreboardText.indexOf('ПЕРИОД'));
     expect(scoreboardText.indexOf('БРОСКИ')).toBeGreaterThan(scoreboardText.indexOf('ГОЛЫ'));
     expect(scoreboardText.indexOf('ВРЕМЯ')).toBeGreaterThan(scoreboardText.indexOf('БРОСКИ'));
-    fireEvent.click(screen.getByRole('button', { name: 'Звук в разработке' }));
-    expect(screen.getByText('Звук в разработке').closest('[role="status"]')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Выключить звук' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }));
+    expect(screen.getByRole('button', { name: 'Выключить звук' })).toBeEnabled();
     expect(screen.getByText('60/90')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'День завершён' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ИГРА ЗАВЕРШЕНА' })).not.toBeInTheDocument();
@@ -6312,8 +6321,9 @@ describe('DailyScreen', () => {
     expect(useTrainingSessionStore.getState().data?.selected_period).toBe(3);
     expect(screen.getByText('21/500')).toBeInTheDocument();
     expect(screen.getByText('ЛИМИТ')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Звук в разработке' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Звук в разработке');
+    fireEvent.click(screen.getByRole('button', { name: 'Выключить звук' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }));
+    expect(screen.getByRole('button', { name: 'Выключить звук' })).toBeEnabled();
     expect(
       screen.queryByRole('group', { name: 'Дизайн тренировочной площадки' }),
     ).not.toBeInTheDocument();
@@ -10239,6 +10249,7 @@ describe('DailyScreen', () => {
   });
 
   it('waits for the authoritative tournament result before opening the result modal', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-05T14:00:00Z'));
     const tournamentMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
       source: 'tournament',
@@ -10331,6 +10342,7 @@ describe('DailyScreen', () => {
   });
 
   it('shows a tournament series result without league points and counts down the break', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-05T14:00:00Z'));
     const tournamentMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
       source: 'tournament',

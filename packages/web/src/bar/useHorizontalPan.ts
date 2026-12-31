@@ -10,6 +10,7 @@ export function useHorizontalPan(ref:RefObject<HTMLElement>, onMove?:()=>void):H
    blocked.current=false;
    const el=ref.current;if(!el)return;
    el.scrollTo?.({left:el.scrollLeft,behavior:'instant' as ScrollBehavior});
+   if((e.target as Element).closest('[data-own-pan]')){drag.current=null;return;}
    drag.current={x:e.clientX,y:e.clientY,left:el.scrollLeft,mouse:e.pointerType==='mouse',moved:false};
   },
   onPointerMoveCapture:e=>{
