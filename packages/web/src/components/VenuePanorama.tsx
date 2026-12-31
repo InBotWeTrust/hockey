@@ -76,7 +76,7 @@ export function VenuePanorama({
   if (!scene || standalone) return <>{children}</>;
   if (scene.id === 'apartment') {
     return <VenueContext.Provider value={context}>
-      <ChunkLoadBoundary><Suspense fallback={<SectionLoading />}><ApartmentHome key={owner ?? 'guest'} owner={owner}>{children}</ApartmentHome></Suspense></ChunkLoadBoundary>
+      <ChunkLoadBoundary><Suspense fallback={<SectionLoading />}><ApartmentHome key={owner ?? 'guest'}>{children}</ApartmentHome></Suspense></ChunkLoadBoundary>
     </VenueContext.Provider>;
   }
   return (

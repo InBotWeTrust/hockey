@@ -9,10 +9,7 @@ beforeEach(() => localStorage.clear());
 function Location() {
   return <output aria-label="Маршрут">{useLocation().pathname}</output>;
 }
-function setup(initial = '/profile', empty = false, panel = false) {
-  if (!panel && !localStorage.getItem('apartment-appearance:test')) {
-    localStorage.setItem('apartment-appearance:test', JSON.stringify({ design: 'base', version: 2 }));
-  }
+function setup(initial = '/profile', empty = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -31,7 +28,7 @@ function setup(initial = '/profile', empty = false, panel = false) {
   const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initial]}>
-        <ApartmentHome owner="test">
+        <ApartmentHome>
           <p>Содержимое действующего профиля</p>
           <input aria-label="Черновик" defaultValue="" />
         </ApartmentHome>
@@ -46,7 +43,7 @@ function setup(initial = '/profile', empty = false, panel = false) {
   return view;
 }
 it('shares the five menu routes across both halves of the panel room', () => {
-  const view = setup('/profile', false, true);
+  const view = setup();
   expect(screen.getByRole('img', { name: 'Квартира: Панельный дом' })).toBeVisible();
   expect(view.container.querySelector('[data-layer="player"]')).toBeNull();
   const tabs = screen.getAllByRole('tab');
@@ -75,7 +72,7 @@ it('opens the existing profile as a dismissible interface over the room', async 
   await waitFor(() =>
     expect(screen.queryByRole('region', { name: 'Профиль' })).not.toBeInTheDocument(),
   );
-  expect(screen.getByRole('img', { name: 'Квартира: Базовая' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Квартира: Панельный дом' })).toBeInTheDocument();
 });
 it('keeps the apartment mounted while opening the existing friends route', async () => {
   setup();
@@ -116,35 +113,24 @@ it.each([false, true])('keeps free scroll after a mouse drag (panel %s)', async 
   fireEvent.pointerUp(surface, { clientX: 250, clientY: 255 });
   expect(surface.scrollLeft).toBe(30);
 });
-it('uses one continuous floor image rather than wrapping it at the room edge', () => {
-  const view = setup();
-  const floorImage = view.container.querySelector('[data-surface="floor"]');
-  expect(floorImage?.tagName).toBe('image');
-  expect(Number(floorImage?.getAttribute('x'))).toBeLessThan(-30);
-  expect(floorImage?.closest('pattern')).toBeNull();
-});
 it('ignores vertical gestures and cancels interrupted drags', () => {
   setup();
   const surface = screen.getByRole('group', { name: 'Перемещение по квартире' });
   fireEvent.pointerDown(surface, { clientX: 280, clientY: 250, button: 0, pointerType: 'mouse', isPrimary: true });
-  fireEvent.pointerMove(surface, { clientX: 275, clientY: 370 });
-  fireEvent.pointerUp(surface, { clientX: 275, clientY: 370 });
-  expect(screen.getByRole('img', { name: 'Квартира: Базовая' }).getAttribute('viewBox')).toMatch(
-    /^-30 /,
-  );
+  fireEvent.pointerMove(surface, { clientX: 280, clientY: 370 });
+  fireEvent.pointerUp(surface, { clientX: 280, clientY: 370 });
+  expect(surface.scrollLeft).toBe(0);
   fireEvent.pointerDown(surface, { clientX: 280, clientY: 250, button: 0, pointerType: 'mouse', isPrimary: true });
   fireEvent.pointerCancel(surface);
   fireEvent.pointerMove(surface, { clientX: 30, clientY: 250 });
   fireEvent.pointerUp(surface, { clientX: 30, clientY: 250 });
-  expect(screen.getByRole('img', { name: 'Квартира: Базовая' }).getAttribute('viewBox')).toMatch(
-    /^-30 /,
-  );
+  expect(surface.scrollLeft).toBe(0);
   vi.unstubAllGlobals();
 });
 
 it('opens object interfaces and returns to the room without losing content', async () => {
   setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Персонаж: профиль' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Свитер: профиль' }));
   const content = screen.getByText('Содержимое действующего профиля');
   expect(screen.getByRole('region', { name: 'Профиль' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('tab', { selected: true }));
@@ -155,14 +141,6 @@ it('opens object interfaces and returns to the room without losing content', asy
   fireEvent.click(screen.getByRole('button', { name: 'Телевизор: сюжет' }));
   expect(screen.getByRole('region', { name: 'Сюжет' })).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
-it('opens appearance inside the same panel and returns to settings', () => {
-  setup('/profile/settings');
-  fireEvent.click(screen.getByRole('button', { name: /^Оформление квартиры/ }));
-  expect(screen.getByRole('region', { name: 'Оформление квартиры' })).toBeInTheDocument();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'К настройкам' }));
-  expect(screen.getByRole('region', { name: 'Настройки' })).toBeInTheDocument();
 });
 
 it('retains draft values and scroll position when collapsed', () => {
@@ -183,7 +161,7 @@ it('retains draft values and scroll position when collapsed', () => {
 it('does not activate an object after dragging across it or block the next dock click', () => {
   setup();
   const surface = screen.getByRole('group', { name: 'Перемещение по квартире' });
-  const target = screen.getByRole('button', { name: 'Персонаж: профиль' });
+  const target = screen.getByRole('button', { name: 'Свитер: профиль' });
   fireEvent.pointerDown(target, { clientX: 280, clientY: 250, button: 0, pointerType: 'mouse', isPrimary: true });
   fireEvent.pointerMove(surface, { clientX: 220, clientY: 255 });
   fireEvent.pointerUp(surface, { clientX: 220, clientY: 255 });
@@ -194,14 +172,14 @@ it('does not activate an object after dragging across it or block the next dock 
   vi.unstubAllGlobals();
 });
 
-it('keeps a fixed HTML pulse anchor for each object with the character marker on the chest', () => {
+it('keeps a fixed HTML pulse anchor for each object with the profile marker on the jersey', () => {
   const view = setup();
   const player = view.container.querySelector<HTMLElement>('[data-pulse-for="profile"]')!;
   expect(player).not.toBeNull();
   expect(player.querySelector('span.home-apartment__pulse-ring')).not.toBeNull();
   const target = view.container.querySelector('[data-apartment-page="profile"] rect')!;
-  const chestY = Number(target.getAttribute('y')) + Number(target.getAttribute('height')) * .25;
-  expect(parseFloat(player.style.top)).toBeCloseTo((chestY + 60) / 840 * 100);
+  const jerseyY = Number(target.getAttribute('y')) + Number(target.getAttribute('height')) * .5;
+  expect(parseFloat(player.style.top)).toBeCloseTo(jerseyY / 1254 * 100);
   expect(view.container.querySelector('.home-apartment__object-glow')).toBeNull();
 });
 it('keeps the dock while opening a terminal-style interface without duplicated identity', () => {
@@ -283,7 +261,7 @@ it('asks the browser to smoothly center the object selected from the dock', () =
   const viewport = screen.getByRole('group', { name: 'Перемещение по квартире' });
   fireEvent.click(screen.getByRole('tab', { name: 'Настройки' }));
   const center = Number(view.container.querySelector('[data-apartment-page="settings"]')!.getAttribute('data-center-x'));
-  expect(viewport.scrollTo).toHaveBeenLastCalledWith({ left: Math.max(0, Math.min(894 - 450, center + 30 - 225)), behavior: 'smooth' });
+  expect(viewport.scrollTo).toHaveBeenLastCalledWith({ left: Math.max(0, Math.min(900 - 450, center * (900 / 1254) - 225)), behavior: 'smooth' });
 });
 it('keeps the same settings surface when entering and leaving a subsection', () => {
   setup('/profile/settings');
@@ -300,18 +278,16 @@ it('bounds the full room geometry at the painted right edge and clamps keyboard 
  setup();
  const surface=screen.getByRole('group',{name:'Перемещение по квартире'});
  for(let i=0;i<20;i++) fireEvent.keyDown(surface,{key:'ArrowRight'});
- expect(surface.scrollLeft).toBe(894-450);
- expect(screen.getByRole('img',{name:'Квартира: Базовая'})).toHaveAttribute('viewBox','-30 -60 894 840');
+ expect(surface.scrollLeft).toBe(900-450);
+ expect(screen.getByRole('img',{name:'Квартира: Панельный дом'})).toHaveAttribute('src','/apartment/panel-room-v2.webp');
  for(let i=0;i<20;i++) fireEvent.keyDown(surface,{key:'ArrowLeft'});
  expect(surface.scrollLeft).toBe(0);
 });
 it('opens settings shortcuts from room objects and retains the laptop settings menu', () => {
  setup();
  for (const [label, title] of [
-  ['Зеркало: имя, аватар и описание','Профиль'],
   ['Окно: город и погода','Город'],
   ['Лампа: тема приложения','Тема приложения'],
-  ['Каталог: оформление квартиры','Оформление квартиры'],
  ] as const) {
   fireEvent.click(screen.getByRole('button',{name:label}));
   expect(screen.getByRole('region',{name:title})).toHaveClass('home-apartment-panel--settings');
@@ -323,13 +299,6 @@ it('opens settings shortcuts from room objects and retains the laptop settings m
  expect(screen.queryByRole('button',{name:'К настройкам'})).not.toBeInTheDocument();
 });
 
-it('renders generated phone and laptop sprites instead of geometric stand-ins', () => {
- const view=setup();
- for(const id of ['phone','laptop','mirror','catalogue','lamp']) {
-  expect(view.container.querySelector(`image[data-layer="${id}"]`)).toHaveAttribute('href',`/apartment/interactive/${id}-${id === 'mirror' ? 'v2' : 'v1'}.webp`);
- }
- expect(view.container.querySelector('.home-apartment__devices')).toBeNull();
-});
 
 it('dismisses content from empty room space and switches directly to another object', () => {
  setup();
@@ -370,7 +339,7 @@ it('uses native horizontal scroll position without closing content or snapping',
  const viewport=screen.getByRole('group',{name:'Перемещение по квартире'});
  viewport.scrollLeft=137;
  fireEvent.scroll(viewport);
- expect(screen.getByRole('img',{name:'Квартира: Базовая'})).toHaveAttribute('viewBox','-30 -60 894 840');
+ expect(screen.getByRole('img',{name:'Квартира: Панельный дом'})).toHaveAttribute('src','/apartment/panel-room-v2.webp');
  expect(viewport.scrollLeft).toBe(137);
  expect(screen.getByRole('region',{name:'Профиль'})).toBeInTheDocument();
 });
@@ -404,19 +373,18 @@ it.each([false, true])('exits through the persistent bottom menu arrow with cont
   expect(screen.getByLabelText('Маршрут')).toHaveTextContent('/sections');
 });
 
-it('keeps both scene viewBoxes fixed during native scroll without rebuilding room objects', () => {
+it('keeps the scene and hit boxes fixed during native scroll without rebuilding room objects', () => {
   const view = setup();
   const surface = screen.getByRole('group', { name: 'Перемещение по квартире' });
-  const art = screen.getByRole('img', { name: 'Квартира: Базовая' });
+  const art = screen.getByRole('img', { name: 'Квартира: Панельный дом' });
   const targets = screen.getByRole('group', { name: 'Предметы квартиры' });
-  const artBox = art.getAttribute('viewBox'), hitBox = targets.getAttribute('viewBox');
-  const furniture = view.container.querySelector('[data-layer="sofa"]');
+  const artBox = art.getAttribute('src'), hitBox = targets.getAttribute('viewBox');
   for (const left of [25, 137, 250, 90]) {
     surface.scrollLeft = left;
     fireEvent.scroll(surface);
-    expect(art).toHaveAttribute('viewBox', artBox);
+    expect(art).toHaveAttribute('src', artBox);
     expect(targets).toHaveAttribute('viewBox', hitBox);
-    expect(view.container.querySelector('[data-layer="sofa"]')).toBe(furniture);
+    expect(view.container.querySelector('.home-apartment__scene')).toBe(art);
     expect(surface.scrollLeft).toBe(left);
   }
 });
@@ -463,7 +431,7 @@ it('uses the dock-aligned story viewport only while browsing episodes', () => {
 });
 
 it('pans forward through the panel room in dock order and back on reverse selection', () => {
-  setup('/profile', false, true);
+  setup();
   const viewport = screen.getByRole('group', { name: 'Перемещение по квартире' });
   const select = (name: string) => {
     fireEvent.click(screen.getByRole('tab', { name }));
@@ -476,13 +444,9 @@ it('pans forward through the panel room in dock order and back on reverse select
   expect(['Настройки', 'Друзья', 'Награды', 'Профиль'].map(select)).toEqual(positions.slice(0, -1).reverse());
 });
 
-it('upgrades the old automatic base choice and remembers an explicit return to base', () => {
-  localStorage.setItem('apartment-appearance:test', JSON.stringify({ design: 'base' }));
-  const view = setup('/profile', false, true);
+it.each(['base','scandinavian','modern','premium'])('ignores saved legacy design %s', (design) => {
+  localStorage.setItem('apartment-appearance:test', JSON.stringify({ design, version: 2 }));
+  setup('/profile/settings');
   expect(screen.getByRole('img', { name: 'Квартира: Панельный дом' })).toHaveAttribute('src', '/apartment/panel-room-v2.webp');
-  fireEvent.click(screen.getByRole('button', { name: 'Каталог: оформление квартиры' }));
-  fireEvent.click(screen.getByRole('button', { name: /^Базовая/ }));
-  view.unmount();
-  setup('/profile', false, true);
-  expect(screen.getByRole('img', { name: 'Квартира: Базовая' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /оформление квартиры/i })).toBeNull();
 });
