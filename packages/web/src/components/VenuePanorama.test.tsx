@@ -18,8 +18,8 @@ it.each(['amateur', 'professional'] as const)(
   'keeps yard pages and panorama positions in the same order for %s',
   (level) => {
     const scene = venueSceneFor('/', '?view=training&section=course', level)!;
-    expect(scene.pages.map((p) => p.id)).toEqual(['open', 'course']);
-    expect(scene.pages.map((p) => p.position)).toEqual([0, 1]);
+    expect(scene.pages.map((p) => p.id)).toEqual(['open', 'goalie', 'course']);
+    expect(scene.pages.map((p) => p.position)).toEqual([0, 1, 2]);
     expect(scene.columns).toBe(4);
   },
 );
@@ -92,7 +92,7 @@ it('keeps the standalone and legacy locker routes outside the apartment', () => 
 
 
 afterEach(() => { vi.unstubAllEnvs(); });
-it.each(['Начальные'])('keeps production %s circles closed with a development toast', async label => {
+it.each(['Начальное обучение'])('keeps production %s circles closed with a development toast', async label => {
  vi.stubEnv('DEV',false); vi.stubEnv('VITE_TRAINING_EXERCISES_ENABLED','false');
  render(<MemoryRouter initialEntries={['/?view=training&section=open']}><VenuePanorama level="beginner" owner="test"><Location/></VenuePanorama></MemoryRouter>);
  fireEvent.click(screen.getByRole('tab',{name:label}));
@@ -157,4 +157,12 @@ it('puts daily first and labels open training as training for a beginner', () =>
  expect(scene.pages.map(p=>p.id)).toEqual(['daily','open','course']);
  expect(scene.pages[1]?.label).toBe('Тренировка');
  expect(scene.pages.map(p=>p.position)).toEqual([0,1,2]);
+});
+
+it('links the yard course to the keeper setup and keeps the beginner without a keeper',()=>{
+ const scene=venueSceneFor('/', '?view=training&section=course','amateur')!;
+ expect(scene.pages.map(p=>p.label)).toEqual(['Тренировка','Вратарь','Начальное обучение']);
+ expect(scene.pages[1]?.href).toBe('/?view=training&section=open&from=sections&athlete=goalie');
+ expect(venueSceneFor('/', '?view=training','amateur')?.redirect).toBe('/?view=training&section=open&from=sections');
+ expect(venueSceneFor('/', '?view=training&section=course','beginner')?.pages.some(p=>p.id==='goalie')).toBe(false);
 });

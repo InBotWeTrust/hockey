@@ -1,13 +1,32 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Backpack, Shield, Shirt } from 'lucide-react';
-import { fetchMyInventory, type EquipmentPatch } from '../api/inventory.js';
-import { useGameMenu } from '../city/GameMenuContext.js';
+import { fetchMyInventory, type EquipmentPatch, type InventoryState } from '../api/inventory.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import { FatigueBar } from './CareerSoloPanel.js';
 
 export function useTrainingInventory(enabled: boolean) {
   return useQuery({ queryKey: ['inventory', 'me'], queryFn: fetchMyInventory, enabled });
+}
+
+export function TrainingGearRow({ role, inventory, gear, change, solo, disabled }: {
+  role: 'player' | 'goalie';
+  inventory: InventoryState | undefined;
+  gear: EquipmentPatch;
+  change: (patch: EquipmentPatch) => void;
+  solo: boolean;
+  disabled: boolean;
+}) {
+  if (!inventory?.preferences) return null;
+  return (
+    <div className="career-solo training-rink-setup ice-gear">
+      <div className="daily-gear-row" role="group"
+        aria-label={role === 'goalie' ? 'Подготовка вратаря' : 'Подготовка хоккеиста'}>
+        <CareerMatchGear trainingRole={role} solo={solo} showLabels inventory={inventory}
+          selection={{}} overrides={gear} disabled={disabled} change={change} />
+      </div>
+    </div>
+  );
 }
 
 export function TrainingSetup({
@@ -29,7 +48,6 @@ export function TrainingSetup({
   change: (patch: EquipmentPatch) => void;
   error?: string | null;
 }) {
-  const { setShortcutHost } = useGameMenu();
   const inventory = useTrainingInventory(mode !== 'beginner');
   const joint = mode === 'own';
   const drill = mode === 'goalie';
@@ -38,7 +56,6 @@ export function TrainingSetup({
     : [drill ? 'goalie' : 'player'];
   return (
     <div className="training-rink-layer">
-      <div className="shortcut-dock training-rink-shortcuts" ref={setShortcutHost} />
       <section
         className="glass career-solo career-solo--gear training-rink-setup"
         data-mode={mode}

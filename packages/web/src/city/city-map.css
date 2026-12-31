@@ -149,3 +149,32 @@
     91% 76.7%,91.6% 71%,93% 70.5%,86% 67.5%,79% 70.5%,81% 71%,
     81% 76.7%,84% 78.2%,84% 100%,0 100%);
 }
+
+.district-panel:not(.district-panel--collapsed) .district-dock {
+  margin-top: -12px;
+  padding-top: calc(12px + var(--navigation-row-pad));
+  padding-right: 10px;
+}
+.app-shell .district-dock > .icon-btn.sound-button {
+  align-self: flex-start;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  margin-top: calc(-2px - var(--navigation-row-pad));
+  justify-content: center;
+  border: var(--navigation-border);
+  background: rgba(225, 235, 255, 0.08);
+  box-shadow: none;
+  color: inherit;
+}
+.app-shell .district-panel.district-panel--collapsed > .sound-button {
+  left: calc(100% + 10px);
+  top: 10px;
+  background: var(--liquid-card-bg);
+}
+.district .district-panel {
+  overflow: visible;
+}
+.district .district-dock {
+  border-radius: 0 0 25px 25px;
+}

@@ -23,7 +23,7 @@ it('keeps daily entry on the home venue and training in the yard',()=>{
  fireEvent.click(screen.getByRole('button',{name:'Выбрать Стадион «Центральный»'}));
  expect(navigate).toHaveBeenLastCalledWith('/daily');
  fireEvent.click(screen.getByRole('button',{name:'Выбрать Дворовый каток'}));
- expect(navigate).toHaveBeenLastCalledWith('/?view=training&from=sections');
+ expect(navigate).toHaveBeenLastCalledWith('/?view=training&section=open&from=sections');
  v.unmount();sessionStorage.clear();render(<CityMap {...base} level="professional" onNavigate={navigate}/>);
  fireEvent.click(screen.getByRole('button',{name:'Выбрать Арена Ультимейт'}));
  expect(navigate).toHaveBeenLastCalledWith('/daily');
@@ -174,7 +174,7 @@ it('only shows the admin shortcut for admins and preserves menu attention counte
  expect(screen.queryByRole('button',{name:'Открыть админку'})).not.toBeInTheDocument();
  view.rerender(<CityMap {...base} onNavigate={onNavigate} level="beginner" isAdmin adminCount={120} referralCount={2}/>);
  const admin=screen.getByRole('button',{name:'Открыть админку'});
- expect(admin).toBe(screen.getByRole('navigation',{name:'Места района'}).lastElementChild);
+ expect(admin).toBe(screen.getByRole('navigation',{name:'Места района'}).lastElementChild?.previousElementSibling);
  expect(admin.querySelector('svg')).toHaveClass('lucide-shield-check');
  expect(screen.getByLabelText('События администратора: 120')).toHaveTextContent('99+');
  expect(screen.getByLabelText('Награды за приглашения: 2')).toHaveTextContent('2');
@@ -376,3 +376,14 @@ it('opens the career gym from the map and its menu',()=>{
  navigate.mockClear()
  }
 })
+
+it.each([false,true])('scrolls the speaker after all city destinations (admin %s)',isAdmin=>{
+ localStorage.removeItem('city-navigation-collapsed-v1:test');
+ const {container}=render(<CityMap {...base} level="amateur" isAdmin={isAdmin}/>);
+ const dock=screen.getByRole('navigation',{name:'Места района'});
+ expect(dock.lastElementChild).toHaveClass('sound-button');
+ fireEvent.click(screen.getByRole('button',{name:'Свернуть навигацию'}));
+ expect(container.querySelector('.district-panel--collapsed > .sound-button')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Показать навигацию'}));
+ expect(screen.getByRole('navigation',{name:'Места района'}).lastElementChild).toHaveClass('sound-button');
+});

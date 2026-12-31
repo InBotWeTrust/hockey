@@ -3,8 +3,7 @@ import { amateurSkillLevel, type ClassicTeam } from '@hockey/game-core';
 import { useState, type ReactElement } from 'react';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { DailyShots } from './IceStats';
-import { CareerMatchGear } from '../screens/CareerMatchGear';
-import { useTrainingInventory, mergeTrainingGear } from '../screens/TrainingSetup';
+import { TrainingGearRow, useTrainingInventory, mergeTrainingGear } from '../screens/TrainingSetup';
 import { openRewardGains } from '../screens/TrainingReward';
 
 import { useTrainingSessionStore } from '../stores/trainingSessionStore';
@@ -113,28 +112,16 @@ export function OpenPractice({
     : null;
   const equipment = (role: 'player' | 'goalie') =>
     amateur &&
-    inventory?.preferences && (
-      <div className="career-solo training-rink-setup ice-gear">
-        <div
-          className="daily-gear-row"
-          role="group"
-          aria-label={role === 'goalie' ? 'Подготовка вратаря' : 'Подготовка хоккеиста'}
-        >
-          <CareerMatchGear
-            trainingRole={role}
-            solo={!own}
-            showLabels
-            inventory={inventory}
-            selection={{}}
-            overrides={gear[keeper] ?? {}}
-            disabled={!available}
-            change={(patch) =>
-              setGear((prev) => ({ ...prev, [keeper]: mergeTrainingGear(prev[keeper], patch) }))
-            }
-          />
-        </div>
-      </div>
-    );
+    <TrainingGearRow
+      role={role}
+      solo={!own}
+      inventory={inventory}
+      gear={gear[keeper] ?? {}}
+      disabled={!available}
+      change={(patch) =>
+        setGear((prev) => ({ ...prev, [keeper]: mergeTrainingGear(prev[keeper], patch) }))
+      }
+    />;
   return (
     <Page
       role="player"

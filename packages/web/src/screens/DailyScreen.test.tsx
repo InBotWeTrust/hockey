@@ -314,7 +314,7 @@ describe('daily character visuals', () => {
 });
 
 describe('daily and training appearance routing', () => {
-  it('keeps the shortcuts in the training header above the athlete card and history', async () => {
+  it('keeps shortcuts floating outside the training header and history', async () => {
     vi.mocked(fetch).mockImplementation(async input => {
       const url = String(input);
       if (url.includes('training/course')) return Response.json(initialTrainingCatalog);
@@ -331,9 +331,9 @@ describe('daily and training appearance routing', () => {
       </MemoryRouter>
     </QueryClientProvider>);
     const header = (await screen.findByRole('heading', {name:'Тренировка'})).parentElement!;
-    expect(within(header).getByRole('button', {name:'games'})).toBeInTheDocument();
+    expect(header).not.toContainElement(screen.getByRole('button', {name:'games'}));
     fireEvent.click(screen.getByRole('tab', {name:'История'}));
-    expect(within(header).getByRole('button', {name:'chat'})).toBeInTheDocument();
+    expect(header).not.toContainElement(screen.getByRole('button', {name:'chat'}));
   });
 
   const trainingGear = {
@@ -438,6 +438,7 @@ describe('daily and training appearance routing', () => {
       if(url.includes('training/course'))return Response.json(initialTrainingCatalog);
       if(url.includes('training/state'))return Response.json({...trainingIdleState,career:{amateur:true}});
       if(url.includes('training/goalie'))return Response.json({state:'idle',builder:true});
+      if(url.includes('inventory/me'))return Response.json(trainingGear);
       if(url.includes('training/keeper'))return Response.json({team:classicTeam(athlete,athlete,{}),units:[0,0,0],remaining:{speed:3900,defense:3900,endurance:3900},history:[]});
       return Response.json(baseState);
     });
@@ -445,7 +446,15 @@ describe('daily and training appearance routing', () => {
       renderWith(['/?view=training&section=open&from=sections']);
       fireEvent.click(await screen.findByRole('tab',{name:'Вратарь'}));
       expect(await screen.findByRole('button',{name:'Слалом'})).toBeVisible();
-      fireEvent.click(screen.getByRole('tab',{name:'Открытая'}));
+      expect(document.querySelector('.shortcut-dock')).toBeNull();
+      for (const name of ['Скорость', 'Защита', 'Выносливость']) {
+        fireEvent.click(screen.getByRole('tab', {name}));
+        const gear = await screen.findByRole('group', {name: 'Подготовка вратаря'});
+        expect(gear.closest('.ice-athlete')).not.toBeNull();
+        expect(within(gear).getByText('Клубная защита')).toBeVisible();
+        expect(screen.queryByRole('heading', {name: 'Инвентарь'})).toBeNull();
+      }
+      fireEvent.click(within(screen.getByRole('tablist',{name:'Вид тренировки'})).getByRole('tab',{name:'Тренировка'}));
       expect(await screen.findByRole('tab',{name:'Хоккеист'})).toHaveAttribute('aria-selected','true');
     }finally{assets.mockRestore()}
   });
@@ -465,6 +474,7 @@ describe('daily and training appearance routing', () => {
     });
     renderWith(['/?view=training&section=open&from=sections']);
     await screen.findByRole('button', { name: 'На лёд' });
+    expect(document.querySelector('.shortcut-dock')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Тренировка вратаря' })).toBeNull();
     if (!amateur) {
       expect(screen.queryByRole('tab', { name: 'Вратарь' })).toBeNull();

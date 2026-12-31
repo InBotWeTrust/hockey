@@ -439,7 +439,6 @@ export default function GymScreen() {
                     <span>Бег</span>
                   </button>
                 </div>
-                <div className="shortcut-dock" ref={setShortcutHost} />
               </div>
             </section>
           </main>
