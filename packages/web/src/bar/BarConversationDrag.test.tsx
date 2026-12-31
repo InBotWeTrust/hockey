@@ -3,9 +3,11 @@ import {render,screen,fireEvent} from '@testing-library/react';
 import {BarConversation} from './BarConversation.js';
 import {fetchConversation} from './conversationApi.js';
 vi.mock('./conversationApi.js',()=>({fetchConversation:vi.fn(),sendConversation:vi.fn()}));
+const account=vi.hoisted(()=>({id:'player-one'}));
+vi.mock('../auth/authStore.js',()=>({useAuthStore:(select:(state:{user:typeof account})=>unknown)=>select({user:account})}));
 const snapshot={revision:0,greeting:'Привет!',pending:false,turns:[]};
 vi.mocked(fetchConversation).mockResolvedValue(snapshot);
-it('has no grabber and expands from the card identity or button without swipe controls',async()=>{
+it('expands from the card identity or button without closing',async()=>{
  const close=vi.fn();render(<BarConversation character="maria" name="Мария" onClose={close} onUpdate={()=>{}}/>);await screen.findByText(snapshot.greeting);
  expect(screen.getByRole('dialog').parentElement).toHaveStyle({background:'rgba(0, 0, 0, 0.12)'});
  expect(document.querySelector('.bar-conversation .sheet-drag-handle')).toBeNull();
@@ -16,4 +18,31 @@ it('has no grabber and expands from the card identity or button without swipe co
  fireEvent.click(screen.getByRole('button',{name:'Развернуть разговор'}));
  expect(screen.getByRole('dialog')).toHaveClass('bar-conversation--expanded');
  expect(close).not.toHaveBeenCalled();
+});
+
+it('shares dragged height across the bar and office, separately from messages and other users',async()=>{
+ localStorage.clear();
+ const open=(character:'maria'|'elina')=>render(<BarConversation character={character} name={character} onClose={()=>{}} onUpdate={()=>{}}/>);
+ const first=open('maria');
+ const handle=await screen.findByRole('slider',{name:'Высота чата'});
+ const dialog=screen.getByRole('dialog');
+ vi.spyOn(handle.closest('[role="presentation"]')!,'getBoundingClientRect').mockReturnValue({height:900} as DOMRect);
+ vi.spyOn(dialog,'getBoundingClientRect').mockReturnValue({height:300} as DOMRect);
+ fireEvent.pointerDown(handle,{pointerId:1,isPrimary:true,button:0,clientY:600});
+ fireEvent.pointerMove(handle,{pointerId:1,clientY:360});
+ expect(dialog).toHaveStyle({height:'60%'});
+ fireEvent.pointerUp(handle,{pointerId:1,clientY:360});
+ first.unmount();
+ const second=open('elina');
+ expect(screen.getByRole('dialog')).toHaveStyle({height:'60%'});
+ fireEvent.keyDown(screen.getByRole('slider'),{key:'End'});
+ expect(screen.getByRole('dialog')).toHaveStyle({height:'100%'});
+ fireEvent.click(screen.getByRole('button',{name:'Свернуть разговор'}));
+ expect(screen.getByRole('dialog')).toHaveStyle({height:'60%'});
+ second.unmount();
+ expect(localStorage.getItem('chat-sheet-height-v1:player-one')).toBeNull();
+ account.id='player-two';
+ open('maria');
+ await screen.findByText(snapshot.greeting);
+ expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow','33');
 });

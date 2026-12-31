@@ -90,3 +90,19 @@ it('requests an immediate escort when the server deadline already elapsed',async
  const view=mount();await act(async()=>{});fireEvent.load(view.container.querySelector('img')!);
  await act(async()=>vi.advanceTimersByTimeAsync(1));expect(screen.getByText('/bar warning')).toBeInTheDocument();
 });
+
+it('puts Elina, return and details in one lower menu with working details and chat',async()=>{
+ vi.mocked(staffRoomEvent).mockResolvedValue({phase:'seated',day:'2026-10-20',warnAfterMs:0});
+ const view=mount();
+ const portrait=await screen.findByRole('button',{name:'Элина'});
+ const menu=view.container.querySelector('.bar-bottom-chrome')!;
+ expect(menu).toContainElement(portrait);
+ expect(menu).toContainElement(screen.getByRole('button',{name:'Вернуться в бар'}));
+ expect(menu.querySelector('.sound-button')).toBeNull();
+ expect(screen.queryByRole('heading',{name:'Кабинет'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Подробнее'}));
+ expect(screen.getByRole('dialog',{name:'Элина'})).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Закрыть описание'}));
+ fireEvent.click(portrait);
+ expect(screen.getByText('Разговор с Элина')).toBeInTheDocument();
+});

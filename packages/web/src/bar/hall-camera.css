@@ -1,5 +1,3 @@
-/* Draw each original image at its final resolution and scale down for the room.
-   Keep the hit areas and scroll width independent of all animated layers. */
 .bar-map-scene, .bar-staff-room {
   --camera-time: 780ms;
   --camera-curve: cubic-bezier(.40,0,.29,1);
@@ -8,89 +6,22 @@
 .bar-map-scene .bar-map-world {
   overflow: clip;
   overflow-anchor: none;
-  --pivot: clamp(50cqw, var(--subject), calc(300cqh - 50cqw));
 }
 .bar-map-scene[data-talking="yes"] .bar-map-viewport {
   overflow-x: hidden;
   pointer-events: none;
 }
-.bar-map-scene[data-focus="oleg"] .bar-map-world { --subject:24cqh; --depth:1.66; --lift:-32%; --desk-away:41cqh; }
-.bar-map-scene[data-focus="igor"] .bar-map-world { --subject:114cqh; --depth:1.72; --lift:-28.56%; }
-.bar-map-scene[data-focus="veronika"] .bar-map-world { --subject:153cqh; --depth:1.63; --lift:-39%; }
-.bar-map-scene[data-focus="timofey"] .bar-map-world { --subject:192cqh; --depth:1.62; --lift:-37%; }
-.bar-map-scene[data-focus="grigory"] .bar-map-world { --subject:222cqh; --depth:1.68; --lift:-41%; }
-.bar-map-scene[data-focus="maria"] .bar-map-world { --subject:252cqh; --depth:1.63; --lift:-38.57%; }
-.bar-map-scene[data-focus="daria"] .bar-map-world { --subject:267cqh; --depth:1.66; --lift:-26%; }
-.bar-map-scene[data-focus="arsenich"] .bar-map-world { --subject:282.3cqh; --depth:1.62; --lift:-40%; }
-
-.bar-map-scene .bar-map-background,
 .bar-staff-room__background img {
-  transform-origin: 0 0;
   transition: transform var(--camera-motion), filter var(--camera-time) ease;
 }
+.bar-map-scene .bar-map-background { transition:filter var(--camera-time) ease; }
 .bar-map-scene[data-talking="yes"] .bar-map-background,
 .bar-staff-room[data-talking="yes"] .bar-staff-room__background img {
   filter: blur(1.7px) brightness(.77) saturate(.88);
 }
-.bar-map-scene[data-talking="yes"] .bar-map-background {
-  transform: translate3d(calc((1 - var(--depth)) * var(--pivot)), var(--lift), 0) scale(var(--depth));
-}
-.bar-map-scene [data-map-character="oleg"] { --x-pos:24.0cqh; --height:46%; --zoom:3.04; --dy:-22cqh; --dx:-2.1cqh; }
-.bar-map-scene [data-map-character="igor"] { --x-pos:114.0cqh; --height:43%; --zoom:2.82; --dy:-10.7cqh; --dx:0px; }
-.bar-map-scene [data-map-character="veronika"] { --x-pos:153.0cqh; --height:37%; --zoom:3.48; --dy:-29.4cqh; --dx:8.5cqh; }
-.bar-map-scene [data-map-character="timofey"] { --x-pos:192.0cqh; --height:38%; --zoom:3.31; --dy:-27.6cqh; --dx:2.1cqh; }
-.bar-map-scene [data-map-character="grigory"] { --x-pos:222.0cqh; --height:37%; --zoom:3.46; --dy:-32.4cqh; --dx:2.8cqh; }
-.bar-map-scene [data-map-character="maria"] { --x-pos:252.0cqh; --height:37%; --zoom:3.43; --dy:-28.2cqh; --dx:1.6cqh; }
-.bar-map-scene [data-map-character="daria"] { --x-pos:267.0cqh; --height:40%; --zoom:4.03; --dy:-19.3cqh; --dx:2.7cqh; }
-.bar-map-scene [data-map-character="arsenich"] { --x-pos:282.3cqh; --height:37%; --zoom:3.27; --dy:-31.1cqh; --dx:-.6cqh; }
-.bar-map-scene [data-map-character] {
-  left: var(--x-pos) !important;
-  width: auto !important;
-  height: calc(var(--height) * var(--zoom)) !important;
-  aspect-ratio: 2 / 3;
-  transform-origin: 50% 0;
-  transform: translate3d(-50%,0,0) scale(calc(1 / var(--zoom)));
-  transition: transform var(--camera-motion), opacity var(--camera-motion);
-}
 .bar-map-scene [data-map-character] > :is(img,svg) { inset:0; }
-.bar-map-scene[data-talking="yes"] [data-map-character] {
-  opacity: 0;
-  transform: translate3d(calc(-50% + clamp(-38cqh,(var(--x-pos) - var(--subject)) * 1.55,38cqh)),-14cqh,0) scale(calc(1.86 / var(--zoom)));
-}
-.bar-map-scene[data-talking="yes"][data-focus="oleg"] [data-map-character="oleg"],
-.bar-map-scene[data-talking="yes"][data-focus="igor"] [data-map-character="igor"],
-.bar-map-scene[data-talking="yes"][data-focus="veronika"] [data-map-character="veronika"],
-.bar-map-scene[data-talking="yes"][data-focus="timofey"] [data-map-character="timofey"],
-.bar-map-scene[data-talking="yes"][data-focus="grigory"] [data-map-character="grigory"],
-.bar-map-scene[data-talking="yes"][data-focus="maria"] [data-map-character="maria"],
-.bar-map-scene[data-talking="yes"][data-focus="daria"] [data-map-character="daria"],
-.bar-map-scene[data-talking="yes"][data-focus="arsenich"] [data-map-character="arsenich"] {
-  opacity: 1;
-  transform: translate3d(calc(-50% + var(--dx) + var(--pivot) - var(--subject)),var(--dy),0) scale(1);
-}
-.bar-map-counter--sprite, .bar-map-prop {
-  transform-origin: 50% 0;
-  transition: transform var(--camera-motion), opacity var(--camera-motion);
-}
-.bar-map-scene[data-talking="yes"] .bar-map-counter--sprite {
-  transform: translate3d(var(--desk-away,-41cqh),0,0);
-  opacity: 0;
-}
-.bar-map-scene[data-talking="yes"][data-focus="igor"] .bar-map-counter--sprite {
-  transform: translate3d(0,7.6cqh,0) scale(3.25);
-  opacity: 1;
-}
-[data-map-prop="armwrestling-table"] { --table-x:57cqh; --exit-y:57.1cqh; }
-[data-map-prop="battleship-table"] { --table-x:184.35cqh; --exit-y:48.5cqh; }
-[data-map-prop="maria-cards-table"] { --table-x:249.6cqh; --exit-y:43cqh; }
-[data-map-prop="grigory-cards-table"] { --table-x:218.7cqh; --exit-y:43.5cqh; }
-[data-map-prop="checkers-table"] { --table-x:285.3cqh; --exit-y:45.5cqh; }
-.bar-map-scene[data-talking="yes"] .bar-map-prop {
-  transform: translate3d(clamp(-35cqh, (var(--table-x) - var(--subject)) * .8333,35cqh),var(--exit-y),0);
-}
-.bar-map-scene .bar-space__header, .bar-staff-room__header, .bar-staff-room__conversation-actions { transition:opacity 200ms; }
-.bar-map-scene[data-talking="yes"] .bar-space__header,
-.bar-staff-room[data-talking="yes"] :is(.bar-staff-room__header,.bar-staff-room__conversation-actions) {
+.bar-map-scene .bar-space__header { transition:opacity 200ms; }
+.bar-map-scene[data-talking="yes"] .bar-space__header {
   opacity: 0; pointer-events: none;
 }
 
@@ -124,32 +55,25 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bar-map-scene,.bar-staff-room { --camera-time:0ms; }
-  .bar-map-scene .bar-space__header,.bar-staff-room__header,.bar-staff-room__conversation-actions { transition:none; }
+  .bar-map-scene .bar-space__header { transition:none; }
 }
 
 /* Only the scene moves. The viewport keeps its scroll range and the dock stays fixed. */
 .bar-camera-layers {
   position:absolute;
   inset:0;
-  transform-origin:59.75% 31.5%;
+  transform-origin:0 0;
   transition:transform var(--camera-motion);
 }
+.bar-map-scene[data-talking="yes"] .bar-camera-layers {
+  transform:translate3d(var(--camera-x),var(--camera-y),0) scale(var(--camera-zoom));
+}
 .bar-map-scene[data-near-terminal="yes"] .bar-camera-layers {
-  transform:translate3d(-.75cqh,11%,0) scale(2.6);
+  transform:translate3d(calc(-95.6% - .75cqh),-39.4%,0) scale(2.6);
 }
 .bar-map-scene[data-near-terminal="yes"] .bar-map-viewport {
   overflow-x:hidden;
   pointer-events:none;
-}
-/* Move past the two nearby chairs without dissolving the occupants. */
-.bar-map-scene :is([data-map-character="timofey"],[data-map-character="veronika"],[data-map-prop="battleship-table"]) {
-  transition:transform var(--camera-motion), opacity var(--camera-motion), translate var(--camera-motion);
-}
-.bar-map-scene[data-near-terminal="yes"] :is([data-map-character="timofey"],[data-map-prop="battleship-table"]) {
-  translate:14cqh 23cqh;
-}
-.bar-map-scene[data-near-terminal="yes"] [data-map-character="veronika"] {
-  translate:-14cqh 23cqh;
 }
 .bar-map-scene .bar-map-pulse {
   transition:visibility 0s calc(var(--camera-time) * .8);
