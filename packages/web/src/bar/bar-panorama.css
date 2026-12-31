@@ -688,3 +688,17 @@ html:has(main.bar-space), body:has(main.bar-space), .app-shell:has(main.bar-spac
 .app-ios-standalone .bar-space__header h1 {
   margin-top: 0;
 }
+
+.app-shell .bar-staff-room__menu .bar-avatar-dock > .icon-btn.sound-button,
+.app-shell .bar-avatar-dock__slots > .icon-btn.sound-button {
+  align-self: flex-start;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  border: var(--navigation-border);
+  background: rgba(225, 235, 255, 0.08);
+  box-shadow: none;
+  color: inherit;
+}
+.app-shell .bar-avatar-dock__slots > .icon-btn.sound-button { margin-top: 0px; color: var(--liquid-ink); }
