@@ -1,3 +1,5 @@
+import { savePose } from '../game/savePose';
+import { perspectiveGoalieWidth } from '@hockey/game-core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
 import {
@@ -190,7 +192,9 @@ export function SpectatorRink({
           active.impact = true;
           setResultDuration(Math.max(1, 1300 - active.flightMs));
           setShot(active.shot);
-          actors.goalie.setSavePose(active.shot.result === 'save');
+          const pose = savePose(active.shot.shooterX - active.shot.goalieX, perspectiveGoalieWidth(GOALIE_SIZE.width) / 7);
+          actors.goalie.setSavePose(active.shot.result === 'save', pose);
+          if (active.shot.result === 'save' && pose === 'glove') actors.puck.holdInGlove(actors.goalie);
         }
       } else actors.puck.resetAtStart(actors.scale, sx);
     });

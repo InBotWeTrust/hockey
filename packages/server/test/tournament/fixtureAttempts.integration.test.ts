@@ -2,12 +2,13 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
-import type { Pool } from 'pg';
+import postgres, { type Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getGoalie, getSessionPhaseOffsets, resolvePerspectiveCourtShot } from '@hockey/game-core';
+import { GAME_CORE_VERSION, getGoalie, getSessionPhaseOffsets, resolvePerspectiveCourtShot } from '@hockey/game-core';
 import { buildApp } from '../../src/app.js';
 import { createJwt } from '../../src/auth/jwt.js';
 import { applyMigrations } from '../../src/db/migrations.js';
+import { createCareerGoalie } from '../../src/progression/career.js';
 import { createTournamentDuelMatch } from '../../src/duel/amateur/routes.js';
 import { cancelTournamentDuel } from '../../src/duel/amateur/lifecycle.js';
 import { getNearestScheduledTournamentBlock } from '../../src/duel/gameplayLocks.js';
@@ -2414,6 +2415,7 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
     });
     expect(firstStart.statusCode).toBe(200);
     expect(firstStart.json().match.stick_effects).toEqual({
+      aim: 0,
       shotZoneMultiplier: 1.5,
       rewardMultiplier: 1,
       streakGrowthMultiplier: 1,
@@ -2968,6 +2970,318 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
     ]);
     expect(profile.rowCount).toBe(0);
   });
+
+  it('starts simultaneous fixtures under one tournament lock per request', async () => {
+    const count = process.env.TOURNAMENT_LOAD === '1' ? 64 : 4;
+    const rules = lifecycleRules();
+    rules.config.participantLimit = count;
+    const { id: tournamentId, revision } = await createPublished(pool, 'parallel-ready', rules);
+    const { rows: users } = await pool.query<{ id: string }>(
+      `insert into users (id, display_name, timezone, level, lifetime_goals_total, experience)
+       select gen_random_uuid(), 'Starter ' || n, 'Europe/Moscow', 5, 500, 500 from generate_series(1,$1::int) n
+       returning id`,
+      [count],
+    );
+    for (const user of users) await applyToTournament(pool, tournamentId, user.id);
+    await generateRegularSchedule(pool, tournamentId, revision);
+    await publishRegularSchedule(pool, tournamentId);
+    const fixtures = await pool.query<{ fixture_id: string; home_user_id: string; away_user_id: string }>(
+      `select f.id as fixture_id, h.user_id as home_user_id, a.user_id as away_user_id
+         from tournament_fixture f
+         join tournament_round r on r.id=f.round_id
+         join tournament_participant h on h.id=f.home_participant_id
+         join tournament_participant a on a.id=f.away_participant_id
+        where f.tournament_id=$1 and r.stage='regular' and r.number=1`,
+      [tournamentId],
+    );
+    expect(fixtures.rowCount).toBe(count / 2);
+    const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+    const players: Array<{ headers: { authorization: string }; url: string; sub: string }> = [];
+    for (const row of fixtures.rows) {
+      const fixture = await alignAttemptWithTestClock(pool, row);
+      const opened = await openTournamentFixtureSegment(pool, {
+        tournamentId, fixtureId: fixture.fixture_id, userId: fixture.home_user_id,
+        now: new Date(fixture.scheduled_starts_at.getTime() + 1),
+      }, createTournamentDuelMatch);
+      const url = '/duel/amateur/matches/' + opened.duelMatchId;
+      for (const sub of [fixture.home_user_id, fixture.away_user_id]) {
+        const headers = { authorization: 'Bearer ' + await jwt.issueAccessToken({ sub }) };
+        players.push({ headers, url, sub });
+      }
+    }
+    for (const ready of [false, true]) {
+      const sql = count === 4 ? vi.spyOn(postgres.Client.prototype, 'query') : undefined;
+      try {
+        const started = performance.now();
+        const results = await Promise.all(players.map(async ({ headers, url, sub }, index) => {
+          const response = ready
+            ? await app.inject({ method: 'POST', url: url + '/ready', headers, payload: {} })
+            : await app.inject({ method: 'GET', url, headers });
+          const elapsed = performance.now() - started;
+          expect(response.statusCode).toBe(200);
+          const { match } = response.json();
+          expect(match.me.user_id).toBe(sub);
+          expect(match.opponent.user_id).toBe(players[index ^ 1]!.sub);
+          return { elapsed, status: match.status };
+        }));
+        for (let i = 0; i < count; i += 2) {
+          const states = results.slice(i, i + 2).map(result => result.status).sort();
+          expect(states).toEqual(ready ? ['active', 'ready_check'] : ['ready_check', 'ready_check']);
+        }
+        if (sql) {
+          const locks = sql.mock.calls.filter(([, params]) =>
+            Array.isArray(params) && params[0] === 'tournament:' + tournamentId);
+          expect(locks).toHaveLength(players.length);
+        } else {
+          const times = results.map(result => result.elapsed).sort((a, b) => a - b);
+          console.log('TOURNAMENT', ready ? 'ready' : 'vs', count, 'p95', Math.round(times[Math.ceil(count * 0.95) - 1]!));
+        }
+      } finally {
+        sql?.mockRestore();
+      }
+    }
+  }, 90_000);
+
+  it.each(([
+    { kind: 'classic', stage: 'playoff' },
+    { kind: 'express', stage: 'playoff' },
+    { kind: 'express_plus', stage: 'playoff' },
+    { kind: 'classic', stage: 'regular' },
+    { kind: 'express', stage: 'regular' },
+    { kind: 'express_plus', stage: 'regular' },
+  ] as const).flatMap(entry => [
+    ...[142, GAME_CORE_VERSION].map(core => ({ ...entry, core, mixed: false })),
+    { ...entry, core: GAME_CORE_VERSION, mixed: true },
+  ]))(
+    'settles a played $kind $stage duel on core $core once without ordinary rating or career rewards (mixed=$mixed)',
+    async ({ kind, stage, core, mixed }) => {
+      const quota = { mode: 'quota', durationMs: 60_000, shotsLimit: 1 };
+      const timed = { mode: 'time_attack', durationMs: 60_000, shotsLimit: null };
+      const periods = kind === 'express_plus' ? [quota, timed] : [kind === 'classic' ? quota : timed];
+      await pool.query('update amateur_duel_template set is_active=false where duel_kind=$1 and id<>$2', [
+        kind, TEMPLATE_ID,
+      ]);
+      await pool.query(
+        `update amateur_duel_template set duel_kind=$2, total_periods=$3, shots_per_period=1,
+           period_rules=$4, period_speed_presets=case when $3::smallint=1 then period_speed_presets - 1
+             else period_speed_presets end where id=$1`,
+        [TEMPLATE_ID, kind, periods.length, JSON.stringify(periods.map((rule, i) => ({
+          ...rule, periodNumber: i + 1,
+        })))],
+      );
+      const open = stage === 'regular' ? openFirstRegularAttempt : openFirstPlayoffAttempt;
+      const { fixture, opened } = await open(pool, 'play-' + kind.replace('_', '-'));
+      const users = [fixture.home_user_id, fixture.away_user_id];
+      await pool.query(
+        'update users set daily_goals_total=100, amateur_onboarding_completed=true where id=any($1::uuid[])',
+        [users],
+      );
+      const jwt = createJwt({ accessSecret: JWT_SECRET, refreshSecret: REFRESH_SECRET });
+      const client = await pool.connect();
+      try {
+        for (const user of users) {
+          await client.query('insert into amateur_career(user_id,version) values ($1,1)', [user]);
+          await createCareerGoalie(client, user);
+        }
+      } finally {
+        client.release();
+      }
+      if (mixed) await pool.query('delete from amateur_career where user_id=$1', [users[1]]);
+      const personal = !mixed && core === GAME_CORE_VERSION;
+      const home = users[0]!;
+      const gear = async (slot: string, units: number) => (await pool.query(
+        `insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+         select $1,id,$3,$3 from admin_inventory_items where item_kind=$2 and rarity='common'
+          and deleted_at is null limit 1 returning id`, [home, slot, units],
+      )).rows[0].id;
+      const protection = await gear('goalie_protection', 10);
+      await pool.query(
+        `insert into user_equipment(user_id,equipped_goalie_protection_instance_id) values ($1,$2)
+         on conflict(user_id) do update set equipped_goalie_protection_instance_id=$2`, [home, protection],
+      );
+      const food = personal && stage === 'regular' ? await gear('nutrition', 500000) : null;
+      if (food) {
+        await pool.query('update user_equipment set equipped_nutrition_instance_id=$2 where user_id=$1', [home, food]);
+        await pool.query("update amateur_career set nutrition_for='both' where user_id=$1", [home]);
+      }
+      const stickStock = kind === 'express' ? 1 : 2;
+      const keepStick = stage === 'playoff';
+      const stick = await gear('stick', stickStock);
+      const auto = personal && stage === 'regular' && kind === 'express';
+      const spare = auto ? await gear('stick', 4) : null;
+      if (auto) await pool.query("update amateur_career set replacement_rules=$2 where user_id=$1", [home, {stick:'same'}]);
+      const skates = personal && kind === 'classic' ? await gear('skates', 100) : null;
+      const goalieSkates = skates ? await gear('goalie_skates', 100) : null;
+      if (goalieSkates) await pool.query("update user_equipment set equipped_goalie_skates_instance_id=$2 where user_id=$1", [home, goalieSkates]);
+      await pool.query(
+        `update amateur_career set
+         player=jsonb_set(jsonb_set(goalie,'{skills,1,units}','624000'),'{skills,1,form,percent}','100'),
+         goalie=jsonb_set(jsonb_set(goalie,'{skills,0,units}','624000'),'{skills,0,form,percent}','100')
+         where user_id=$1`, [home],
+      );
+      const headers = await Promise.all(users.map(async sub => ({
+        authorization: 'Bearer ' + await jwt.issueAccessToken({ sub }),
+      })));
+      const url = '/duel/amateur/matches/' + opened.duelMatchId;
+      const postBoth = async (path: string, payload = {}) => {
+        for (const auth of headers) {
+          const response = await app.inject({ method: 'POST', url: url + path, headers: auth, payload });
+          expect(response.statusCode, path).toBe(200);
+        }
+      };
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        await postBoth('/ready');
+        const version = (v: number) => pool.query(
+          'update amateur_duel_match set game_core_version=$2 where id=$1', [opened.duelMatchId, v],
+        );
+        if (core !== GAME_CORE_VERSION) {
+          await version(core);
+          // A match started before 145 has only the billing snapshot.
+          await pool.query("update amateur_duel_participant set tournament_keeper=tournament_keeper-'classic'-'tournamentGear' where match_id=$1", [opened.duelMatchId]);
+          await pool.query("update amateur_duel_match set rules_snapshot=rules_snapshot-'scoredClockVersion' where id=$1", [opened.duelMatchId]);
+        }
+        await pool.query('update user_equipment set equipped_goalie_protection_instance_id=null where user_id=$1', [home]);
+        await pool.query('update amateur_career set player=null where user_id=$1', [home]);
+        // Both players still have to confirm equipment and enter the rink.
+        vi.setSystemTime(Date.now() + 3000);
+        for (const [index, rule] of periods.entries()) {
+          if (index) vi.setSystemTime(Date.now() + 31_000);
+          for (const [side, auth] of headers.entries()) {
+            const loadout = personal && side === 0 ? { stick: index && !keepStick ? null : stick, skates, nutrition: food } : {};
+            const confirmed = await app.inject({ method: 'POST', url: url + '/tournament-loadout', headers: auth, payload: { loadout } });
+            expect(confirmed.statusCode).toBe(200);
+            const start = await app.inject({ method: 'POST', url: url + '/period/start', headers: auth, payload: {} });
+            expect(start.statusCode).toBe(200);
+            const m = start.json().match;
+            if (personal) {
+              expect(m.opponent.loadout.items).toEqual([]);
+              expect(m.me.loadout.items.some((i:{kind:string}) => i.kind==='nutrition')).toBe(!!food && side === 0);
+              expect(m.rules.shotResultPauseMs).toBe(side ? 1000 : 700);
+              expect(m.me.scene_elapsed_ms).toBe(0);
+              expect(m.me.classic.puck).toBe(side || (index && !keepStick) ? 0.7 : 0.812);
+              expect(m.opponent.classic.width).toBe(side ? 70 : 64);
+              expect(m.period_speed_presets[index].goalieFrequency).toBe(side ? (goalieSkates ? 0.75 : 0.64) : 0.52);
+              expect(m.period_speed_presets[index].shooterFrequency).toBe(side ? 0.45 : (skates ? 0.85 : 0.65));
+              expect(m.rules.scoredClockVersion).toBe(2);
+            } else {
+              expect(m.me.classic).toBeUndefined();
+            }
+          }
+          vi.setSystemTime(Date.now() + 1000);
+          const payload = { shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss' };
+          if (!index && core === 142) {
+            await version(999);
+            for (const auth of headers) {
+              const invalid = await app.inject({ method: 'POST', url: url + '/shot', headers: auth, payload });
+              expect(invalid.statusCode).toBe(409);
+            }
+            await version(142);
+          }
+          await postBoth('/shot', payload);
+          if (personal) {
+            const logs = (await pool.query(
+              'select user_id, input_payload from shot_session where amateur_duel_match_id=$1 and period_number=$2',
+              [opened.duelMatchId, index + 1],
+            )).rows;
+            expect(logs).toHaveLength(2);
+            for (const log of logs) {
+              const isHome = log.user_id === home;
+              expect(log.input_payload).toMatchObject({
+                shooterFrequency: isHome ? (skates ? 0.85 : 0.65) : 0.45, goalieFrequency: isHome ? 0.52 : (goalieSkates ? 0.75 : 0.64),
+                puckSpeedPerMs: isHome && (!index || keepStick) ? 0.812 : 0.7, resultPauseMs: isHome ? 700 : 1000,
+              });
+            }
+          }
+          if (rule.mode === 'time_attack') {
+            if (personal) {
+              vi.setSystemTime(Date.now() + 900);
+              const restored = await app.inject({ method: 'GET', url, headers: headers[0]! });
+              const state = restored.json().match;
+              expect(state.me.clock.periodElapsedMs).toBe(1900);
+              expect(state.me.shooter_elapsed_ms).toBeCloseTo(1000);
+              if (kind === 'express') expect(state.me.gear_changes).toEqual([
+                { slot: 'stick', from: stick, tier: auto ? 1 : null },
+              ]);
+              expect(state.me.classic.puck).toBe(auto ? 0.812 : 0.7);
+              expect(state.me.loadout.items.some((i: { kind: string }) => i.kind === 'stick')).toBe(auto);
+              expect(state.period_speed_presets[index].puckSpeedPerMs).toBe(auto ? 0.812 : 0.7);
+            }
+            vi.setSystemTime(Date.now() + rule.durationMs);
+            if (personal) await postBoth('/period/finish');
+          }
+        }
+        for (const auth of headers) {
+          const result = await app.inject({ method: 'GET', url, headers: auth });
+          expect(result.statusCode).toBe(200);
+          expect(result.json().match).toMatchObject({
+            source: 'tournament', status: 'settled', rules: { duelKind: kind },
+            me: { shots_taken: periods.length }, opponent: { shots_taken: periods.length },
+          });
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+      const shots = await pool.query(
+        'select user_id, game_core_version from shot_session where amateur_duel_match_id=$1', [opened.duelMatchId],
+      );
+      expect(shots.rows).toHaveLength(periods.length * 2);
+      const {readShotStatistics}=await import('../../src/profile/shotStatistics.js');
+      expect((await readShotStatistics(pool,home)).rateShots).toBe(periods.length);
+      const remaining = async (id: string) => (await pool.query(
+        'select charges_available from user_inventory_instance where id=$1', [id],
+      )).rows[0].charges_available;
+      if (spare) expect(await remaining(spare)).toBe(4);
+      if (skates && goalieSkates) {
+        expect(await remaining(skates)).toBe(99);
+        expect(await remaining(goalieSkates)).toBe(99);
+      }
+      const athletes = (await pool.query(
+        'select user_id,player,goalie from amateur_career where user_id=any($1::uuid[])', [users],
+      )).rows;
+      const load = {classic: 12, express: 7, express_plus: 10}[kind];
+      for (const athlete of athletes) {
+        const fed = food && athlete.user_id === home;
+        const expected = core === GAME_CORE_VERSION ? load * (fed ? 0.97 : 1) : 0;
+        expect(athlete.player?.fatigue.total ?? 0).toBeCloseTo(expected, 6);
+        expect(athlete.goalie.fatigue.total).toBeCloseTo(mixed ? 0 : expected, 6);
+        expect(athlete.player?.skills[0].units ?? 0).toBe(0);
+        expect(athlete.goalie.skills[1].units).toBe(0);
+      }
+      if (food) {
+        const movement = (await pool.query(
+          'select user_id,career_movement_ms as ms from amateur_duel_period_log where match_id=$1', [opened.duelMatchId],
+        )).rows;
+        const cost = movement.reduce((n,r) => n + r.ms * (r.user_id === home && skates ? 0.85/0.75 : 1), 0);
+        const stock = await pool.query('select (charges_available-career_debt)::float8 as remaining from user_inventory_instance where id=$1',[food]);
+        expect(stock.rows[0].remaining).toBeCloseTo(500000-cost, 5);
+      }
+      expect(await remaining(protection)).toBe(mixed ? 10 : 10 - periods.length);
+      expect(await remaining(stick)).toBe(stickStock - (personal ? (keepStick ? periods.length : 1) : 0));
+      for (const user of users)
+        expect(shots.rows.filter(row => row.user_id === user).map(row => row.game_core_version))
+          .toEqual(periods.map(() => core));
+      const receipts = await pool.query(
+        'select user_id, source, activity from amateur_career_event where attempt_id=$1',
+        [opened.duelMatchId],
+      );
+      expect(receipts.rows.map(row => row.user_id).sort()).toEqual(mixed ? [home] : users.sort());
+      for (const row of receipts.rows)
+        expect(row).toMatchObject({ source: 'tournament_keeper', activity: { faced: mixed ? 0 : periods.length } });
+      const ratings = await pool.query('select 1 from amateur_duel_rating_match where match_id=$1', [
+        opened.duelMatchId,
+      ]);
+      expect(ratings.rowCount).toBe(0);
+      const attempts = await pool.query(
+        `select status, result_snapshot from tournament_fixture_attempt
+          where fixture_id=$1 and attempt_number=1`,
+        [fixture.fixture_id],
+      );
+      expect(attempts.rows[0]).toMatchObject({
+        status: 'settled', result_snapshot: { homeShots: periods.length, awayShots: periods.length },
+      });
+    },
+  );
 
   it('marks the linked tournament attempt active after both players become ready', async () => {
     const { fixture, opened } = await openFirstPlayoffAttempt(pool, 'attempt-ready-active');
@@ -3744,6 +4058,19 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
       attempt_outcome: 'replay',
       attempt_winner: null,
     });
+  });
+
+  it('keeps time for equipment confirmation in the regular Express replay', async () => {
+    await pool.query("update amateur_duel_template set is_active=false where duel_kind='express'");
+    await pool.query(
+      `update amateur_duel_template set duel_kind='express', total_periods=1,
+         period_speed_presets=period_speed_presets - 1, period_rules=$2 where id=$1`,
+      [TEMPLATE_ID, JSON.stringify([
+        { periodNumber: 1, mode: 'time_attack', durationMs: 180_000, shotsLimit: null },
+      ])],
+    );
+    const { replay } = await createRegularReplay(pool, app, 'regular-express-replay');
+    expect(replay.hard_deadline_at.getTime() - replay.readiness_expires_at.getTime()).toBe(240_000);
   });
 
   it('creates and opens a regular replay with an immediate three-minute manual readiness window', async () => {

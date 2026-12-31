@@ -1,5 +1,6 @@
 import { sound } from '../audio/world.js';
 import '../achievements/barAchievements.css';
+import { useOnboardingGate } from '../onboarding/OnboardingGate.js';
 import { SectionLoading } from '../components/SectionLoading.js';
 import { useVenueNavigation, useVenueAttention } from '../components/VenuePanorama.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -91,6 +92,7 @@ function categoryMatches(achievement: AchievementDto, filter: AchievementFilter)
 function statusText(achievement: AchievementDto): string {
   if (achievement.availability === 'future') return 'Скоро';
   if (achievement.status === 'claimed') return 'Получено';
+  if (achievement.starterSet?.pending) return 'Переход доступен';
   return 'Не получено';
 }
 
@@ -186,6 +188,7 @@ function rewardCardIcon(tone: RewardTone): JSX.Element {
 }
 
 export interface AchievementsDataSource {
+  initialFilter?: AchievementFilter;
   competitionLevel: 'beginner' | 'amateur';
   fetch: () => Promise<AchievementsResponse>;
   claim: (id: string) => Promise<ClaimAchievementResponse>;
@@ -210,11 +213,16 @@ export function AchievementsScreen({
   const [filter, setFilter] = useState<AchievementFilter>(() =>
     searchParams.get('filter') === 'claimable'
       ? 'claimable'
-      : searchParams.get('filter') === 'bar' || dataSource
+      : searchParams.get('filter') === 'bar'
         ? 'bar'
-        : 'all',
+        : dataSource?.initialFilter ?? (dataSource ? 'bar' : 'all'),
   );
   const [selected, setSelected] = useState<AchievementDto | null>(null);
+  const gate = useOnboardingGate();
+  const continueStory = useMutation({
+    mutationFn: () => gate.refreshAfterGameExit(),
+    onSuccess: () => setSelected(null),
+  });
   const [barFilter, setBarFilter] = useState('all');
   const [claimedReward, setClaimedReward] = useState<{
     title: string;
@@ -466,7 +474,20 @@ export function AchievementsScreen({
           }}
         >
           <AchievementDetailsContent achievement={selected} />
-          {selected.isClaimable && (
+          {selected.starterSet?.pending && (
+            <div className="modal-actions">
+              {continueStory.isError && <p role="alert">Не удалось открыть сюжет. Попробуй ещё раз.</p>}
+              <button
+                type="button"
+                className="modal-primary btn--cta"
+                disabled={continueStory.isPending}
+                onClick={() => continueStory.mutate()}
+              >
+                Перейти в Любители
+              </button>
+            </div>
+          )}
+          {selected.isClaimable && !selected.starterSet && (
             <div className="modal-actions">
               <button
                 type="button"
@@ -538,7 +559,7 @@ export function AchievementCard({
         </button>
       </article>
     );
-  const claimable = achievement.status === 'completed_unclaimed';
+  const claimable = achievement.isClaimable && !achievement.starterSet;
   const stage = achievement.stage;
   const chainCompleted =
     achievement.status === 'claimed' && !!stage && stage.total > 1 && stage.current >= stage.total;
@@ -596,7 +617,10 @@ export function AchievementCard({
           {(achievement.bar || stage?.total === 1) && (!stage || stage.total === 1) && (
             <p className="achievement-card__description">{achievement.description}</p>
           )}
-          {rewards.length > 0 && (
+          {achievement.starterSet && (
+            <p className="achievement-card__description">Комплекты хоккеиста и вратаря</p>
+          )}
+          {!achievement.starterSet && rewards.length > 0 && (
             <span
               className="achievement-card__rewards achievement-card__rewards--inline"
               aria-label={`Награда: ${rewardText(achievement)}`}

@@ -12,6 +12,9 @@ interface VenueScene {
   columns: number;
   redirect?: string;
 }
+// Keep existing progress and course routes available for a later reopening.
+export function advancedTrainingVisible(): boolean { return false; }
+
 export const trainingHref = (section: string) => `/?view=training&section=${section}&from=sections`;
 const stadiumHref = (section: string) => `/?view=amateur&section=${section}&from=sections`;
 export function venueSceneFor(pathname: string, search: string, level: Level): VenueScene | null {
@@ -66,7 +69,8 @@ export function venueSceneFor(pathname: string, search: string, level: Level): V
         position: 2,
         image: '/section-panoramas/yard-2.webp',
       },
-    ].filter((page) => page.id !== 'daily' || level === 'beginner')
+    ].filter(page => page.id !== 'advanced' || advancedTrainingVisible())
+      .filter((page) => page.id !== 'daily' || level === 'beginner')
       .sort((a, b) => level === 'beginner' ? Number(b.id === 'daily') - Number(a.id === 'daily') : 0)
       .map((page, position) => ({...page, position, image: `/section-panoramas/yard-${position}.webp`}));
     const selected = daily ? 'daily' : (params.get('section') ?? 'course');

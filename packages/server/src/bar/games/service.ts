@@ -567,6 +567,9 @@ export const startOchkoStake = (
       await reconcile(c, row, now);
       return view(c, row, user, now);
     }
+    // Previously accepted games must remain replayable at their original stake.
+    if (input.stars > 3)
+      throw new AppError('bar_invalid_stake', 'Максимальная ставка — 3 звезды.', 400);
     const offer = await c.query(
       'select id from bar_ochko_offers where id=$1 and user_id=$2 and expires_at>$3 and not exists(select 1 from bar_game_stakes where offer_id=bar_ochko_offers.id) for update',
       [input.offerId, user, new Date(now)],

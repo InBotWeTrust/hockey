@@ -417,6 +417,9 @@ const noInventoryNutritionDefinitions: GameSettingDefinition[] = noInventoryNutr
   }),
 );
 
+// Career v1 counts confirmed daily goals independently of the legacy setting.
+export const CAREER_UNLOCK_GOALS = 100;
+
 export const NEW_YEAR_MODE = 'new_year.enabled';
 
 export const GAME_SETTING_DEFINITIONS: readonly GameSettingDefinition[] = [

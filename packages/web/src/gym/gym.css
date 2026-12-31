@@ -1,0 +1,1733 @@
+/* Local scoreboard layout, independent of the card game styles. */
+:where(.gym-screen, .gym-dialog) .gym-scoreboard {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: 100%;
+  max-width: 700px;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+:where(.gym-screen, .gym-dialog) .gym-scoreboard .gym-score-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:where(.gym-screen, .gym-dialog) .gym-hint {
+  transform: none;
+  margin-top: 6px;
+}
+:where(.gym-screen, .gym-dialog) .gym-hint[data-tone='success']::before {
+  background: #34d399;
+}
+:where(.gym-screen, .gym-dialog) .gym-hint[data-tone='danger']::before {
+  background: #fb7185;
+}
+:where(.gym-screen, .gym-dialog) .gym-hint[data-tone='warning']::before {
+  background: #facc15;
+}
+:where(.gym-screen, .gym-dialog) .gym-scoreboard .game-scoreboard {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(112, 182, 247, 0.12),
+    inset 1px 0 0 rgba(255, 255, 255, 0.05),
+    inset -1px 0 0 rgba(255, 255, 255, 0.05);
+}
+:where(.gym-screen, .gym-dialog) .gym-scoreboard [role='timer'] .game-scoreboard__value {
+  text-shadow: none;
+}
+:where(.gym-screen, .gym-dialog)
+  .gym-scoreboard
+  [role='timer'][data-tone='success']
+  .game-scoreboard__value {
+  color: #6fac78;
+}
+:where(.gym-screen, .gym-dialog)
+  .gym-scoreboard
+  [role='timer'][data-tone='warning']
+  .game-scoreboard__value {
+  color: #d9ae3d;
+}
+:where(.gym-screen, .gym-dialog)
+  .gym-scoreboard
+  [role='timer'][data-tone='danger']
+  .game-scoreboard__value {
+  color: #df6b6b;
+}
+:where(.gym-screen, .gym-dialog) .gym-scoreboard .gym-score-row {
+  grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
+  grid-template-areas: 'self timer opponent';
+  gap: 0;
+  padding: 8px 4px;
+}
+:where(.gym-screen, .gym-dialog) .gym-scoreboard .game-scoreboard__metric:nth-child(1) {
+  grid-area: self;
+}
+:where(.gym-screen, .gym-dialog) .gym-scoreboard .game-scoreboard__metric:nth-child(2) {
+  grid-area: timer;
+}
+:where(.gym-screen, .gym-dialog) .gym-scoreboard .game-scoreboard__metric:nth-child(3) {
+  grid-area: opponent;
+}
+:where(.gym-screen, .gym-dialog) .gym-menu .gym-hint {
+  margin-top: 0;
+  align-self: center;
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  line-height: 1.3;
+  text-shadow: none;
+}
+:where(.gym-screen, .gym-dialog) .gym-menu .gym-score-row {
+  grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
+}
+:where(.gym-screen, .gym-dialog) .gym-menu .game-scoreboard__metric--timer {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 2px 14px;
+  gap: 2px;
+}
+:where(.gym-screen, .gym-dialog) .gym-menu [role='timer'] .game-scoreboard__label {
+  font-size: 8px;
+  line-height: 1;
+}
+:where(.gym-screen, .gym-dialog) .gym-menu [role='timer'] .game-scoreboard__value {
+  font-size: 22px;
+  line-height: 1;
+}
+:where(.gym-screen, .gym-dialog) .gym-menu .game-scoreboard__metric--timer {
+  padding-inline: 2px;
+}
+/* Fixed controls beside the notice; text cannot enter their hit areas. */
+:where(.gym-screen, .gym-dialog) .gym-notice-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  width: 100%;
+  min-width: 0;
+}
+:where(.gym-screen, .gym-dialog) .gym-notice-row > .icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+:where(.gym-screen, .gym-dialog) .gym-menu .gym-notice-row .gym-hint {
+  grid-column: 2;
+  justify-self: center;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 7px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: normal;
+}
+:where(.gym-screen, .gym-dialog) .gym-notice-row > .icon-btn:last-child {
+  grid-column: 3;
+}
+:where(.gym-screen, .gym-dialog) .gym-notice-row .gym-hint > span {
+  display: block;
+  width: 100%;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+/* These controls sit on game artwork in both application themes. */
+:where(.gym-screen, .gym-dialog) .gym-playing .gym-notice-row > .icon-btn {
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(18, 20, 23, 0.32);
+}
+
+:where(.gym-screen, .gym-dialog) [hidden] {
+  display: none !important;
+}
+:where(.gym-screen, .gym-dialog) #menu {
+  --section-panel-height: 91px;
+}
+:where(.gym-screen, .gym-dialog) .mode-shell {
+  padding: calc(18px + var(--app-safe-top)) 14px 24px;
+  gap: 14px;
+}
+:where(.gym-screen, .gym-dialog) .segmented-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:where(.gym-screen, .gym-dialog) .training-summary-grid > div {
+  padding: 10px 4px;
+  border-radius: 14px;
+  background: var(--liquid-inset-bg);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  text-align: center;
+}
+:where(.gym-screen, .gym-dialog) .training-summary-grid small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  line-height: 1.1;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+:where(.gym-screen, .gym-dialog) .training-summary-grid strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+:where(.gym-screen, .gym-dialog) .section-scene__exit {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+:where(.gym-screen, .gym-dialog) #hub a {
+  text-decoration: none;
+}
+:where(.gym-screen, .gym-dialog) #log strong {
+  display: flex;
+  justify-content: space-between;
+}
+:where(.gym-screen, .gym-dialog) #log small {
+  font-weight: 650;
+  color: var(--muted);
+}
+:where(.gym-screen, .gym-dialog) #play {
+  position: absolute;
+  inset: 0;
+  background: #162436 url(/gym/wall.webp) center/cover;
+  isolation: isolate;
+  touch-action: none;
+}
+:where(.gym-screen, .gym-dialog) canvas {
+  position: absolute;
+  width: 100%;
+  height: min(78%, 645px);
+  top: clamp(0px, calc(45% - 340px), 19%);
+  pointer-events: none;
+}
+:where(.gym-screen, .gym-dialog) #controls {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  text-align: center;
+}
+:where(.gym-screen, .gym-dialog) #menu .section-scene__panorama img {
+  object-fit: cover;
+}
+:where(.gym-screen, .gym-dialog) #score {
+  width: calc(100% - 24px);
+  top: calc(10px + var(--app-safe-top));
+}
+:where(.gym-screen, .gym-dialog) #callout,
+:where(.gym-screen, .gym-dialog) #tips {
+  display: block;
+  line-height: 1.28;
+}
+:where(.gym-screen, .gym-dialog) #callout {
+  font-weight: 800;
+  font-size: 13px;
+}
+:where(.gym-screen, .gym-dialog) #score .gym-notice-row #notice {
+  padding-inline: 16px;
+  text-wrap: balance;
+}
+:where(.gym-screen, .gym-dialog) #score .gym-notice-row .icon-btn {
+  position: relative;
+  background: rgba(18, 20, 23, 0.5);
+  color: white;
+  border-color: #ffffffb8;
+}
+:where(.gym-screen, .gym-dialog) #score .icon-btn:after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+:where(.gym-screen, .gym-dialog) #score .game-scoreboard__metric .game-scoreboard__value {
+  font-size: clamp(18px, 5.5cqw, 22px);
+}
+:where(.gym-screen, .gym-dialog) #controls {
+  bottom: calc(12px + var(--app-safe-bottom));
+  gap: 12px;
+}
+:where(.gym-screen, .gym-dialog) #controls button {
+  touch-action: none;
+}
+.gym-dialog {
+  max-height: 100%;
+  overflow: auto;
+}
+:where(.gym-screen, .gym-dialog) .pair,
+:where(.gym-screen, .gym-dialog) label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 11px 0;
+  border-bottom: 1px solid #47556933;
+  color: var(--muted);
+}
+:where(.gym-screen, .gym-dialog) .pair b,
+:where(.gym-screen, .gym-dialog) output {
+  color: var(--ink);
+}
+:where(.gym-screen, .gym-dialog) input {
+  width: 100%;
+  accent-color: var(--ink);
+  height: 24px;
+}
+@media (max-height: 700px) {
+  :where(.gym-screen, .gym-dialog) #controls {
+    gap: 9px;
+    padding: 12px;
+  }
+  :where(.gym-screen, .gym-dialog) canvas {
+    height: 79%;
+    top: 0;
+  }
+}
+@media (max-width: 355px) {
+  :where(.gym-screen, .gym-dialog) .training-summary-grid small {
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+  :where(.gym-screen, .gym-dialog) .training-info-copy {
+    font-size: 13px;
+  }
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='run'] canvas {
+  top: calc(135px + var(--app-safe-top));
+  height: calc(100% - 286px - var(--app-safe-top) - var(--app-safe-bottom));
+  object-fit: contain;
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='bar'] canvas {
+  top: calc(50% - 8px + (var(--app-safe-top) - var(--app-safe-bottom)) / 2);
+  transform: translateY(-50%);
+  height: min(75dvh, 645px);
+  object-fit: contain;
+}
+@media (max-height: 700px) {
+  :where(.gym-screen, .gym-dialog) #play[data-mode='run'] canvas {
+    height: calc(100% - 260px - var(--app-safe-top) - var(--app-safe-bottom));
+  }
+}
+@media (max-height: 550px) {
+  :where(.gym-screen, .gym-dialog) #play {
+    overflow-y: auto;
+  }
+  :where(.gym-screen, .gym-dialog) #play:before {
+    content: '';
+    display: block;
+    height: 550px;
+  }
+  :where(.gym-screen, .gym-dialog) #play #controls {
+    top: 380px;
+    bottom: auto;
+  }
+  :where(.gym-screen, .gym-dialog) #play[data-mode='run'] canvas {
+    height: 225px;
+  }
+  :where(.gym-screen, .gym-dialog) #play[data-mode='bar'] canvas {
+    top: 150px;
+    height: 235px;
+    transform: none;
+  }
+}
+@media (max-height: 710px) {
+  :where(.gym-screen, .gym-dialog) #menu .training-info-card,
+  :where(.gym-screen, .gym-dialog) #menu .training-config-card {
+    gap: 9px;
+    padding: 10px 12px;
+  }
+  :where(.gym-screen, .gym-dialog) #menu .training-summary-grid > div {
+    padding-block: 8px;
+  }
+  :where(.gym-screen, .gym-dialog) #menu .training-info-copy {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='run'] {
+  background-image: url(/gym/cardio.webp);
+}
+:where(.gym-screen, .gym-dialog) #notice[data-tone='success']::before {
+  background: #34d399;
+}
+:where(.gym-screen, .gym-dialog) #notice[data-tone='danger']::before {
+  background: #fb7185;
+}
+:where(.gym-screen, .gym-dialog) #notice[data-tone='warning']::before {
+  background: #facc15;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 5px;
+  text-align: center;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector button {
+  width: 42px;
+  height: 42px;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector button:disabled {
+  opacity: 0.35;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector strong,
+:where(.gym-screen, .gym-dialog) #weightSelector small {
+  display: block;
+  color: var(--ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector strong {
+  font-size: 18px;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector small {
+  color: var(--muted);
+  font-size: 12px;
+}
+:where(.gym-screen, .gym-dialog) #power {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+:where(.gym-screen, .gym-dialog) .muscle-load {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  --muscle-color: #197145;
+}
+:where(.gym-screen, .gym-dialog) .muscle-load strong {
+  min-width: 43px;
+  text-align: right;
+}
+:where(.gym-screen, .gym-dialog) .muscle-track {
+  flex: 1;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #1f29363b;
+}
+:where(.gym-screen, .gym-dialog) #muscleFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muscle-color);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+:where(.gym-screen, .gym-dialog) .muscle-load[data-level='high'] {
+  --muscle-color: #ac6006;
+}
+:where(.gym-screen, .gym-dialog) .muscle-load[data-level='max'] {
+  --muscle-color: #b63428;
+}
+:where(.gym-screen, .gym-dialog) .muscle-load[data-recovering='true'] strong {
+  color: #0a5734;
+}
+@media (max-height: 550px) {
+  :where(.gym-screen, .gym-dialog) #power {
+    gap: 4px;
+  }
+  :where(.gym-screen, .gym-dialog) #play[data-mode='bar'] #controls {
+    padding-block: 8px;
+  }
+}
+:where(.gym-screen, .gym-dialog) #power button {
+  height: clamp(58px, 9dvh, 78px);
+  font-size: clamp(13px, 3.8vw, 16px);
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+:where(.gym-screen, .gym-dialog) #play #pull[data-action='release'],
+:where(.gym-screen, .gym-dialog) #play #pull[data-action='stop'] {
+  background: #ffcf61 !important;
+  color: #221c0a !important;
+  border-color: #ffd876 !important;
+}
+:where(.gym-screen, .gym-dialog) #play #pull[data-action='catch'],
+:where(.gym-screen, .gym-dialog) #play #pull[data-action='finish'] {
+  background: #166534 !important;
+  color: white !important;
+  border-color: #74f0af !important;
+}
+:where(.gym-screen, .gym-dialog) #play #pull[data-action='wait'] {
+  opacity: 0.82;
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='bar'] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='bar'] #controls {
+  touch-action: none;
+}
+@media (min-height: 711px) and (max-height: 785px) {
+  :where(.gym-screen, .gym-dialog) #menu .training-config-card,
+  :where(.gym-screen, .gym-dialog) #menu .training-info-card {
+    gap: 10px;
+    padding: 12px;
+  }
+}
+@media (max-height: 710px) {
+  :where(.gym-screen, .gym-dialog) #menu .training-config-card:has(#weightSelector:not([hidden])) {
+    gap: 6px;
+  }
+  :where(.gym-screen, .gym-dialog) #menu .mode-shell:has(#weightSelector:not([hidden])) {
+    gap: 6px;
+  }
+  :where(.gym-screen, .gym-dialog)
+    #menu
+    .training-config-card:has(#weightSelector:not([hidden]))
+    .segmented-tabs {
+    min-height: 40px;
+    height: 42px;
+    padding-block: 3px;
+  }
+  :where(.gym-screen, .gym-dialog)
+    #menu
+    .training-config-card:has(#weightSelector:not([hidden]))
+    .segmented-tabs__item {
+    min-height: 34px;
+    height: 34px;
+  }
+}
+
+/* The rink game HUD and touch targets stay anchored during the gym impact. */
+:where(.gym-screen, .gym-dialog) #play[data-mode='bar'] {
+  background-image: none;
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='bar']::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  z-index: -1;
+  background: url(/gym/wall.webp) center/cover;
+  pointer-events: none;
+}
+:where(.gym-screen, .gym-dialog) #play[data-impact='soft']::after,
+:where(.gym-screen, .gym-dialog) #play[data-impact='soft'] canvas {
+  animation: gym-contact 180ms ease-out var(--offset) both;
+}
+:where(.gym-screen, .gym-dialog) #play[data-impact='hard']::after,
+:where(.gym-screen, .gym-dialog) #play[data-impact='hard'] canvas {
+  animation: gym-drop 300ms ease-out var(--offset) both;
+}
+@keyframes gym-contact {
+  0% {
+    translate: 0 var(--impact);
+  }
+  40% {
+    translate: 0 calc(-0.5 * var(--impact));
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes gym-drop {
+  0% {
+    translate: 0 var(--impact);
+  }
+  25% {
+    translate: calc(-0.65 * var(--impact)) calc(-1 * var(--impact));
+  }
+  50% {
+    translate: calc(0.65 * var(--impact)) calc(0.5 * var(--impact));
+  }
+  75% {
+    translate: calc(-0.35 * var(--impact)) 0;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.gym-screen, .gym-dialog) #play[data-impact]::after,
+  :where(.gym-screen, .gym-dialog) #play[data-impact] canvas {
+    animation: none;
+  }
+}
+
+:where(.gym-screen, .gym-dialog) #play[data-mode='run'] #controls {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 12px;
+}
+:where(.gym-screen, .gym-dialog) #breath {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 750;
+  color: #112039;
+  --signal: #087755;
+}
+:where(.gym-screen, .gym-dialog) #breath[data-level='red'] {
+  --signal: #bf2727;
+}
+:where(.gym-screen, .gym-dialog) #breath[data-level='yellow'] {
+  --signal: #9e5200;
+}
+:where(.gym-screen, .gym-dialog) #heart {
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  min-width: 51px;
+  color: var(--signal);
+}
+:where(.gym-screen, .gym-dialog) #pulseTrack {
+  flex: 1;
+  background: #12243e26;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+:where(.gym-screen, .gym-dialog) #pulseTrack i {
+  display: block;
+  width: var(--pulse);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--signal);
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='run'] canvas {
+  top: calc(124px + var(--app-safe-top));
+  height: calc(100% - 202px - var(--app-safe-top) - var(--app-safe-bottom));
+}
+@media (max-height: 550px) {
+  :where(.gym-screen, .gym-dialog) #play[data-mode='run'] canvas {
+    height: 232px;
+  }
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='run'] canvas {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+:where(.gym-screen, .gym-dialog) #play[data-mode='run'] #controls {
+  bottom: calc(10px + var(--app-safe-bottom));
+}
+
+:where(.gym-screen, .gym-dialog) .explain {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: left;
+}
+:where(.gym-screen, .gym-dialog) #log {
+  display: grid;
+  gap: 8px;
+}
+:where(.gym-screen, .gym-dialog) #detail .training-summary-grid {
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+:where(.gym-screen, .gym-dialog) #detail .pair {
+  padding-block: 8px;
+}
+:where(.gym-screen, .gym-dialog)
+  #menu:is([data-exercise='run'], [data-exercise='press'])
+  .training-config-card,
+:where(.gym-screen, .gym-dialog)
+  #menu:is([data-exercise='run'], [data-exercise='press'])
+  .training-info-card {
+  --card-inset: 12px;
+  --card-gap: 9px;
+  gap: var(--card-gap);
+  padding: var(--card-inset) 14px;
+}
+:where(.gym-screen, .gym-dialog)
+  #menu:is([data-exercise='run'], [data-exercise='press'])
+  .training-summary-grid
+  > div {
+  padding-block: 6px;
+}
+:where(.gym-screen, .gym-dialog) .goalTitle,
+:where(.gym-screen, .gym-dialog) .caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 750;
+}
+:where(.gym-screen, .gym-dialog) .caption,
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) span,
+:where(.gym-screen, .gym-dialog) .earned small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+:where(.gym-screen, .gym-dialog) .track {
+  height: 9px;
+  border-radius: 6px;
+  background: #1e293b30;
+  overflow: hidden;
+  margin: 7px 0;
+}
+:where(.gym-screen, .gym-dialog) .track > div {
+  background: linear-gradient(90deg, #087452, #1a9663);
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+}
+:where(.gym-screen, .gym-dialog) #forecast {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.gym-screen #forecast .gym-load {
+  border-top: 1px solid var(--liquid-border);
+  padding-top: 6px;
+}
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) h3 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px;
+}
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) > div + div {
+  margin-top: 3px;
+}
+:where(.gym-screen, .gym-dialog) #forecast strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+:where(.gym-screen, .gym-dialog) .earned {
+  color: #096544;
+  font-weight: 850;
+  font-size: 22px;
+  margin: 6px 0 12px;
+}
+:where(.gym-screen, .gym-dialog) #detail .caption {
+  margin-bottom: 8px;
+}
+:where(.gym-screen, .gym-dialog) #detail details {
+  font-size: 13px;
+}
+:where(.gym-screen, .gym-dialog) #detail summary {
+  cursor: pointer;
+}
+@media (max-height: 850px) {
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    .training-config-card,
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    .training-info-card {
+    --card-inset: 9px;
+    --card-gap: 5px;
+    padding-inline: 12px;
+  }
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    .training-settings__title {
+    display: none;
+  }
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    .training-summary-grid
+    > div {
+    padding-block: 4px;
+  }
+  :where(.gym-screen, .gym-dialog) #menu:is([data-exercise='run'], [data-exercise='press']) .rack {
+    height: 60px;
+  }
+}
+:where(.gym-screen, .gym-dialog) .heroGoal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:where(.gym-screen, .gym-dialog) .heroGoal img {
+  width: 72px;
+  height: 72px;
+  border-radius: 17px;
+  object-fit: cover;
+  border: 1px solid #fff9;
+}
+:where(.gym-screen, .gym-dialog) .enduranceSummary {
+  flex: 1;
+  min-width: 0;
+}
+:where(.gym-screen, .gym-dialog) .meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin-block: 4px;
+  color: var(--ink);
+}
+:where(.gym-screen, .gym-dialog) .meter span {
+  font-size: clamp(10px, 3.1vw, 12px);
+  font-weight: 750;
+  white-space: nowrap;
+}
+:where(.gym-screen, .gym-dialog) .meter .track {
+  flex: 1;
+}
+:where(.gym-screen, .gym-dialog) .heroGoal .caption,
+:where(.gym-screen, .gym-dialog) .win .caption {
+  display: block;
+  color: #34465b;
+}
+:where(.gym-screen, .gym-dialog) #log .daily-calendar__month:first-letter {
+  text-transform: uppercase;
+}
+:where(.gym-screen, .gym-dialog) #log [data-step='-1'] svg {
+  transform: rotate(180deg);
+}
+:where(.gym-screen, .gym-dialog) #log .daily-calendar__goal-count {
+  opacity: 1;
+  font-size: 9px;
+  top: 3px;
+  right: 4px;
+}
+:where(.gym-screen, .gym-dialog) #log button[data-date] .daily-calendar__day-number {
+  transform: translateY(4px);
+}
+:where(.gym-screen, .gym-dialog) #log .today {
+  outline: 2px solid #1b385f;
+  outline-offset: 0;
+}
+:where(.gym-screen, .gym-dialog) #log .daily-calendar__legend {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 6px 0;
+}
+:where(.gym-screen, .gym-dialog) #log .daily-calendar__legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 12px;
+}
+:where(.gym-screen, .gym-dialog) #log .daily-calendar__dot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+:where(.gym-screen, .gym-dialog) #log .daily-calendar__dot--completed {
+  background: #22b76c;
+}
+:where(.gym-screen, .gym-dialog) #log .daily-calendar__dot--incomplete {
+  background: #fbbf24;
+}
+.gym-dialog:has(.dayTotal) {
+  width: min(380px, 100%);
+  padding: 18px;
+  background: linear-gradient(155deg, #f3f7fbee, #d7e1ecef);
+  color: #152337;
+}
+:where(.gym-screen, .gym-dialog) .dayTotal {
+  display: block;
+  color: #066143;
+  font-size: 21px;
+  font-weight: 850;
+}
+:where(.gym-screen, .gym-dialog) .rise {
+  display: inline-block;
+  font-size: 19px;
+  color: #0c7244;
+  animation: gym-promote 0.65s ease-out;
+}
+@keyframes gym-promote {
+  from {
+    transform: translateY(6px) scale(0.8);
+    opacity: 0;
+  }
+}
+:where(.gym-screen, .gym-dialog) #detail .training-summary-grid {
+  margin: 10px 0 2px;
+  gap: 6px;
+}
+:where(.gym-screen, .gym-dialog) #detail .training-summary-grid > div {
+  background: #fff9;
+  padding: 8px 0;
+}
+:where(.gym-screen, .gym-dialog) .bars,
+:where(.gym-screen, .gym-dialog) .math,
+:where(.gym-screen, .gym-dialog) .entry,
+:where(.gym-screen, .gym-dialog) .coach {
+  font-size: 13px;
+  line-height: 1.4;
+}
+:where(.gym-screen, .gym-dialog) .bars {
+  margin-block: 12px;
+  display: grid;
+  gap: 5px;
+}
+:where(.gym-screen, .gym-dialog) .barRow {
+  display: grid;
+  grid-template-columns: 68px 1fr 22px;
+  gap: 8px;
+  align-items: center;
+  font-weight: 650;
+}
+:where(.gym-screen, .gym-dialog) .barRow > div {
+  height: 8px;
+  border-radius: 10px;
+  background: #a4b7ca77;
+}
+:where(.gym-screen, .gym-dialog) .barRow i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #254467, #4777ab);
+}
+:where(.gym-screen, .gym-dialog) .barRow b {
+  text-align: right;
+}
+:where(.gym-screen, .gym-dialog) .dayTotal b {
+  font-size: 14px;
+  display: block;
+  margin-top: 5px;
+}
+:where(.gym-screen, .gym-dialog) .entry {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff9;
+  display: grid;
+  gap: 5px;
+  color: #33465c;
+}
+:where(.gym-screen, .gym-dialog) .entry > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  color: var(--ink);
+}
+:where(.gym-screen, .gym-dialog) .entry > b {
+  color: #076444;
+}
+:where(.gym-screen, .gym-dialog) .complete,
+:where(.gym-screen, .gym-dialog) .partial {
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+:where(.gym-screen, .gym-dialog) .complete {
+  background: #b4edca;
+  color: #125330;
+}
+:where(.gym-screen, .gym-dialog) .partial {
+  background: #ffe5a0;
+  color: #724110;
+}
+.gym-dialog:has(.dayTotal) .modal-actions {
+  margin-top: 10px;
+}
+
+@media (max-height: 750px) {
+  :where(.gym-screen, .gym-dialog) .heroGoal img {
+    width: 55px;
+    height: 55px;
+  }
+  :where(.gym-screen, .gym-dialog) .heroGoal {
+    gap: 7px;
+  }
+  :where(.gym-screen, .gym-dialog) .heroGoal .caption {
+    font-size: 11px;
+  }
+  :where(.gym-screen, .gym-dialog) .meter {
+    margin: 0;
+  }
+  :where(.gym-screen, .gym-dialog) .heroGoal .goalTitle {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.gym-screen, .gym-dialog) .rise {
+    animation: none;
+  }
+}
+:where(.gym-screen, .gym-dialog) #log .training-summary-grid strong {
+  display: block;
+  text-align: center;
+}
+
+@media (max-width: 355px) {
+  :where(.gym-screen, .gym-dialog) .heroGoal img {
+    width: 48px;
+    height: 48px;
+  }
+  :where(.gym-screen, .gym-dialog) .heroGoal .caption {
+    font-size: 10px;
+  }
+  :where(.gym-screen, .gym-dialog) .heroGoal .goalTitle {
+    font-size: 12px;
+  }
+  :where(.gym-screen, .gym-dialog) #log .daily-calendar {
+    padding: 10px;
+  }
+  :where(.gym-screen, .gym-dialog) #log .daily-calendar__grid,
+  :where(.gym-screen, .gym-dialog) #log .daily-calendar__weekdays {
+    gap: 4px;
+  }
+  :where(.gym-screen, .gym-dialog) #log .daily-calendar__goal-count {
+    font-size: 8px;
+    top: 2px;
+    right: 3px;
+  }
+}
+
+:where(.gym-screen, .gym-dialog) .win {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 16px;
+}
+:where(.gym-screen, .gym-dialog) .win .caption {
+  margin: 0 !important;
+  font-size: 12px;
+  color: var(--muted);
+}
+:where(.gym-screen, .gym-dialog) .resultGain {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+:where(.gym-screen, .gym-dialog) .resultGain > b {
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13px;
+}
+:where(.gym-screen, .gym-dialog) .win .duel-result-card__compact-fact strong {
+  color: var(--ink);
+}
+:where(.gym-screen, .gym-dialog) #detail .training-summary-grid > div {
+  background: var(--liquid-inset-bg);
+}
+:where(.gym-screen, .gym-dialog) .coach {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+:where(.gym-screen, .gym-dialog) .math {
+  color: var(--muted);
+  margin-top: 10px;
+}
+:where(.gym-screen, .gym-dialog) .math summary {
+  font-weight: 750;
+}
+:where(.gym-screen, .gym-dialog) #detail .training-summary-grid small {
+  letter-spacing: 0.08em;
+}
+.athlete-condition {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 3vw, 14px);
+  min-width: 0;
+}
+.athlete-condition > img {
+  width: clamp(62px, 21vw, 90px);
+  height: clamp(76px, 10dvh, 90px);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #10172c33);
+  pointer-events: none;
+}
+.athlete-condition .conditionRows {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.athlete-condition .conditionRow .conditionTrack {
+  grid-column: 1 / -1;
+  height: 9px;
+}
+.athlete-condition .conditionRow strong {
+  white-space: nowrap;
+}
+
+:where(.gym-screen, .gym-dialog) .conditionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 15px;
+  min-width: 0;
+  align-items: center;
+  gap: 3px 4px;
+  min-height: 36px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+:where(.gym-screen, .gym-dialog) .conditionRow,
+.gym-screen #forecast :is(.open-reward, .gym-load) h3 {
+  font-size: 13px;
+  font-weight: 750;
+  line-height: normal;
+}
+:where(.gym-screen, .gym-dialog) button.conditionRow {
+  cursor: pointer;
+}
+:where(.gym-screen, .gym-dialog) button.conditionRow svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+:where(.gym-screen, .gym-dialog) .conditionRow strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+:where(.gym-screen, .gym-dialog) .conditionTrack {
+  background: var(--liquid-inset-bg);
+  border: 1px solid #ffffff99;
+  height: 14px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+:where(.gym-screen, .gym-dialog) .conditionTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+:where(.gym-screen, .gym-dialog) #formFill,
+:where(.gym-screen, .gym-dialog) #formDetails .conditionTrack > span {
+  background: linear-gradient(90deg, #337eb5, #54b7cf);
+}
+:where(.gym-screen, .gym-dialog) .fatigueGroup {
+  padding-top: 9px;
+  border-top: 1px solid #26395330;
+}
+:where(.gym-screen, .gym-dialog) #fatigueTitle {
+  margin: 0;
+  font: inherit;
+}
+:where(.gym-screen, .gym-dialog) .fatigueGroup .goalTitle {
+  gap: 6px;
+  font-size: clamp(12px, 3.5vw, 14px);
+}
+:where(.gym-screen, .gym-dialog) :is(#runningMeter, #barMeter) {
+  margin-top: 7px;
+}
+@media (max-width: 380px) {
+  :where(.gym-screen, .gym-dialog) .conditionRow,
+  .gym-screen #forecast :is(.open-reward, .gym-load) h3 {
+    font-size: 12px;
+  }
+  .athlete-condition > img {
+    width: 21%;
+  }
+}
+:where(.gym-screen, .gym-dialog) #chooseRun {
+  grid-template-columns: 1.15fr 0.77fr 1.08fr;
+}
+:where(.gym-screen, .gym-dialog) #chooseRun button {
+  padding: 0 2px;
+  min-height: 42px;
+  white-space: pre-line;
+  line-height: 1.15;
+}
+@media (max-width: 370px) {
+  :where(.gym-screen, .gym-dialog) #chooseRun button {
+    font-size: 11px;
+  }
+}
+:where(.gym-screen, .gym-dialog) #projection,
+:where(.gym-screen, .gym-dialog) #detail .coach,
+:where(.gym-screen, .gym-dialog) #detail .math,
+:where(.gym-screen, .gym-dialog) #detail .modal-copy {
+  text-align: left;
+}
+:where(.gym-screen, .gym-dialog) .fitnessGain {
+  border-top: 1px solid #26395322;
+  margin-top: 3px;
+  padding-top: 9px;
+}
+:where(.gym-screen, .gym-dialog) .fitnessGain strong,
+:where(.gym-screen, .gym-dialog) .fitnessGain b {
+  white-space: nowrap;
+}
+
+:where(.gym-screen, .gym-dialog) :is(#runnerSetup, #setup) .training-config-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(.gym-screen, .gym-dialog) #detail .pair b {
+  text-align: right;
+}
+:where(.gym-screen, .gym-dialog) #detail .math p {
+  font-size: 13px;
+  margin: 9px 0;
+}
+:where(.gym-screen, .gym-dialog) #detail .win .duel-result-card__compact-fact {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+:where(.gym-screen, .gym-dialog)
+  #menu:is([data-exercise='run'], [data-exercise='press'])
+  .section-scene__navigation:has(#back[hidden]) {
+  justify-content: center;
+}
+
+:where(.gym-screen, .gym-dialog) #menu :is(#runHelp, #rules) {
+  color: #fff;
+  filter: drop-shadow(0 1px 2px #0009);
+}
+.gym-screen #menu .duel-section > .training-start {
+  margin: 0;
+  width: 100%;
+  flex-shrink: 0;
+}
+@media (max-height: 999px) {
+  .gym-screen #menu .duel-section > .training-start {
+    height: 44px;
+    min-height: 44px;
+  }
+}
+:where(.gym-screen, .gym-dialog) #programSummary {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+}
+:where(.gym-screen, .gym-dialog) .runNorm {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.gym-screen, .gym-dialog) :is(#runStart, #start):disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+:where(.gym-screen, .gym-dialog) #loadNote {
+  font-size: 12px;
+}
+
+:where(.gym-screen, .gym-dialog) .recoveryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 12px;
+  padding-top: 5px;
+  margin-top: 3px;
+  gap: 5px;
+}
+:where(.gym-screen, .gym-dialog) #recovery {
+  white-space: nowrap;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+:where(.gym-screen, .gym-dialog) .dailyMeter,
+:where(.gym-screen, .gym-dialog) .dailyReset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+:where(.gym-screen, .gym-dialog) .dailyMeter .conditionTrack {
+  flex: 1;
+}
+:where(.gym-screen, .gym-dialog) .dailyMeter strong {
+  font-size: 18px;
+}
+:where(.gym-screen, .gym-dialog) #dailyDetails h3,
+:where(.gym-screen, .gym-dialog) #formDetails h3 {
+  margin: 16px 0 3px;
+  font-size: 14px;
+  color: var(--ink);
+}
+:where(.gym-screen, .gym-dialog) .noLoadData {
+  color: var(--muted);
+  font-weight: 550;
+}
+:where(.gym-screen, .gym-dialog) .dailyReset {
+  padding: 10px;
+  background: var(--liquid-inset-bg);
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 650;
+}
+:where(.gym-screen, .gym-dialog) #dailyDetails .modal-copy,
+:where(.gym-screen, .gym-dialog) #formDetails .modal-copy {
+  margin: 12px 0;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+:where(.gym-screen, .gym-dialog) #dailyDetails .dailyMeter {
+  margin-top: 8px;
+}
+
+:where(.gym-screen, .gym-dialog) #formDetails .conditionTrack {
+  margin: 8px 0 5px;
+}
+:where(.gym-screen, .gym-dialog) #formDetails > strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+:where(.gym-screen, .gym-dialog) #formDetails .modal-copy:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-height: 790px) {
+  :where(.gym-screen, .gym-dialog) #forecast {
+    gap: 4px;
+  }
+  :where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) h3 {
+    margin-bottom: 2px;
+    font-size: 13px;
+  }
+  :where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) > div + div {
+    margin-top: 1px;
+  }
+  :where(.gym-screen, .gym-dialog) :is(#runnerInfo, #info) .fatigueGroup {
+    padding-top: 5px;
+  }
+  :where(.gym-screen, .gym-dialog) :is(#runningMeter, #barMeter) {
+    margin-top: 4px;
+  }
+  :where(.gym-screen, .gym-dialog) #recoveryRow {
+    margin-top: 0;
+    padding-top: 4px;
+  }
+  :where(.gym-screen, .gym-dialog) #programSummary {
+    gap: 2px;
+  }
+  :where(.gym-screen, .gym-dialog) :is(#runnerSetup, #setup) .explain {
+    line-height: 1.2;
+  }
+}
+:where(.gym-screen, .gym-dialog) #menu .runTitle {
+  margin: 0;
+  text-align: left;
+}
+:where(.gym-screen, .gym-dialog) #menu .bonus-games-catalog__heading {
+  min-height: 28px;
+}
+@media (max-height: 770px) {
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    :is(#runnerInfo, #info),
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    :is(#runnerSetup, #setup)
+    .training-config-card {
+    --card-inset: 6px;
+    --card-gap: 4px;
+  }
+}
+:where(.gym-screen, .gym-dialog) #runDuration {
+  grid-template-columns: repeat(4, 1fr);
+  height: 40px;
+  min-height: 40px;
+  padding: 3px;
+}
+:where(.gym-screen, .gym-dialog) #runDuration button {
+  padding: 0;
+  height: 32px;
+  min-height: 32px;
+}
+:where(.gym-screen, .gym-dialog) .paceControl {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  text-align: left;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+:where(.gym-screen, .gym-dialog) .paceTrack,
+:where(.gym-screen, .gym-dialog) .paceScale {
+  grid-column: 1/-1;
+}
+:where(.gym-screen, .gym-dialog) .paceTrack {
+  position: relative;
+  height: 30px;
+}
+:where(.gym-screen, .gym-dialog) :is(#runPace, #repGoal) {
+  display: block;
+  width: 100%;
+  margin: 0;
+  height: 30px;
+  accent-color: #20304a;
+  cursor: pointer;
+}
+:where(.gym-screen, .gym-dialog) .paceScale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+}
+:where(.gym-screen, .gym-dialog) .paceScale strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+:where(.gym-screen, .gym-dialog) :is(#runnerSetup, #setup) .paceControl label {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  font-size: 14px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+@media (min-height: 851px) and (max-height: 1040px) {
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    :is(#runnerInfo, #info),
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    :is(#runnerSetup, #setup)
+    .training-config-card {
+    --card-inset: 8px;
+    --card-gap: 5px;
+  }
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    #chooseRun {
+    min-height: 44px;
+    height: 44px;
+    padding: 3px;
+  }
+  :where(.gym-screen, .gym-dialog)
+    #menu:is([data-exercise='run'], [data-exercise='press'])
+    #chooseRun
+    button {
+    min-height: 36px;
+    height: 36px;
+  }
+  :where(.gym-screen, .gym-dialog) :is(#runnerSetup, #setup) .explain {
+    line-height: 1.25;
+  }
+}
+:where(.gym-screen, .gym-dialog) .paceScale strong[data-capacity='spare'] {
+  color: #075534;
+}
+:where(.gym-screen, .gym-dialog) .paceScale strong[data-capacity='close'] {
+  color: #713700;
+}
+:where(.gym-screen, .gym-dialog) .paceScale strong[data-capacity='short'] {
+  color: #8a1420;
+}
+:where(.gym-screen, .gym-dialog) #capacityDetail {
+  color: var(--ink);
+  font-size: 12px;
+}
+.training-skills {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: clamp(11px, 3.2vw, 13px);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+}
+.training-skills th,
+.training-skills td {
+  padding: 0;
+  text-align: inherit;
+  font-weight: 750;
+}
+.training-skills thead th {
+  white-space: pre-line;
+  line-height: normal;
+  font-size: clamp(10px, 2.6vw, 11px);
+  font-weight: 500;
+  color: #475973;
+  padding-bottom: 4px;
+}
+:root:not([data-theme='light']) .training-skills thead th {
+  color: var(--liquid-muted);
+}
+.training-skills th:first-child {
+  width: 37%;
+}
+.training-skills tr > :not(:first-child) {
+  text-align: center;
+}
+.training-skills tr > :last-child {
+  width: 31.5%;
+}
+.training-skills tbody tr {
+  height: 24px;
+}
+.training-skills tbody td {
+  white-space: normal;
+  text-wrap: balance;
+  padding-inline: 1px;
+  font-size: clamp(10px, 2.85vw, 12px);
+  font-weight: 550;
+}
+.training-skills td strong {
+  color: var(--green-deep);
+  font-weight: 800;
+}
+.training-skills td strong.decrease {
+  color: var(--liquid-danger, #c24134);
+}
+.training-skills tbody th {
+  font-size: clamp(10px, 3vw, 12px);
+  white-space: normal;
+}
+.training-skills th svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+@media (max-width: 355px) {
+  .training-skills tbody th {
+    font-size: 10px;
+  }
+  .training-skills th svg {
+    width: 14px;
+    height: 14px;
+    margin-right: 2px;
+  }
+  .training-skills tbody td {
+    font-size: 10px;
+  }
+}
+@media (max-height: 760px) {
+  .training-skills tbody tr {
+    height: 21px;
+  }
+}
+@media (max-height: 999px) {
+  .gym-screen .training-reward-group {
+    gap: 4px;
+  }
+  .gym-screen .open-reward h3 {
+    margin-bottom: 1px;
+  }
+  .gym-screen .open-reward-skills > div {
+    gap: 1px;
+  }
+  .gym-screen .open-reward-skills svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.gym-screen .training-config-card :is(.open-reward, .training-reward) {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.gym-screen .training-config-card .open-reward h3 {
+  margin-left: 0;
+}
+.gym-screen #forecast .rewardRate {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+.gym-screen #forecast .rewardRate strong {
+  color: var(--ink);
+}
+:where(.gym-screen, .gym-dialog) #play #pull[data-action='break'] {
+  opacity: 1;
+  background: var(--liquid-inset-bg) !important;
+  color: var(--muted) !important;
+  border-color: transparent !important;
+}
+:where(.gym-screen, .gym-dialog) #play #pull {
+  height: clamp(62px, 10dvh, 90px);
+  font-size: 22px;
+  font-weight: 850;
+  touch-action: none;
+  transition: none;
+}
+:where(.gym-screen, .gym-dialog) #pull:active {
+  transform: scale(0.97);
+}
+:where(.gym-screen, .gym-dialog) #play {
+  --impact: 6px;
+  --offset: 0s;
+}
+:where(.gym-screen, .gym-dialog) #controls {
+  z-index: 2;
+}
+:where(.gym-screen, .gym-dialog) #play canvas {
+  left: 0;
+}
+:where(.gym-screen, .gym-dialog) #score #notice {
+  opacity: 1 !important;
+  animation: none !important;
+}
+:where(.gym-screen, .gym-dialog) #play #pull[data-action='burst'] {
+  background: #ffad42 !important;
+  color: #221808 !important;
+  border-color: #ffcf80 !important;
+}
+:where(.gym-screen, .gym-dialog) #preview {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px rgb(22 29 44 / 22%));
+}
+:where(.gym-screen, .gym-dialog) .rack {
+  height: clamp(60px, 8dvh, 76px);
+  box-sizing: border-box;
+  padding: 3px 5%;
+  background: radial-gradient(ellipse at center, #ffffff61, transparent 72%);
+}
+
+:where(.gym-screen, .gym-dialog) #combo,
+:where(.gym-screen, .gym-dialog) #counter {
+  white-space: nowrap;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector small {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+:where(.gym-screen, .gym-dialog) #weightSelector strong {
+  font-size: 14px;
+  font-weight: 750;
+}
+.gym-screen {
+  position: absolute;
+  inset: 0;
+  max-width: 430px;
+  margin-inline: auto;
+  overflow: hidden;
+  isolation: isolate;
+}
+.gym-screen .conditionTrack {
+  display: block;
+}
+.gym-screen .section-scene__scroll {
+  scroll-padding-bottom: calc(var(--section-panel-height) + var(--navigation-bottom) + 12px);
+}
+.gym-screen .bonus-games-catalog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gym-screen .bonus-games-catalog__heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gym-screen .shortcut-dock {
+  align-self: center;
+  margin-bottom: 19px;
+}
+@media (max-width: 360px) {
+  .gym-screen .section-scene__panel {
+    padding-inline: 7px;
+  }
+  .gym-screen .section-scene__navigation {
+    gap: 3px;
+  }
+  .gym-screen .section-scene__dock {
+    gap: 4px;
+  }
+  .gym-screen .shortcut-dock {
+    gap: 3px;
+  }
+}
+.gym-screen .section-scene__exit span {
+  display: grid;
+  place-items: center;
+}
+.gym-screen .section-scene__dock button {
+  flex-shrink: 0;
+}
+.gym-screen .section-scene__navigation {
+  justify-content: flex-start;
+}
+.gym-screen .gym-closed-dock {
+  display: none;
+}
+.gym-screen #score .gym-notice-row .icon-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.gym-screen #play #controls {
+  display: flex;
+  flex-direction: column;
+}
+.gym-screen .modal-copy {
+  color: var(--ink);
+}
+:root:not([data-theme='light'])
+  :is(.gym-screen, .gym-dialog)
+  :is(.caption, #breath, .entry, .dayTotal, .entry > b, .paceScale strong[data-capacity]) {
+  color: var(--ink);
+}
+:root:not([data-theme='light']) .gym-screen .meter .track {
+  background: #ffffff3d;
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+:root:not([data-theme='light']) .gym-screen .meter .track > div {
+  background: linear-gradient(90deg, #1a9663, #38c990);
+}
+:root:not([data-theme='light']) .gym-dialog .entry {
+  background: var(--liquid-inset-bg);
+}
+:root:not([data-theme='light']) .gym-screen #heart {
+  color: #84f7bb;
+}
+:root:not([data-theme='light']) .gym-screen [data-level='red'] #heart {
+  color: #ff938e;
+}
+:root:not([data-theme='light']) .gym-screen [data-level='yellow'] #heart {
+  color: #ffda8d;
+}

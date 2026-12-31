@@ -17,9 +17,10 @@ export function nextEnduranceGoalWindow(input: {
   shotStartedAt: Date;
   flightMs: number;
   goalWindowMs: number;
+  resultMs?: number;
 }): { startsAt: Date; endsAt: Date } {
   const startsAt = new Date(
-    input.shotStartedAt.getTime() + input.flightMs + BONUS_SHOT_RESULT_PAUSE_MS,
+    input.shotStartedAt.getTime() + input.flightMs + (input.resultMs ?? BONUS_SHOT_RESULT_PAUSE_MS),
   );
   return {
     startsAt,
@@ -30,13 +31,14 @@ export function nextEnduranceGoalWindow(input: {
 /** Keep the unspent goal window while the result modal prevents another shot. */
 export function pauseEnduranceGoalWindow(input: {
   goalWindowEndsAt: Date;
+  resultMs?: number;
   shotStartedAt: Date;
   flightMs: number;
 }): { startsAt: Date; endsAt: Date } | null {
   const resultStartsAtMs = input.shotStartedAt.getTime() + input.flightMs;
   if (resultStartsAtMs >= input.goalWindowEndsAt.getTime()) return null;
   return {
-    startsAt: new Date(resultStartsAtMs + BONUS_SHOT_RESULT_PAUSE_MS),
-    endsAt: new Date(input.goalWindowEndsAt.getTime() + BONUS_SHOT_RESULT_PAUSE_MS),
+    startsAt: new Date(resultStartsAtMs + (input.resultMs ?? BONUS_SHOT_RESULT_PAUSE_MS)),
+    endsAt: new Date(input.goalWindowEndsAt.getTime() + (input.resultMs ?? BONUS_SHOT_RESULT_PAUSE_MS)),
   };
 }

@@ -1,4 +1,4 @@
-import type { VisitorState } from '@hockey/game-core';
+import type { AmateurReplacement, AmateurNutritionFor, VisitorState } from '@hockey/game-core';
 import { apiFetch } from './apiFetch.js';
 import { showAmateurLevelRequiredError } from '../amateur/amateurAccess.js';
 import type { DuelInventoryResourceUnit, DuelInventoryTiming } from '@hockey/game-core';
@@ -18,6 +18,7 @@ export interface InventoryItem {
   currencyPrice: number;
   starPrice?: number;
   chargesPerPurchase: number;
+  resourceCapacity?: number;
   lowStockThreshold?: number;
   resourceUnit?: DuelInventoryResourceUnit;
   resourceLabel?: string;
@@ -74,7 +75,36 @@ export interface InventoryTransactionPage {
   nextCursor: string | null;
 }
 
+export interface CareerPreferences {
+  replacementRules: Partial<Record<'stick'|'skates'|'nutrition'|'goalie_skates'|'goalie_protection', AmateurReplacement>>;
+  nutritionFor: AmateurNutritionFor;
+}
+export interface CareerOffer extends Pick<InventoryItem,'id'|'title'|'rarity'|'currencyPrice'|'description'|'imageUrl'|'chargesPerPurchase'> {
+  kind: InventoryKind | 'goalie_skates' | 'goalie_protection';
+  catalogVersion: number;
+  resourceUnit: DuelInventoryResourceUnit;
+  starPrice: number;
+}
 export interface InventoryState {
+  nutritionBonuses?: readonly number[];
+  replacementAllowed?: Partial<Record<keyof CareerPreferences['replacementRules'], boolean[]>>;
+  careerCatalog?: CareerOffer[];
+  lastWear?: {
+    source: string;
+    changes: Array<{slot:string;from:string;to:string|null;title:string|null}>;
+  };
+  preferences?: CareerPreferences;
+  goalieItems?: Array<{
+    id: string;
+    itemId: string;
+    kind: 'goalie_skates' | 'goalie_protection';
+    resourceCapacity: number;
+    rarity: InventoryItem['rarity'];
+    title: string;
+    resourceUnit: 'distance' | 'shot';
+    chargesAvailable: number;
+    chargesReserved: number;
+  }>;
   visitorCard?: VisitorState['card'];
   balances: {
     tokens: number;
@@ -85,6 +115,8 @@ export interface InventoryState {
     stickItemId: string | null;
     skatesItemId: string | null;
     nutritionItemId: string | null;
+    goalieSkatesItemId?: string | null;
+    goalieProtectionItemId?: string | null;
   };
   items: Record<InventoryKind, InventoryItem[]>;
   purchaseHistory?: InventoryPurchase[];
@@ -92,10 +124,12 @@ export interface InventoryState {
   transactionHistory?: InventoryTransaction[];
 }
 
-export interface EquipmentPatch {
+export interface EquipmentPatch extends Partial<CareerPreferences> {
   stickItemId?: string | null;
   skatesItemId?: string | null;
   nutritionItemId?: string | null;
+  goalieSkatesItemId?: string | null;
+  goalieProtectionItemId?: string | null;
 }
 
 export function fetchMyInventory(): Promise<InventoryState> {
@@ -121,7 +155,7 @@ export function patchEquipment(patch: EquipmentPatch): Promise<InventoryState> {
 
 export function purchaseInventoryItem(
   itemId: string,
-  purchase?: { currency: 'coins' | 'stars'; expectedPriceStars?: number; idempotencyKey: string },
+  purchase?: { currency: 'coins' | 'stars'; expectedPriceStars?: number; expectedPriceCoins?: number; catalogVersion?: number; idempotencyKey: string },
 ): Promise<InventoryState> {
   return apiFetch<InventoryState>(`/inventory/items/${itemId}/purchase`, {
     method: 'POST',
@@ -129,10 +163,21 @@ export function purchaseInventoryItem(
       body: JSON.stringify({
         currency: purchase.currency,
         idempotency_key: purchase.idempotencyKey,
+        ...(purchase.catalogVersion === undefined ? {} : { catalog_version: purchase.catalogVersion }),
+        ...(purchase.expectedPriceCoins === undefined ? {} : { expected_price_coins: purchase.expectedPriceCoins }),
         ...(purchase.expectedPriceStars === undefined ? {} : { expected_price_stars: purchase.expectedPriceStars }),
       }),
     }),
   });
+}
+
+export type RecoveryRole = 'player' | 'goalie';
+
+export function recoverAthlete(input: { itemId: string; role: RecoveryRole; idempotencyKey: string }) {
+  return apiFetch<{ inventory: InventoryState; role: RecoveryRole; appliedPoints: number }>(
+    '/inventory/recovery/use',
+    { method: 'POST', body: JSON.stringify({ ...input, action: 'recover' }) },
+  );
 }
 
 export interface UseRecoveryKitInput {

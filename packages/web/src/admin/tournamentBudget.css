@@ -1,0 +1,95 @@
+.tour-breakdown,
+.tour-balance,
+.tour-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.tour-breakdown {
+  margin: 12px 0 16px;
+  border-radius: 12px;
+  padding-block: 10px;
+}
+:root:not([data-theme='light']) .tour-breakdown {
+  background: rgba(15, 24, 35, 0.63);
+  padding-inline: 6px;
+}
+.tour-balance {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--liquid-inset-bg);
+  font-variant-numeric: tabular-nums;
+}
+.tour-balance > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tour-balance b {
+  text-align: right;
+}
+.tour-coverage {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  font-size: clamp(12px, 3vw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.tour-coverage thead th {
+  font-size: clamp(10px, 2.9vw, 13px);
+}
+.tour-coverage th:first-child {
+  width: 14%;
+}
+.tour-coverage th:nth-child(3) {
+  width: 32%;
+}
+.tour-coverage td,
+.tour-coverage th {
+  padding: 7px 1px;
+  text-align: center;
+  border-bottom: 1px solid var(--liquid-border-soft);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.tour-coverage small {
+  display: block;
+  font-size: inherit;
+}
+.tour-coverage [data-deficit='true'],
+.tour-balance [data-deficit='true'],
+.tour-import [role='alert'] {
+  color: var(--red-deep);
+  font-weight: 750;
+}
+.tour-import .admin-compact-btn {
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+  font-size: 13px;
+}
+.tournament-admin-note.tour-import,
+.tour-breakdown {
+  --ink: var(--liquid-ink);
+  --muted: var(--liquid-muted);
+  color: var(--liquid-ink);
+}
+.tour-import .segmented-tabs .segmented-tabs__item {
+  font-size: 12px;
+  padding-inline: 2px;
+  white-space: normal;
+}
+.tour-import .admin-compact-btn--primary {
+  background: var(--liquid-selected-bg);
+  color: var(--liquid-ink);
+}
+.tour-breakdown small {
+  line-height: 1.4;
+}
+.tour-coverage [data-deficit='true'] small {
+  background: var(--liquid-inset-bg);
+  border-radius: 8px;
+}

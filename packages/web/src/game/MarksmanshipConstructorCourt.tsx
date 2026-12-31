@@ -1,3 +1,4 @@
+import { contactPose } from './savePose';
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { Container, type Application } from 'pixi.js';
 import {
@@ -183,17 +184,29 @@ export function MarksmanshipConstructorCourt(props: MarksmanshipConstructorCourt
     renderers.futureGoal.update(renderers.scale, futureOffset);
     renderers.futureGoalie.container.visible = renderers.futureGoal.container.visible;
     renderers.futureGoalie.update(futureGoalieState, renderers.scale);
-    renderers.goalie.update(goaliePosition, renderers.scale);
+    let caught = false;
     renderers.player.update(renderers.scale, x, PUCK_START.y);
-    renderers.goalie.setSavePose(current.replay?.frame.phase === 'result' &&
-      current.replay.frame.shot?.result === 'save');
+    const saved = current.replay?.frame.phase === 'result' && current.replay.frame.shot?.result === 'save';
+    if (saved && replaySample && current.replay) {
+      const { input, seed, index } = replaySample;
+      const { phaseOffsets, stickZoneMultiplier } = current.replay.run;
+      const box = getPerspectiveCourtGoalieHitbox(input, current.goalie, seed, index,
+        { ...STICK_NEUTRAL, shotZoneMultiplier: stickZoneMultiplier }, phaseOffsets);
+      const puckX = simulateShooter((input.shooterMotionTime ?? input.shooterTapTime ?? input.tapTime)
+        + phaseOffsets.shooter, input.shooterFrequency).x;
+      const pose = contactPose(puckX, box);
+      caught = pose === 'glove';
+      renderers.goalie.setSavePose(true, pose);
+    } else renderers.goalie.setSavePose(false);
+    renderers.goalie.update(goaliePosition, renderers.scale);
     if (current.replay?.frame.phase === 'flight') {
       const path = renderers.puck.shotPath(x, GOAL_OPENING.y);
       renderers.puck.release();
       renderers.puck.playShot(path.start, path.end, 0, 1);
       renderers.puck.update(current.replay.frame.flightProgress, renderers.scale);
     } else if (current.replay?.frame.phase === 'result') {
-      renderers.puck.holdAt(renderers.puck.shotPath(x, GOAL_OPENING.y).end);
+      if (caught) renderers.puck.holdInGlove(renderers.goalie);
+      else renderers.puck.holdAt(renderers.puck.shotPath(x, GOAL_OPENING.y).end);
       renderers.puck.update(0, renderers.scale);
     } else {
       renderers.puck.release();

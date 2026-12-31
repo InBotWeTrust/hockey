@@ -1,13 +1,16 @@
+import type { EquipmentPatch } from './inventory.js';
 import type { CompletionComparisonData } from '../components/CompletionComparison.js';
 import { apiFetch } from './apiFetch.js';
 import type { GameplayLockDTO } from './gameplayLock.js';
 import type { GameRequestOptions } from './requestTimeout.js';
 import type { ShotInputPayload, ShotResultType } from './duel.js';
-import type { DailyPeriodSpeedPreset } from '@hockey/game-core';
+import type { ClassicTeam,ClassicSkater,DailyPeriodSpeedPreset } from '@hockey/game-core';
 
 export type TrainingState = 'idle' | 'active' | 'closed';
 
 export interface TrainingStateResponse {
+  preparation?: { player: number; goalie: number | null; playerRewards?: number[]; goalieRewards?: number[]; skillUnits?: number[] };
+  career?:{gearVersion?:number;aim?:number;amateur:boolean;skater:ClassicSkater;team:ClassicTeam|null;ownGoalie:boolean;activeMs:number;gainedUnits?:number[];gainedLevels?:number[]};
   completion_comparison?: CompletionComparisonData | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: TrainingState;
@@ -29,10 +32,13 @@ export interface TrainingStateResponse {
 }
 
 export interface StartTrainingRequest {
+  gear?: EquipmentPatch;
+  goalie?:'own'|'guest';
   period_number: number;
 }
 
 export interface SubmitTrainingShotRequest {
+  training_seed?: string;
   shot_index: number;
   input: ShotInputPayload;
   claimed_result: ShotResultType;
@@ -66,6 +72,24 @@ export interface TrainingHistoryResponse {
   summary: TrainingHistorySummary;
 }
 
+export type GoalieHistorySession = Omit<TrainingHistorySession, 'selected_period' | 'total_goals'> & {
+  skill: 'speed' | 'defense' | 'endurance';
+  total_saves: number;
+};
+
+export interface GoalieHistoryResponse {
+  sessions: GoalieHistorySession[];
+  hasMore: boolean;
+  nextOffset: number | null;
+  summary: Omit<TrainingHistorySummary, 'total_goals'> & { total_saves: number };
+}
+
+export function fetchGoalieHistory(limit = 20, offset = 0): Promise<GoalieHistoryResponse> {
+  return apiFetch<GoalieHistoryResponse>(
+    `/duel/training/history?athlete=goalie&limit=${limit}&offset=${offset}`,
+  );
+}
+
 function stampTrainingState(state: TrainingStateResponse): TrainingStateResponse {
   return {
     ...state,
@@ -90,6 +114,13 @@ export function startTraining(body: StartTrainingRequest): Promise<TrainingState
     method: 'POST',
     body: JSON.stringify(body),
   }).then(stampTrainingState);
+}
+
+export function updateTrainingPresence(seed: string, active: boolean) {
+  return apiFetch('/duel/training/presence', {
+    method: 'POST',
+    body: JSON.stringify({ training_seed: seed, active }),
+  });
 }
 
 export function submitTrainingShot(

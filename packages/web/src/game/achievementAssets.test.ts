@@ -25,9 +25,9 @@ describe('achievement assets', () => {
 
 describe('base inventory artwork', () => {
   it.each([
-    ['stick', '/inventory/stick-base.webp'],
-    ['skates', '/inventory/skates-base.webp'],
-    ['nutrition', '/inventory/nutrition-none.webp'],
+    ['stick', '/locker-room/v1/stick.webp'],
+    ['skates', '/locker-room/v1/skates.webp'],
+    ['nutrition', '/locker-room/v1/nutrition-empty.webp'],
   ] as const)('ships the %s fallback as WebP', async (kind, expectedUrl) => {
     expect(placeholderArtworkForKind(kind)).toContain(expectedUrl);
 

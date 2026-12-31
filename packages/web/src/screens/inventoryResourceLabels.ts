@@ -1,4 +1,4 @@
-import type { InventoryKind, InventoryItem } from '../api/inventory.js';
+import type { InventoryKind, InventoryItem, InventoryState } from '../api/inventory.js';
 
 type InventoryResourceUnit = NonNullable<InventoryItem['resourceUnit']>;
 type DisplayResourceUnit = Exclude<InventoryResourceUnit, 'period'> | 'charge';
@@ -97,6 +97,25 @@ export function formatProfileInventoryBadgeAmount(
 export function formatInventoryStockLabel(item: InventoryItem): string {
   if (item.chargesAvailable <= 0) return 'Нет запаса';
   return `Осталось ${formatInventoryResourceAmount(item.kind, item.chargesAvailable, item.resourceUnit)}`;
+}
+
+export function recoveryStock(inventory: InventoryState | undefined) {
+  const offer = inventory?.careerCatalog?.find((item) => item.kind === 'recovery');
+  const all = inventory?.items.recovery ?? [];
+  const items = offer ? all.filter((item) => (item.itemId ?? item.id) === offer.id) : all;
+  if (offer) {
+    const count = items.reduce((sum, item) => sum + Math.floor(item.chargesAvailable), 0);
+    const label = numberText(count) + ' ' + pluralRu(count, 'набор', 'набора', 'наборов');
+    return { offer, items, count, label, badge: numberText(count) + ' шт.' };
+  }
+  const count = recoveryMinutesAvailable(items);
+  return {
+    offer,
+    items,
+    count,
+    label: formatRecoveryMinutesTotal(count),
+    badge: numberText(count) + ' мин',
+  };
 }
 
 export function recoveryMinutesAvailable(items: InventoryItem[]): number {

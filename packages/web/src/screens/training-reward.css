@@ -1,0 +1,158 @@
+.training-reward-group {
+  display: grid;
+  gap: 6px;
+}
+.training-reward {
+  background: var(--liquid-inset-bg);
+  border-radius: 12px;
+  padding: 7px 10px;
+  color: inherit;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.training-reward h3 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+.training-reward > div + div {
+  margin-top: 3px;
+}
+.training-reward-row,
+.training-reward-level {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+}
+.training-reward span {
+  font-weight: 650;
+  font-size: 12px;
+  color: var(--liquid-muted, currentColor);
+}
+.training-reward strong {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.training-reward-level {
+  align-items: center;
+  margin-top: 5px;
+  gap: 8px;
+}
+.training-reward-level strong {
+  font-size: 12px;
+}
+.training-reward-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--liquid-inset-bg);
+  position: relative;
+}
+:root:not([data-theme='light']) .training-reward-track {
+  background: #ffffff3d;
+}
+.training-reward-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #1a9663, #38c990);
+  border-radius: inherit;
+}
+.training-reward-track i + i {
+  background: linear-gradient(90deg, #087452, #1a9663);
+}
+@container training-rink (height < 600px) {
+  .training-reward {
+    padding: 5px 10px;
+  }
+  .training-reward h3 {
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .training-reward > div + div {
+    margin-top: 1px;
+  }
+  .training-reward-level {
+    margin-top: 2px;
+  }
+}
+.open-reward {
+  color: inherit;
+  background: var(--liquid-inset-bg);
+  padding: 8px 4px;
+  border-radius: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.open-reward h3 {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.15;
+  margin: 0 0 4px 8px;
+}
+.open-reward-skills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.open-reward-skills > div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: var(--liquid-muted, currentColor);
+  font-size: clamp(10px, 2.85vw, 12px);
+  line-height: 1.2;
+  font-weight: 600;
+}
+.open-reward-skills > div + div {
+  border-inline-start: 1px solid var(--liquid-border);
+}
+svg.lucide.training-skill-icon {
+  stroke-width: 1.2;
+}
+.training-skill-icon[data-skill='shot'] {
+  color: var(--reward-experience);
+}
+.training-skill-icon[data-skill='speed'] {
+  color: var(--reward-star);
+}
+.training-skill-icon[data-skill='endurance'] {
+  color: var(--red-deep);
+}
+.training-skill-icon[data-skill='defense'],
+.training-skill-icon[data-skill='form'] {
+  color: var(--green-deep);
+}
+.open-reward-skills small {
+  color: var(--liquid-ink);
+  font-size: 11px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.open-reward-skills strong {
+  color: var(--liquid-ink, currentColor);
+  font-size: clamp(11px, 3.1vw, 13px);
+  text-align: center;
+  font-weight: 800;
+}
+@media (max-height: 740px) {
+  .open-reward {
+    padding-block: 5px;
+  }
+  .open-reward-skills > div {
+    gap: 1px;
+  }
+  .open-reward-skills svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.open-reward-skills .reward-unchanged :is(svg, small) {
+  color: inherit;
+}
+.open-reward-skills .reward-unchanged span[aria-label] {
+  font-size: clamp(11px, 3.1vw, 13px);
+}

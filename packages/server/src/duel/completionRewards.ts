@@ -1,7 +1,9 @@
+import { recordCareerDaily } from '../progression/career.js';
 import type { PoolClient } from 'pg';
 import { observeCareerExperience } from '../achievements/service.js';
 
 export async function grantCompletionReward(client: PoolClient, userId: string, mode: 'daily' | 'training', sessionId: string, requiredShots: number): Promise<void> {
+  if (mode === 'daily') await recordCareerDaily(client, userId, sessionId);
   const column = mode === 'daily' ? 'day_pool_id' : 'training_session_id';
   const amount = mode === 'daily' ? 2 : 1;
   const inserted = await client.query(

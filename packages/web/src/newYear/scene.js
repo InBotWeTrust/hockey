@@ -1,3 +1,4 @@
+import { glovePocket, savePose, sideUrl } from '../game/savePose';
 import { drawPiece, trailingScarf } from './snowmanGear';
 import { impactShake } from './impactShake';
 import {
@@ -20,7 +21,7 @@ import {
   PERSPECTIVE_GOAL_OPTIONS as gate,
 } from '../game/perspectiveActors';
 import { celebration, melt } from './victory.js';
-import { PUCK_START, GOAL_OPENING } from '@hockey/game-core';
+import { PUCK_START, GOAL_OPENING, perspectiveGoalieWidth } from '@hockey/game-core';
 export function renderer(canvas, images, lights) {
   const c = canvas.getContext('2d');
   c.setTransform(2, 0, 0, 2, 0, 0);
@@ -56,7 +57,16 @@ export function renderer(canvas, images, lights) {
     }
     c.restore();
   }
-  function drawPuck(g, a) {
+  const pocket = glovePocket(sideUrl('/new-year/ded-moroz-save.webp', 'glove') ?? '');
+  function drawPuck(g, a, caught, gx, gy) {
+    if (caught) {
+      c.beginPath();
+      c.ellipse(gx + (pocket[0] - 0.5) * 101, gy + (pocket[1] - 0.5) * 101,
+        3.3 * scale * puck.radiusScaleX, 3.3 * scale * puck.radiusScaleY, 0, 0, Math.PI * 2);
+      c.fillStyle = '#111';
+      c.fill();
+      return;
+    }
     let x = a.x + puck.bladeOffsetX * scale,
       y = iceY(PUCK_START.y + puck.bladeOffsetY);
     if (g.result === 'counter' && g.t < g.next) {
@@ -208,8 +218,12 @@ export function renderer(canvas, images, lights) {
     sprite('test-goal-clean', a.goal, 390 - h / 2 + (entrance?.goalOffset ?? 0), w, h);
     const gx = entrance?.x ?? (won ? 303 : a.goalie);
     const gy = entrance?.keeperY ?? (saving ? 378 : 368);
+    const pose = saving && g.result === 'save' && g.contact
+      ? savePose(g.contact.x - a.goalie, perspectiveGoalieWidth(a.keeper.width) * scale / 7)
+      : 'save';
+    const save = images['ded-moroz-' + pose] ? pose : 'save';
     sprite(
-      'ded-moroz-' + (won ? 'win' : frozen ? 'frozen' : saving ? 'save' : 'ready'),
+      'ded-moroz-' + (won ? 'win' : frozen ? 'frozen' : saving ? save : 'ready'),
       gx,
       gy,
       101,
@@ -284,7 +298,7 @@ export function renderer(canvas, images, lights) {
       width,
       width / (resting ? player.restSpriteAspect : player.spriteAspect),
     );
-    if (!won && (!entrance || entrance.done)) drawPuck(g, a);
+    if (!won && (!entrance || entrance.done)) drawPuck(g, a, saving && !frozen && save === 'glove', gx, gy);
     const flakes = 40 + Math.floor(Math.abs(wind) * 355);
     for (let i = 0; i < flakes; i++) {
       const y = (i * 173 + t * (40 + (i % 11) * 8)) % 1000;

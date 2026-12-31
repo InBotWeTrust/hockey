@@ -9,11 +9,33 @@ export async function cosmeticArtworkPolicy(web) {
   const layout=await json(path.join(web,'src/components/locker-cabinet-layout.json'));
   const urls=new Set(['/shop/cosmetics/uniforms/default/locker.webp']);
   const parts=new Map();
+  for (const name of [
+    'club-goalie-jersey', 'club-goalie-mask', 'club-goalie-shorts', 'club-goalie-socks',
+    'gStick', 'goalie-cabinet', 'goalie-glove', 'goalie-mask', 'goalie-nutrition-empty',
+    'goalie-nutrition', 'goalie-pads', 'goalie-recovery-empty', 'goalie-recovery',
+    'goalie-skates', 'goalie-skatesbronze', 'goalie-skatesgold', 'goalie-skatessilver',
+    'room-panorama',
+  ]) urls.add(`/locker-room/career/${name}.webp`);
+  const kits = ['club', ...catalog.filter(product => product.kind === 'uniform')
+    .map(product => product.id.replace(/^uniform-/, ''))];
+  for (const kit of kits) {
+    for (const part of ['mask', 'glove', 'pads', 'stick']) {
+      urls.add(`/locker-room/career/gear/${kit}/${part}.webp`);
+    }
+  }
+  for (const tier of ['club', 'bronze', 'silver', 'gold']) {
+    urls.add(`/locker-room/career/gear/protection/${tier}.webp`);
+  }
   for(const level of ['beginner','amateur','professional'])urls.add(`/locker-room/v1/${level}.webp`);
   for(const product of catalog){
     urls.add(product.cover);
     for(const image of product.images)urls.add(image.src);
     for(const url of Object.values(product.sprites))urls.add(url);
+    if (product.kind === 'uniform') {
+      for (const pose of ['stick', 'glove', 'impact', 'fall']) {
+        urls.add(product.sprites['goalie-ready'].replace('goalie-ready.webp', 'goalie-' + pose + '.webp'));
+      }
+    }
     if(product.kind==='uniform'&&!registration['uniforms/'+product.id.replace(/^uniform-/,'')])throw Error('Unregistered uniform '+product.id);
   }
   for(const entry of Object.values(registration))for(const [role,part] of Object.entries(entry.parts)){

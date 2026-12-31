@@ -10,6 +10,16 @@ const PUCK_TRAIL_INNER = 0xb6c2d2;
 const TRAIL_MAX_LENGTH = 154;
 const TRAIL_MIN_DISTANCE = 1;
 
+// Shared by the Pixi rink and the SVG practice overlay, in rink coordinates.
+export function puckGeometry(factor: number, radiusScaleX: number, radiusScaleY: number) {
+  const rx = PUCK_RADIUS * factor * radiusScaleX;
+  const ry = PUCK_RADIUS * factor * radiusScaleY;
+  return {
+    body: { rx, ry, color: PUCK_BLACK },
+    shadow: { x: factor * 0.8, y: factor * 1.8, rx: rx * 1.75, ry: Math.max(1, ry * 0.7), color: PUCK_SHADOW },
+  };
+}
+
 export interface PuckOptions {
   radiusScaleX?: number | undefined;
   radiusScaleY?: number | undefined;
@@ -29,6 +39,8 @@ export const BLADE_OFFSET: Record<'left' | 'right', Vec2> = {
   left: { x: -13, y: -33 },
   right: { x: 13, y: -33 },
 };
+
+type Glove = { glovePoint(): Vec2 };
 
 export class Puck {
   readonly container = new Container();
@@ -57,7 +69,7 @@ export class Puck {
       progress: number;
     };
   } | null = null;
-  private held: Vec2 | null = null;
+  private held: Vec2 | Glove | null = null;
   private heldSampled = false;
   private destroyed = false;
 
@@ -100,12 +112,14 @@ export class Puck {
   resetAtStart(scale: Scale, shooterX = PUCK_START.x): void {
     if (this.destroyed) return;
     this.flight = null;
+    this.held = null;
     this.clearMotionEffects();
     this.draw(this.bladePoint(shooterX), scale);
   }
 
   playShot(start: Vec2, end: Vec2, now: number, durationMs = 300, sample?: (elapsedMs: number) => Vec2): void {
     if (this.destroyed) return;
+    this.held = null;
     this.flight = {
       start,
       end,
@@ -137,6 +151,13 @@ export class Puck {
     };
   }
 
+  holdInGlove(goalie: Glove): void {
+    if (this.destroyed) return;
+    this.flight = null;
+    this.held = goalie;
+    this.clearMotionEffects();
+  }
+
   holdAt(pos: Vec2, sampledCoordinates = false): void {
     if (this.destroyed) return;
     this.held = pos;
@@ -154,6 +175,12 @@ export class Puck {
   update(now: number, scale: Scale): void {
     if (this.destroyed) return;
     if (this.held) {
+      if ('glovePoint' in this.held) {
+        const { x, y } = this.held.glovePoint();
+        this.ensureGeometry(scale);
+        this.container.position.set(x, y);
+        return;
+      }
       this.draw(this.held, scale, this.heldSampled ? 0 : this.flightVisualYOffset);
       return;
     }
@@ -202,20 +229,12 @@ export class Puck {
     return this.held !== null;
   }
 
-  private draw(
-    p: Vec2,
-    scale: Scale,
-    extraVisualYOffset = 0,
-    flightTrail: { start: Vec2; progress: number } | null = null,
-  ): void {
-    const rx = PUCK_RADIUS * scale.factor * this.radiusScaleX;
-    const ry = PUCK_RADIUS * scale.factor * this.radiusScaleY;
+  private ensureGeometry(scale: Scale): void {
     if (this.geometryScale !== scale.factor) {
       this.geometryScale = scale.factor;
-      this.shadow.clear()
-        .ellipse(scale.factor * 0.8, scale.factor * 1.8, rx * 1.75, Math.max(1, ry * 0.7))
-        .fill(PUCK_SHADOW);
-      this.body.clear().ellipse(0, 0, rx, ry).fill(PUCK_BLACK);
+      const { body, shadow } = puckGeometry(scale.factor, this.radiusScaleX, this.radiusScaleY);
+      this.shadow.clear().ellipse(shadow.x, shadow.y, shadow.rx, shadow.ry).fill(shadow.color);
+      this.body.clear().ellipse(0, 0, body.rx, body.ry).fill(body.color);
       const width = Math.max(1.05, PUCK_RADIUS * scale.factor * 0.52);
       // Unit-length trails are transformed each frame, never retessellated in flight.
       this.trailOuter.clear().rect(0, -width * 1.7 / 2, 1, width * 1.7)
@@ -223,6 +242,15 @@ export class Puck {
       this.trailInner.clear().rect(0, -width / 2, 0.9, width)
         .fill({ color: PUCK_TRAIL_INNER, alpha: 0.42 });
     }
+  }
+
+  private draw(
+    p: Vec2,
+    scale: Scale,
+    extraVisualYOffset = 0,
+    flightTrail: { start: Vec2; progress: number } | null = null,
+  ): void {
+    this.ensureGeometry(scale);
     this.drawTrail(p, scale, flightTrail);
     this.shadow.visible = true;
     this.shadow.alpha = flightTrail ? 0.2 : 0.12;

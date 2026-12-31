@@ -4,6 +4,13 @@ export type AchievementStatus = 'locked' | 'completed_unclaimed' | 'claimed';
 export type AchievementAvailability = 'active' | 'future' | 'hidden';
 
 export interface AchievementDto {
+  starterSet?: {
+    pending: boolean;
+    items: Array<{
+      kind: 'stick' | 'skates' | 'nutrition' | 'goalie_skates' | 'goalie_protection';
+      charges: number;
+    }>;
+  };
   id: string;
   photoUrl: string;
   title: string;

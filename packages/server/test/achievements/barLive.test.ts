@@ -1,3 +1,11 @@
+import { defaultVisitorSettings } from '../../src/bar/visitorRules.js';
+import {
+  admitVisitorGame,
+  purchaseVisitorProduct,
+  readVisitorSettings,
+  visitorState,
+} from '../../src/bar/visitorService.js';
+import { careerBarCatalog } from '../../src/achievements/careerBarCatalog.js';
 import { durakTable } from '@hockey/game-core';
 import { commandCardRoom, readCardRoom, joinCardRoom } from '../../src/bar/durakRooms.js';
 import { assertNewGamesFree } from '../../src/bar/games/admission.js';
@@ -74,6 +82,76 @@ describe.skipIf(!hasIntegrationEnv)('bar live reward lifecycle', () => {
   }
   const card = async (id: string, achievementId: string) =>
     (await fetchAchievementCatalogueForUser(pool, id)).find((a) => a.id === achievementId)!;
+  it('applies the migrated allowances across purchase, retry, expiry and local reset', async () => {
+    const id = await user();
+    const { revision, settings } = await readVisitorSettings(pool);
+    expect({ ...settings, products: settings.products.filter((p) => p.kind !== 'cue') })
+      .toEqual(defaultVisitorSettings);
+    await pool.query('update users set xp=303 where id=$1', [id]);
+    const input = {
+      id: randomUUID(),
+      productId: 'visitor-card',
+      currency: 'stars' as const,
+      expectedRevision: revision,
+      expectedPrice: 300,
+    };
+    const buy = () => purchaseVisitorProduct(pool, id, input);
+    const play = (c: PoolClient, character: string, time: number) =>
+      admitVisitorGame(c, id, character, randomUUID(), time);
+    const purchased = await buy();
+    const end = Date.parse(purchased.card.expiresAt!);
+    expect(end - Date.parse(purchased.serverNow)).toBe(30 * 86400000);
+    expect((await buy()).card).toEqual(purchased.card);
+    expect((await pool.query('select xp from users where id=$1', [id])).rows[0].xp).toBe(3);
+    // Shift expiry to noon in Moscow so it never coincides with the daily reset.
+    const expiry = Math.floor(end / 86400000) * 86400000 + 9 * 3600000;
+    await pool.query('update bar_visitor_accounts set expires_at=$2 where user_id=$1', [
+      id,
+      new Date(expiry),
+    ]);
+    const lastTick = expiry - 1;
+    await transaction(async (c) => {
+      for (let i = 0; i < 5; i++) await play(c, 'grigory', lastTick);
+      const state = await visitorState(c, id, lastTick);
+      expect(state.messages.remaining).toBe(50);
+      expect(state.games.byCharacter).toMatchObject({ grigory: 0, daria: 5 });
+    });
+    await expect(transaction((c) => play(c, 'grigory', lastTick)))
+      .rejects.toMatchObject({ code: 'bar_game_limit' });
+    await transaction(async (c) => {
+      await play(c, 'daria', lastTick);
+      const expired = await visitorState(c, id, expiry);
+      expect(expired.card.active).toBe(false);
+      expect(expired.messages.remaining).toBe(10);
+      expect(expired.games.remaining).toBe(0);
+      const reset = Date.parse(expired.resetAt);
+      expect((await visitorState(c, id, reset)).games.remaining).toBe(2);
+      await play(c, 'daria', reset);
+      await play(c, 'grigory', reset);
+      expect((await visitorState(c, id, reset)).games.byCharacter.oleg).toBe(0);
+    });
+  });
+  it('checks the candidate catalog without changing pending rewards',()=>{
+    const draft=careerBarCatalog();
+    expect(new Set(draft.map(d=>d.id)).size).toBe(38);
+    expect(draft.filter(d=>d.mode==='online')).toHaveLength(37);
+    const levels=draft.flatMap(d=>d.levels);
+    expect(levels).toHaveLength(127);
+    expect(levels.reduce((sum,l)=>sum+l.stars,0)).toBe(3247);
+  });
+  it('keeps online streaks and revenge independent from character games and counts one visit',async()=>{
+    const id=await user(),opponentId=await user();
+    const play=(won:boolean)=>transaction(c=>recordBarGameResult(c,{eventId:randomUUID(),game:'darts',occurredAt:at,startedAt:at,mode:'online',participants:[{userId:id,opponentId,won,qualifiers:{}}]}));
+    await play(false);
+    await result(id);
+    await play(true);
+    await result(id,randomUUID(),false);
+    await play(true);
+    await transaction(c=>recordBarMessage(c,id,randomUUID(),'daria',at,false));
+    expect((await card(id,'bar-5-online')).isClaimable).toBe(true);
+    expect((await card(id,'bar-2-online')).isClaimable).toBe(true);
+    expect((await pool.query('select day from bar_achievement_days where user_id=$1',[id])).rows).toHaveLength(1);
+  });
   it('seeds every approved task/stage without historical progress', async () => {
     const id = await user();
     const list = await fetchAchievementCatalogueForUser(pool, id);

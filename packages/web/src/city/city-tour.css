@@ -193,23 +193,6 @@
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-.city-tour-pointer-layer {
-  z-index: 10;
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.city-tour-pointer {
-  fill: none;
-  stroke: rgba(238, 248, 255, 0.9);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .city-tour-heading {
   display: flex;
   align-items: baseline;
@@ -281,4 +264,25 @@
 }
 .city-tour > .city-tour-pagination {
   margin-bottom: 0;
+}
+
+.city-tour.guide-bubble {
+  left: 18px;
+  right: 18px;
+  max-width: 316px;
+  max-height: none;
+  overflow: visible;
+  background: var(--hint-surface);
+}
+.city-tour.guide-bubble .city-tour-counter { font-size: 12px; }
+.city-tour.guide-bubble .city-tour-sync { margin: 8px 0 0; }
+
+.district .district-hit.is-unseen {
+  border-radius: 22px;
+  background-color: #fff3bb30;
+  box-shadow: inset 0 0 0 2px #fff3bc, 0 0 16px 4px #ffcd637d;
+}
+.district-dock button[data-unseen] .district-profile {
+  outline: 2px solid #fff3bc;
+  box-shadow: 0 0 10px #ffcd63aa;
 }

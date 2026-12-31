@@ -16,6 +16,7 @@ vi.mock('../api/onboarding.js', async (original) => ({
 }));
 vi.mock('./AmateurStoryFlow.js', () => ({
   AmateurStoryFlow: ({
+    starterSet,
     unlockGoalsRequired,
     onCompleted,
     onClose,
@@ -23,6 +24,7 @@ vi.mock('./AmateurStoryFlow.js', () => ({
     completionError,
     onRetry,
   }: {
+    starterSet?: boolean;
     unlockGoalsRequired?: number;
     onCompleted: () => void;
     onClose?: () => void;
@@ -30,7 +32,7 @@ vi.mock('./AmateurStoryFlow.js', () => ({
     completionError?: string;
     onRetry?: () => void;
   }) => (
-    <section aria-label="Вторая серия" data-threshold={unlockGoalsRequired}>
+    <section aria-label="Вторая серия" data-threshold={unlockGoalsRequired} data-starter-set={String(!!starterSet)}>
       <button disabled={completing} onClick={onCompleted}>
         Завершить вторую серию
       </button>
@@ -57,12 +59,13 @@ const required = {
     imageUrl: '/old.webp',
   })),
 };
-function profile(completed: boolean) {
+function profile(completed: boolean, amateurStarterSet = false) {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(
       JSON.stringify({
         beginnerOnboardingCompleted: true,
         amateurOnboardingCompleted: completed,
+        amateurStarterSet,
         amateurUnlockGoalsRequired: 100,
       }),
       { status: 200 },
@@ -118,11 +121,12 @@ describe('amateur cinematic integration', () => {
     expect(await screen.findByText('Каталог')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Вторая серия' })).not.toBeInTheDocument();
   });
-  it('replays locally without completion or view writes', async () => {
-    profile(true);
+  it.each([false, true])('replays the correct gift scene without writes (starter set %s)', async (starterSet) => {
+    profile(true, starterSet);
     page(<ProfileStorySeriesScreen series={2} />);
     const finish = await screen.findByRole('button', { name: 'Завершить вторую серию' });
     expect(screen.getByRole('region', { name: 'Вторая серия' })).toHaveAttribute('data-threshold', '100');
+    expect(screen.getByRole('region', { name: 'Вторая серия' })).toHaveAttribute('data-starter-set', String(starterSet));
     fireEvent.click(finish);
     expect(await screen.findByText('Каталог')).toBeInTheDocument();
     expect(completeOnboarding).not.toHaveBeenCalled();

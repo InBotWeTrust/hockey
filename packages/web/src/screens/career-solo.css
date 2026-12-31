@@ -1,0 +1,311 @@
+.training-shortcuts {
+  margin-left: auto;
+}
+section.career-solo {
+  position: absolute;
+  z-index: 6;
+  bottom: 23%;
+  left: 4%;
+  right: 4%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 12px 13px;
+  border-radius: 20px;
+  gap: 8px;
+  color: #152338;
+  background: #f0f6ffba;
+  border: 1px solid #ffffffd6;
+  backdrop-filter: blur(15px) saturate(135%);
+  box-shadow:
+    inset 0 1px 3px #ffffff90,
+    0 4px 12px #203c5515;
+}
+.career-solo > div:first-child {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(11px, 3vw, 13px);
+}
+.career-fatigue-pair {
+  display: flex;
+  gap: 16px;
+}
+.career-fatigue-bar {
+  flex: 1;
+  min-width: 0;
+}
+.career-fatigue-bar > span:first-of-type {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0;
+}
+.career-solo strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.career-solo .career-track {
+  height: 7px;
+  background: #15335729;
+}
+.career-solo .career-track[data-tone='fatigue'] i {
+  background: linear-gradient(90deg, #fbd876, #ff905d);
+}
+.career-solo .career-match-gear {
+  gap: 4px;
+  padding-bottom: 6px;
+}
+.career-solo .career-match-gear button {
+  width: clamp(34px, 9vw, 42px);
+  background: #e9f2fddb;
+}
+section.career-solo--gear {
+  --setup-top: clamp(24%, 96% - 214px, 44%);
+  top: var(--setup-top);
+  bottom: auto;
+  max-height: calc(97.5% - var(--setup-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  justify-content: flex-start;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(150deg, #f8fbffcc, #deebfaa6);
+  box-shadow: inset 0 1px 2px #fff, 0 4px 16px #203c551a;
+}
+.career-solo--gear .career-fatigue-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  row-gap: 8px;
+}
+.career-solo--gear strong {
+  font-size: 13px;
+  gap: 6px;
+}
+.career-solo--gear .career-fatigue-bar > span:first-of-type {
+  margin: 0;
+  gap: 6px;
+  font-size: 12px;
+}
+.career-solo--gear .career-track {
+  grid-column: 1 / -1;
+  height: 6px;
+}
+.daily-gear-row {
+  display: grid;
+  gap: 8px;
+}
+.career-solo .daily-gear-row .career-match-gear {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  padding: 0;
+}
+.career-solo .career-match-gear .daily-gear-item {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  width: 100%;
+  aspect-ratio: auto;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.daily-gear-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 12vw, 52px);
+  aspect-ratio: 1;
+}
+.daily-gear-icon:has(svg) {
+  border-radius: 50%;
+  border: 1.5px dashed #28466580;
+  color: #284665;
+  background: #ffffff40;
+  box-shadow: none;
+}
+.career-match-gear .daily-gear-icon small {
+  bottom: -10px;
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid #ffffffeb;
+  background: #203047ed;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.daily-gear-category {
+  color: #475973;
+  font-size: clamp(10px, 2.6vw, 11px);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.daily-gear-caption {
+  margin-top: 9px;
+  white-space: pre-line;
+  min-width: 0;
+  font-size: clamp(11px, 3vw, 12px);
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 660px) {
+  section.career-solo--gear {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .daily-gear-row { gap: 6px; }
+  .daily-gear-icon { width: 40px; }
+}
+.training-rink-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  container: training-rink / size;
+  pointer-events: none;
+}
+.training-rink-layer > * {
+  pointer-events: auto;
+}
+.training-rink-shortcuts {
+  position: absolute;
+  z-index: 6;
+  top: 12%;
+  left: 4%;
+}
+section.career-solo.training-rink-setup {
+  /* Keep the tabs below the shortcuts and reserve room for both athletes. */
+  --setup-top: clamp(calc(12% + 46px), 97.5% - 446px, 30%);
+  padding: 14px;
+  background: linear-gradient(150deg, #f8fbffeb, #deebfad9);
+}
+section.training-rink-setup[data-mode='goalie'] {
+  --setup-top: clamp(calc(12% + 46px), 97.5% - 340px, 38%);
+}
+.training-setup-content {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.training-setup-content .segmented-tabs__item {
+  padding-inline: 3px;
+  font-size: clamp(11px, 3.2vw, 13px);
+}
+.goalie-drill-tabs .segmented-tabs {
+  grid-template-columns: 1fr 0.95fr 1.67fr !important;
+}
+.training-rink-hint, .training-goalie-task {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.training-goalie-task {
+  display: grid;
+  gap: 3px;
+}
+.training-goalie-reward {
+  color: #15583b;
+  font-variant-numeric: tabular-nums;
+}
+:root:not([data-theme='light']) section.career-solo.training-rink-setup {
+  color: var(--liquid-ink);
+  background: linear-gradient(150deg, rgba(37, 39, 43, 0.87), rgba(23, 25, 29, 0.81));
+  border-color: var(--liquid-border);
+  box-shadow: var(--liquid-shadow);
+}
+:root:not([data-theme='light']) .training-rink-setup .daily-gear-category {
+  color: var(--liquid-muted);
+}
+:root:not([data-theme='light']) .training-rink-setup .daily-gear-icon:has(svg) {
+  color: var(--liquid-ink);
+  border-color: var(--liquid-muted-soft);
+  background: var(--liquid-inset-bg);
+}
+:root:not([data-theme='light']) .training-rink-setup .career-track {
+  background: var(--liquid-selected-bg);
+}
+:root:not([data-theme='light']) .training-goalie-reward {
+  color: var(--green-deep);
+}
+.training-setup-content .daily-gear-row + .daily-gear-row {
+  border-top: 1px solid #26456826;
+  padding-top: 10px;
+}
+@container training-rink (max-width: 275px) {
+  .goalie-drill-tabs .segmented-tabs { gap: 2px; }
+  .goalie-drill-tabs .segmented-tabs__item {
+    padding-inline: 1px;
+    font-size: 10px;
+  }
+}
+@container training-rink (max-height: 580px) {
+  section.career-solo.training-rink-setup {
+    --setup-top: clamp(calc(12% + 46px), 97.5% - 370px, 30%);
+    padding: 9px 10px;
+  }
+  .training-setup-content { gap: 6px; }
+  .training-setup-content .daily-gear-row { gap: 5px; }
+  .training-setup-content .daily-gear-icon { width: 36px; }
+  .training-setup-content .daily-gear-row + .daily-gear-row { padding-top: 6px; }
+  .training-setup-content .career-fatigue-bar { row-gap: 4px; }
+  .training-setup-content .daily-gear-caption { margin-top: 7px; }
+  .training-setup-content .segmented-tabs__item { min-height: 34px; height: 34px; }
+  .training-rink-hint, .training-goalie-task { font-size: 11px; }
+}
+@container training-rink (max-height: 485px) {
+  .training-setup-content .daily-gear-category { font-size: 9px; }
+  .training-setup-content .daily-gear-caption { font-size: 10px; }
+  .training-setup-content .daily-gear-row + .daily-gear-row { padding-top: 4px; }
+  .training-setup-content .daily-gear-row { gap: 3px; }
+  .training-setup-content .career-match-gear .daily-gear-item { gap: 3px; }
+  .training-setup-content .training-rink-hint { font-size: 10px; }
+  .training-setup-content .career-fatigue-bar { row-gap: 2px; }
+  .training-setup-content .career-fatigue-bar strong,
+  .training-setup-content .career-fatigue-bar > span:first-of-type { font-size: 11px; }
+}
+@container training-rink (max-height: 455px) {
+  .training-rink-setup[data-mode='own'] .training-rink-hint { display: none; }
+  .training-setup-content .daily-gear-icon { width: 32px; }
+  .training-setup-content .daily-gear-icon small { font-size: 10px; padding: 1px 3px; }
+  .training-setup-content .daily-gear-caption { margin-top: 6px; }
+  .training-setup-content .segmented-tabs__item { height: 30px; min-height: 30px; }
+  .training-setup-content .daily-gear-category { font-size: 8.5px; }
+  .training-setup-content .career-match-gear .daily-gear-item { gap: 2px; }
+  section.career-solo.training-rink-setup { padding: 6px; }
+}
+.bonus-career-gear .career-match-gear {
+  margin: 15px auto 22px;
+  gap: 20px;
+}
+.career-gains {
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  font-size: 12px;
+  margin: 10px 0;
+}
+.career-gains span {
+  display: grid;
+  text-align: center;
+  gap: 4px;
+}
+.career-gains b {
+  font-size: 15px;
+}

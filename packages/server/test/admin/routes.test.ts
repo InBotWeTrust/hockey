@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { buildApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
 import { applyMigrations } from '../../src/db/migrations.js';
 import { findOrCreateTelegramUser } from '../../src/auth/users.js';
 import { createJwt } from '../../src/auth/jwt.js';
@@ -44,10 +45,11 @@ describe.skipIf(!hasIntegrationEnv)('/admin/*', () => {
     redis.disconnect();
 
     app = await buildApp({
-      config: {
+      config: loadConfig({
+        DEPLOYMENT_ENV: 'dev',
         NODE_ENV: 'test',
         HOST: '0.0.0.0',
-        PORT: 3000,
+        PORT: '3000',
         LOG_LEVEL: 'warn',
         DATABASE_URL: databaseUrl,
         REDIS_URL: redisUrl,
@@ -55,7 +57,7 @@ describe.skipIf(!hasIntegrationEnv)('/admin/*', () => {
         REFRESH_SECRET,
         TELEGRAM_BOT_TOKEN: 'test-bot-token',
         DAILY_SEED_SECRET: 'daily-seed-secret-at-least-16!!',
-      },
+      }),
     });
     pool = app.pg;
   });
@@ -95,6 +97,92 @@ describe.skipIf(!hasIntegrationEnv)('/admin/*', () => {
     return { authorization: `Bearer ${token}` };
   }
 
+  it('versions economy drafts, validates them and schedules a checked revision only once',async()=>{
+   const read=(token=adminToken)=>app.inject({method:'GET',url:'/admin/economy',headers:auth(token)});
+   const post=(path:string,payload:Record<string,unknown>,token=adminToken)=>app.inject({method:'POST',url:'/admin/economy/'+path,headers:auth(token),payload});
+   expect((await app.inject({method:'GET',url:'/admin/economy'})).statusCode).toBe(401);
+   expect((await read(playerToken)).statusCode).toBe(403);
+   for (const action of ['draft','check','publish'])expect((await post(action,{},playerToken)).statusCode).toBe(403);
+   const {config,id:base}=(await read()).json();
+   const bad=structuredClone(config);
+   bad.gear.stick[0].resource=0;
+   expect((await post('draft',{base,config:bad})).statusCode).toBe(400);
+   const oversized=structuredClone(config);
+   oversized.gear.nutrition[2].resource=35792;
+   expect((await post('draft',{base,config:oversized})).statusCode).toBe(400);
+   config.gear.stick[0].stars=12;
+   config.gear.stick[0].bonus=15;
+   config.gear.stick[1].replacement=false;
+   const drafts=await Promise.all([post('draft',{base,config}),post('draft',{base,config})]);
+   expect(drafts.map(r=>r.statusCode).sort()).toEqual([200,409]);
+   const id=drafts.find(r=>r.statusCode===200)!.json().id;
+   expect((await post('publish',{id})).statusCode).toBe(409);
+   const report=(await post('check',{id})).json();
+   expect(report.scenarios).toHaveLength(8);
+   expect(report.scenarios[7]).toMatchObject({days:360,duels:130,adminStars:0,testStars:0,free:{club:4,stars:0,coins:0}});
+   expect(report.scenarios[7].free.missingFood).toBeGreaterThan(0);
+   expect(report.scenarios[7].tiers[2].orders).toBeGreaterThan(report.scenarios[6].tiers[2].orders);
+   const results=await Promise.all([post('publish',{id}),post('publish',{id})]);
+   expect(results[0]!.statusCode).toBe(200);
+   expect(results[0]!.json()).toEqual(results[1]!.json());
+   expect((await pool.query('select * from duel_fund_version')).rowCount).toBe(1);
+   const {activeGear,equipmentSnapshot}=await import('../../src/progression/economy.js');
+   expect(await activeGear(pool)).toBeUndefined();
+   await pool.query("update career_economy_revision set effective_month='2000-01' where id=$1",[id]);
+   expect((await activeGear(pool))?.gear.stick[0]?.stars).toBe(12);
+   expect(await equipmentSnapshot(pool)).toMatchObject({bonuses:{stick:[15,24,28]},replacements:{stick:[true,false,true]}});
+   expect((await read()).json().history[0]).toMatchObject({id,author:adminId,checked_by:adminId,published_by:adminId});
+   expect((await post('draft',{base:id,config})).statusCode).toBe(200);
+   expect((await post('publish',{id})).statusCode).toBe(409);
+  });
+  it('reads tournament finances for admins, counting paid fees once and excluding refunds', async () => {
+    const read = (token: string) => app.inject({method:'GET',url:'/admin/economy/tournament-fees',headers:auth(token)});
+    expect((await read(playerToken)).statusCode).toBe(403);
+    const { rows: [cup] } = await pool.query(
+      "insert into tournament(slug,title,status,regular_source,created_by) values('fee-test','Cup','registration','head_to_head',$1) returning id",[adminId]);
+    await pool.query(`insert into tournament_participant(tournament_id,user_id,state,entry_fee_state,entry_fee_coins) values
+      ($1,$2,'approved','paid',4500),($1,$3,'withdrawn','refunded',9000)`,[cup.id,adminId,playerId]);
+    const summary = async () => (await read(adminToken)).json().tournaments[0];
+    expect(await summary()).toEqual({id:cup.id,title:'Cup',participants:1,paid:1,coins:4500});
+    await pool.query("update tournament_participant set entry_fee_state='pending',state='applied' where user_id=$1",[playerId]);
+    expect(await summary()).toMatchObject({participants:1,paid:1,coins:4500});
+    await pool.query("update tournament_participant set entry_fee_state='paid',state='approved' where user_id=$1",[playerId]);
+    expect(await summary()).toMatchObject({participants:2,paid:2,coins:13500});
+  });
+
+  it('approves a separate tournament estimate without activating the shop or rating',async()=>{
+    const post=(path:string,payload:Record<string,unknown>,token=adminToken)=>app.inject({method:'POST',url:'/admin/economy/'+path,headers:auth(token),payload});
+    const read=async()=>(await app.inject({method:'GET',url:'/admin/economy',headers:auth(adminToken)})).json();
+    const {config,id:base}=await read();
+    config.tour.daily=true;
+    config.tour.fee=3500;
+    config.tour.bronze=false;
+    const {id}=(await post('draft',{base,config})).json();
+    expect((await post('approve-tournament',{id},playerToken)).statusCode).toBe(403);
+    expect((await post('approve-tournament',{id})).statusCode).toBe(409);
+    const {tournament}=(await post('check',{id})).json();
+    expect(tournament.map((r:{length:number})=>r.length)).toEqual([3,4,5]);
+    for(const result of tournament){
+      expect(result.stages[0]).toMatchObject({games:13,wear:0,cost:3500});
+      expect(result.stages[1].games).toBe(3*result.length);
+      expect(result.stages[1].cost).toBe(result.stages[1].wear);
+      expect(result.stages[1].prizes).toHaveLength(3);
+      expect(result.coins%100).toBe(0);
+    }
+    const saved=await Promise.all([post('approve-tournament',{id}),post('approve-tournament',{id})]);
+    expect(saved.map(r=>r.statusCode)).toEqual([200,200]);
+    config.tour.daily=false;
+    const next=(await post('draft',{base:id,config})).json().id;
+    const revised=(await post('check',{id:next})).json().tournament;
+    expect(revised[0].stages[0].cost).toBeGreaterThan(3500);
+    const original=(await read()).approvals.find((r:{revision:number})=>r.revision===id);
+    expect(original.snapshot.tournament).toEqual(tournament);
+    const approved = (token: string) => app.inject({method:'GET',url:'/admin/economy/tournament-approvals',headers:auth(token)});
+    expect((await approved(playerToken)).statusCode).toBe(403);
+    expect((await approved(adminToken)).json().approvals).toEqual([{revision:id,tour:original.snapshot.tour,plans:tournament}]);
+    expect(original.snapshot.tour.daily).toBe(true);
+    expect((await read()).history[0].effective_month).toBeNull();
+  });
   const packageInput = {
     slug: 'admin-test-package',
     title: ' Игровой запас ',

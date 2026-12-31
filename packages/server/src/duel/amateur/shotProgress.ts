@@ -129,8 +129,14 @@ export async function drainDuelShotProgress(pool: Pool): Promise<boolean> {
   }
 }
 
+const MAX_BATCHES_PER_TICK = 8;
+const IDLE_WAIT_MS = 2000;
+const BUSY_WAIT_MS = 50;
+const RECHECK_MS = 250;
+
 export function startDuelShotProgressWorker(app: FastifyInstance): () => Promise<void> {
   let stopped = false;
+  let recentlyProcessed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: Promise<void> | undefined;
   const schedule = (delay: number) => {
@@ -141,15 +147,27 @@ export function startDuelShotProgressWorker(app: FastifyInstance): () => Promise
     timer.unref();
   };
   const run = async () => {
-    let processed = false;
     try {
-      processed = await drainDuelShotProgress(app.pg);
+      // Keep the first pass even under sustained load so progress cannot starve.
+      // Each drain commits and releases its connection before we consider another.
+      for (let batch = 0; batch < MAX_BATCHES_PER_TICK && !stopped; batch++) {
+        if (batch > 0 && app.pg.waitingCount > 0) break;
+        if (!(await drainDuelShotProgress(app.pg))) {
+          // Other games in the same wave may end just after the queue empties.
+          const delay = recentlyProcessed ? RECHECK_MS : IDLE_WAIT_MS;
+          recentlyProcessed = false;
+          return schedule(delay);
+        }
+        recentlyProcessed = true;
+      }
+      schedule(BUSY_WAIT_MS);
     } catch (error) {
+      recentlyProcessed = false;
       app.log.error({ err: error }, 'duel progress processing failed');
+      schedule(IDLE_WAIT_MS);
     }
-    schedule(processed ? 50 : 2000);
   };
-  schedule(2000);
+  schedule(IDLE_WAIT_MS);
   return async () => {
     stopped = true;
     clearTimeout(timer);

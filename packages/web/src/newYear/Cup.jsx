@@ -1,3 +1,4 @@
+import { sideUrl } from '../game/savePose';
 import { SoundButton } from '../audio/SoundControls';
 import {usePreferences,enabled} from '../audio/preferences';
 import { sound as cue, useScene, useArrival } from '../audio/world';
@@ -70,6 +71,14 @@ const artwork = [
   'wire.webp',
 ];
 async function loadArt() {
+  for (const pose of ['stick', 'glove']) {
+    const key = 'ded-moroz-' + pose;
+    const url = sideUrl('/new-year/ded-moroz-save.webp', pose);
+    if (!url || images[key]) continue;
+    const image = new Image();
+    image.src = url;
+    void image.decode().then(() => { images[key] = image; }).catch(() => undefined);
+  }
   const sources = [
     ...artwork.map((file) => '/new-year/' + file + '?v=2'),
     ...[

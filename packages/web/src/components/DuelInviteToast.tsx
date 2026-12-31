@@ -1,9 +1,12 @@
+import { InviteComparisonDialog } from './duel/InviteComparison.js';
 import { sound } from '../audio/world.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { useDuelInviteMatch, isDuelInviteMissing } from '../chat/useDuelInviteMatch.js';
 import { useAmateurAccess } from '../amateur/useAmateurAccess.js';
+import { ChunkLoadBoundary } from '../app/ChunkLoadBoundary.js';
+import { AppToast } from './AppToast.js';
 import { InvitationToast } from './InvitationToast.js';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { acceptAmateurDuel, declineAmateurDuel } from '../api/amateurDuel.js';
@@ -13,6 +16,12 @@ import {
   DUEL_INVITE_RECEIVED_EVENT,
   type DuelInviteReceivedDetail,
 } from '../chat/useChatSocket.js';
+
+const UserProfileSheet = lazy(() =>
+  import('../chat/components/UserProfileSheet.js').then(({ UserProfileSheet }) => ({
+    default: UserProfileSheet,
+  })),
+);
 
 interface DuelInviteToastState {
   chatId: string;
@@ -42,6 +51,12 @@ export function DuelInviteToast({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [toast, setToast] = useState<DuelInviteToastState | null>(null);
+  const [inspecting, setInspecting] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  useEffect(() => {
+    if (suppressed) setComparing(false);
+  }, [suppressed]);
+  const [notice, setNotice] = useState('');
   const amateurAccess = useAmateurAccess();
   const owner = useRef<string | null>(null);
   const seen = useRef(new Set<string>());
@@ -51,8 +66,13 @@ export function DuelInviteToast({
     isDuelInviteMissing(matchQuery.error) ||
     (!!match && (match.status !== 'invited' || match.me.state !== 'invited'));
   useEffect(() => {
-    if (resolved) setToast(null);
-  }, [resolved]);
+    if (!resolved) return;
+    if (inspecting || comparing)
+      setNotice(match?.status === 'cancelled' ? 'Вызов отозван' : 'Вызов больше недоступен');
+    setInspecting(false);
+    setToast(null);
+    setComparing(false);
+  }, [resolved, inspecting, comparing, match?.status]);
 
   useEffect(() => {
     const onInvite = (event: Event): void => {
@@ -69,6 +89,9 @@ export function DuelInviteToast({
       if (seen.current.size > 200) seen.current.delete(seen.current.values().next().value!);
       const deadline = Date.parse(invite.endsAt);
       if (Number.isFinite(deadline) && deadline <= Date.now()) return;
+      setInspecting(false);
+      setNotice('');
+      setComparing(false);
       setToast({ chatId: detail.chatId, message: detail.message, invite, displayUntil: null });
     };
     window.addEventListener(DUEL_INVITE_RECEIVED_EVENT, onInvite);
@@ -78,30 +101,47 @@ export function DuelInviteToast({
   useEffect(() => {
     if (!toast) return;
     // Queue invitations received during gameplay. Once first shown, hiding the
-    // toast never pauses or extends its original ten-second display deadline.
+    // toast does not extend it. An open comparison uses the reply deadline.
     if (toast.displayUntil === null) {
       if (!suppressed)
         setToast((current) =>
-          current === toast ? { ...current, displayUntil: Date.now() + 10_000 } : current,
+          current === toast ? { ...current, displayUntil: Date.now() + 5_000 } : current,
         );
       return;
     }
     const replyDeadline = Date.parse(toast.invite.endsAt);
     const until = Math.min(
-      toast.displayUntil,
+      (inspecting || comparing) && Number.isFinite(replyDeadline)
+        ? replyDeadline
+        : toast.displayUntil,
       Number.isFinite(replyDeadline) ? replyDeadline : Infinity,
     );
     const remaining = until - Date.now();
     if (remaining <= 0) {
       setToast(null);
+      setComparing(false);
+      setInspecting(false);
+      if (
+        (inspecting || comparing) &&
+        Number.isFinite(replyDeadline) &&
+        replyDeadline <= Date.now()
+      )
+        setNotice('Время ответа истекло');
       return;
     }
-    const timeoutId = window.setTimeout(
-      () => setToast((current) => (current === toast ? null : current)),
-      remaining,
-    );
+    const timeoutId = window.setTimeout(() => {
+      if (
+        (inspecting || comparing) &&
+        Number.isFinite(replyDeadline) &&
+        replyDeadline <= Date.now()
+      )
+        setNotice('Время ответа истекло');
+      setComparing(false);
+      setInspecting(false);
+      setToast((current) => (current === toast ? null : current));
+    }, remaining);
     return () => window.clearTimeout(timeoutId);
-  }, [suppressed, toast]);
+  }, [suppressed, toast, inspecting, comparing]);
 
   const acceptMut = useMutation({
     mutationFn: (matchId: string) => acceptAmateurDuel(matchId),
@@ -133,60 +173,115 @@ export function DuelInviteToast({
     !toast ||
     suppressed ||
     resolved ||
-    (toast.displayUntil !== null && toast.displayUntil <= Date.now()) ||
+    (!inspecting &&
+      !comparing &&
+      toast.displayUntil !== null &&
+      toast.displayUntil <= Date.now()) ||
     Date.parse(toast.invite.endsAt) <= Date.now()
   )
-    return null;
+    return notice && !suppressed ? (
+      <AppToast message={notice} onDismiss={() => setNotice('')} />
+    ) : null;
 
   const pending = acceptMut.isPending || declineMut.isPending || matchQuery.isFetching || !match;
   const name = toast.invite.challengerName || toast.message.senderDisplayName || 'Соперник';
 
+  if (inspecting) {
+    const close = () => setInspecting(false);
+    return (
+      <ChunkLoadBoundary>
+        <Suspense
+          fallback={
+            <div className="duel-challenge-toast" role="status">
+              Загружаем профиль…
+              <button type="button" className="btn" onClick={close}>
+                Назад
+              </button>
+            </div>
+          }
+        >
+          <UserProfileSheet
+            inspectingDuel
+            sender={{
+              userId: toast.message.senderId,
+              displayName: name,
+              avatarUrl: toast.message.senderAvatarUrl ?? null,
+            }}
+            onClose={close}
+          />
+        </Suspense>
+      </ChunkLoadBoundary>
+    );
+  }
+  const blocked = match?.source !== 'tournament' && match?.duel_lock?.blocked === true;
+  const reply = (accept: boolean) => {
+    if (pending || (accept && blocked) || Date.parse(toast.invite.endsAt) <= Date.now()) return;
+    const mutation = accept ? acceptMut : declineMut;
+    guardAmateurMutation(amateurAccess, () => mutation.mutate(toast.invite.matchId));
+  };
+  const actions = (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      <button
+        type="button"
+        className="btn"
+        disabled={pending}
+        onClick={() => reply(false)}
+        style={{
+          minHeight: 38,
+          fontSize: 12,
+          background: '#dc2626',
+          color: '#ffffff',
+          border: '1px solid rgba(255, 255, 255, 0.72)',
+          boxShadow: '0 8px 20px rgba(220, 38, 38, 0.22)',
+          opacity: pending ? 0.68 : 1,
+        }}
+      >
+        Отклонить
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={pending || blocked}
+        onClick={() => reply(true)}
+        style={{
+          minHeight: 38,
+          fontSize: 12,
+          background: '#16a34a',
+          color: '#ffffff',
+          border: '1px solid rgba(255, 255, 255, 0.72)',
+          boxShadow: '0 8px 20px rgba(22, 163, 74, 0.22)',
+          opacity: pending ? 0.68 : 1,
+        }}
+      >
+        Принять
+      </button>
+    </div>
+  );
+  const canCompare =
+    match?.opponent &&
+    (match.me.classic || match.me.team) &&
+    (match.opponent.classic || match.opponent.team);
+  if (comparing && match?.opponent) {
+    return (
+      <InviteComparisonDialog
+        key={match.id}
+        opponentId={match.opponent.user_id}
+        match={match}
+        actions={actions}
+        onClose={() => setComparing(false)}
+      />
+    );
+  }
   return (
     <InvitationToast
+      {...(canCompare ? { onCompare: () => setComparing(true) } : {})}
+      inspectName={name}
+      onInspect={() => setInspecting(true)}
       name={`${name} вызывает на дуэль`}
       avatarUrl={toast.message.senderAvatarUrl}
       description={toast.invite.templateTitle}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <button
-          type="button"
-          className="btn"
-          disabled={pending}
-          onClick={() =>
-            guardAmateurMutation(amateurAccess, () => declineMut.mutate(toast.invite.matchId))
-          }
-          style={{
-            minHeight: 38,
-            fontSize: 12,
-            background: '#dc2626',
-            color: '#ffffff',
-            border: '1px solid rgba(255, 255, 255, 0.72)',
-            boxShadow: '0 8px 20px rgba(220, 38, 38, 0.22)',
-            opacity: pending ? 0.68 : 1,
-          }}
-        >
-          Отклонить
-        </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={pending}
-          onClick={() =>
-            guardAmateurMutation(amateurAccess, () => acceptMut.mutate(toast.invite.matchId))
-          }
-          style={{
-            minHeight: 38,
-            fontSize: 12,
-            background: '#16a34a',
-            color: '#ffffff',
-            border: '1px solid rgba(255, 255, 255, 0.72)',
-            boxShadow: '0 8px 20px rgba(22, 163, 74, 0.22)',
-            opacity: pending ? 0.68 : 1,
-          }}
-        >
-          Принять
-        </button>
-      </div>
+      {actions}
     </InvitationToast>
   );
 }

@@ -1,0 +1,535 @@
+.ice-task strong {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.ice-setting > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.ice-setting .segmented-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  grid-template-columns: none;
+  padding: 3px;
+  gap: 2px;
+}
+.ice-setting .segmented-tabs__item {
+  min-height: 35px;
+  height: 35px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+.ice-page .goalie-drill-tabs .segmented-tabs {
+  grid-template-columns: 1.16fr 1fr 1.56fr !important;
+  gap: 2px;
+}
+.ice-page .goalie-drill-tabs .segmented-tabs__item {
+  padding-inline: 1px;
+}
+.ice-task {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.ice-example {
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.ice-example > svg {
+  width: 100%;
+  display: block;
+  filter: drop-shadow(0 3px 3px #15243b37);
+}
+.practice--keeper canvas {
+  visibility: hidden;
+}
+.keeper-ice,
+.keeper-ice > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.keeper-drag {
+  position: absolute;
+  bottom: 4.5%;
+  left: 17%;
+  width: 66%;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+  accent-color: #152843;
+}
+.keeper-drag::-webkit-slider-runnable-track {
+  height: 12px;
+  background: linear-gradient(#52709466, #8393a949);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 2px 3px #162b494d,
+    0 1px 2px white;
+}
+.keeper-drag::-webkit-slider-thumb {
+  appearance: none;
+  width: 42px;
+  height: 36px;
+  border-radius: 18px;
+  margin-top: -12px;
+  border: 1px solid #fff;
+  background: linear-gradient(125deg, #435874, #152039);
+  box-shadow:
+    0 3px 8px #132a4945,
+    inset 0 2px 3px #ffffff57;
+}
+.keeper-drag:disabled {
+  opacity: 0.55;
+}
+.ice-loading {
+  min-height: 80dvh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.practice[data-ready='true'] .keeper-drag {
+  display: none;
+}
+.practice[data-ready='true'] .keeper-ice {
+  pointer-events: none;
+}
+.ice-page .section-scene__panorama {
+  width: 100%;
+  background: center / cover url('/section-panoramas/yard-night-0.webp');
+}
+:root[data-theme='light'] .ice-page .section-scene__panorama {
+  background-image: url('/section-panoramas/yard-0.webp');
+}
+:root[data-theme='dark'] .ice-page .section-scene__shade {
+  background: linear-gradient(180deg, #040a126e, #040a127d 50%, #040a128c);
+}
+/* Keep scrolled equipment behind the persistent gym dock. */
+.ice-page .section-scene__page {
+  isolation: isolate;
+}
+.ice-page .ice-daily-shots {
+  display: grid;
+  grid-template-columns: 1fr 0.9fr 1.15fr;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ice-page .ice-daily-shots > div {
+  display: grid;
+  gap: 2px;
+}
+.ice-page .ice-daily-shots > div + div {
+  border-inline-start: 1px solid var(--liquid-border);
+}
+.ice-page .ice-daily-shots span {
+  color: var(--muted);
+  font-size: clamp(10px, 3vw, 12px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ice-page .ice-daily-shots strong {
+  font-size: clamp(14px, 4vw, 16px);
+  line-height: 1.2;
+}
+.ice-page .section-scene__scroll {
+  scrollbar-width: none;
+}
+.ice-page .ice-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Reserve the help slot so changing tabs cannot reflow the title. */
+.ice-page .ice-actions #runHelp:disabled {
+  visibility: hidden;
+}
+.ice-page .ice-actions .preview-theme-switch {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+.ice-actions .preview-theme-switch svg {
+  width: 16px;
+  height: 16px;
+}
+.ice-page .ice-keeper,
+.ice-page .ice-athlete {
+  display: grid;
+  gap: var(--card-gap);
+  min-width: 0;
+}
+.ice-page .ice-gear {
+  border-top: 1px solid var(--liquid-border);
+  padding-top: 10px;
+  min-width: 0;
+}
+.ice-page .ice-gear .daily-gear-row {
+  min-width: 0;
+}
+.ice-page .ice-athlete .ice-gear .daily-gear-item {
+  min-width: 0;
+}
+/* Keep the section gaps shared with duels. Compact only the header and card contents. */
+.ice-page[data-role='player'] #menu .mode-shell {
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+.ice-page[data-role='player'] #menu[data-exercise] .ice-keeper {
+  --card-gap: 5px;
+  --card-inset: 7px;
+}
+.ice-page[data-role='player'] .ice-keeper .training-rink-hint {
+  text-align: center;
+  font-size: 12px;
+}
+.ice-page[data-role='player'] .ice-gear .daily-gear-icon {
+  width: 42px;
+}
+.ice-page[data-role='player'] .ice-gear {
+  padding-top: 6px;
+}
+.ice-page[data-role='player'] .ice-gear .daily-gear-item {
+  gap: 3px;
+}
+@media (max-height: 999px) {
+  .ice-page #menu .mode-shell {
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+  .ice-page #menu .mode-shell > .bonus-games-catalog__header {
+    margin-bottom: -6px;
+  }
+  .ice-page #menu .mode-shell .segmented-tabs {
+    height: 42px;
+    min-height: 42px;
+    padding: 3px;
+  }
+  .ice-page #menu .mode-shell .segmented-tabs .segmented-tabs__item {
+    height: 34px;
+    min-height: 34px;
+  }
+  .ice-page[data-role='goalie'] .heroGoal img {
+    width: 54px;
+    height: 54px;
+  }
+  .ice-page[data-role='player'] #menu #runnerInfo,
+  .ice-page[data-role='player'] #menu[data-exercise] .ice-keeper {
+    --card-gap: 4px;
+    --card-inset: 6px;
+    padding-inline: 12px;
+  }
+  .ice-page[data-role='player'] .conditionRow {
+    min-height: 27px;
+  }
+  .ice-page[data-role='player'] .ice-gear .daily-gear-icon {
+    width: 36px;
+  }
+}
+@media (max-height: 885px) {
+  .ice-page .ice-keeper .training-rink-hint {
+    display: none;
+  }
+}
+.ice-page .ice-athlete .conditionRow {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-height: 619px) {
+  .ice-page[data-role='player'] #menu .mode-shell {
+    padding-top: max(4px, env(safe-area-inset-top));
+  }
+  .ice-page[data-role='player'] #menu[data-exercise] .ice-keeper {
+    --card-inset: 4px;
+    padding-inline: 5px;
+  }
+  .ice-page[data-role='player'] #menu #runnerInfo {
+    --card-gap: 2px;
+    --card-inset: 4px;
+  }
+  .ice-page[data-role='player'] .conditionRow {
+    min-height: 24px;
+  }
+  .ice-page[data-role='player'] .ice-gear .daily-gear-icon {
+    width: 32px;
+  }
+}
+.ice-stats-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ice-athlete-dots {
+  display: flex;
+  margin-block: -4px;
+}
+.ice-athlete-dots button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.ice-athlete-dots button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff70;
+  box-shadow: 0 1px 3px #08172d66;
+}
+.ice-athlete-dots button[aria-pressed='true']::before {
+  width: 8px;
+  height: 8px;
+  background: white;
+}
+.ice-athlete-dots button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+.ice-swipe {
+  touch-action: pan-y pinch-zoom;
+  min-width: 0;
+  cursor: grab;
+}
+.ice-swipe .ice-athlete {
+  translate: var(--swipe-x, 0) 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ice-swipe .ice-athlete {
+    transition: translate 120ms ease-out;
+    animation: ice-card-in 160ms ease-out;
+  }
+  .ice-swipe[data-athlete='goalie'] {
+    --slide-in: 24px;
+  }
+  .ice-swipe[data-athlete='player'] {
+    --slide-in: -24px;
+  }
+}
+@keyframes ice-card-in {
+  from {
+    transform: translateX(var(--slide-in));
+    opacity: 0.7;
+  }
+}
+.ice-page .ice-power-stat {
+  font-size: 19px;
+  line-height: 1.1;
+  font-weight: 900;
+}
+.ice-page .ice-setup .training-setup-content {
+  gap: var(--card-gap);
+  font-size: 14px;
+  color: var(--ink);
+}
+.ice-page .ice-setting > span {
+  font-size: 13px;
+  font-weight: 750;
+  margin: 2px 0 4px;
+}
+.ice-page .ice-setup {
+  --setting-height: 42px;
+}
+.ice-page .ice-setup .paceControl {
+  /* Occupy the same space as the last two rows of the slalom settings. */
+  min-height: calc(2 * var(--setting-height) + var(--card-gap));
+}
+.ice-page .ice-setting .segmented-tabs {
+  height: var(--setting-height);
+  min-height: var(--setting-height);
+  grid-template-columns: none;
+  gap: 2px;
+}
+.ice-page .ice-setting .segmented-tabs__item {
+  height: 34px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.ice-page .ice-example {
+  height: 54px;
+}
+.ice-page .ice-task {
+  grid-template-columns: 54px 1fr;
+}
+@media (max-height: 999px) {
+  .ice-page .ice-example {
+    height: 36px;
+  }
+  .ice-page .ice-task {
+    grid-template-columns: 36px 1fr;
+    gap: 8px;
+  }
+}
+.ice-page .ice-setting {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.ice-page .ice-setting > span {
+  margin: 0;
+  font-size: 12px;
+}
+.ice-page .ice-setting .segmented-tabs {
+  grid-auto-columns: minmax(max-content, 1fr);
+}
+.ice-page .ice-setting .segmented-tabs__item {
+  font-size: clamp(11px, 2.85vw, 12px);
+}
+@media (max-width: 374px) {
+  .ice-page .ice-setting:not([data-compact]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .ice-page .ice-setting[data-compact] {
+    grid-template-columns: 66px minmax(0, 1fr);
+  }
+  .ice-page .ice-setting[data-compact] .segmented-tabs__item {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+}
+.ice-page .training-rink-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ice-page .paceTrack input {
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  accent-color: #20304a;
+  cursor: pointer;
+}
+.ice-page .paceScale.slalom-status {
+  justify-content: center;
+}
+:root[data-theme='dark'] .ice-page .paceScale strong[data-capacity='spare'] {
+  color: #b4ffda;
+}
+:root[data-theme='dark'] .ice-page .paceScale strong[data-capacity='short'] {
+  color: #ffc1ba;
+}
+:root[data-theme='dark'] .ice-page .paceScale strong[data-capacity='close'] {
+  color: #ffdc95;
+}
+.ice-page .training-rink-layer {
+  position: static;
+  container-type: normal;
+  pointer-events: auto;
+}
+.ice-page .training-rink-shortcuts,
+.ice-page .training-rink-setup:not([data-mode='own']) .daily-gear-row > strong {
+  display: none;
+}
+.ice-page section.career-solo.training-rink-setup {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  padding: 13px 14px;
+  color: var(--liquid-ink);
+  background: var(--liquid-card-bg);
+  border: 1px solid var(--liquid-border);
+  border-radius: 26px;
+  box-shadow: var(--liquid-shadow);
+  backdrop-filter: var(--liquid-blur);
+  -webkit-backdrop-filter: var(--liquid-blur);
+}
+.ice-page .training-rink-setup fieldset {
+  width: 100%;
+}
+.ice-page .daily-gear-row {
+  gap: 12px;
+}
+.ice-games {
+  display: grid;
+  gap: 8px;
+}
+@media (max-width: 360px) {
+  .ice-page #menu .bonus-games-catalog__title {
+    font-size: 18px;
+  }
+  .ice-page .ice-setting .segmented-tabs__item,
+  .ice-page .goalie-drill-tabs .segmented-tabs__item {
+    font-size: 12px;
+  }
+  .ice-page .daily-gear-category {
+    font-size: 10px;
+  }
+}
+
+.ice-page #menu .ice-rewards .training-config-card {
+  --card-inset: 12px;
+  padding-inline: 12px;
+}
+.ice-page #forecast .ice-load {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 24px;
+}
+.ice-page #forecast .ice-load h3 {
+  flex-basis: 100%;
+  margin-bottom: 1px;
+}
+.ice-page #forecast .ice-load > div {
+  flex: 1 0 auto;
+  margin-top: 0;
+}
+.ice-page #forecast .ice-load h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  text-wrap: balance;
+}
+.ice-page #forecast .ice-load h3 span {
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ice-page .heroGoal > img {
+  border: 0;
+  border-radius: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #10172c33);
+  pointer-events: none;
+}
+.ice-page .ice-gear .daily-gear-category {
+  color: #475973;
+  font-size: clamp(10px, 2.6vw, 11px);
+  font-weight: 500;
+  line-height: normal;
+}
+:root:not([data-theme='light']) .ice-page .ice-gear .daily-gear-category {
+  color: var(--liquid-muted);
+}
+.ice-page .keeper-dimension th svg {
+  color: var(--green-deep);
+  stroke-width: 1.2;
+}
+.ice-rewards .training-skills + .training-rink-hint {
+  margin: 6px 0 0;
+}

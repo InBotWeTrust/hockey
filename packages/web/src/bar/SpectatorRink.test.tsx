@@ -20,7 +20,6 @@ const mocks = vi.hoisted(() => {
     destroy = vi.fn();
     resetAtStart = vi.fn();
     playShot = vi.fn();
-    triggerGoalLight = vi.fn();
     shotPath = vi.fn(() => ({ start: { x: 286, y: 600 }, end: { x: 286, y: 80 } }));
     setSavePose = vi.fn();
     constructor() {
@@ -84,7 +83,7 @@ describe('spectator scene lifecycle', () => {
       height: '74.2%',
     });
   });
-  it('does not activate the obsolete red goal light during replay', () => {
+  it('shows the goal result during replay', () => {
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
     const buffer = new ReplayBuffer();
@@ -107,9 +106,6 @@ describe('spectator scene lifecycle', () => {
     now = 500;
     act(() => tick());
     expect(screen.getByText('ГОЛ')).toBeInTheDocument();
-    expect(
-      (mocks.actors[1] as InstanceType<typeof mocks.Actor>).triggerGoalLight,
-    ).not.toHaveBeenCalled();
   });
 
   it('moves the puck on consecutive replay shots after holding the first endpoint', () => {

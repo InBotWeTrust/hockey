@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GoalieConfig } from '@hockey/game-core';
 import * as gameCore from '@hockey/game-core';
 import { useState } from 'react';
-import { PlayView, TRAINING_COURSE_GOAL_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, type PlayShotResolver } from './PlayView.js';
+import { computeInitialPlayClocks, PlayView, TRAINING_COURSE_GOAL_OPTIONS, TRAINING_STREET_PLAYER_OPTIONS, type PlayShotResolver } from './PlayView.js';
 import type * as ReactModule from 'react';
 import { useAuthStore } from '../auth/authStore.js';
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
@@ -37,6 +37,7 @@ const puckOutcomePaths = vi.hoisted(
 
 vi.mock('pixi.js', () => ({
   Container: class Container {
+    position = { set: vi.fn() };
     children: unknown[] = [];
     addChild(...children: unknown[]): void {
       this.children.push(...children);
@@ -54,6 +55,8 @@ vi.mock('./renderer/Goal.js', () => ({
   },
 }));
 
+const catches = vi.hoisted(() => vi.fn());
+const saveCalls = vi.hoisted(() => vi.fn());
 vi.mock('./renderer/Goalie.js', () => ({
   Goalie: class Goalie {
     container = { visible: true };
@@ -62,7 +65,7 @@ vi.mock('./renderer/Goalie.js', () => ({
       goalieContainers.push(this.container);
     }
     update(): void {}
-    setSavePose(): void {}
+    setSavePose = saveCalls;
     setAppearance(options: unknown): void { appearanceProbe.goalie(options); }
     destroy(): void {}
   },
@@ -131,6 +134,7 @@ vi.mock('./renderer/Puck.js', () => ({
     ): void {
       puckOutcomePaths.push({ start, end, durationMs, ...(waypoint ? { waypoint } : {}) });
     }
+    holdInGlove = catches;
     holdAt(): void { resizePuck.held = true; }
     release(): void { resizePuck.held = false; }
     update(): void {}
@@ -178,6 +182,46 @@ const beachGoalie: GoalieConfig = {
 };
 
 describe('PlayView', () => {
+  it('preserves fractional flight time when ISO pause timestamps truncate it', () => {
+    const timing = {
+      sessionStartedAt: new Date(0).toISOString(),
+      serverNow: new Date(1100).toISOString(),
+      receivedAtPerformanceMs: 100,
+      initialSceneElapsedMs: 1100,
+      initialShooterElapsedMs: 1000,
+      initialFlightRemainingMs: 520 / 0.7 - 100,
+      resultPauseStartsAt: new Date(1742).toISOString(),
+      resultPauseEndsAt: new Date(2442).toISOString(),
+      freezeShooterInFlight: true,
+    };
+    vi.spyOn(performance, 'now').mockReturnValue(1600);
+    const clocks = computeInitialPlayClocks(timing);
+    expect(clocks.sceneElapsedMs - clocks.shooterElapsedMs).toBeCloseTo(520 / 0.7, 8);
+  });
+
+  it('does not count the remaining puck flight as skating when a career shot is acknowledged', () => {
+    const timing = {
+      sessionStartedAt: new Date(0).toISOString(),
+      serverNow: new Date(2100).toISOString(),
+      receivedAtPerformanceMs: 100,
+      initialSceneElapsedMs: 1400,
+      initialShooterElapsedMs: 700,
+      resultPauseStartsAt: new Date(2600).toISOString(),
+      resultPauseEndsAt: new Date(3300).toISOString(),
+      freezeShooterInFlight: true,
+    };
+    const now = vi.spyOn(performance, 'now').mockReturnValue(200);
+    expect(computeInitialPlayClocks(timing)).toMatchObject({
+      sceneElapsedMs: 1500,
+      shooterElapsedMs: 700,
+      remainingFlightMs: 400,
+    });
+    now.mockReturnValue(1450);
+    expect(computeInitialPlayClocks(timing)).toMatchObject({
+      sceneElapsedMs: 2050,
+      shooterElapsedMs: 850,
+    });
+  });
   it('renders the opposite arena keeper on unchanged host ice and refreshes it with opponent selection', async () => {
     appearanceProbe.goalie.mockClear();
     const common = { suppressedByModal:false,showIceCar:false,onBack:()=>undefined,
@@ -284,6 +328,61 @@ describe('PlayView', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('keeps ice fatigue rings on the independent scene and shooter clocks through rest and recovery', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const base = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 };
+    const team = gameCore.classicTeam(base, { ...base, fatigue: 42 }, {});
+    const props = {
+      showIceCar: false, onBack: () => undefined, active: true, seed: 'ice-fatigue',
+      goalieId: 'rookie', periodNumber: 1, goals: 0, shots: 0, suppressedByModal: false,
+      initialSceneElapsedMs: 7100, initialShooterElapsedMs: 6100,
+      speedOverrides: { shooterFreq: 0.45, goalieFreq: 0.52, goalFreq: 0.5, puckSpeed: 0.7 },
+      iceFatigue: { skater: team, ownGoalie: team },
+      optimisticAddShot: () => undefined, submitShot: async () => null, applyState: () => undefined,
+    } as const;
+    const view = render(<PlayView {...props}
+      shooterMotionTime={(_scene, _pauses, ms) => gameCore.classicMotion(team, ms).motion}
+      duelCondition={(scene, _speeds, _reuse, ms) => gameCore.classicCondition(team, ms ?? scene)}
+    />);
+    await act(async () => Promise.resolve());
+    const player = screen.getByRole('button', { name: /Хоккеист.*Общая усталость.*0%.*Замедление 0%/ });
+    const keeper = screen.getByRole('button', { name: /Вратарь.*42%.*Замедление 15%/ });
+    for (const button of [player, keeper]) expect(button.querySelector('.lucide-heart-pulse')).toBeTruthy();
+    expect(player.querySelector('.lucide-shirt')).toBeTruthy();
+    expect(keeper.querySelector('.lucide-shield')).toBeTruthy();
+    const ring = (button: HTMLElement) => button.querySelector('circle[stroke-dasharray]');
+    expect(ring(keeper)).toHaveAttribute('stroke-dasharray', '85 100');
+    fireEvent.click(keeper);
+    expect(keeper).toHaveTextContent('Усталость на старте 42%');
+    expect(keeper).toHaveTextContent('Замедление 15%');
+    fireEvent.click(keeper);
+    expect(keeper).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(player);
+    expect(ring(player)).toHaveAttribute('stroke-dasharray', '13 100');
+    for (const [ms, loss, fill, color] of [
+      [7000, 15, 100, '#df7b12'], [9500, 15, 50, '#df7b12'],
+      [12000, 35, 100, '#d82d35'], [14500, 35, 50, '#d82d35'],
+      [17000, 100, 0, '#169557'], [18300, 100, 50, '#169557'],
+      [19600, 0, 100, '#169557'], [23100, 0, 50, '#169557'],
+    ] as const) {
+      now = 1000 + ms - 6100;
+      act(() => tickerCallbacks.at(-1)?.());
+      expect(ring(player)).toHaveAttribute('stroke-dasharray', fill + ' 100');
+      expect(ring(player)).toHaveAttribute('stroke', color);
+      expect(player).toHaveTextContent(loss === 100 ? 'Передышка' : 'Замедление ' + loss + '%');
+      if (loss === 100) expect(screen.getByText('Передышка · бросок недоступен')).toBeVisible();
+      else if (loss) expect(screen.getByText(new RegExp('замедление ' + loss + '%$'))).toBeVisible();
+      else expect(screen.queryByText(/замедление/)).toBeNull();
+      expect(ring(keeper)).toHaveAttribute('stroke-dasharray', '85 100');
+    }
+    view.rerender(<PlayView {...props} iceFatigue={{ ownGoalie: team }} />);
+    expect(screen.queryByRole('button', { name: /Хоккеист.*Общая усталость/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Вратарь.*42%/ })).toBeVisible();
+    view.rerender(<PlayView {...props} active={false} />);
+    expect(screen.queryByRole('button', { name: /Общая усталость/ })).toBeNull();
   });
 
   it('resumes the duel shot from the same scene time after fight and medical aid', async () => {
@@ -839,7 +938,10 @@ describe('PlayView', () => {
     expect(puckShotPaths.at(-1)?.end).toEqual({ x: 180, y: 60 });
   });
 
-  it('plays a deflection from the authoritative goalie contact after a save', async () => {
+  it.each([[270,'stick'],[250,'save'],[230,'glove']] as const)(
+    'plays the correct deflection and save pose for keeper at %i', async (centerX, pose) => {
+    saveCalls.mockClear();
+    catches.mockClear();
     vi.useFakeTimers();
 
     render(
@@ -854,7 +956,8 @@ describe('PlayView', () => {
         periodNumber={1}
         goals={0}
         shots={0}
-        shotResolver={() => ({ type: 'save', goalieContact: { x: 250, y: 80 } })}
+        shotResolver={() => ({ type: 'save', goalieContact: { x: 250, y: 80 },
+          saveBox: { centerX, xMin: centerX - 35, xMax: centerX + 35 } })}
         optimisticAddShot={() => undefined}
         submitShot={() => new Promise(() => undefined)}
         applyState={() => undefined}
@@ -864,6 +967,15 @@ describe('PlayView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'БРОСОК' }));
     await act(async () => vi.advanceTimersByTimeAsync(500));
 
+    expect(saveCalls).toHaveBeenCalledWith(true, pose);
+    if (pose === 'glove') {
+      expect(puckOutcomePaths).toHaveLength(0);
+      expect(catches).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(puckOutcomePaths).toHaveLength(0);
+      return;
+    }
+    expect(catches).not.toHaveBeenCalled();
     expect(puckOutcomePaths.at(-1)).toEqual({
       start: { x: 250, y: 94 },
       end: { x: 190, y: 194 },
@@ -2079,16 +2191,23 @@ it('stops a beach shot in deep water without a rebound or a second tap', async (
 
   it.each([
     {kind: 'save', time: 0, pattern: 8},
+    {kind: 'glove', time: 0, pattern: 8},
     {kind: 'miss', time: 2000, pattern: 18},
     {kind: 'post', time: 823, pattern: 35},
-  ])('retains Beach $kind rebound and impact feedback outside water', async ({kind, time, pattern}) => {
+  ])('renders Beach $kind motion and impact feedback outside water', async ({kind, time, pattern}) => {
     vi.useFakeTimers();
     const vibrate = vi.fn(() => true);
     Object.defineProperty(window.navigator, 'vibrate', {configurable: true, value: vibrate});
-    const flight = gameCore.traceBeachPuckFlight({x:286, startY:580, endY:60, speedPerMs:1.2, puddles:[]});
-    const resolver = vi.spyOn(gameCore, 'resolveBeachCourtShot').mockReturnValue({
-      result: kind === 'save' ? {type:'save', goalieContact:{x:286,y:80}} : {type:'miss',reason:'wide'},
-      blockedByWater:false, flight,
+    catches.mockClear();
+    const resolver = vi.spyOn(gameCore, 'resolveBeachCourtShot').mockImplementation((input,cfg,seed,index,_water,offsets) => {
+      const box = gameCore.getPerspectiveCourtGoalieHitbox(input,cfg,seed,index,gameCore.STICK_NEUTRAL,offsets);
+      const x = kind === 'glove' ? box.xMax - 1 : kind === 'save' ? box.centerX : 286;
+      const flight = gameCore.traceBeachPuckFlight({x, startY:580, endY:60, speedPerMs:1.2, puddles:[]});
+      return {
+        result: kind === 'save' || kind === 'glove'
+          ? {type:'save', goalieContact:{x,y:80}} : {type:'miss',reason:'wide'},
+        blockedByWater:false, flight,
+      };
     });
     try {
       render(<PlayView suppressedByModal={false} showIceCar={false} onBack={() => undefined}
@@ -2100,6 +2219,13 @@ it('stops a beach shot in deep water without a rebound or a second tap', async (
         optimisticAddShot={() => undefined} submitShot={() => new Promise(() => undefined)} applyState={() => undefined}/>);
       fireEvent.click(screen.getByRole('button',{name:'БРОСОК'}));
       await act(async () => vi.advanceTimersByTimeAsync(700));
+      if (kind === 'glove') {
+        expect(catches).toHaveBeenCalledTimes(1);
+        expect(puckOutcomePaths).toHaveLength(0);
+        expect(vibrate).toHaveBeenCalledWith(pattern);
+        return;
+      }
+      expect(catches).not.toHaveBeenCalled();
       expect(puckOutcomePaths).toHaveLength(1);
       // Default perspective options add a flight offset only during outcome motion.
       const shotEnd = puckShotPaths.at(-1)!.end;

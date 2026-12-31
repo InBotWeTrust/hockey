@@ -37,11 +37,12 @@ describe('tournament achievement catalogue', () => {
   it('versions every bundled artwork URL so clients cannot reuse stale thumbnails', () => {
     expect(ACHIEVEMENT_SEEDS).not.toHaveLength(0);
     expect(
-      ACHIEVEMENT_SEEDS.every((achievement) =>
-        (achievement.photoUrl.startsWith('/achievements/fans-')
+      ACHIEVEMENT_SEEDS.every((achievement) => {
+        if (achievement.id === 'city-tour') return achievement.photoUrl === '/achievements/city-tour.webp?v=20261231';
+        return (achievement.photoUrl.startsWith('/achievements/fans-')
           ? /^\/achievements\/[^?]+\.webp\?v=20261013$/
-          : /^\/achievements\/[^?]+\.webp\?v=20260906-hd1$/).test(achievement.photoUrl),
-      ),
+          : /^\/achievements\/[^?]+\.webp\?v=20260906-hd1$/).test(achievement.photoUrl);
+      }),
     ).toBe(true);
   });
 

@@ -35,6 +35,7 @@ export interface SpeedOverrides {
 }
 
 export interface GameLoopClocks {
+  remainingFlightMs?: number;
   sceneElapsedMs: number;
   shooterElapsedMs: number;
 }
@@ -59,6 +60,7 @@ export interface GameLoopOpts {
     elapsedMs: number,
     speeds: SpeedOverrides,
     reusable?: DuelPlayerCondition,
+    shooterMs?: number,
   ) => DuelPlayerCondition | null;
   onDuelConditionChange?: (condition: DuelPlayerCondition | null) => void;
   getSkidVisual?: (sceneMs: number) => SkidVisual | null;
@@ -68,7 +70,7 @@ export interface GameLoopOpts {
   getTimeScale?: (sceneElapsedMs: number) => number;
   getEpisodeSample?: (sceneElapsedMs: number) => AdvancedTrainingEpisodeSample | null;
   getCourtMotionTime?: (target: 'goal' | 'goalie', sceneMs: number) => number;
-  getShooterMotionTime?: ((sceneElapsedMs: number, pauses: readonly BonusChallengeShotPause[]) => number) | undefined;
+  getShooterMotionTime?: ((sceneElapsedMs: number, pauses: readonly BonusChallengeShotPause[], shooterMs: number) => number) | undefined;
 }
 
 export interface GameLoop {
@@ -124,6 +126,7 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     const clocks = opts.getInitialClocks?.();
     if (clocks !== undefined) {
       return {
+        remainingFlightMs: clocks.remainingFlightMs ?? 0,
         sceneElapsedMs: Math.max(0, clocks.sceneElapsedMs),
         shooterElapsedMs: Math.max(0, clocks.shooterElapsedMs),
       };
@@ -136,6 +139,8 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
   const initial = initialClocks();
   let sceneStartMs = renderNowMs - initial.sceneElapsedMs;
   let shooterStartMs = renderNowMs - initial.shooterElapsedMs;
+  let flightStartMs = renderNowMs;
+  let remainingFlightMs = initial.remainingFlightMs ?? 0;
   let offsets: SessionPhaseOffsets | null = null;
   let offsetSeed: string | null = null;
 
@@ -179,6 +184,7 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     return (
       now -
       shooterStartMs -
+      Math.min(remainingFlightMs, now - flightStartMs) -
       shooterPausedTotal -
       conditionPausedTotal -
       activeManual -
@@ -222,7 +228,7 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     const o = getOffsets();
     const tScene = sceneT(now);
     const rawCondition = overrides
-      ? opts.getDuelCondition?.(tScene, overrides, reusableCondition)
+      ? opts.getDuelCondition?.(tScene, overrides, reusableCondition, shooterT(now))
       : null;
     const goalSpeedMultiplier = Number(
       (rawCondition as (DuelPlayerCondition & { goalSpeedMultiplier?: number }) | null)
@@ -325,7 +331,7 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     }
     const goalieState: GoalieState = goalieSimulator(opts.getCourtMotionTime?.('goalie', tScene) ?? tScene, o.goalie);
     const shiftedShooterTWithOffset = rawShooterTWithOffset + shooterTimeShift;
-    const motionTime = opts.getShooterMotionTime?.(tScene, shotPauses);
+    const motionTime = opts.getShooterMotionTime?.(tScene, shotPauses, shooterT(now));
     const ordinaryShooterX = motionTime !== undefined
       ? shooterX(motionTime + o.shooter, sf)
       : conditionPausesShooter
@@ -401,6 +407,8 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
     renderNowMs = lastRealNowMs;
     sceneStartMs = renderNowMs - Math.max(0, clocks.sceneElapsedMs);
     shooterStartMs = renderNowMs - Math.max(0, clocks.shooterElapsedMs);
+    flightStartMs = renderNowMs;
+    remainingFlightMs = clocks.remainingFlightMs ?? 0;
     shooterPausedTotal = 0;
     conditionPausedTotal = 0;
     scenePausedTotal = 0;
@@ -481,7 +489,7 @@ export function createGameLoop(opts: GameLoopOpts): GameLoop {
       return shooterT(renderNowMs) + (opts.getShooterMotionTime ? 0 : shooterTimeShift);
     },
     getShooterMotionT() {
-      return opts.getShooterMotionTime?.(sceneT(renderNowMs), shotPauses);
+      return opts.getShooterMotionTime?.(sceneT(renderNowMs), shotPauses, shooterT(renderNowMs));
     },
     getSceneT() {
       return sceneT(renderNowMs);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { advancedTrainingVisible } from '../components/venueScenes.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import {
@@ -228,6 +229,14 @@ export function DestinationIntroduction({
   if (!intro || dismissedRevision === intro.revision) return null;
   const currentWindow = intro.windows[windowIndex];
   if (!currentWindow) return null;
+  // Hide only the retired default copy from migration 182. Keep custom introductions and revision history.
+  const hideAdvanced = destination === 'training' && !advancedTrainingVisible();
+  const title = hideAdvanced
+    ? currentWindow.title.replace(/^Здесь три варианта тренировки\. /, '')
+    : currentWindow.title;
+  const body = hideAdvanced
+    ? currentWindow.body.split('\n').filter(line => line !== '- «Продвинутый уровень» добавит более сложные игровые ситуации.').join('\n')
+    : currentWindow.body;
   const isLast = windowIndex === intro.windows.length - 1;
   const advance = (): void => {
     if (!isLast) setWindowIndex((current) => current + 1);
@@ -236,8 +245,8 @@ export function DestinationIntroduction({
 
   return (
     <DestinationIntroductionPrompt
-      title={currentWindow.title}
-      body={currentWindow.body}
+      title={title}
+      body={body}
       ctaLabel={currentWindow.ctaLabel}
       pending={completion.isPending}
       error={completion.isError}

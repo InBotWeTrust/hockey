@@ -79,6 +79,31 @@ describe('DuelChallengeModal Amateur preview access', () => {
     useAmateurAccessToastStore.setState({ toast: null, sequence: 0 });
   });
 
+  it('retries comparison and keeps the selected format without sending the challenge', async () => {
+    let calls = 0;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = String(input);
+      if (url.includes('/comparison?')) {
+        expect(url).toContain('opponent_user_id=opponent-1');
+        if (++calls === 1) return Response.json({}, { status: 503 });
+        return Response.json({ comparison: null });
+      }
+      return Response.json(url.includes('/templates') ?
+        { templates: [{ ...template, id: 'm', duel_kind: 'marathon' }] } : { available: true });
+    });
+    renderModal();
+    const option = await screen.findByRole('button', { name: /Марафон · 4 сек/ });
+    fireEvent.click(option);
+    expect(calls).toBe(0);
+    fireEvent.click(screen.getByText('Сравнить составы'));
+    fireEvent.click(await screen.findByText('Повторить'));
+    expect(await screen.findByText(/когда у обоих игроков/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Назад'));
+    expect(option).toHaveAttribute('aria-pressed', 'true');
+    expect(calls).toBe(2);
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  });
+
   it('keeps the challenge action reachable by scrolling within the viewport', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ templates: [] }), {
       headers: { 'content-type': 'application/json' },

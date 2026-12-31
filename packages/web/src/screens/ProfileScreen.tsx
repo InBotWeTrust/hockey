@@ -1,3 +1,5 @@
+import { EquipmentArt } from '../components/EquipmentArt.js';
+import { equipmentTier, recoveryArtwork } from '../screens/inventoryArtwork.js';
 import { AvatarImage } from '../components/AvatarImage.js';
 import { ApartmentClassicPassportContext } from '../profile/home/ApartmentSettingsContext.js';
 import { useTrophyHistory } from '../profile/useTrophyHistory.js';
@@ -44,8 +46,7 @@ import { artworkForInventoryItem, placeholderArtworkForKind } from './inventoryA
 import {
   formatProfileInventoryBadgeAmount,
   formatInventoryResourceAmount,
-  formatRecoveryMinutesTotal,
-  recoveryMinutesAvailable,
+  recoveryStock,
 } from './inventoryResourceLabels.js';
 import {
   AchievementDetailsSheet,
@@ -179,10 +180,9 @@ function EquipmentPanel({
     ['skatesItemId', 'Коньки', 'коньки', 'Базовые коньки', 'skates'],
     ['nutritionItemId', 'Питание', 'питание', 'Базовое питание', 'nutrition'],
   ] as const;
-  const recoveryItems = inventory?.items.recovery ?? [];
-  const recoveryMinutes = recoveryMinutesAvailable(recoveryItems);
+  const recovery = recoveryStock(inventory);
+  const recoveryItems = recovery.items;
   const recoveryItem = recoveryItems.find((item) => item.chargesAvailable > 0) ?? null;
-  const recoveryArtwork = recoveryItem?.imageUrl ?? '/inventory/recovery-30.webp';
   return (
     <section className="profile-equipment-section" aria-label="Инвентарь">
       <button
@@ -206,7 +206,7 @@ function EquipmentPanel({
                 onClick={() => onChoose(kind)}
               >
                 <span className="profile-loadout-slot__image">
-                  <img
+                  <EquipmentArt size="100%" tier={equipmentTier(item)}
                     src={
                       item
                         ? artworkForInventoryItem(item)
@@ -233,15 +233,15 @@ function EquipmentPanel({
           })}
           <button
             type="button"
-            className={`profile-loadout-slot${recoveryMinutes === 0 ? ' profile-loadout-slot--empty' : ''}`}
-            aria-label={`Восстановление: ${formatRecoveryMinutesTotal(recoveryMinutes)}`}
+            className={`profile-loadout-slot${recovery.count === 0 ? ' profile-loadout-slot--empty' : ''}`}
+            aria-label={`Восстановление: ${recovery.label}`}
             onClick={onOpenRecovery}
           >
             <span className="profile-loadout-slot__image">
-              <img src={recoveryArtwork} alt={recoveryItem?.title ?? 'Наборы для восстановления'} />
+              <EquipmentArt size="100%" src={recoveryItem ? artworkForInventoryItem(recoveryItem) : recoveryArtwork} alt={recoveryItem?.title ?? 'Наборы для восстановления'} />
               <strong>
                 <FittedOneLineText maxFontSize={9} minFontSize={5}>
-                  {formatProfileNumber(recoveryMinutes)} мин
+                  {recovery.badge}
                 </FittedOneLineText>
               </strong>
             </span>
@@ -329,7 +329,8 @@ function RecoveryStockModal({
   onClose: () => void;
   onOpenShop: () => void;
 }): JSX.Element {
-  const items = (inventory?.items.recovery ?? []).filter((item) => item.chargesAvailable > 0);
+  const recovery = recoveryStock(inventory);
+  const items = recovery.items.filter((item) => item.chargesAvailable > 0);
   return (
     <AccessibleModal
       title="Наборы для восстановления"
@@ -345,10 +346,12 @@ function RecoveryStockModal({
         <div className="profile-picker-list">
           {items.map((item) => (
             <article className="profile-picker-item profile-recovery-stock-item" key={item.id}>
-              <img src={item.imageUrl ?? '/inventory/recovery-30.webp'} alt="" />
+              <EquipmentArt size={64} src={artworkForInventoryItem(item)} />
               <span>
                 <strong>{item.title}</strong>
-                <small>Снимает {formatRecoveryDuration(item.effectRecoveryMinutes ?? 0)}</small>
+                <small>{recovery.offer
+                  ? 'Снимает до 20 пунктов усталости. Используй в раздевалке.'
+                  : 'Снимает ' + formatRecoveryDuration(item.effectRecoveryMinutes ?? 0)}</small>
                 <small>В запасе: {formatProfileNumber(item.chargesAvailable)}</small>
               </span>
             </article>
@@ -485,7 +488,7 @@ function EquipmentPickerModal({
           className={`glass duel-equipment-option${selected === null ? ' duel-equipment-option--selected' : ''}`}
           onClick={() => selectItem(null)}
         >
-          <img src={placeholderArtworkForKind(group)} alt="" />
+          <EquipmentArt src={placeholderArtworkForKind(group)} />
           <span>
             <strong>{defaultTitle}</strong>
             <small>Базовый вариант</small>
@@ -502,7 +505,7 @@ function EquipmentPickerModal({
               key={item.id}
               onClick={() => selectItem(item)}
             >
-              <img src={artworkForInventoryItem(item)} alt="" />
+              <EquipmentArt src={artworkForInventoryItem(item)} tier={equipmentTier(item)} />
               <span>
                 <strong>{item.title}</strong>
                 <small>
@@ -971,6 +974,9 @@ export function ProfileScreen(): JSX.Element {
           </div>
         </div>
         <SportingMetrics profile={profile} onOpenRating={setStatRatingMetric} />
+        <button type="button" className="btn btn--ghost glass" onClick={() => navigate('/profile/stats')}>
+          {profile.amateurStarterSet ? 'Карточки спортсменов' : 'Статистика бросков'} <ChevronRight size={16} aria-hidden="true" />
+        </button>
         {!apartment && <TrophyShowcase profile={profile} onOpen={setSelectedTrophySection} />}
       </section>
 

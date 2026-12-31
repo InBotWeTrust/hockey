@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CityMap } from './CityMap.js';
 import { applyTourAction, cityTourPlaces, type CityTourApi, type TourState } from './cityTour.js';
@@ -33,6 +33,7 @@ function setup(overrides: Partial<TourState> = {}, manual = false) {
   const navigate = vi.fn();
   const props = {
     tourPreviewApi: api,
+    gymAvailable: true,
     owner: 'tour-test',
     level: 'beginner' as const,
     daily: '0/90',
@@ -46,99 +47,108 @@ function setup(overrides: Partial<TourState> = {}, manual = false) {
   };
   return { api, navigate, props, view: render(<CityMap {...props} />) };
 }
-it('offers the yard, explores all locations, returns to yard and starts directly', async () => {
+const click = async (name: string) => {
+  const button = await screen.findByRole('button', { name });
+  await act(async () => {
+    fireEvent.click(button);
+  });
+};
+it('pans right to the nearest place without counting it until tapped', async () => {
   const t = setup();
-  fireEvent.click(await screen.findByRole('button', { name: 'Осмотреть город' }));
-  expect(await screen.findByText('2/13')).toBeVisible();
-  await waitFor(()=>expect(t.api.action).toHaveBeenCalledWith({action:'view',location:'locker'}));
-  for (let i = 2; i < 13; i++){
-    fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
-    await waitFor(()=>expect(t.api.action).toHaveBeenCalledWith({action:'view',location:cityTourPlaces[i]!.id}));
-  }
-  expect(await screen.findByRole('button', { name: 'Вернуться во двор' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Вернуться во двор' }));
-  expect(screen.getByText('Пора на лёд!')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Во двор – начать игру' }));
-  expect(t.navigate).toHaveBeenCalledWith('/daily');
-  await waitFor(() => expect(t.api.action).toHaveBeenCalledWith({ action: 'finish' }));
-});
-it('resumes an interrupted tour without treating entry as play', async () => {
-  const t = setup();
-  fireEvent.click(await screen.findByRole('button', { name: 'Осмотреть город' }));
-  await waitFor(() => expect(t.api.action).toHaveBeenCalledWith({ action: 'view', location: 'locker' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Выбрать Банк' }));
-  expect(screen.getByText('6/13')).toBeVisible();
+  await screen.findByText('Осмотреть город');
+  const viewport = screen.getByLabelText('Карта района');
+  Object.defineProperty(viewport, 'clientWidth', { value: 400 });
+  Object.defineProperty(viewport.firstElementChild, 'clientWidth', { value: 3000 });
+  const scroll = vi.fn();
+  viewport.scrollTo = scroll;
+  await click('Осмотреть город');
+  expect(scroll).toHaveBeenCalledWith({ left: expect.closeTo(426.007, 2), behavior: 'smooth' });
+  expect(screen.getByRole('button', { name: 'Открыть ленту' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('1/13')).toBeVisible();
   expect(t.navigate).not.toHaveBeenCalled();
-  await waitFor(() =>
-    expect(t.api.action).toHaveBeenCalledWith({ action: 'view', location: 'bank' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'На карте: Банк' }));
-  expect(t.navigate).toHaveBeenCalled();
-  t.view.unmount();
-  render(<CityMap {...t.props} />);
-  const resume = await screen.findByRole('button', { name: 'Знакомство' });
-  expect(document.querySelector('.city-tour')).toBeNull();
-  expect(document.querySelector('.city-tour-pointer')).toBeNull();
-  fireEvent.click(resume);
-  expect(screen.getByText('3/13')).toBeVisible();
+  await click('На карте: Лента');
+  expect(screen.getByText('Читать ленту')).toBeVisible();
 });
-it('dismisses the full tour when entering a viewed place from the dock', async () => {
-  const t = setup({ viewed: ['bank'], lastLocation: 'bank' }, true);
-  await screen.findByText('6/13');
-  fireEvent.click(screen.getByRole('button', { name: 'Выбрать Банк' }));
-  expect(t.navigate).toHaveBeenCalledWith('/inventory?tab=bank');
-  await waitFor(() => expect(t.api.action).toHaveBeenCalledWith({ action: 'dismiss' }));
+
+it('offers the yard once, then lets the player choose places freely', async () => {
+  const t = setup();
+  await click('Осмотреть город');
+  expect(screen.queryByRole('heading')).toBeNull();
+  expect(screen.getByText('1/13')).toBeVisible();
+  expect(t.api.action).not.toHaveBeenCalledWith({ action: 'view', location: 'locker' });
+  await click('Знакомство');
+  expect(document.querySelectorAll('.district-hit.is-unseen')).toHaveLength(12);
+  await click('Выбрать Банк');
+  expect(screen.getByRole('heading', { name: 'Банк' })).toBeVisible();
+  expect(screen.queryByText('Далее')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Скрыть подсказку' })).toBeNull();
+  await click('На карте: Раздевалка');
+  await click('В раздевалку');
+  expect(t.navigate).toHaveBeenCalledWith('/locker-room');
 });
-it('suppresses automatic guidance after play but permits manual review', async () => {
-  const t = setup({ gameStarted: true, eligible: false });
-  await waitFor(() => expect(t.api.open).toHaveBeenCalled());
-  expect(screen.queryByLabelText('Знакомство с городом')).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Выбрать Магазин'}));
+it('dismisses outside, remembers visits after play and opens a known place directly', async () => {
+  const t = setup({ gameStarted: true, eligible: false, autoShow: false });
+  await click('Выбрать Магазин');
+  await screen.findByText('В магазин');
+  fireEvent.click(screen.getByLabelText('Карта района'));
+  expect(screen.queryByRole('heading')).toBeNull();
+  expect(t.navigate).not.toHaveBeenCalled();
+  await click('На карте: Магазин');
   expect(t.navigate).toHaveBeenCalledWith('/inventory');
-  t.view.unmount();
-  render(<CityMap {...t.props} tourRequested />);
-  expect(await screen.findByText('1/13')).toBeVisible();
 });
-it('does not complete when skipping to the last location', async () => {
-  setup();
-  await screen.findByRole('button', { name: 'Осмотреть город' });
-  fireEvent.click(screen.getByRole('button', { name: 'Открыть профиль' }));
-  expect(screen.getByText('13/13')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
-  expect(screen.getByText('2/13')).toBeVisible();
-  expect(applyTourAction(initial, { action: 'finish' }).completed).toBe(false);
+it('keeps gym active and labels the two unfinished venues', async () => {
+  const t = setup({ viewed: ['yard'], autoShow: false });
+  await screen.findByRole('button', { name: 'Знакомство' });
+  for (const place of ['Арена Ультимейт', 'Зал славы']) {
+    await click('Выбрать ' + place);
+    expect(screen.getByText(/Раздел в разработке/)).toBeVisible();
+    await click('Понятно');
+    expect(t.navigate).not.toHaveBeenCalled();
+  }
+  await click('Выбрать Спортзал');
+  await click('В спортзал');
+  expect(t.navigate).toHaveBeenCalledWith('/gym');
+});
+it('counts all 13 in arbitrary order, with no forced return to the yard', async () => {
+  const t = setup();
+  await click('Осмотреть город');
+  for (const name of [
+    'Открыть профиль',
+    'Выбрать Раздевалка',
+    'Выбрать Магазин',
+    'Выбрать Задания',
+    'Открыть ленту',
+    'Выбрать Банк',
+    'Выбрать Стадион «Центральный»',
+    'Выбрать Спортзал',
+    'Выбрать Бар "4-й период"',
+    'Выбрать Зал славы',
+    'Выбрать Бонусные игры',
+    'Выбрать Арена Ультимейт',
+  ]) {
+    await click(name);
+    fireEvent.click(screen.getByLabelText('Карта района'));
+  }
+  expect(screen.queryByRole('button', { name: 'Знакомство' })).toBeNull();
+  await waitFor(() =>
+    expect(t.api.action).toHaveBeenCalledWith({ action: 'view', location: 'pro' }),
+  );
+  expect(t.navigate).not.toHaveBeenCalled();
   expect(cityTourPlaces).toHaveLength(13);
 });
-it('keeps a small resume action after play and opens the first unseen place', async () => {
-  const t = setup({
-    gameStarted: true,
-    eligible: false,
-    viewed: ['yard', 'locker', 'shop', 'tasks', 'chat'],
-    lastLocation: 'chat',
-  });
-  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }));
-  expect(screen.getByText('6/13')).toBeVisible();
-  expect(t.navigate).not.toHaveBeenCalled();
+it('opens the first game and never repeats the intro on a completed tour', async () => {
+  const t = setup();
+  await click('Во двор');
+  expect(t.navigate).toHaveBeenCalledWith('/daily');
+  t.view.unmount();
+  const done = setup({ viewed: cityTourPlaces.map((p) => p.id), completed: true, autoShow: false });
+  await waitFor(() => expect(done.api.open).toHaveBeenCalled());
+  expect(screen.queryByLabelText('Знакомство с городом')).toBeNull();
 });
-it('shows an unseen location on its first click and enters on its second click', async () => {
-  const t = setup({ gameStarted: true, eligible: false, viewed: ['yard'], autoShow: false });
-  await screen.findByRole('button', { name: 'Знакомство' });
-  fireEvent.click(screen.getByRole('button', { name: 'Выбрать Магазин' }));
-  expect(screen.getByText('3/13')).toBeVisible();
-  expect(t.navigate).not.toHaveBeenCalled();
-  await waitFor(()=>expect(t.api.action).toHaveBeenCalledWith({action:'view',location:'shop'}));
-  fireEvent.click(screen.getByRole('button', { name: 'На карте: Магазин' }));
-  expect(t.navigate).toHaveBeenCalledWith('/inventory');
-});
-it('hides the resume action when all places have been seen', async () => {
-  setup({ gameStarted: true, eligible: false, viewed: cityTourPlaces.map((p) => p.id) });
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Знакомство' })).toBeNull(),
-  );
-});
-it('does not mark the restored map selection as viewed before centering the requested tour',async()=>{
- const t=setup({viewed:['bank'],lastLocation:'bank'},true);
- await screen.findByText('6/13');
- await waitFor(()=>expect(t.api.open).toHaveBeenCalled());
- expect(t.api.action).not.toHaveBeenCalledWith({action:'view',location:'yard'});
+it('does not count the restored selection when automatically showing the yard',async()=>{
+ sessionStorage.setItem('city-place-v2:tour-test:beginner','bank');
+ const t=setup();
+ await click('Осмотреть город');
+ expect(t.api.action).not.toHaveBeenCalledWith({action:'view',location:'bank'});
+ expect(screen.getByText('1/13')).toBeVisible();
 });

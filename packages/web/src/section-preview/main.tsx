@@ -147,6 +147,10 @@ window.fetch = async (input, init) => {
   else if (/\/(fans|following)(\?|$)/.test(url)) data = { items: url.includes('/following') ? previewFollowing : previewFans, nextCursor: null };
   else if (url.includes('/social/fans/rating')) data = { items:[], nextCursor:null, currentUser:null };
   else if (/\/users\/[^/]+\/bio$/.test(url)) data = { bio: 'Играю в хоккей с детства. Люблю красивые передачи и вечерние матчи во дворе.' };
+  else if (url.endsWith('/me/shot-statistics')) data = {
+    recentShots:80, recentGoals:30, rhythmPercent:60, rateShots:120, rateGoals:42, rate:9.55, indexGames:2, bestIndex:18.5, disciplineDetails:{points:36,target:48,today:2,days:28}, aim: 8, aimShots: 80, shots: 80, goals: 30, edge: 4, precise: 2, best: 8, rhythm: 4, perMinute: 5.25, index: 16.4,
+    discipline: level === 'amateur' ? 75 : null,
+  };
   else if (/\/api\/me(?:\?|$)/.test(url))
     data = {
       ...apartmentProfile,

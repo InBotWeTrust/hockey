@@ -5,7 +5,7 @@ import {
   getAchievementProgress,
   setAchievementProgress,
 } from './progress.js';
-import { completeAchievements } from './service.js';
+import { completeAchievements, qualifiesForLegacyTicket } from './service.js';
 import { appendEvent } from '../duel/eventLog.js';
 import { observeAchievementStage } from './stageProgress.js';
 
@@ -409,7 +409,7 @@ export async function evaluateDailyClosedAchievements(
   ) {
     completed.add('ideal-day');
   }
-  if (await hasReachedAmateurGoalThreshold(db, event.userId)) {
+  if (await qualifiesForLegacyTicket(db, event.userId)) {
     completed.add('amateur-ticket');
   }
 
@@ -1376,24 +1376,4 @@ async function hasIdealDay(
   );
   const row = rows[0];
   return row?.daily_perfect === true && row.training_perfect === true;
-}
-
-async function hasReachedAmateurGoalThreshold(db: Queryable, userId: string): Promise<boolean> {
-  const { rows } = await db.query<{ goals: number | string; threshold: number | string }>(
-    `select u.daily_goals_total as goals,
-            coalesce(
-              (
-                select (value #>> '{}')::int
-                  from game_settings
-                 where key = 'amateur.unlock_goals_required'
-              ),
-              300
-            ) as threshold
-       from users u
-      where u.id = $1`,
-    [userId],
-  );
-  const row = rows[0];
-  if (!row) return false;
-  return Number(row.goals) >= Number(row.threshold);
 }

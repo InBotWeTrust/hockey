@@ -30,6 +30,11 @@ if(output!==path.join(web,'public')){
   await checkNoUnused('locker-room');await checkNoUnused('shop/cosmetics');
   const sw=await readFile(path.join(output,'sw.js'),'utf8');
   if(!sw.includes('hockey-cosmetics-v1') || !sw.includes('maxEntries:160')) throw Error('Cosmetic worker cache missing');
+  const poses = [...urls].filter(url => url.startsWith('/shop/cosmetics/uniforms/') &&
+    /\/goalie-(stick|glove|impact|fall)\.webp$/.test(url));
+  if (poses.length !== 84 || poses.some(url => sw.includes(url.slice(1)))) {
+    throw Error('Expected 84 on-demand uniform frames outside the startup cache');
+  }
   if(sw.includes('previews/')) throw Error('Local previews precached');
   try {await access(path.join(output,'previews'));throw Error('Local previews shipped');}catch(error){if(error.code!=='ENOENT')throw error;}
 }

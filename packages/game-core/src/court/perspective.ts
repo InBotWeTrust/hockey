@@ -1,3 +1,4 @@
+import { aimCrossing, throughPads } from '../aim.js';
 import { simulateGoal } from '../goal/simulate.js';
 import { simulateGoalie } from '../goalie/simulate.js';
 import type { GoalieConfig } from '../goalie/types.js';
@@ -58,6 +59,14 @@ export function getPerspectiveCourtGoalOpening(
   };
 }
 
+export function perspectiveGoalieWidth(width: number, edge = 0): number {
+  return Math.max(
+    0,
+    (width + GOALIE_HITBOX_EXPAND) * PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
+      PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2 - 2 * edge,
+  );
+}
+
 export function getPerspectiveCourtGoalieHitbox(
   input: ShotInput,
   cfg: GoalieConfig,
@@ -81,12 +90,7 @@ export function getPerspectiveCourtGoalieHitbox(
     (goalieState.position.x - PERSPECTIVE_COURT_VISUAL_X_CENTER) *
       PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE;
   const shrink = 1 / Math.max(stick.shotZoneMultiplier, 1);
-  const width = Math.max(
-    0,
-    (goalieState.width * shrink + GOALIE_HITBOX_EXPAND) *
-      PERSPECTIVE_COURT_HITBOX_GOALIE_WIDTH_SCALE -
-      PERSPECTIVE_COURT_HITBOX_GOALIE_INSET * 2,
-  );
+  const width = perspectiveGoalieWidth(goalieState.width * shrink, stick.career?.edge);
   return { xMin: centerX - width / 2, xMax: centerX + width / 2, centerX, timeMs };
 }
 
@@ -122,12 +126,21 @@ export function resolvePerspectiveCourtShot(
     input.shooterFrequency,
   ).x;
   const goalieHitbox = getPerspectiveCourtGoalieHitbox(input, cfg, seed, shotIndex, stick, phaseOffsets, crossings?.goalieTimeMs);
-  if (shooterX >= goalieHitbox.xMin && shooterX <= goalieHitbox.xMax) {
+  if (stick.aim !== undefined) {
+    const opening = getPerspectiveCourtGoalOpening(input, cfg, phaseOffsets, crossings?.goalTimeMs);
+    const outcome = aimCrossing(shooterX, goalieHitbox, (opening.xMin + opening.xMax) / 2, stick.aim, stick.career?.postCut);
+    if (outcome === 'save') return { type: 'save', goalieContact: { x: shooterX, y: GOALIE_Y } };
+    if (outcome === 'miss' || outcome === 'post') return { type: 'miss', reason: 'wide', post: outcome === 'post' };
+    return { type: 'goal', hitPoint: { x: shooterX, y: GOAL_OPENING.y } };
+  }
+  if (shooterX >= goalieHitbox.xMin && shooterX <= goalieHitbox.xMax &&
+      !throughPads(shooterX, goalieHitbox.centerX, stick.practiceGap)) {
     return { type: 'save', goalieContact: { x: shooterX, y: GOALIE_Y } };
   }
 
   const opening = getPerspectiveCourtGoalOpening(input, cfg, phaseOffsets, crossings?.goalTimeMs);
-  if (shooterX < opening.xMin || shooterX > opening.xMax) {
+  const outside = Math.max(opening.xMin - shooterX, shooterX - opening.xMax);
+  if (outside > (stick.career?.postCut ?? 0)) {
     return { type: 'miss', reason: 'wide' };
   }
 

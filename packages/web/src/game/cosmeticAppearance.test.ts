@@ -55,6 +55,13 @@ describe('cosmetic appearance', () => {
     expect(result.player.spriteWidth).toBe(101);
     expect(result.player.restSpriteWidth).toBe(84);
   });
+  it('keeps the coach in neutral clothing and applies only the selected goalie uniform', () => {
+    const player = { spriteUrls: { left: '/street-player-left.webp', right: '/street-player-right.webp' } };
+    const result = resolveCosmeticAppearance(player, {}, undefined, sprites, undefined, 'goalie-only');
+    expect(result.player).toBe(player);
+    expect(result.goalie.idleSpriteUrl).toBe(cosmeticArtworkUrl(sprites['goalie-ready']));
+    expect(result.goalie.saveSpriteUrl).toBe(cosmeticArtworkUrl(sprites['goalie-save']));
+  });
   it('preserves courtyard player and goalie', () => {
     const player = {
       spriteUrls: {

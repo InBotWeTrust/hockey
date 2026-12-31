@@ -475,9 +475,7 @@ describe('InventoryScreen', () => {
         ...Array.from({length:5},(_,i)=>`/section-panoramas/shop-${i}.webp`),
         cosmeticArtworkUrl('/shop/cosmetics/uniforms/red-line/locker.webp'),
         cosmeticArtworkUrl('/shop/cosmetics/arenas/toronto/cover.webp'),
-        '/inventory/recovery-15.webp?v=20260911-locker-equipment-v2',
-        '/inventory/recovery-30.webp?v=20260911-locker-equipment-v2',
-        '/inventory/recovery-60.webp?v=20260911-locker-equipment-v2',
+        cosmeticArtworkUrl('/locker-room/v1/recovery.webp'),
       ]),
     );
   });
@@ -1297,13 +1295,61 @@ describe('InventoryScreen', () => {
     expect(screen.getByRole('status')).toHaveClass('inventory-purchase-toast');
     expect(screen.getByRole('img', { name: 'Бронзовая клюшка' })).toHaveAttribute(
       'src',
-      '/inventory/stick-bronze.webp?v=20260911-locker-equipment-v2',
+      cosmeticArtworkUrl('/locker-room/v1/sticks/bronze.webp'),
     );
     expect(globalThis.fetch).toHaveBeenCalledWith(
       '/api/inventory/items/stick-bronze/purchase',
       expect.objectContaining({ method: 'POST' }),
     );
     expect(vibrate).toHaveBeenCalledWith([10, 35, 15]);
+  });
+
+  it('shows career shop goalie gear with a quoted purchase and no balance in details', async () => {
+    const offer = {
+      id: 'stick-bronze',
+      kind: 'goalie_protection' as const,
+      rarity: 'common' as const,
+      catalogVersion: 1,
+      starPrice: 8,
+      currencyPrice: 6000,
+      resourceUnit: 'shot' as const,
+      chargesPerPurchase: 2400,
+      title: 'Защита вратаря',
+      description: 'Щитки и ловушка',
+      imageUrl: null,
+    };
+    mockInventoryFetch({
+      ...inventoryWithItems,
+      balances: { tokens: 6000, stars: 8 },
+      careerCatalog: [offer],
+    });
+    renderInventory();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+    const card = await screen.findByRole('button', { name: 'Подробнее о Защита вратаря' });
+    const art = cosmeticArtworkUrl('/locker-room/career/gear/protection/bronze.webp');
+    expect(card.querySelector('img')).toHaveAttribute('src', art);
+    expect(card.querySelector('[data-tier=bronze]')).toBeInTheDocument();
+    expect(card.querySelector('[data-part=glove]')).toHaveAttribute('src',
+      cosmeticArtworkUrl('/locker-room/career/gear/amber/glove.webp'));
+    fireEvent.click(card);
+    const details = within(await screen.findByRole('dialog', { name: offer.title }));
+    await waitFor(() => expect(details.getByText('Щитки и ловушка')).toBeVisible());
+    expect(screen.getByRole('dialog', { name: offer.title }).querySelector('img')).toHaveAttribute('src', art);
+    expect(details.getByText(/2.400 бросков/)).toBeVisible();
+    expect(details.queryByLabelText(/^Монеты:/)).toBeNull();
+    fireEvent.click(details.getByRole('button', { name: 'Купить' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Купить за 8 звёзд' }));
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(globalThis.fetch)
+          .mock.calls.some(
+            ([url, init]) =>
+              String(url).endsWith('/purchase') &&
+              JSON.parse(String(init?.body)).catalog_version === 1,
+          ),
+      ).toBe(true),
+    );
   });
 
   it('offers a full star purchase when coins are insufficient and sends the server quote', async () => {

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TrainingHistorySection } from './TrainingHistorySection.js';
 import * as trainingApi from '../api/training.js';
 
-vi.mock('../api/training.js', () => ({ fetchTrainingHistory: vi.fn() }));
+vi.mock('../api/training.js', () => ({ fetchTrainingHistory: vi.fn(), fetchGoalieHistory: vi.fn() }));
 
 describe('TrainingHistorySection', () => {
   it('shows lifetime and month stats with completed and active training days', async () => {
@@ -63,5 +63,24 @@ describe('TrainingHistorySection', () => {
     expect(within(modal).getByText('20 из 40')).toBeInTheDocument();
     expect(within(modal).getByText('40 из 100')).toBeInTheDocument();
     expect(within(modal).getByText('50%')).toBeInTheDocument();
+    expect(within(modal).queryByText('Статистика бросков')).toBeNull();
+    expect(within(modal).queryByText('Дисциплина')).toBeNull();
   });
+});
+
+it('renders saves and the goalie exercise instead of skater goals', async () => {
+  vi.mocked(trainingApi.fetchGoalieHistory).mockResolvedValue({
+    sessions: [{ day_date: '2026-09-06', skill: 'defense', total_shots: 21, total_saves: 15, shots_limit: 30, completed: true }],
+    summary: { played_trainings: 1, completed_trainings: 1, total_shots: 21, total_saves: 15 },
+    hasMore: false, nextOffset: null,
+  });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <TrainingHistorySection currentDayDate="2026-09-06" goalie />
+  </QueryClientProvider>);
+  fireEvent.click(await screen.findByLabelText('Сейвы: 15'));
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent('Защита');
+  expect(dialog).toHaveTextContent('15 из 21');
+  expect(within(dialog).queryByText('Статистика бросков')).toBeNull();
+  expect(screen.queryByText('Голы')).toBeNull();
 });

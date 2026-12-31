@@ -54,6 +54,21 @@ it('shows loading without pretending that missing inventory is a base selection'
   expect(screen.getByRole('status')).toHaveTextContent('Загружаем инвентарь');
   expect(screen.queryByRole('button', { name: /Клюшка: Обычная/ })).toBeNull();
 });
+it('reports available career recovery kits instead of legacy minutes', async () => {
+  const data = structuredClone(stock);
+  const kit = {
+    ...data.items.stick[0]!,
+    kind: 'recovery' as const,
+    chargesAvailable: 1,
+    effectRecoveryMinutes: 15,
+  };
+  data.items.recovery = [kit];
+  data.careerCatalog = [{ ...kit, resourceUnit: 'period', catalogVersion: 1, starPrice: 40 }];
+  vi.mocked(fetchMyInventory).mockResolvedValue(data);
+  mount();
+  expect(await screen.findByRole('button', { name: 'Восстановление: 1 набор' })).toBeVisible();
+});
+
 it('offers retry after a failed inventory request', async () => {
   vi.mocked(fetchMyInventory).mockRejectedValueOnce(new Error('offline'));
   mount();

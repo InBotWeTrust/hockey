@@ -9,6 +9,7 @@ import type {
   InitialTrainingExerciseKey,
   InitialTrainingFeedbackCode,
 } from '../api/initialTraining.js';
+import { advancedTrainingVisible } from './venueScenes.js';
 import { AdvancedTrainingHubCard } from './AdvancedTrainingCourse.js';
 
 const exerciseSkill: Record<InitialTrainingExerciseKey, string> = {
@@ -23,7 +24,7 @@ const exerciseSkill: Record<InitialTrainingExerciseKey, string> = {
 
 export const INITIAL_TRAINING_HUB_ARTWORK = [
   '/sprites/initial-training-course-cover.webp',
-  '/sprites/advanced-training-course-cover.webp',
+  ...(advancedTrainingVisible() ? ['/sprites/advanced-training-course-cover.webp'] : []),
   '/modes/training-evening.webp',
 ] as const;
 
@@ -74,6 +75,7 @@ export function initialTrainingFeedbackCopy(
 }
 
 export function InitialTrainingHub({
+  onGoalie,
   catalog,
   onOpenCourse,
   onOpenTraining,
@@ -81,6 +83,7 @@ export function InitialTrainingHub({
   loading = false,
 }: {
   catalog: InitialTrainingCatalogResponse;
+  onGoalie?: (() => void) | undefined;
   onOpenCourse: () => void;
   onOpenTraining: () => void;
   onOpenAdvanced: () => void;
@@ -116,7 +119,18 @@ export function InitialTrainingHub({
         <ChevronRight className="card-chevron" size={20} strokeWidth={2.7} aria-hidden="true" />
       </button>
 
-      <AdvancedTrainingHubCard
+      {onGoalie && <button type="button" className="section-card-surface amateur-hub-card initial-training-mode-card"
+        onClick={onGoalie} disabled={loading}>
+        <span className="amateur-hub-card__art" aria-hidden="true">
+          <img src="/modes/amateur-game.webp" alt="" draggable={false} />
+        </span>
+        <span className="amateur-hub-card__copy">
+          <strong>Тренировка вратаря</strong><span>Реакция, защита и выносливость</span>
+        </span>
+        <ChevronRight className="card-chevron" size={20} strokeWidth={2.7} aria-hidden="true" />
+      </button>}
+
+      {advancedTrainingVisible() && <AdvancedTrainingHubCard
         completedCount={advanced.completed_count}
         totalCount={advanced.total_count}
         unlocked={!loading && advanced.enabled && advanced.access.unlocked}
@@ -124,7 +138,7 @@ export function InitialTrainingHub({
         onOpen={()=>openExercise(onOpenAdvanced)}
         inDevelopment={!exercisesEnabled}
         loading={loading}
-      />
+      />}
 
       <button
         type="button"
@@ -183,7 +197,7 @@ export function InitialTrainingCatalog({
     catalog.total_count > 0 ? (catalog.completed_count / catalog.total_count) * 100 : 0;
 
   const renderExercise = (exercise: InitialTrainingExercise) => {
-    const locked = exercise.state === 'locked';
+    const locked = !catalog.enabled || exercise.state === 'locked';
     const completed = exercise.state === 'completed';
     const statusClass = completed
       ? 'training-exercise-card__stage--complete'
@@ -259,6 +273,11 @@ export function InitialTrainingCatalog({
 
   return (
     <div className="initial-training-catalog">
+      {!catalog.enabled && (
+        <div role="status" className="section-card-surface initial-training-notice">
+          Начальное обучение временно недоступно
+        </div>
+      )}
       <section className="initial-training-course-summary" aria-labelledby="initial-training-progress-title">
         <h2 id="initial-training-progress-title" className="section-label section-label--page">
           Прогресс

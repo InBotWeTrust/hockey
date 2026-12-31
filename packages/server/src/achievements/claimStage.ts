@@ -27,15 +27,18 @@ const CUMULATIVE_STAGE_IDS = new Set([
   'tournament-cup',
 ]);
 
-interface ClaimableStageRow {
+interface RewardRow {
   achievement_id: string;
-  stage_number: number;
   title: string;
-  completed_at: Date | null;
   reward_currency: number | string;
   reward_stars: number | string;
   reward_experience: number | string;
   reward_tokens: number | string;
+}
+
+interface ClaimableStageRow extends RewardRow {
+  stage_number: number;
+  completed_at: Date | null;
 }
 
 export interface ClaimedStageResult {
@@ -65,8 +68,10 @@ export async function claimCurrentAchievementStage(
   await assertBarAchievementAccess(client, userId, achievementId);
   const stageResult = await client.query<ClaimableStageRow>(
     `select user_stage.achievement_id, user_stage.stage_number, user_stage.completed_at,
-            achievement.title, stage.reward_currency, stage.reward_stars,
-            stage.reward_experience, stage.reward_tokens
+            achievement.title, coalesce((user_stage.reward_snapshot->>'currency')::int,stage.reward_currency) as reward_currency,
+            coalesce((user_stage.reward_snapshot->>'stars')::int,stage.reward_stars) as reward_stars,
+            coalesce((user_stage.reward_snapshot->>'experience')::int,stage.reward_experience) as reward_experience,
+            coalesce((user_stage.reward_snapshot->>'tokens')::int,stage.reward_tokens) as reward_tokens
        from user_achievement_stages user_stage
        join achievement_stages stage
          on stage.achievement_id = user_stage.achievement_id
@@ -86,84 +91,7 @@ export async function claimCurrentAchievementStage(
     throw new AppError('conflict', 'achievement stage is not completed', 409);
   }
 
-  const rewards = {
-    currency: Number(stage.reward_currency),
-    stars: Number(stage.reward_stars),
-    experience: Number(stage.reward_experience),
-    tokens: Number(stage.reward_tokens),
-  };
-
-  const updatedUser = await client.query<{ xp: number; experience: number }>(
-    `update users
-        set xp = xp + $2, experience = experience + $3
-      where id = $1
-      returning xp, experience`,
-    [userId, rewards.stars, rewards.experience],
-  );
-  await client.query(
-    `insert into user_currency_account (user_id) values ($1)
-     on conflict do nothing`,
-    [userId],
-  );
-  const currencyAccount = await client.query<{
-    balance: number | string;
-    reserved_balance: number | string;
-  }>(
-    `update user_currency_account
-        set balance = balance + $2, updated_at = $3
-      where user_id = $1
-      returning balance, reserved_balance`,
-    [userId, rewards.currency, now],
-  );
-  await client.query(
-    `insert into user_reward_token_account (user_id) values ($1)
-     on conflict do nothing`,
-    [userId],
-  );
-  const tokenAccount = await client.query<{ balance: number | string }>(
-    `update user_reward_token_account
-        set balance = balance + $2, updated_at = $3
-      where user_id = $1
-      returning balance`,
-    [userId, rewards.tokens, now],
-  );
-  const account = currencyAccount.rows[0];
-  const tokens = tokenAccount.rows[0];
-  const user = updatedUser.rows[0];
-  if (account === undefined || tokens === undefined || user === undefined) {
-    throw new AppError('server_error', 'achievement reward account missing', 500);
-  }
-
-  if (rewards.tokens > 0) {
-    await client.query(
-      `insert into achievement_token_ledger
-         (user_id, achievement_id, stage_number, amount, balance_after, created_at)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [userId, achievementId, stage.stage_number, rewards.tokens, tokens.balance, now],
-    );
-  }
-  await client.query(
-    `insert into currency_ledger
-       (user_id, reason, available_delta, reserved_delta, balance_after, reserved_after,
-        metadata, created_at)
-     values ($1, 'achievement_reward', $2, 0, $3, $4, $5, $6)`,
-    [
-      userId,
-      rewards.currency,
-      account.balance,
-      account.reserved_balance,
-      JSON.stringify({
-        achievement_id: achievementId,
-        stage_number: stage.stage_number,
-        title: `Награда за достижение «${stage.title}», этап ${stage.stage_number}`,
-        stars: rewards.stars,
-        experience: rewards.experience,
-        tokens: rewards.tokens,
-      }),
-      now,
-    ],
-  );
-
+  const { rewards, balances } = await creditReward(client, userId, stage, stage.stage_number, now);
   await client.query(
     `update user_achievement_stages
         set claimed_at = $4,
@@ -222,12 +150,156 @@ export async function claimCurrentAchievementStage(
     await observeCareerExperience(client, userId, {
       eventKey: `achievement-stage:${achievementId}:${stage.stage_number}:reward`,
       occurredAt: now,
-      lifetimeTotal: Number(user.experience),
+      lifetimeTotal: balances.experienceBalance,
     });
   }
 
   return {
     stage: { claimed: stage.stage_number, opened: openedStage?.stage_number ?? null },
+    rewards,
+    balances,
+  };
+}
+
+export async function claimSingleAchievement(
+  client: PoolClient,
+  userId: string,
+  achievementId: string,
+  now: Date,
+) {
+  // Global economy lock order: users before user_currency_account.
+  const lockedUser = await client.query('select id from users where id = $1 for update', [userId]);
+  if (lockedUser.rowCount === 0) throw new AppError('not_found', 'user not found', 404);
+  if (
+    achievementId === 'amateur-ticket' &&
+    (await client.query('select 1 from amateur_career where user_id = $1', [userId])).rowCount
+  ) {
+    throw new AppError('conflict', 'Комплекты выдаются при переходе в Любители.', 409);
+  }
+  await assertAmateurAchievementAccess(client, userId, achievementId);
+  const { rows } = await client.query<RewardRow & { claimed_at: Date | null }>(
+    `select ua.achievement_id, ua.claimed_at, a.title,
+                coalesce((ua.reward_snapshot->>'currency')::int,a.reward_currency) as reward_currency,
+                coalesce((ua.reward_snapshot->>'stars')::int,a.reward_stars) as reward_stars,
+                coalesce((ua.reward_snapshot->>'experience')::int,a.reward_experience) as reward_experience,
+                coalesce((ua.reward_snapshot->>'tokens')::int,a.reward_tokens) as reward_tokens
+           from user_achievements ua
+           join achievements a on a.id = ua.achievement_id
+          where ua.user_id = $1 and ua.achievement_id = $2
+          for update`,
+    [userId, achievementId],
+  );
+  const row = rows[0];
+  if (!row) throw new AppError('not_found', 'achievement is not completed', 404);
+  if (row.claimed_at !== null) {
+    throw new AppError('conflict', 'achievement already claimed', 409);
+  }
+
+  const result = await creditReward(client, userId, row, null, now);
+  if (result.rewards.experience > 0)
+    await observeCareerExperience(client, userId, {
+      eventKey: `achievement:${achievementId}:reward`,
+      occurredAt: now,
+      lifetimeTotal: result.balances.experienceBalance,
+    });
+  await client.query(
+    'update user_achievements set claimed_at=$3 where user_id=$1 and achievement_id=$2',
+    [userId, achievementId, now],
+  );
+  return result;
+}
+
+// Both manual claims and the one-time transition use the same balances and ledgers.
+async function creditReward(
+  client: PoolClient,
+  userId: string,
+  row: RewardRow,
+  stageNumber: number | null,
+  now: Date,
+) {
+  const achievementId = row.achievement_id;
+  const rewards = {
+    currency: Number(row.reward_currency),
+    stars: Number(row.reward_stars),
+    experience: Number(row.reward_experience),
+    tokens: Number(row.reward_tokens),
+  };
+
+  const updatedUser = await client.query<{ xp: number; experience: number }>(
+    `update users
+        set xp = xp + $2, experience = experience + $3
+      where id = $1
+      returning xp, experience`,
+    [userId, rewards.stars, rewards.experience],
+  );
+  await client.query(
+    `insert into user_currency_account (user_id) values ($1)
+     on conflict do nothing`,
+    [userId],
+  );
+  const currencyAccount = await client.query<{
+    balance: number | string;
+    reserved_balance: number | string;
+  }>(
+    `update user_currency_account
+        set balance = balance + $2, updated_at = $3
+      where user_id = $1
+      returning balance, reserved_balance`,
+    [userId, rewards.currency, now],
+  );
+  await client.query(
+    `insert into user_reward_token_account (user_id) values ($1)
+     on conflict do nothing`,
+    [userId],
+  );
+  const tokenAccount = await client.query<{ balance: number | string }>(
+    `update user_reward_token_account
+        set balance = balance + $2, updated_at = $3
+      where user_id = $1
+      returning balance`,
+    [userId, rewards.tokens, now],
+  );
+  const account = currencyAccount.rows[0];
+  const tokens = tokenAccount.rows[0];
+  const user = updatedUser.rows[0];
+  if (account === undefined || tokens === undefined || user === undefined) {
+    throw new AppError('server_error', 'achievement reward account missing', 500);
+  }
+
+  if (rewards.tokens > 0) {
+    await client.query(
+      `insert into achievement_token_ledger
+         (user_id, achievement_id, stage_number, amount, balance_after, created_at)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [userId, achievementId, stageNumber, rewards.tokens, tokens.balance, now],
+    );
+  }
+  await client.query(
+    `insert into currency_ledger
+       (user_id, reason, available_delta, reserved_delta, balance_after, reserved_after,
+        metadata, created_at)
+     values ($1, 'achievement_reward', $2, 0, $3, $4, $5, $6)`,
+    [
+      userId,
+      rewards.currency,
+      account.balance,
+      account.reserved_balance,
+      JSON.stringify({
+        achievement_id: achievementId,
+        ...(stageNumber === null ? {} : { stage_number: stageNumber }),
+        title:
+          stageNumber === null
+            ? `Награда за достижение «${row.title}»`
+            : `Награда за достижение «${row.title}», этап ${stageNumber}`,
+        stars: rewards.stars,
+        experience: rewards.experience,
+        tokens: rewards.tokens,
+      }),
+      now,
+    ],
+  );
+
+  return {
     rewards,
     balances: {
       currencyBalance: Number(account.balance),

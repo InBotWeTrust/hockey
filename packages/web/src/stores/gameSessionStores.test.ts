@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AmateurDuelMatchState } from '../api/amateurDuel.js';
 import {
   fetchAmateurMatch,
+  updateAmateurDuelLoadout,
   readyAmateurDuel,
   startAmateurDuelPeriod,
   submitAmateurDuelShot,
@@ -175,6 +176,21 @@ describe('game session stores', () => {
     useAmateurDuelStore.getState().applyState(amateurDuelState);
 
     expect(useAmateurDuelStore.getState().error).toBeNull();
+  });
+
+  it.each([true,false])('releases the break gear lock after leaving the duel (success=%s)', async ok => {
+    useAmateurDuelStore.setState({match:amateurDuelState});
+    const other = {...amateurDuelState,id:'match-2'};
+    vi.mocked(updateAmateurDuelLoadout).mockImplementationOnce(async () => {
+      if (!ok) throw new Error('expired');
+      return {match:amateurDuelState};
+    });
+    const pending = useAmateurDuelStore.getState().updateLoadout({
+      slot:'goalie_protection',id:null,period:1,opponentPeriod:1,
+    });
+    useAmateurDuelStore.setState({match:other});
+    await pending;
+    expect(useAmateurDuelStore.getState()).toMatchObject({match:other,inFlight:false,error:null});
   });
 
   it('does not replace a newer duel state with a late polling response', async () => {

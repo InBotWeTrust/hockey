@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getDailyPeriodSpeedPreset, getGoalie, OPEN_WINDOW_STEPS,
+import { GOALIE_HITBOX_EXPAND, GOALIE_SIZE, GOALIE_Y, PUCK_START, getDailyPeriodSpeedPreset, getGoalie, OPEN_WINDOW_STEPS,
   resolveOpenWindowShot, sampleOpenWindowScene,
   type CuratedOpenWindowScene, type OpenWindowStepKey } from '@hockey/game-core';
 import { startOpenWindowAttempt, startOpenWindowStep,
@@ -249,7 +249,14 @@ export function OpenWindowTrainingPlay({ stepKey, onBack, onCatalogRefresh }: {
     phase === 'demo-shot' || phase === 'demo-review';
   const scene = isDemo ? run?.demonstration : run?.scene;
   const shotResolver: PlayShotResolver | undefined = useMemo(() => scene
-    ? ({ input }) => resolveOpenWindowShot(scene, input.tapTime) : undefined, [scene]);
+    ? ({ input }) => {
+        const result = resolveOpenWindowShot(scene, input.tapTime);
+        if (result.type !== 'save') return result;
+        const contactMs = input.tapTime + (PUCK_START.y - GOALIE_Y) / speeds.puckSpeedPerMs;
+        const centerX = sampleOpenWindowScene(scene, contactMs).goalieX;
+        const radius = (GOALIE_SIZE.width + GOALIE_HITBOX_EXPAND) / 2;
+        return { ...result, saveBox: { centerX, xMin: centerX - radius, xMax: centerX + radius } };
+      } : undefined, [scene]);
 
   if (!run || !scene) return <main className="screen initial-training-play-state"
     role={error ? 'alert' : undefined}>{error ?? 'Готовим упражнение…'}

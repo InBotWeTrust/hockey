@@ -1,3 +1,4 @@
+import { useTrainingSessionStore } from '../stores/trainingSessionStore.js';
 import { SectionLoading } from './SectionLoading.js';
 import { ChunkLoadBoundary } from '../app/ChunkLoadBoundary.js';
 import {useNavigationActivity} from './useNavigationActivity.js';
@@ -52,6 +53,9 @@ export function VenuePanorama({
   const [developmentToast, setDevelopmentToast] = useState(false);
   const exercisesEnabled = trainingExercisesEnabled;
   const scene = venueSceneFor(location.pathname, location.search, level);
+  const practicePage = useTrainingSessionStore(s => !!s.data?.career?.skater);
+  // Career training supplies its own yard navigation, including the personal keeper.
+  const standalone = scene?.id === 'yard' && scene.selected === 'open' && practicePage;
   const yard = useYardLighting(scene?.id === 'yard', import.meta.env.DEV ? previewTime : undefined);
   const [attention, setAttention] = useState<Record<string, number>>({});
   const update = useCallback(
@@ -69,7 +73,7 @@ export function VenuePanorama({
     }
     if (scene?.redirect) navigate(scene.redirect, { replace: true });
   }, [scene?.redirect, navigate, exercisesEnabled, location.pathname, location.search]);
-  if (!scene) return <>{children}</>;
+  if (!scene || standalone) return <>{children}</>;
   if (scene.id === 'apartment') {
     return <VenueContext.Provider value={context}>
       <ChunkLoadBoundary><Suspense fallback={<SectionLoading />}><ApartmentHome key={owner ?? 'guest'} owner={owner}>{children}</ApartmentHome></Suspense></ChunkLoadBoundary>

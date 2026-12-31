@@ -34,7 +34,7 @@ export interface AdvancedTrainingEpisodeSample {
 }
 
 const GOAL_WIDTH = 79.8;
-const GOALIE_WIDTH = 73.76;
+export const GOALIE_WIDTH = 73.76;
 const RINK_CENTER_X = 286;
 const PLAYER_LEFT = 50;
 const PLAYER_RIGHT = 522;

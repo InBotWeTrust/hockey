@@ -365,7 +365,7 @@ describe.skipIf(!hasIntegrationEnv)('GET /me', () => {
     });
   });
 
-  it('completes stat achievements from lifetime totals without showing them as claimed', async () => {
+  it('requires daily qualification for the amateur ticket even with 1000 lifetime goals', async () => {
     const { accessToken, user } = await loginTelegram({ id: '45' });
     await app.pg.query(
       `update users
@@ -402,7 +402,18 @@ describe.skipIf(!hasIntegrationEnv)('GET /me', () => {
         expect.objectContaining({ id: 'first-goal', status: 'completed_unclaimed' }),
       ]),
     );
-    expect(body.unclaimedAchievementsCount).toBe(2);
+    expect(body.achievements.find(item => item.id === 'amateur-ticket')?.status).toBe('locked');
+    expect(body.unclaimedAchievementsCount).toBe(1);
+
+    // The existing reward remains available to eligible legacy players.
+    await app.pg.query('update users set daily_goals_total=1000 where id=$1', [user.id]);
+    const qualified = await app.inject({
+      method: 'GET', url: '/me', headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(qualified.json().achievements).toContainEqual(
+      expect.objectContaining({ id: 'amateur-ticket', status: 'completed_unclaimed' }),
+    );
+    expect(qualified.json().unclaimedAchievementsCount).toBe(2);
   });
 
   it('reports unclaimed achievement count with the full profile achievement catalogue', async () => {

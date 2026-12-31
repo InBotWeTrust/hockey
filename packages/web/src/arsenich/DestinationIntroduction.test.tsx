@@ -10,12 +10,12 @@ vi.mock('../api/arsenich.js', async (importOriginal) => ({
   completeArsenichDestinationIntroduction: vi.fn(),
 }));
 
-function renderIntro(): void {
+function renderIntro(destination: api.ArsenichDestinationKey = 'training-course'): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <button type="button">Кнопка раздела</button>
-      <DestinationIntroduction destination="training-course" />
+      <DestinationIntroduction destination={destination} />
     </QueryClientProvider>,
   );
 }
@@ -23,6 +23,22 @@ function renderIntro(): void {
 describe('DestinationIntroduction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('omits the hidden course from the original training introduction', async () => {
+    vi.mocked(api.fetchArsenichDestinationIntroduction).mockResolvedValue({
+      intro: { destinationKey: 'training', revision: 1, speaker: 'stranger', windows: [{
+        title: 'Здесь три варианта тренировки. Я рекомендую начать с упражнений новичка',
+        body: '- «Начальный уровень» поможет поставить бросок и пройти упражнения по порядку.\n- «Продвинутый уровень» добавит более сложные игровые ситуации.\n- В «Открытой тренировке» ты сам выбираешь настройки и занимаешься в своём темпе.',
+        ctaLabel: 'Выберу',
+      }] },
+    });
+    renderIntro('training');
+    const prompt = await screen.findByRole('dialog');
+    expect(prompt).not.toHaveAccessibleName(/три варианта/);
+    fireEvent.click(await screen.findByRole('button', { name: 'Узнать подробнее' }, {timeout: 3500}));
+    expect(within(prompt).getAllByRole('listitem')).toHaveLength(2);
+    expect(prompt).not.toHaveTextContent('Продвинутый уровень');
   });
 
   it('starts as a blocking compact prompt and expands the explanation on request', async () => {

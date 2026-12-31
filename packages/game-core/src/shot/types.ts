@@ -22,9 +22,16 @@ export interface ShotInput {
 export type ShotResult =
   | { type: 'goal'; hitPoint: Vec2 }
   | { type: 'save'; goalieContact: Vec2 }
-  | { type: 'miss'; reason: 'wide' };
+  | { type: 'miss'; reason: 'wide'; post?: boolean };
 
 export interface StickEffects {
+  // Omitted on pre-155 snapshots and non-competitive ice.
+  aim?: number | undefined;
+  adaptiveGap?: boolean | undefined;
+  // Open practice uses the pad gap only, keeping its own goal geometry.
+  practiceGap?: number | undefined;
+  // Derived only from the frozen career kit, never from a submitted ShotInput.
+  career?: { edge: number; postCut: number };
   shotZoneMultiplier: number; // >=1 widens good zone (narrows goalie AABB)
   rewardMultiplier: number; // used in calcRewards
   streakGrowthMultiplier: number; // used in calcRewards

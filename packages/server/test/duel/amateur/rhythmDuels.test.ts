@@ -365,7 +365,7 @@ describe.skipIf(!hasIntegrationEnv)('Rhythm duel API', () => {
             getGoalie(rules.goalieId),
             deriveShotSeed(seed, 1, index + 1),
             index + 1,
-            STICK_NEUTRAL,
+            { ...STICK_NEUTRAL, aim: 0 },
             getSessionPhaseOffsets(seed),
           ).type;
           if ((desired === 'miss' && type === 'goal') || (desired !== 'miss' && type !== 'goal'))

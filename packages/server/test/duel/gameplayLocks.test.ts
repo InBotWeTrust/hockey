@@ -35,10 +35,12 @@ function at(value: string): Date {
   return new Date(value);
 }
 
-function gameplayClient(activities: Activity[]) {
+function gameplayClient(activities: Activity[], dailyGoals = 100) {
   const query = vi.fn(async (sql: string, values?: unknown[]) => {
-    if (sql.includes('from users where id'))
-      return { rows: [{ level: 2, lifetime_goals_total: 0 }] } as unknown as QueryResult;
+    if (sql.includes('from users u left join amateur_career'))
+      return {
+        rows: [{ level: 1, daily_goals_total: dailyGoals, career: true, ready: true }],
+      } as unknown as QueryResult;
     if (sql.includes('from game_settings')) return { rows: [] } as unknown as QueryResult;
     if (sql.includes('tournament_fixture')) return { rows: [] } as unknown as QueryResult;
     if (sql.includes('tournament_classic_session')) {
@@ -141,6 +143,18 @@ describe('action-specific gameplay recovery', () => {
     expect(
       query.mock.calls.some((call) => String(call[0]).includes("m.source <> 'tournament'")),
     ).toBe(true);
+  });
+
+  it('does not impose amateur training recovery below 100 daily goals', async () => {
+    const { client } = gameplayClient(
+      [{ mode: 'training', createdAt: at('2026-09-08T00:10:00+03:00') }],
+      99,
+    );
+    await expect(getGameplayLockState(client, {
+      userId: 'player-1',
+      action: 'start_daily_period',
+      now: at('2026-09-08T00:20:00+03:00'),
+    })).resolves.toMatchObject({ blocked: false, reason: null });
   });
 
   it.each([

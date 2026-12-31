@@ -9,6 +9,13 @@ vi.mock('./storyImages.js', () => ({
   storyImageUrl: (url: string) => url,
 }));
 describe('AmateurStoryFlow', () => {
+  it('introduces the personal goalie only for the new career', () => {
+    render(<AmateurStoryFlow mode="required" starterSet onCompleted={vi.fn()} />);
+    for (const scene of amateurStoryScenes.slice(0,6)) {
+      fireEvent.click(screen.getByRole('button',{name:scene.action}));
+    }
+    expect(screen.getByRole('region')).toHaveTextContent(/твой вратарь/i);
+  });
   it('visits the garage and equips the player before the amateur stadium', () => {
     const ids = amateurStoryScenes.map(scene => scene.id);
     expect(ids.slice(4, 7)).toEqual(['garage-trip', 'uniform-gift', 'equipment-gift']);

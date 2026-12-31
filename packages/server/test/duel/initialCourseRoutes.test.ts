@@ -360,7 +360,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     expect(response.json().error.code).toBe('initial_training_exercise_locked');
   });
 
-  it('unlocks game pace after the preceding exercises and uses first-period speed', async () => {
+  it('unlocks game pace after the preceding exercises and uses rookie speed without career equipment', async () => {
     for (const exerciseKey of INITIAL_TRAINING_EXERCISE_KEYS.slice(0, 6)) {
       await pool.query(
         `insert into initial_training_completion
@@ -380,9 +380,10 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     expect(started.json().scene).toMatchObject({
       has_goalie: true,
       speeds: {
-        shooter_frequency: getDailyPeriodSpeedPreset(1).shooterFrequency,
-        goalie_frequency: getDailyPeriodSpeedPreset(1).goalieFrequency,
-        goal_frequency: getDailyPeriodSpeedPreset(1).goalFrequency,
+        shooter_frequency: 0.45,
+        goalie_frequency: 0.52,
+        goal_frequency: 0.35,
+        puck_speed_per_ms: 0.7,
       },
     });
   });
@@ -408,7 +409,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
       required_zone: 'right',
       scene: {
         has_goalie: false,
-        speeds: { goal_frequency: getDailyPeriodSpeedPreset(1).goalFrequency },
+        speeds: { goal_frequency: 0.35 },
       },
     });
     const offsets = getSessionPhaseOffsets(session.seed);
@@ -562,7 +563,41 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     }
   });
 
+  it('keeps partial lesson progress without paying twice on a replay, restart or first clear', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values($1,1)', [userId]);
+    await pool.query(`update game_settings set value=jsonb_set(value,'{targetGoals,first-shot}','3') where key='training.initial_course.config'`);
+    const start = async () => (await app.inject({method:'POST',url:'/duel/training/course/first-shot/start',headers:headers()})).json();
+    const shot = async (session: ReturnType<typeof JSON.parse>, index: number) => {
+      const offsets=getSessionPhaseOffsets(session.seed);
+      let t=0;
+      for (;t<20000;t+=5) if (Math.abs(simulateShooter(t+offsets.shooter,session.scene.speeds.shooter_frequency).x-286)<2)break;
+      const response=await app.inject({method:'POST',url:'/duel/training/course/first-shot/shot',headers:headers(),
+        payload:{run_id:session.run_id,shot_index:index,input:{tapTime:t,shooterTapTime:t},claimed_result:'goal'}});
+      expect(response.statusCode).toBe(200);
+      return response.json();
+    };
+    const first = await start();
+    expect(first.skill_units).toEqual([0,0,0]);
+    expect(first.skill_rewards).toEqual([600,600,600]);
+    const one=await shot(first,1);
+    expect(one).toMatchObject({credited_goal:true,skill_gains:[200,200,200],reward_granted:null});
+    expect(await shot(first,1)).toEqual(one);
+    const second=await start();
+    expect(second.skill_units).toEqual([200,200,200]);
+    expect(second.skill_rewards).toEqual([400,400,400]);
+    expect((await shot(second,1)).skill_gains).toBeUndefined();
+    expect((await shot(second,2)).skill_gains).toEqual([200,200,200]);
+    expect(await shot(second,3)).toMatchObject({skill_gains:[200,200,200],reward_granted:{stars:1,experience:1}});
+    const retry=await start();
+    expect(retry.skill_units).toBeUndefined();
+    expect(retry.skill_rewards).toBeUndefined();
+    expect((await shot(retry,1)).skill_gains).toBeUndefined();
+    const player=(await pool.query('select player from amateur_career where user_id=$1',[userId])).rows[0].player;
+    expect(player.skills.map((s:{units:number})=>s.units)).toEqual([600,600,600]);
+  });
+
   it('grants the first-clear reward once and unlocks the next exercise', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values($1,1)',[userId]);
     await pool.query(
       `update game_settings set value = to_jsonb('wall'::text) where key = 'training.goalie_id'`,
     );
@@ -573,6 +608,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     });
     expect(started.statusCode).toBe(200);
     const session = started.json();
+    await pool.query('update initial_training_run set game_core_version=142 where id=$1', [session.run_id]);
     expect(session.scene.goalie_id).toBe('rookie');
     const preset = getDailyPeriodSpeedPreset(1);
     const offsets = getSessionPhaseOffsets(session.seed);
@@ -616,6 +652,8 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     });
     expect(replayedCompleted.statusCode).toBe(200);
     expect(replayedCompleted.json()).toEqual(completed.json());
+    expect((await pool.query('select game_core_version from initial_training_shot where run_id=$1',
+      [session.run_id])).rows).toEqual([{ game_core_version: 142 }]);
 
     const repeated = await app.inject({
       method: 'POST',
@@ -636,6 +674,8 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     });
     expect(repeatShot.statusCode).toBe(200);
     expect(repeatShot.json().reward_granted).toBeNull();
+    const career = (await pool.query('select player from amateur_career where user_id=$1',[userId])).rows[0];
+    expect(career.player.skills.map((s:{units:number})=>s.units)).toEqual([600,600,600]);
 
     const { rows } = await pool.query<{ xp: number; experience: number }>(
       'select xp, experience from users where id = $1',

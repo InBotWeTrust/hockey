@@ -1,0 +1,14 @@
+.duel-gear-notice > span, .duel-gear-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duel-gear-notice + .duel-condition-notice--ice {
+  margin-bottom: 48px;
+}
+.duel-gear-summary-row {
+  padding-block: 4px;
+  line-height: 1.25;
+  font-size: 13px;
+  font-weight: 550;
+}
