@@ -99,7 +99,6 @@ export function TrainingPage({
   skillSelect,
   keeperSelect,
   keeperStats,
-  inventory,
   shotLimit,
 }: NavProps & {
   enter: (() => void) | undefined;
@@ -114,7 +113,6 @@ export function TrainingPage({
   skillSelect?: ReactNode;
   keeperSelect?: ReactNode;
   keeperStats?: KeeperStats | undefined;
-  inventory?: ReactNode;
   shotLimit?: number;
 }) {
   const [tab, select] = useState<'today' | 'history'>('today');
@@ -208,15 +206,8 @@ export function TrainingPage({
                         )}
                         {children}
                       </section>
-                      {!inventory && startButton}
+                      {startButton}
                     </div>
-                    {inventory && (
-                      <div className="duel-section">
-                        <h2 className="section-label duel-section-title runTitle">Инвентарь</h2>
-                        {inventory}
-                        {startButton}
-                      </div>
-                    )}
                   </div>
                 )}
               </section>

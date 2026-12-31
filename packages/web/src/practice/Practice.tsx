@@ -53,7 +53,7 @@ import { useTrainingSessionStore } from '../stores/trainingSessionStore';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { Setup } from './Setup';
 import { TrainingPage, TrainingNavigation } from './TrainingPage';
-import { TrainingSetup, mergeTrainingGear, useTrainingInventory } from '../screens/TrainingSetup';
+import { TrainingGearRow, mergeTrainingGear, useTrainingInventory } from '../screens/TrainingSetup';
 import type { EquipmentPatch } from '../api/inventory';
 type PracticeProps = {
   visible?: boolean;
@@ -431,15 +431,17 @@ function Drill({ visible = true, onPlayer, onBack, course, preview }: PracticePr
             />
           </div>
         }
-        inventory={
-          <TrainingSetup
-            mode="goalie"
-            disabled={false}
-            gear={gear}
-            change={(patch) => setGear((current) => mergeTrainingGear(current, patch))}
-          />
-        }
         stats={{
+          gear: (
+            <TrainingGearRow
+              role="goalie"
+              solo
+              inventory={inventory}
+              disabled={false}
+              gear={gear}
+              change={(patch) => setGear((current) => mergeTrainingGear(current, patch))}
+            />
+          ),
           units: [balance.speed, balance.defense, balance.endurance],
           gains: (['speed', 'defense', 'endurance'] as const).map((id) =>
             skill === id ? Math.min(available, potential) : undefined,

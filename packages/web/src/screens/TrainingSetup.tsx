@@ -1,12 +1,32 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Backpack, Shield, Shirt } from 'lucide-react';
-import { fetchMyInventory, type EquipmentPatch } from '../api/inventory.js';
+import { fetchMyInventory, type EquipmentPatch, type InventoryState } from '../api/inventory.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import { FatigueBar } from './CareerSoloPanel.js';
 
 export function useTrainingInventory(enabled: boolean) {
   return useQuery({ queryKey: ['inventory', 'me'], queryFn: fetchMyInventory, enabled });
+}
+
+export function TrainingGearRow({ role, inventory, gear, change, solo, disabled }: {
+  role: 'player' | 'goalie';
+  inventory: InventoryState | undefined;
+  gear: EquipmentPatch;
+  change: (patch: EquipmentPatch) => void;
+  solo: boolean;
+  disabled: boolean;
+}) {
+  if (!inventory?.preferences) return null;
+  return (
+    <div className="career-solo training-rink-setup ice-gear">
+      <div className="daily-gear-row" role="group"
+        aria-label={role === 'goalie' ? 'Подготовка вратаря' : 'Подготовка хоккеиста'}>
+        <CareerMatchGear trainingRole={role} solo={solo} showLabels inventory={inventory}
+          selection={{}} overrides={gear} disabled={disabled} change={change} />
+      </div>
+    </div>
+  );
 }
 
 export function TrainingSetup({

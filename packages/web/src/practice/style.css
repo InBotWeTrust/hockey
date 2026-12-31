@@ -201,13 +201,13 @@
   text-align: center;
   font-size: 12px;
 }
-.ice-page[data-role='player'] .ice-gear .daily-gear-icon {
+.ice-page .ice-gear .daily-gear-icon {
   width: 42px;
 }
-.ice-page[data-role='player'] .ice-gear {
+.ice-page .ice-gear {
   padding-top: 6px;
 }
-.ice-page[data-role='player'] .ice-gear .daily-gear-item {
+.ice-page .ice-gear .daily-gear-item {
   gap: 3px;
 }
 @media (max-height: 999px) {
@@ -239,7 +239,7 @@
   .ice-page[data-role='player'] .conditionRow {
     min-height: 27px;
   }
-  .ice-page[data-role='player'] .ice-gear .daily-gear-icon {
+  .ice-page .ice-gear .daily-gear-icon {
     width: 36px;
   }
 }
@@ -267,7 +267,7 @@
   .ice-page[data-role='player'] .conditionRow {
     min-height: 24px;
   }
-  .ice-page[data-role='player'] .ice-gear .daily-gear-icon {
+  .ice-page .ice-gear .daily-gear-icon {
     width: 32px;
   }
 }
@@ -434,30 +434,6 @@
 }
 :root[data-theme='dark'] .ice-page .paceScale strong[data-capacity='close'] {
   color: #ffdc95;
-}
-.ice-page .training-rink-layer {
-  position: static;
-  container-type: normal;
-  pointer-events: auto;
-}
-.ice-page .training-rink-setup:not([data-mode='own']) .daily-gear-row > strong {
-  display: none;
-}
-.ice-page section.career-solo.training-rink-setup {
-  position: static;
-  max-height: none;
-  overflow: visible;
-  padding: 13px 14px;
-  color: var(--liquid-ink);
-  background: var(--liquid-card-bg);
-  border: 1px solid var(--liquid-border);
-  border-radius: 26px;
-  box-shadow: var(--liquid-shadow);
-  backdrop-filter: var(--liquid-blur);
-  -webkit-backdrop-filter: var(--liquid-blur);
-}
-.ice-page .training-rink-setup fieldset {
-  width: 100%;
 }
 .ice-page .daily-gear-row {
   gap: 12px;

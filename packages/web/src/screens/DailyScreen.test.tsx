@@ -438,6 +438,7 @@ describe('daily and training appearance routing', () => {
       if(url.includes('training/course'))return Response.json(initialTrainingCatalog);
       if(url.includes('training/state'))return Response.json({...trainingIdleState,career:{amateur:true}});
       if(url.includes('training/goalie'))return Response.json({state:'idle',builder:true});
+      if(url.includes('inventory/me'))return Response.json(trainingGear);
       if(url.includes('training/keeper'))return Response.json({team:classicTeam(athlete,athlete,{}),units:[0,0,0],remaining:{speed:3900,defense:3900,endurance:3900},history:[]});
       return Response.json(baseState);
     });
@@ -446,6 +447,13 @@ describe('daily and training appearance routing', () => {
       fireEvent.click(await screen.findByRole('tab',{name:'Вратарь'}));
       expect(await screen.findByRole('button',{name:'Слалом'})).toBeVisible();
       expect(document.querySelector('.shortcut-dock')).toBeNull();
+      for (const name of ['Скорость', 'Защита', 'Выносливость']) {
+        fireEvent.click(screen.getByRole('tab', {name}));
+        const gear = await screen.findByRole('group', {name: 'Подготовка вратаря'});
+        expect(gear.closest('.ice-athlete')).not.toBeNull();
+        expect(within(gear).getByText('Клубная защита')).toBeVisible();
+        expect(screen.queryByRole('heading', {name: 'Инвентарь'})).toBeNull();
+      }
       fireEvent.click(within(screen.getByRole('tablist',{name:'Вид тренировки'})).getByRole('tab',{name:'Тренировка'}));
       expect(await screen.findByRole('tab',{name:'Хоккеист'})).toHaveAttribute('aria-selected','true');
     }finally{assets.mockRestore()}
