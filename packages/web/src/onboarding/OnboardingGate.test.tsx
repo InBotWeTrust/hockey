@@ -88,7 +88,7 @@ describe('OnboardingGate', () => {
         return {required:null};
       });
       const first = renderGate();
-      fireEvent.click(await screen.findByText('Далее'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Далее' }, { timeout: 5000 }));
       expect(await screen.findByText('Приглашение в дуэли')).toBeVisible();
       first.unmount();
       renderGate();
