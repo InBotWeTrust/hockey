@@ -86,7 +86,7 @@ const layeredTargets=classicTargets.map(target=>({...target,box:gameZones[target
 const rectangle=([left,top,width,height]:Target['box']):CSSProperties=>({left:`${left}%`,top:`${top}%`,width:`${width}%`,height:`${height}%`});
 
 /** Local composition trial. Live bar contracts and the default scene remain unchanged. */
-export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,onStaffRoom,onVisitorShop,onBack,notice,onPhysicalIncident,characterEmotions={},activityCounts={},onlineGame,onlineRequestKey,hideIdentity=false,conversationStarted=false,layered=false}:BarSceneProps&{layered?:boolean}){
+export function BarMapScene({layout,novice=true,activeSlotId,onSelectSlot,onAction,onTalk,onStaffRoom,onVisitorShop,onBack,notice,onPhysicalIncident,characterEmotions={},activityCounts={},onlineGame,onlineRequestKey,hideIdentity=false,conversationStarted=false,layered=false}:BarSceneProps&{layered?:boolean}){
  const places=layered?layeredPlaces:classicPlaces;
  const targets=layered?layeredTargets:classicTargets;
  const dockLayout=layered?{...layout,slots:[...layout.slots].sort((a,b)=>
@@ -217,7 +217,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
      return <img key={prop.id} data-map-prop={prop.id} className="bar-map-prop" src={empty&&emptyAsset?`/bar/novice-furniture-v1/${emptyAsset}.webp`:'asset' in prop?prop.asset:`/bar/map-v30/${prop.id}-v1.webp`} style={rectangle(prop.box)} alt="" draggable={false}/>;
     })}
     {targets.filter(target=>(!hideIdentity||target.id==='scoreboard')&&layout.slots.some(slot=>slot.occupantId===target.owner)).map(target=>target.id==='scoreboard'
-      ? <Scoreboard key={target.id} style={rectangle(target.box)} label={target.label} disabled={hideIdentity} paused={terminalOpen}
+      ? <Scoreboard novice={novice} key={target.id} style={rectangle(target.box)} label={target.label} disabled={hideIdentity} paused={terminalOpen}
           selection={tvPinned?game:null} onChoose={chooseGame} onResume={resumeTv}
           onOpen={id=>{chooseGame(id);setTerminalSource('tv');setTerminalTab('rating');}}/>
       : <button key={target.id} className="bar-map-target" data-map-target={target.id} data-tabletop={layered&&layeredProps.some(prop=>prop.target===target.id)?true:undefined} disabled={hideIdentity} aria-label={target.label} style={rectangle(target.box)} onClick={()=>{
@@ -233,7 +233,7 @@ export function BarMapScene({layout,activeSlotId,onSelectSlot,onAction,onTalk,on
   </div>
   <header className="bar-space__header bonus-games-catalog__header">{onBack&&<button className="icon-btn catalog-header-back" aria-label="Назад" onClick={onBack}><ArrowLeft size={16}/></button>}<h1 className="screen-title-on-arena">Бар «4-й период»</h1></header>
   {notice&&<div className="bar-space__notice">{notice}</div>}
-  {terminalTab&&!hideIdentity&&<BarTerminal
+  {terminalTab&&!hideIdentity&&<BarTerminal novice={novice}
     key={terminalInvitation?.id??'manual'}
     tab={terminalTab} select={setTerminalTab} initial={game} onChoose={chooseGame}
     close={()=>{terminalDismissed.current=true;setTerminalTab(null);}}

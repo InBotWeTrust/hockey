@@ -185,6 +185,7 @@ export function BarPanorama() {
   return (
     <>
       <BarScene
+        novice={novice}
         {...(onlineGame?{onlineGame,onlineRequestKey:location.key}:{})}
         onVisitorShop={() => setVisitorShop(true)} activityCounts={activityCounts}
         layout={layout}

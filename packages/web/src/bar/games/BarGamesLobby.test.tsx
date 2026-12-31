@@ -178,7 +178,7 @@ it('preserves the meeting mode across cards and other games', async () => {
       <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><BarGamesLobby initial="darts" embedded /></QueryClientProvider>
     </MemoryRouter>,
   );
-  expect(screen.getByText('Выбор игры · 7')).toBeVisible();
+  expect(await screen.findByText('Выбор игры · 7')).toBeVisible();
   fireEvent.click(screen.getByRole('tab', { name: 'Вызвать' }));
   fireEvent.click(await screen.findByRole('tab', { name: 'Карты' }));
   await waitFor(() => expect(cardApi.lobby).toHaveBeenCalled());
@@ -224,7 +224,7 @@ it('shows an outgoing two-player invite without redundant size and cancels from 
   useAuthStore.setState({ user: null });
 });
 
-it('redacts and disables restricted online games for novices', async () => {
+it('hides restricted online games for novices', async () => {
   vi.mocked(fetchBarLayout).mockResolvedValueOnce({ novice: true } as Awaited<
     ReturnType<typeof fetchBarLayout>
   >);
@@ -233,17 +233,17 @@ it('redacts and disables restricted online games for novices', async () => {
       <BarGamesLobby initial="cards" embedded />
     </MemoryRouter>,
   );
-  expect(screen.getAllByRole('tab', { name: 'Недоступно' })).toHaveLength(3);
+  expect(screen.getByText('Выбор игры · 4')).toBeVisible();
   for (const name of ['Карты', 'Шашки', 'Морской бой'])
     expect(screen.queryByRole('tab', { name })).not.toBeInTheDocument();
-  for (const tab of screen.getAllByRole('tab', { name: 'Недоступно' })) expect(tab).toBeDisabled();
+  expect(screen.queryByText('Недоступно')).toBeNull();
   expect(screen.getByRole('tab', { name: 'Дартс' })).toHaveAttribute('aria-selected', 'true');
   expect(
     screen
       .getAllByRole('tab')
-      .slice(0, 7)
+      .slice(0, 4)
       .map((tab) => tab.textContent),
-  ).toEqual(['Дартс', 'Бильярд', 'Очко', 'Армрестлинг', 'Недоступно', 'Недоступно', 'Недоступно']);
+  ).toEqual(['Дартс', 'Бильярд', 'Очко', 'Армрестлинг']);
 });
 
 it('keeps busy opponents visible but disabled in quick picks and search', async () => {
@@ -271,4 +271,21 @@ it('explains a pending challenge in another game beside the disabled invite butt
   fireEvent.click(await screen.findByRole('button', { name: 'Выбрать соперника Иван' }));
   expect(screen.getByRole('button', { name: 'Вызвать: Иван' })).toBeDisabled();
   expect(screen.getByText(/Ответь на приглашение.*Дартс/)).toBeVisible();
+});
+
+it('uses the layout access for ratings and restores a locked selection on promotion', () => {
+  const show = vi.fn(() => null);
+  const lobby = (novice: boolean) => (
+    <MemoryRouter>
+      <BarGamesLobby novice={novice} initial="checkers" embedded rating={{ openRules: vi.fn(), render: show }} />
+    </MemoryRouter>
+  );
+  const view = render(lobby(true));
+  expect(show).toHaveBeenCalledWith('darts');
+  expect(show).not.toHaveBeenCalledWith('checkers');
+  expect(screen.queryByRole('tab', { name: 'Шашки' })).toBeNull();
+  view.rerender(lobby(false));
+  expect(show).toHaveBeenLastCalledWith('checkers');
+  expect(screen.getByRole('tab', { name: 'Шашки' })).toHaveAttribute('aria-selected', 'true');
+  expect(fetchBarLayout).not.toHaveBeenCalled();
 });
