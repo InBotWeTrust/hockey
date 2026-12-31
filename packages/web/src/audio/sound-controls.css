@@ -135,28 +135,6 @@
 .section-scene__panel > .sound-button + .section-scene__navigation {
   margin-right: 38px;
 }
-.district-panel:not(.district-panel--collapsed) .district-dock {
-  margin-top: -12px;
-  padding-top: calc(12px + var(--navigation-row-pad));
-  padding-right: 10px;
-}
-.app-shell .district-dock > .icon-btn.sound-button {
-  align-self: flex-start;
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  margin-top: calc(-2px - var(--navigation-row-pad));
-  justify-content: center;
-  border: var(--navigation-border);
-  background: rgba(225, 235, 255, 0.08);
-  box-shadow: none;
-  color: inherit;
-}
-.app-shell .district-panel.district-panel--collapsed > .sound-button {
-  left: calc(100% + 10px);
-  top: 10px;
-  background: var(--liquid-card-bg);
-}
 .bar-space__header > .sound-button,
 .bar-staff-room__header > .sound-button {
   margin-left: auto;
@@ -166,12 +144,6 @@
   position: static;
 }
 
-.district .district-panel {
-  overflow: visible;
-}
-.district .district-dock {
-  border-radius: 0 0 25px 25px;
-}
 .bar-space .bar-space__header:has(.sound-button) {
   width: 100%;
   display: flex;

@@ -250,3 +250,19 @@ it('does not apply fixed navigation label widths to reward counters', () => {
     style.remove();
   }
 });
+
+it.each(['Вид тренировки', 'Разделы: Двор'])('keeps fixed left-aligned spacing in %s', label => {
+  const style = document.createElement('style');
+  style.textContent = navigationCss;
+  document.head.append(style);
+  try {
+    const {getByRole} = render(<div className="section-scene__dock" aria-label={label}><button><span>Начальное обучение</span></button></div>);
+    const button = getByRole('button');
+    expect(getComputedStyle(button).flexGrow).toBe('0');
+    const caption = getComputedStyle(button.querySelector('span')!);
+    expect(caption.whiteSpace).toBe('nowrap');
+    expect(caption.textOverflow).toBe('ellipsis');
+  } finally {
+    style.remove();
+  }
+});

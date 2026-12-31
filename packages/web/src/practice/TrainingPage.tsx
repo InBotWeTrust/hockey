@@ -72,7 +72,7 @@ export function TrainingNavigation({
             </button>
           )}
           {course && (
-            <button type="button" role="tab" aria-selected={false} onClick={course}>
+            <button type="button" role="tab" aria-selected={false} title="Начальное обучение" onClick={course}>
               <span className="section-scene__icon">
                 <GraduationCap />
               </span>
