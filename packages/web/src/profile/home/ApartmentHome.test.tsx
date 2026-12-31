@@ -9,7 +9,10 @@ beforeEach(() => localStorage.clear());
 function Location() {
   return <output aria-label="Маршрут">{useLocation().pathname}</output>;
 }
-function setup(initial = '/profile', empty = false) {
+function setup(initial = '/profile', empty = false, panel = false) {
+  if (!panel && !localStorage.getItem('apartment-appearance:test')) {
+    localStorage.setItem('apartment-appearance:test', JSON.stringify({ design: 'base', version: 2 }));
+  }
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -42,6 +45,23 @@ function setup(initial = '/profile', empty = false) {
   });
   return view;
 }
+it('shares the five menu routes across both halves of the panel room', () => {
+  const view = setup('/profile', false, true);
+  expect(screen.getByRole('img', { name: 'Квартира: Панельный дом' })).toBeVisible();
+  expect(view.container.querySelector('[data-layer="player"]')).toBeNull();
+  const tabs = screen.getAllByRole('tab');
+  ['profile', 'rewards', 'friends', 'settings', 'story'].forEach((id, i) => {
+    const target = view.container.querySelector<SVGGElement>(`[data-apartment-page="${id}"]`)!;
+    expect(Number(target.dataset.centerX) < 627).toBe(i < 3);
+    fireEvent.click(target);
+    expect(tabs[i]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(tabs[i]!);
+    expect(target).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(tabs[i]!);
+    expect(target).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
 it('opens the existing profile as a dismissible interface over the room', async () => {
   setup();
   expect(screen.queryByText('Содержимое действующего профиля')).not.toBeInTheDocument();
@@ -69,7 +89,7 @@ it('does not display unearned cups and tolerates corrupt appearance preferences'
   localStorage.setItem('apartment-appearance:test', '{broken');
   const view = setup('/profile', true);
   expect(view.container.querySelectorAll('[data-trophy-index]')).toHaveLength(0);
-  expect(screen.getByRole('img', { name: 'Квартира: Базовая' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Квартира: Панельный дом' })).toBeInTheDocument();
 });
 
 it('uses the project navigation and has no extra home or back control in the header', () => {
@@ -82,8 +102,8 @@ it('uses the project navigation and has no extra home or back control in the hea
   expect(screen.queryByRole('button', { name: 'Домой' })).not.toBeInTheDocument();
 });
 
-it('keeps the native scroll offset after a mouse drag and supports dragging back', async () => {
-  setup();
+it.each([false, true])('keeps free scroll after a mouse drag (panel %s)', async (panel) => {
+  setup('/profile', false, panel);
   const surface = screen.getByRole('group', { name: 'Перемещение по квартире' });
   fireEvent.pointerDown(surface, { clientX: 280, clientY: 250, button: 0, pointerType: 'mouse', isPrimary: true });
   fireEvent.pointerMove(surface, { clientX: 220, clientY: 255 });
@@ -433,4 +453,36 @@ it('centers immediately when reduced motion is enabled', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Настройки' }));
     expect(screen.getByRole('group', { name: 'Перемещение по квартире' }).scrollTo).toHaveBeenLastCalledWith({ left: expect.any(Number), behavior: 'auto' });
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('uses the dock-aligned story viewport only while browsing episodes', () => {
+  setup('/profile/story');
+  expect(screen.getByRole('region', { name: 'Сюжет' })).toHaveClass('home-apartment-panel--story');
+  fireEvent.click(screen.getByRole('tab', { name: 'Друзья' }));
+  expect(screen.getByRole('region', { name: 'Друзья' })).not.toHaveClass('home-apartment-panel--story');
+});
+
+it('pans forward through the panel room in dock order and back on reverse selection', () => {
+  setup('/profile', false, true);
+  const viewport = screen.getByRole('group', { name: 'Перемещение по квартире' });
+  const select = (name: string) => {
+    fireEvent.click(screen.getByRole('tab', { name }));
+    return viewport.scrollLeft;
+  };
+  const positions = ['Профиль', 'Награды', 'Друзья', 'Настройки', 'Сюжет'].map(select);
+  for (let i = 1; i < positions.length; i++) {
+    expect(positions[i]).toBeGreaterThan(positions[i - 1]!);
+  }
+  expect(['Настройки', 'Друзья', 'Награды', 'Профиль'].map(select)).toEqual(positions.slice(0, -1).reverse());
+});
+
+it('upgrades the old automatic base choice and remembers an explicit return to base', () => {
+  localStorage.setItem('apartment-appearance:test', JSON.stringify({ design: 'base' }));
+  const view = setup('/profile', false, true);
+  expect(screen.getByRole('img', { name: 'Квартира: Панельный дом' })).toHaveAttribute('src', '/apartment/panel-room-v2.webp');
+  fireEvent.click(screen.getByRole('button', { name: 'Каталог: оформление квартиры' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Базовая/ }));
+  view.unmount();
+  setup('/profile', false, true);
+  expect(screen.getByRole('img', { name: 'Квартира: Базовая' })).toBeVisible();
 });

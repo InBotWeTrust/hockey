@@ -1,27 +1,31 @@
+import { panelBounds, panelDoor, panelTargets } from './panelRoom.js';
 import { apartmentBounds, apartmentViewBox, type ApartmentDesign, type ApartmentImageLayer } from './apartmentTypes.js';
 import { apartmentInteractiveObjects, type ApartmentShortcut } from './apartmentInteractiveObjects.js';
 
 type Page = 'profile' | 'rewards' | 'friends' | 'settings' | 'story';
 export function ApartmentObjects({
+  panelRoom = false,
   design,
   active,
   onOpen,
   activeShortcut,
   onExit,
 }: {
+  panelRoom?: boolean;
   design: ApartmentDesign;
   active: Page | null;
   activeShortcut?: ApartmentShortcut | undefined;
   onExit: () => void;
   onOpen: (page: Page, trigger?: HTMLElement | SVGElement, shortcut?: ApartmentShortcut) => void;
 }): JSX.Element {
-  const { targets } = apartmentInteractiveObjects(design);
-  const door = design.layers.find((layer): layer is ApartmentImageLayer => layer.kind === 'image' && layer.id === 'door')!;
+  const bounds = panelRoom ? panelBounds : apartmentBounds;
+  const targets: typeof panelTargets = panelRoom ? panelTargets : apartmentInteractiveObjects(design).targets;
+  const door = panelRoom ? panelDoor : design.layers.find((layer): layer is ApartmentImageLayer => layer.kind === 'image' && layer.id === 'door')!;
   const pulses = [
-    { id: 'door', x: door.x + door.width * 0.7, y: door.y + door.height * 0.52, radius: 12, active: false },
+    { id: 'door', x: door.x + door.width * (panelRoom ? 0.39 : 0.7), y: door.y + door.height * 0.52, radius: panelRoom ? 18 : 12, active: false },
     ...targets.map(({ id, page, box, shortcut }) => ({
-      id, x: box.x + box.width / 2, y: box.y + box.height * (id === 'profile' ? 0.25 : 0.5),
-      radius: id === 'profile' ? 14 : 12,
+      id, x: box.x + box.width / 2, y: box.y + box.height * (!panelRoom && id === 'profile' ? 0.25 : 0.5),
+      radius: panelRoom ? 18 : id === 'profile' ? 14 : 12,
       active: active === page && (shortcut ? activeShortcut === shortcut : !activeShortcut),
     })),
   ];
@@ -29,7 +33,7 @@ export function ApartmentObjects({
     <>
       <svg
         className="home-apartment__objects"
-        viewBox={apartmentViewBox}
+        viewBox={panelRoom ? `0 0 ${bounds.width} ${bounds.height}` : apartmentViewBox}
         preserveAspectRatio="xMinYMid slice"
         role="group"
         aria-label="Предметы квартиры"
@@ -50,12 +54,12 @@ export function ApartmentObjects({
           <rect className="home-apartment__object-hit" x={door.x} y={door.y} width={door.width * 0.82} height={door.height} fill="transparent" />
           <title>Выйти на карту</title>
         </g>
-        {targets.map(({ id, page, label, box, shortcut }) => {
+        {targets.map(({ id, page, label, box, shortcut, focusX }) => {
           return (
             <g
               key={id}
               data-apartment-page={id}
-              data-center-x={box.x + box.width / 2}
+              data-center-x={focusX ?? box.x + box.width / 2}
               role="button"
               aria-label={label}
               aria-expanded={active === page && (shortcut ? activeShortcut === shortcut : !activeShortcut)}
@@ -89,9 +93,9 @@ export function ApartmentObjects({
             data-pulse-for={id}
             className={`home-apartment__pulse${highlighted ? ' is-active' : ''}`}
             style={{
-              left: `${(x - apartmentBounds.left) / apartmentBounds.width * 100}%`,
-              top: `${(y - apartmentBounds.top) / apartmentBounds.height * 100}%`,
-              width: `${radius * 2 / apartmentBounds.width * 100}%`,
+              left: `${(x - bounds.left) / bounds.width * 100}%`,
+              top: `${(y - bounds.top) / bounds.height * 100}%`,
+              width: `${radius * 2 / bounds.width * 100}%`,
             }}
           >
             <span className="home-apartment__pulse-ring" />

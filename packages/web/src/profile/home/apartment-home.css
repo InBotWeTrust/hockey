@@ -529,6 +529,16 @@
 }
 
 /* Shared liquid-glass cards, with no extra material on the passport wrapper. */
+.home-apartment .home-apartment-panel--story,
+.home-apartment .home-apartment-panel--passport {
+  /* Dock height includes the label line (13px) and both borders. */
+  bottom: calc(var(--navigation-bottom) + 2 * var(--navigation-row-pad) + var(--navigation-circle) + var(--navigation-label-gap) + 13px + 2px + 8px);
+  max-height: none;
+}
+/* Masking this scroll container prevents glass cards from blurring the room. */
+.home-apartment .home-apartment-panel--story .home-apartment-panel__scroll {
+  padding-bottom: 14px;
+}
 .home-apartment .home-apartment-panel--passport {
   background: transparent;
   border: 0;
