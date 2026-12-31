@@ -1,12 +1,16 @@
-import type { ApartmentTarget } from './apartmentInteractiveObjects.js';
+import type { ApartmentSettingsSection } from './ApartmentSettingsContext.js';
 
 export const panelImage = '/apartment/panel-room-v2.webp';
 export const panelBounds = { left: 0, top: 0, width: 1254, height: 1254, viewportWidth: 627 };
 export const panelDoor = { x: 12, y: 203, width: 139, height: 860 };
 
-type Target = Omit<ApartmentTarget, 'box'> & {
+type Target = {
+  id: string;
+  label: string;
+  page: 'profile' | 'rewards' | 'friends' | 'settings' | 'story';
+  shortcut?: ApartmentSettingsSection;
   focusX?: number;
-  box: Pick<ApartmentTarget['box'], 'x' | 'y' | 'width' | 'height'>;
+  box: { x: number; y: number; width: number; height: number };
 };
 
 export const panelTargets: Target[] = [
@@ -19,5 +23,4 @@ export const panelTargets: Target[] = [
   { id: 'window', page: 'settings', label: 'Окно: город и погода', shortcut: 'city', box: { x: 673, y: 396, width: 210, height: 185 } },
   { id: 'lamp', page: 'settings', label: 'Лампа: тема приложения', shortcut: 'theme', box: { x: 562, y: 43, width: 136, height: 105 } },
   { id: 'desk-lamp', page: 'settings', label: 'Дальняя лампа: тема приложения', shortcut: 'theme', box: { x: 584, y: 243, width: 96, height: 84 } },
-  { id: 'catalogue', page: 'settings', label: 'Каталог: оформление квартиры', shortcut: 'appearance', box: { x: 513, y: 840, width: 144, height: 72 } },
 ];

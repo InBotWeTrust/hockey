@@ -2,8 +2,7 @@ import { SoundButton } from '../../audio/SoundControls.js';
 import { useScene } from '../../audio/world.js';
 import { panelBounds, panelImage } from './panelRoom.js';
 import { AvatarImage } from '../../components/AvatarImage.js';
-import { apartmentInteractiveObjects, type ApartmentShortcut } from './apartmentInteractiveObjects.js';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -26,14 +25,6 @@ import '../../components/navigation-geometry.css';
 import '../../components/section-panorama.css';
 import { getLevelLabel } from '../../screens/profileSections.js';
 import type { ProfileData } from '../../screens/profileTypes.js';
-import { apartmentDesigns } from './apartmentDesigns.js';
-import {
-  decorCategories,
-  type ApartmentDesign,
-  type ApartmentDesignId,
-  type ApartmentImageLayer,
-  type DecorCategory,
-} from './apartmentTypes.js';
 import './apartment-home.css';
 import {
   ApartmentSettingsContext,
@@ -42,7 +33,6 @@ import {
   type ApartmentSettingsSection,
 } from './ApartmentSettingsContext.js';
 import { useHorizontalPan } from '../../bar/useHorizontalPan.js';
-import { apartmentBounds as legacyBounds, apartmentViewBox } from './apartmentTypes.js';
 import { ApartmentObjects } from './ApartmentObjects.js';
 
 const pages = [
@@ -53,195 +43,19 @@ const pages = [
   { id: 'story', title: 'Сюжет', path: '/profile/story', icon: BookOpen },
 ] as const;
 type PageId = (typeof pages)[number]['id'];
-const decorLabels: Record<DecorCategory, string> = {
-  floorlamp: 'Торшер',
-  plant: 'Растение',
-  pillows: 'Подушки',
-  throw: 'Плед',
-  audio: 'Акустика',
-  poster: 'Постер',
-};
-interface Appearance {
-  design: ApartmentDesignId | 'panel';
-  decor: DecorCategory[];
-}
-function readAppearance(key: string): Appearance {
-  try {
-    const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as (Partial<Appearance> & { version?: number }) | null;
-    // Earlier clients saved the default base design on every visit.
-    const migrateBase = stored?.design === 'base' && stored.version !== 2;
-    const savedDesign = apartmentDesigns.find((d) => d.id === stored?.design);
-    return {
-      design: migrateBase ? 'panel' : savedDesign?.id ?? 'panel',
-      decor: Array.isArray(stored?.decor)
-        ? stored.decor.filter((c) => decorCategories.includes(c))
-        : [...decorCategories],
-    };
-  } catch {
-    return { design: 'panel', decor: [...decorCategories] };
-  }
-}
-
-export function ApartmentScene({
-  design,
-  decor,
-  trophyCount,
-}: {
-  design: ApartmentDesign;
-  decor: DecorCategory[];
-  trophyCount: number;
-}): JSX.Element {
-  const id = useId().replace(/:/g, '');
-  return (
-    <svg
-      className="home-apartment__scene"
-      viewBox={apartmentViewBox}
-      preserveAspectRatio="xMinYMid slice"
-      role="img"
-      aria-label={`Квартира: ${design.title}`}
-    >
-      {apartmentInteractiveObjects(design).layers.map((layer) => {
-        if ('decor' in layer && layer.decor && !decor.includes(layer.decor)) return null;
-        if (layer.kind === 'image-shadow') {
-          const filter = `${id}-${layer.id}`;
-          return (
-            <g key={layer.id}>
-              <defs>
-                <filter id={filter} x="-100%" y="-100%" width="300%" height="300%">
-                  <feGaussianBlur in="SourceAlpha" stdDeviation={layer.blur} result="soft" />
-                  <feOffset in="soft" dx={layer.dx} dy={layer.dy} result="offset" />
-                  <feFlood floodColor="#43443b" floodOpacity={layer.opacity} />
-                  <feComposite in2="offset" operator="in" />
-                </filter>
-              </defs>
-              <image
-                data-shadow-of={layer.id}
-                href={layer.src}
-                x={layer.x}
-                y={layer.y}
-                width={layer.width}
-                height={layer.height}
-                filter={`url(#${filter})`}
-              />
-            </g>
-          );
-        }
-        if (layer.kind === 'image') {
-          if (layer.decor && !decor.includes(layer.decor)) return null;
-          if (layer.trophyIndex !== undefined && layer.trophyIndex >= trophyCount) return null;
-          return (
-            <image
-              key={layer.id}
-              data-layer={layer.id}
-              data-trophy-index={layer.trophyIndex}
-              href={layer.src}
-              x={layer.x}
-              y={layer.y}
-              width={layer.width}
-              height={layer.height}
-            />
-          );
-        }
-        if (layer.kind === 'surface') {
-          const clip = `${id}-${layer.id}`,
-            pattern = clip + '-pattern';
-          return (
-            <g key={layer.id}>
-              <defs>
-                <clipPath id={clip}>
-                  <polygon points={layer.points} />
-                </clipPath>
-                {layer.pattern && (
-                  <pattern id={pattern} patternUnits="userSpaceOnUse" width="400" height="400">
-                    <image href={layer.src} width="400" height="400" preserveAspectRatio="none" />
-                  </pattern>
-                )}
-              </defs>
-              <g clipPath={`url(#${clip})`}>
-                {layer.pattern ? (
-                  <rect x="-600" y="-300" width="2200" height="1500" fill={`url(#${pattern})`} />
-                ) : (
-                  <image
-                    data-surface={layer.id}
-                    href={layer.src}
-                    x="-64"
-                    y="-64"
-                    width="928"
-                    height="844"
-                    preserveAspectRatio="none"
-                  />
-                )}
-                {layer.shade > 0 && (
-                  <rect
-                    x="-600"
-                    y="-300"
-                    width="2200"
-                    height="1500"
-                    fill="#302719"
-                    opacity={layer.shade}
-                  />
-                )}
-              </g>
-            </g>
-          );
-        }
-        if (layer.kind === 'trim')
-          return (
-            <polyline
-              key={layer.id}
-              points={layer.points}
-              stroke="#d6d0c3"
-              strokeWidth="4"
-              fill="none"
-            />
-          );
-        const filter = `${id}-${layer.id}`;
-        return (
-          <g key={layer.id}>
-            {layer.blur && (
-              <defs>
-                <filter id={filter} x="-100%" y="-400%" width="300%" height="900%">
-                  <feGaussianBlur stdDeviation={layer.blur} />
-                </filter>
-              </defs>
-            )}
-            <ellipse
-              data-shadow={layer.id}
-              cx={layer.cx}
-              cy={layer.cy}
-              rx={layer.rx}
-              ry={layer.ry}
-              fill="#43443b"
-              opacity={layer.opacity}
-              {...(layer.blur ? { filter: `url(#${filter})` } : {})}
-            />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
 
 export function ApartmentHome({
   children,
-  owner,
 }: {
   children: ReactNode;
-  owner: string | null;
 }): JSX.Element {
   const panRef = useRef<HTMLDivElement>(null);
   const pan = useHorizontalPan(panRef);
   const dockRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate(),
     location = useLocation();
-  const preferenceKey = `apartment-appearance:${owner ?? 'guest'}`;
-  const [appearance, setAppearance] = useState(() => readAppearance(preferenceKey));
   const [panSize, setPanSize] = useState({ width: 450, height: 840 });
-  const panelRoom = appearance.design === 'panel';
-  const apartmentBounds = panelRoom ? panelBounds : legacyBounds;
-  const panScale = panelRoom
-    ? Math.max(panSize.height, panSize.width, Math.min(2 * panSize.width, 1.18 * panSize.height)) / panelBounds.width
-    : Math.max(panSize.width / apartmentBounds.viewportWidth, panSize.height / apartmentBounds.height);
+  const panScale = Math.max(panSize.height, panSize.width, Math.min(2 * panSize.width, 1.18 * panSize.height)) / panelBounds.width;
   useEffect(() => {
     const viewport = panRef.current;
     if (!viewport) return;
@@ -262,16 +76,15 @@ export function ApartmentHome({
     }
     previousScale.current = panScale;
   }, [panScale]);
-  const clampLeft = (left: number): number => Math.max(0, Math.min(apartmentBounds.width * panScale - panSize.width, left));
+  const clampLeft = (left: number): number => Math.max(0, Math.min(panelBounds.width * panScale - panSize.width, left));
   const centerObject = (id: PageId) => {
     const surface = panRef.current;
     const target = surface?.querySelector<SVGGElement>(`[data-apartment-page="${id}"]`);
     if (!surface || !target) return;
-    const left = clampLeft((Number(target.dataset.centerX) - apartmentBounds.left) * panScale - panSize.width / 2);
+    const left = clampLeft((Number(target.dataset.centerX) - panelBounds.left) * panScale - panSize.width / 2);
     surface.scrollTo?.({ left, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
-  const [profileOpen, setProfileOpen] = useState(location.pathname !== '/profile'),
-    [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(location.pathname !== '/profile');
   const [settingsFromObject, setSettingsFromObject] = useState(false);
   const [settingsSection, setSettingsSection] = useState<ApartmentSettingsSection>('menu');
   const [visited, setVisited] = useState(location.pathname !== '/profile');
@@ -288,7 +101,6 @@ export function ApartmentHome({
   const referrals = useQuery({ queryKey: ['referrals', 'summary'], queryFn: fetchReferralSummary });
   const referralRewards =
     referrals.data?.unclaimedRewardsCount ?? profile.data?.unclaimedReferralRewardsCount ?? 0;
-  const design = apartmentDesigns.find((d) => d.id === appearance.design) ?? apartmentDesigns[0]!;
   const page =
     pages.find(
       (p) =>
@@ -302,9 +114,7 @@ export function ApartmentHome({
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [page.id]);
   const panelOpen = profileOpen;
-  const panelTitle = appearanceOpen
-    ? 'Оформление квартиры'
-    : page.id === 'settings' && settingsSection !== 'menu'
+  const panelTitle = page.id === 'settings' && settingsSection !== 'menu'
       ? settingsSection === 'theme' ? 'Тема приложения' : apartmentSettingsSections.find((s) => s.id === settingsSection)!.title
       : page.title;
   useEffect(() => {
@@ -333,9 +143,9 @@ export function ApartmentHome({
   }, [panelOpen, page.id]);
   useEffect(() => {
     if (panelOpen) panelRef.current?.focus({ preventScroll: true });
-  }, [panelOpen, page.id, appearanceOpen, settingsSection]);
-  const openPage = (id: PageId, trigger?: HTMLElement | SVGElement, shortcut?: ApartmentShortcut): void => {
-    const sameShortcut = shortcut === (appearanceOpen ? 'appearance' : settingsSection === 'menu' ? undefined : settingsSection);
+  }, [panelOpen, page.id, settingsSection]);
+  const openPage = (id: PageId, trigger?: HTMLElement | SVGElement, shortcut?: ApartmentSettingsSection): void => {
+    const sameShortcut = shortcut === (settingsSection === 'menu' ? undefined : settingsSection);
     if (panelOpen && page.id === id && sameShortcut && trigger?.closest('.home-apartment__object')) {
       setProfileOpen(false);
       return;
@@ -344,14 +154,12 @@ export function ApartmentHome({
     triggerRef.current = trigger ?? null;
     setVisited(true);
     setSettingsFromObject(shortcut !== undefined);
-    setSettingsSection(shortcut && shortcut !== 'appearance' ? shortcut : 'menu');
-    setAppearanceOpen(shortcut === 'appearance');
+    setSettingsSection(shortcut ?? 'menu');
     setProfileOpen(true);
     navigate(pages.find((p) => p.id === id)!.path);
   };
   const closePanel = (): void => {
     setProfileOpen(false);
-    setAppearanceOpen(false);
     triggerRef.current?.focus({ preventScroll: true });
   };
   useEffect(() => {
@@ -362,17 +170,6 @@ export function ApartmentHome({
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
   }, [panelOpen]);
-  useEffect(() => {
-    try {
-      localStorage.setItem(preferenceKey, JSON.stringify({ ...appearance, version: 2 }));
-    } catch {
-      /* The preview remains usable when storage is unavailable. */
-    }
-  }, [appearance, preferenceKey]);
-  const count = Object.values(profile.data?.trophySummary ?? {}).reduce(
-    (sum, value) => sum + (Number.isFinite(value) ? Math.max(0, value) : 0),
-    0,
-  );
   const number = (value: number | undefined): string =>
     typeof value === 'number' && Number.isFinite(value)
       ? new Intl.NumberFormat('ru-RU').format(value)
@@ -407,20 +204,12 @@ export function ApartmentHome({
           }
         }}
       >
-        <div className="home-apartment__scroll-world" style={{ width: apartmentBounds.width * panScale }}>
-          <div className="home-apartment__scroll-stage" style={{ height: apartmentBounds.height * panScale, top: (panSize.height - apartmentBounds.height * panScale) / 2 }}>
-          {panelRoom ? (
+        <div className="home-apartment__scroll-world" style={{ width: panelBounds.width * panScale }}>
+          <div className="home-apartment__scroll-stage" style={{ height: panelBounds.height * panScale, top: (panSize.height - panelBounds.height * panScale) / 2 }}>
             <img className="home-apartment__scene" src={panelImage} draggable={false} alt="Квартира: Панельный дом" />
-          ) : <ApartmentScene
-            design={design}
-            decor={appearance.decor}
-            trophyCount={Math.min(9, count)}
-          />}
           <ApartmentObjects
-            panelRoom={panelRoom}
-            design={design}
             active={panelOpen ? page.id : null}
-            activeShortcut={appearanceOpen ? 'appearance' : settingsSection === 'menu' ? undefined : settingsSection}
+            activeShortcut={settingsSection === 'menu' ? undefined : settingsSection}
             onOpen={openPage}
             onExit={() => navigate('/sections')}
           />
@@ -531,14 +320,13 @@ export function ApartmentHome({
           aria-label={panelTitle}
           aria-hidden={!panelOpen}
         >
-          {(appearanceOpen || (page.id === 'settings' && settingsSection !== 'menu')) && (
+          {page.id === 'settings' && settingsSection !== 'menu' && (
             <div className="home-apartment-panel__header">
               <button
                 className="icon-btn"
                 aria-label={settingsFromObject ? 'Закрыть раздел' : 'К настройкам'}
                 onClick={() => {
                   if (settingsFromObject) closePanel();
-                  else if (appearanceOpen) setAppearanceOpen(false);
                   else setSettingsSection('menu');
                 }}
               >
@@ -551,11 +339,11 @@ export function ApartmentHome({
             ref={contentRef}
             className="home-apartment-panel__scroll"
             onScroll={(e) => {
-              if (!appearanceOpen) scrollPositions.current[page.id] = e.currentTarget.scrollTop;
+              scrollPositions.current[page.id] = e.currentTarget.scrollTop;
             }}
           >
-            <div hidden={appearanceOpen} className="home-apartment-panel__content apartment-scene">
-              {page.id === 'settings' && !appearanceOpen && settingsSection === 'menu' && (
+            <div className="home-apartment-panel__content apartment-scene">
+              {page.id === 'settings' && settingsSection === 'menu' && (
                 <nav className="home-apartment__settings-menu" aria-label="Разделы настроек">
                   {apartmentSettingsSections.map((s) => (
                     <button key={s.id} onClick={() => setSettingsSection(s.id)}>
@@ -564,11 +352,6 @@ export function ApartmentHome({
                       <ChevronRight className="home-apartment__settings-chevron" size={20} aria-hidden="true" />
                     </button>
                   ))}
-                  <button onClick={() => setAppearanceOpen(true)}>
-                    <strong>Оформление квартиры</strong>
-                    <span>Мебель и декор</span>
-                    <ChevronRight className="home-apartment__settings-chevron" size={20} aria-hidden="true" />
-                  </button>
                 </nav>
               )}
               <ApartmentSettingsContext.Provider
@@ -579,60 +362,6 @@ export function ApartmentHome({
                 </ApartmentClassicPassportContext.Provider>
               </ApartmentSettingsContext.Provider>
             </div>
-            {appearanceOpen && (
-              <div className="home-apartment-panel__appearance">
-                <p className="modal-copy">
-                  Выбор сохраняется только на этом устройстве. Покупки пока не подключены.
-                </p>
-                <div className="home-apartment__designs" role="group" aria-label="Дизайн квартиры">
-                    <button aria-pressed={panelRoom} onClick={() => setAppearance((a) => ({ ...a, design: 'panel' }))}>
-                      <img src={panelImage} alt="" />
-                      <strong>Панельный дом</strong>
-                      <small>Гостиная с рабочим уголком</small>
-                    </button>
-                  {apartmentDesigns.map((d) => (
-                    <button
-                      key={d.id}
-                      aria-pressed={!panelRoom && appearance.design === d.id}
-                      onClick={() => {
-                        setAppearance((a) => ({ ...a, design: d.id }));
-                      }}
-                    >
-                      <img
-                        src={
-                          d.layers.find(
-                            (l): l is ApartmentImageLayer => l.kind === 'image' && l.id === 'sofa',
-                          )?.src
-                        }
-                        alt=""
-                      />
-                      <strong>{d.title}</strong>
-                      <small>{d.description}</small>
-                    </button>
-                  ))}
-                </div>
-                {!panelRoom && <fieldset className="home-apartment__decor">
-                  <legend>Декор</legend>
-                  {decorCategories.map((c) => (
-                    <label key={c}>
-                      <input
-                        type="checkbox"
-                        checked={appearance.decor.includes(c)}
-                        onChange={(e) =>
-                          setAppearance((a) => ({
-                            ...a,
-                            decor: e.target.checked
-                              ? [...a.decor, c]
-                              : a.decor.filter((v) => v !== c),
-                          }))
-                        }
-                      />
-                      {decorLabels[c]}
-                    </label>
-                  ))}
-                </fieldset>}
-              </div>
-            )}
           </div>
         </section>
       )}

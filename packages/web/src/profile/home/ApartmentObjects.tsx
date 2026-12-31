@@ -1,31 +1,24 @@
-import { panelBounds, panelDoor, panelTargets } from './panelRoom.js';
-import { apartmentBounds, apartmentViewBox, type ApartmentDesign, type ApartmentImageLayer } from './apartmentTypes.js';
-import { apartmentInteractiveObjects, type ApartmentShortcut } from './apartmentInteractiveObjects.js';
+import { panelBounds as bounds, panelDoor as door, panelTargets as targets } from './panelRoom.js';
+
+import type { ApartmentSettingsSection } from './ApartmentSettingsContext.js';
 
 type Page = 'profile' | 'rewards' | 'friends' | 'settings' | 'story';
 export function ApartmentObjects({
-  panelRoom = false,
-  design,
   active,
   onOpen,
   activeShortcut,
   onExit,
 }: {
-  panelRoom?: boolean;
-  design: ApartmentDesign;
   active: Page | null;
-  activeShortcut?: ApartmentShortcut | undefined;
+  activeShortcut?: ApartmentSettingsSection | undefined;
   onExit: () => void;
-  onOpen: (page: Page, trigger?: HTMLElement | SVGElement, shortcut?: ApartmentShortcut) => void;
+  onOpen: (page: Page, trigger?: HTMLElement | SVGElement, shortcut?: ApartmentSettingsSection) => void;
 }): JSX.Element {
-  const bounds = panelRoom ? panelBounds : apartmentBounds;
-  const targets: typeof panelTargets = panelRoom ? panelTargets : apartmentInteractiveObjects(design).targets;
-  const door = panelRoom ? panelDoor : design.layers.find((layer): layer is ApartmentImageLayer => layer.kind === 'image' && layer.id === 'door')!;
   const pulses = [
-    { id: 'door', x: door.x + door.width * (panelRoom ? 0.39 : 0.7), y: door.y + door.height * 0.52, radius: panelRoom ? 18 : 12, active: false },
+    { id: 'door', x: door.x + door.width * 0.39, y: door.y + door.height * 0.52, radius: 18, active: false },
     ...targets.map(({ id, page, box, shortcut }) => ({
-      id, x: box.x + box.width / 2, y: box.y + box.height * (!panelRoom && id === 'profile' ? 0.25 : 0.5),
-      radius: panelRoom ? 18 : id === 'profile' ? 14 : 12,
+      id, x: box.x + box.width / 2, y: box.y + box.height * 0.5,
+      radius: 18,
       active: active === page && (shortcut ? activeShortcut === shortcut : !activeShortcut),
     })),
   ];
@@ -33,7 +26,7 @@ export function ApartmentObjects({
     <>
       <svg
         className="home-apartment__objects"
-        viewBox={panelRoom ? `0 0 ${bounds.width} ${bounds.height}` : apartmentViewBox}
+        viewBox={`0 0 ${bounds.width} ${bounds.height}`}
         preserveAspectRatio="xMinYMid slice"
         role="group"
         aria-label="Предметы квартиры"
