@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Backpack, Shield, Shirt } from 'lucide-react';
 import { fetchMyInventory, type EquipmentPatch } from '../api/inventory.js';
-import { useGameMenu } from '../city/GameMenuContext.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import { FatigueBar } from './CareerSoloPanel.js';
 
@@ -29,7 +28,6 @@ export function TrainingSetup({
   change: (patch: EquipmentPatch) => void;
   error?: string | null;
 }) {
-  const { setShortcutHost } = useGameMenu();
   const inventory = useTrainingInventory(mode !== 'beginner');
   const joint = mode === 'own';
   const drill = mode === 'goalie';
@@ -38,7 +36,6 @@ export function TrainingSetup({
     : [drill ? 'goalie' : 'player'];
   return (
     <div className="training-rink-layer">
-      <div className="shortcut-dock training-rink-shortcuts" ref={setShortcutHost} />
       <section
         className="glass career-solo career-solo--gear training-rink-setup"
         data-mode={mode}

@@ -298,3 +298,26 @@
 .app-ios-standalone .venue-scene .mode-shell--section-hub .bonus-games-catalog__title {
   margin-top: 0;
 }
+
+/* Keep the same full labels on the course and both training screens. */
+.section-scene__dock:is([aria-label="Разделы: Двор"], [aria-label="Вид тренировки"]) button > span:last-child {
+  width: 64px;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  font-size: 9px;
+  line-height: 11px;
+}
+.section-scene__panel:has([aria-label="Вид тренировки"], [aria-label="Разделы: Двор"]) {
+  padding-inline: 5px;
+  --navigation-gap: 3px;
+  --navigation-item: 46px;
+}
+.section-scene__dock:is([aria-label="Вид тренировки"], [aria-label="Разделы: Двор"]) {
+  padding-inline: 0;
+  gap: 0;
+}
+.section-scene__dock:is([aria-label="Вид тренировки"], [aria-label="Разделы: Двор"]) button {
+  flex: 1 0 60px;
+  min-width: 0;
+}

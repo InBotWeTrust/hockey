@@ -1,4 +1,4 @@
-import {venueSceneFor, type Level} from '../components/venueScenes.js';
+import {trainingHref, venueSceneFor, type Level} from '../components/venueScenes.js';
 import {SHOP_CATEGORY_ORDER} from '../screens/inventoryShopCategories.js';
 
 export function readSectionTab(storageKey: string): string | null {
@@ -9,6 +9,7 @@ export function saveSectionTab(storageKey: string, selected: string): void {
 }
 /** Only the map entry restores tabs; explicit links inside sections always win. */
 export function sectionEntryRoute(place: string, fallback: string, owner: string | undefined, level: Level, exercisesEnabled: boolean): string {
+  if (place === 'yard' && (level === 'amateur' || level === 'professional')) return trainingHref('open');
   const sceneId = place === 'profile' ? 'apartment' : place;
   const selected = readSectionTab(`section-scroll:${owner ?? 'guest'}:${sceneId}`);
   if (!selected) return fallback;

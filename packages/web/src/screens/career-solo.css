@@ -1,6 +1,3 @@
-.training-shortcuts {
-  margin-left: auto;
-}
 section.career-solo {
   position: absolute;
   z-index: 6;
@@ -181,14 +178,8 @@ section.career-solo--gear {
 .training-rink-layer > * {
   pointer-events: auto;
 }
-.training-rink-shortcuts {
-  position: absolute;
-  z-index: 6;
-  top: 12%;
-  left: 4%;
-}
 section.career-solo.training-rink-setup {
-  /* Keep the tabs below the shortcuts and reserve room for both athletes. */
+  /* Reserve room for both athletes. */
   --setup-top: clamp(calc(12% + 46px), 97.5% - 446px, 30%);
   padding: 14px;
   background: linear-gradient(150deg, #f8fbffeb, #deebfad9);

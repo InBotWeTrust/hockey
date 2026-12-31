@@ -18,3 +18,8 @@ it('restores profile, bank, shop and bonus tabs using valid routes',()=>{
  expect(sectionEntryRoute(scene==='apartment'?'profile':scene,'/fallback','one','amateur',true)).toBe(expected);
  }
 });
+
+it('does not reopen the saved course on a fresh amateur yard visit',()=>{
+ localStorage.setItem('section-scroll:captain:yard:selected','course');
+ expect(sectionEntryRoute('yard','/?view=training&from=sections','captain','amateur',true)).toBe('/?view=training&section=open&from=sections');
+});

@@ -5,7 +5,6 @@ import { equipmentTier } from '../screens/inventoryArtwork.js';
 import { InviteComparison } from '../components/duel/InviteComparison.js';
 import { OpenPractice } from '../practice/OpenPractice.js';
 import {Practice} from '../practice/Practice.js';
-import { useGameMenu } from '../city/GameMenuContext.js';
 import { OpenRewards, OpenGains } from './TrainingReward.js';
 import { TrainingSetup, mergeTrainingGear } from './TrainingSetup.js';
 import { GoalieDrill, readGoalieDrill } from './GoalieDrill.js';
@@ -1138,7 +1137,6 @@ function DailyStatsPeriodRow({
 }
 
 function ModeShell({
-  headerActions,
   title,
   onBack,
   children,
@@ -1148,7 +1146,6 @@ function ModeShell({
   title: string;
   onBack: () => void;
   children: React.ReactNode;
-  headerActions?: React.ReactNode;
   variant?: 'default' | 'section-hub';
   className?: string;
 }): JSX.Element {
@@ -1219,7 +1216,6 @@ function ModeShell({
           >
             {title}
           </h1>
-          {headerActions}
         </div>
         {children}
       </section>
@@ -1389,7 +1385,6 @@ function TrainingPlaceholder({
 
   const trainingParams = new URLSearchParams(location.search);
   const trainingSection = trainingParams.get('section');
-  const { setShortcutHost } = useGameMenu();
   const goalieTab = !!data?.career?.amateur && trainingParams.get('athlete') === 'goalie';
   const owner = useAuthStore(state => state.user?.id);
   const drill = useQuery({
@@ -1725,7 +1720,6 @@ function TrainingPlaceholder({
       title="Тренировка"
       onBack={onBack}
       variant="section-hub"
-      headerActions={<div className="shortcut-dock training-shortcuts" ref={setShortcutHost} />}
     >
       <SegmentedTabs ariaLabel="Раздел тренировки" items={[{id:'today',label:'Сегодня'},{id:'history',label:'История'}]} activeTab={overviewTab} onChange={setOverviewTab} />
       {data?.career?.amateur && (

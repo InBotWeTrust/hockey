@@ -1664,10 +1664,6 @@
   align-items: center;
   gap: 6px;
 }
-.gym-screen .shortcut-dock {
-  align-self: center;
-  margin-bottom: 19px;
-}
 @media (max-width: 360px) {
   .gym-screen .section-scene__panel {
     padding-inline: 7px;
@@ -1677,9 +1673,6 @@
   }
   .gym-screen .section-scene__dock {
     gap: 4px;
-  }
-  .gym-screen .shortcut-dock {
-    gap: 3px;
   }
 }
 .gym-screen .section-scene__exit span {

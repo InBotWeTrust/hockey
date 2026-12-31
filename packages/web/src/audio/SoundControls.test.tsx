@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
   change(readPreferences(null));
 });
-it('keeps the city speaker outside the scrolling dock visible and the bar speaker by its title', () => {
+it('keeps the city speaker inside the scrolling dock and the bar speaker by its title', () => {
   const style = document.createElement('style');
   style.textContent = city + styles;
   document.head.append(style);
@@ -22,9 +22,9 @@ it('keeps the city speaker outside the scrolling dock visible and the bar speake
             <SoundButton room="shop" />
           </section>
         </div>
-        <div className="district">
+        <div className="app-shell district">
           <section className="district-panel">
-            <SoundButton room="city" />
+            <nav className="district-dock"><SoundButton room="city" /></nav>
           </section>
         </div>
         <div className="bar-space">
@@ -37,7 +37,9 @@ it('keeps the city speaker outside the scrolling dock visible and the bar speake
     expect(
       getComputedStyle(container.querySelector('.section-scene__panel .sound-button')!).top,
     ).toBe('10px');
-    expect(getComputedStyle(container.querySelector('.district-panel')!).overflow).toBe('visible');
+    const speaker = getComputedStyle(container.querySelector('.district-dock .sound-button')!);
+    expect(speaker.position).not.toBe('absolute');
+    expect([speaker.width, speaker.height]).toEqual(['34px', '34px']);
     expect(
       getComputedStyle(container.querySelector('.bar-space__header .sound-button')!).position,
     ).not.toBe('absolute');

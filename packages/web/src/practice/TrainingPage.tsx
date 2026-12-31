@@ -1,7 +1,6 @@
 import { OPEN_ENDURANCE_TIERS } from '@hockey/game-core';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Info, ArrowLeft, Shield, Shirt, GraduationCap, CalendarDays } from 'lucide-react';
-import { useGameMenu } from '../city/GameMenuContext';
+import { Info, ArrowLeft, Shield, Goal, GraduationCap, CalendarDays } from 'lucide-react';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { GymDialog } from '../gym/GymDialog';
 
@@ -24,7 +23,6 @@ export function TrainingNavigation({
   course?: (() => void) | undefined;
   daily?: (() => void) | undefined;
 }) {
-  const { setShortcutHost } = useGameMenu();
   return (
     <section className="section-scene__panel" aria-label="Навигация">
       <div className="section-scene__navigation">
@@ -56,9 +54,9 @@ export function TrainingNavigation({
             onClick={role === 'goalie' ? switchRole : undefined}
           >
             <span className="section-scene__icon">
-              <Shirt />
+              <Goal />
             </span>
-            <span>Открытая</span>
+            <span>Тренировка</span>
           </button>
           {(role === 'goalie' || switchRole) && (
             <button
@@ -78,11 +76,10 @@ export function TrainingNavigation({
               <span className="section-scene__icon">
                 <GraduationCap />
               </span>
-              <span>Начальные</span>
+              <span>Начальное обучение</span>
             </button>
           )}
         </div>
-        <div className="shortcut-dock" ref={setShortcutHost} />
       </div>
     </section>
   );

@@ -163,7 +163,7 @@ it('reads the previous calendar month and filters by Moscow day', async () => {
   await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/gym?month=2026-11'));
 });
 
-it('keeps both shortcuts off the gym controls without changing their saved positions', async () => {
+it('keeps both shortcuts floating outside the gym menu without changing their saved positions', async () => {
   vi.mocked(apiFetch).mockReset().mockResolvedValue(state);
   const open = vi.fn();
   const saved = JSON.stringify({ x: 15, y: 210 });
@@ -192,7 +192,8 @@ it('keeps both shortcuts off the gym controls without changing their saved posit
   await screen.findByRole('rowheader', { name: 'Сила броска' });
   for (const name of ['games', 'chat']) {
     const button = screen.getByRole('button', { name });
-    expect(button.closest('.section-scene__panel')).not.toBeNull();
+    expect(button.closest('.section-scene__panel')).toBeNull();
+    if (name === 'games') expect(button).toHaveStyle({ top: '210px' });
     fireEvent.click(button);
   }
   expect(open).toHaveBeenCalledTimes(2);

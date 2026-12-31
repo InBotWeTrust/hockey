@@ -440,7 +440,6 @@
   container-type: normal;
   pointer-events: auto;
 }
-.ice-page .training-rink-shortcuts,
 .ice-page .training-rink-setup:not([data-mode='own']) .daily-gear-row > strong {
   display: none;
 }

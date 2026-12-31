@@ -56,8 +56,15 @@ export function venueSceneFor(pathname: string, search: string, level: Level): V
         image: '/section-panoramas/yard-0.webp',
       },
       {
+        id: 'goalie',
+        label: 'Вратарь',
+        href: trainingHref('open') + '&athlete=goalie',
+        position: 1,
+        image: '/section-panoramas/yard-1.webp',
+      },
+      {
         id: 'course',
-        label: 'Начальные',
+        label: 'Начальное обучение',
         href: trainingHref('course'),
         position: 1,
         image: '/section-panoramas/yard-1.webp',
@@ -70,10 +77,12 @@ export function venueSceneFor(pathname: string, search: string, level: Level): V
         image: '/section-panoramas/yard-2.webp',
       },
     ].filter(page => page.id !== 'advanced' || advancedTrainingVisible())
+      .filter((page) => page.id !== 'goalie' || level !== 'beginner')
       .filter((page) => page.id !== 'daily' || level === 'beginner')
       .sort((a, b) => level === 'beginner' ? Number(b.id === 'daily') - Number(a.id === 'daily') : 0)
       .map((page, position) => ({...page, position, image: `/section-panoramas/yard-${position}.webp`}));
-    const selected = daily ? 'daily' : (params.get('section') ?? 'course');
+    const entry = level === 'beginner' ? 'course' : 'open';
+    const selected = daily ? 'daily' : (params.get('section') ?? entry);
     return {
       id: 'yard',
       label: 'Двор',
@@ -81,7 +90,7 @@ export function venueSceneFor(pathname: string, search: string, level: Level): V
       columns: 4,
       selected,
       ...(!pages.some((page) => page.id === selected) || (!daily && !params.has('section'))
-        ? { redirect: trainingHref('course') }
+        ? { redirect: trainingHref(entry) }
         : {}),
     };
   }
