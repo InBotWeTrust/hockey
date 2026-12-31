@@ -12,7 +12,7 @@ afterEach(() => {
 });
 it('keeps both city and bar speakers inside their scrolling docks', () => {
   const style = document.createElement('style');
-  style.textContent = city + styles;
+  style.textContent = city + styles + readFileSync('src/bar/bar-panorama.css', 'utf8');
   document.head.append(style);
   try {
     const { container } = render(
