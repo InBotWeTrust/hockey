@@ -1,0 +1,81 @@
+.guide-bubble {
+  --hint-surface: #edf4fcf5;
+  box-sizing: border-box;
+  background: var(--hint-surface);
+  color: #263447;
+  border: 1px solid #ffffffb3;
+  box-shadow: 0 4px 16px #0a172a1a;
+  border-radius: 20px;
+  padding: 14px;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  overflow: visible;
+}
+[data-theme='dark'] .guide-bubble {
+  --hint-surface: #202b3bf5;
+  background: var(--hint-surface);
+  color: #edf3fb;
+  border-color: #ffffff2e;
+}
+.guide-bubble[data-tip]::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  background: var(--hint-surface);
+  left: var(--tip-offset, 50%);
+  width: 22px;
+  height: 11px;
+  transform: translateX(-50%);
+  clip-path: polygon(0 0,100% 0,50% 100%);
+}
+.guide-bubble[data-tip='bottom']::after { top: 100%; }
+.guide-bubble[data-tip='top']::after { bottom: 100%; transform: translateX(-50%) rotate(180deg); }
+.guide-bubble:is([data-tip='left'],[data-tip='right'])::after {
+  width: 11px;
+  height: 22px;
+  top: var(--tip-offset, 50%);
+  transform: translateY(-50%);
+}
+.guide-bubble[data-tip='left']::after { left: -11px; clip-path: polygon(100% 0,100% 100%,0 50%); }
+.guide-bubble[data-tip='right']::after { left: 100%; clip-path: polygon(0 0,0 100%,100% 50%); }
+.guide-bubble .guide-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: .7;
+  padding: 10px;
+  margin: -8px;
+  cursor: pointer;
+}
+.guide-bubble .guide-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 5px;
+}
+.guide-bubble .guide-heading :is(h2,strong) {
+  font-size: 17px;
+  line-height: 1.2;
+  margin: 0;
+  font-weight: 700;
+}
+.guide-bubble > p { font-size: 14px; line-height: 1.35; margin: 0 0 10px; }
+.guide-bubble > p:last-child { margin-bottom: 0; }
+.guide-bubble .guide-buttons { display: flex; gap: 8px; margin: 0; }
+.guide-bubble .guide-buttons button {
+  flex: 1;
+  background: #202a3a;
+  color: white;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  font: 600 13px/1.2 var(--font-sans, system-ui);
+  min-height: 42px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.guide-bubble .guide-buttons button.secondary { background: #60799516; color: inherit; border-color: #60799533; }
+[data-theme='dark'] .guide-bubble .guide-buttons button:not(.secondary) { background: #edf3fb; color: #202a3a; }

@@ -2,20 +2,29 @@ import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { treadmill, type GymConfig } from '@hockey/game-core';
 import { GymDialog, Tiles } from './GymDialog.js';
-import { dateKey, fmt, points, type State, type RecordEntry, type Totals } from './model.js';
+import {
+  dateKey,
+  fmt,
+  gainLabel,
+  skillNumber,
+  type State,
+  type RecordEntry,
+  type Totals,
+} from './model.js';
 
 const pretty = (key: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(key + 'T12:00Z')
     .toLocaleDateString('ru-RU', { ...opts, timeZone: 'Europe/Moscow' })
     .replace(' г.', '');
 function summarize(list: RecordEntry[]): Totals {
-  return list.reduce(
+  return list.reduce<Totals>(
     (t, r) => ({
       count: t.count + 1,
+      levelGain: t.levelGain == null || r.levelGain == null ? null : t.levelGain + r.levelGain,
       volume: t.volume + Math.floor(r.workout.volume),
       units: t.units + (r.units?.[r.exercise === 'run' ? 2 : 0] ?? 0),
     }),
-    { count: 0, volume: 0, units: 0 },
+    { count: 0, volume: 0, units: 0, levelGain: 0 },
   );
 }
 export function Calendar({
@@ -37,6 +46,9 @@ export function Calendar({
       .slice(0, 7);
   const count = new Date(Date.parse(shift(1) + '-01') - 86400000).getUTCDate();
   const lifting = exercise === 'barbell';
+  const skill = lifting ? 'Сила броска' : 'Выносливость';
+  const growth = (t: Totals) =>
+    t.levelGain ? '+' + skillNumber(t.levelGain) : t.count && t.levelGain == null ? '—' : '0';
   const list = data.history.filter((r) => r.exercise === exercise);
   const days = new Map<string, RecordEntry[]>();
   for (const r of list) {
@@ -54,7 +66,7 @@ export function Calendar({
         items={[
           ['Тренировки', t.count],
           [lifting ? 'Жимы' : 'Метры', fmt(t.volume)],
-          [lifting ? 'Очки силы' : 'Очки', '+' + fmt(t.units / 300)],
+          [skill, growth(t)],
         ]}
       />
     </article>
@@ -118,13 +130,13 @@ export function Calendar({
                 aria-label={
                   pretty(key, { day: 'numeric', month: 'long' }) +
                   ', ' +
-                  points(summarize(rows).units / 300)
+                  skill +
+                  ' ' +
+                  growth(summarize(rows))
                 }
               >
                 {num}
-                <span className="daily-calendar__goal-count">
-                  +{fmt(summarize(rows).units / 300)}
-                </span>
+                <span className="daily-calendar__goal-count">{growth(summarize(rows))}</span>
               </button>
             ) : (
               <span key={key} className={cls}>
@@ -145,9 +157,9 @@ export function Calendar({
         </div>
         <div className="explain">
           {list.length
-            ? 'Цифра в углу показывает очки ' +
+            ? 'В углу показан прирост ' +
               (lifting ? 'силы' : 'выносливости') +
-              ' за день. Нажми на дату, чтобы посмотреть ' +
+              ' за день. Прочерк означает, что прирост не записан. Нажми на дату, чтобы посмотреть ' +
               (lifting ? 'жимы.' : 'забеги.')
             : 'В этом месяце тренировок нет.'}
         </div>
@@ -159,9 +171,9 @@ export function Calendar({
           primary="К календарю"
         >
           <div className="dayTotal">
-            +{points(summarize(selected).units / 300)} {lifting ? 'силы' : 'выносливости'}
+            {skill} {growth(summarize(selected))}
           </div>
-          {selected.map(({ at, workout: w, units }, i) => (
+          {selected.map(({ at, workout: w, levelGain }, i) => (
             <section className="entry" key={at + i}>
               <div>
                 <b>
@@ -191,9 +203,11 @@ export function Calendar({
                   {lifting ? 'От штанги' : 'На дорожке'} +{fmt(w.local)}%
                 </div>
               )}
-              <b>
-                +{points((units?.[lifting ? 0 : 2] ?? 0) / 300)} {lifting ? 'силы' : 'выносливости'}
-              </b>
+              {levelGain != null && (
+                <b>
+                  {skill} {gainLabel(levelGain)}
+                </b>
+              )}
             </section>
           ))}
         </GymDialog>

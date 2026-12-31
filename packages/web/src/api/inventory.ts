@@ -86,6 +86,7 @@ export interface CareerOffer extends Pick<InventoryItem,'id'|'title'|'rarity'|'c
   starPrice: number;
 }
 export interface InventoryState {
+  nutritionBonuses?: readonly number[];
   replacementAllowed?: Partial<Record<keyof CareerPreferences['replacementRules'], boolean[]>>;
   careerCatalog?: CareerOffer[];
   lastWear?: {

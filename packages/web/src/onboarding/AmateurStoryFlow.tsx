@@ -10,6 +10,7 @@ interface Props {
   mode: 'required' | 'replay';
   unlockGoalsRequired?: number;
   starterSet?: boolean;
+  invitation?: boolean;
   onCompleted: () => void;
   onClose?: () => void;
   completing?: boolean;
@@ -21,8 +22,12 @@ const images = (scene: AmateurStoryScene) =>
 
 export function AmateurStoryFlow(props: Props): JSX.Element {
   const scenes = useMemo(
-    () => getAmateurStoryScenes(props.unlockGoalsRequired ?? 300, props.starterSet),
-    [props.unlockGoalsRequired, props.starterSet],
+    () => {
+      const story = getAmateurStoryScenes(props.unlockGoalsRequired ?? 300, props.starterSet);
+      if (!props.starterSet || props.mode === 'replay') return story;
+      return props.invitation ? story.slice(-1) : story.slice(0, -1);
+    },
+    [props.unlockGoalsRequired, props.starterSet, props.mode, props.invitation],
   );
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -76,7 +81,7 @@ export function AmateurStoryFlow(props: Props): JSX.Element {
   // A keyed scene owns typing and frame state. The next scene can never inherit frame B.
   return (
     <>
-      <StoryProgress index={index} count={scenes.length} />
+      {scenes.length > 1 && <StoryProgress index={index} count={scenes.length} />}
     <AmateurStorySceneView
       key={`${scene.id}:${props.unlockGoalsRequired ?? 300}`}
       {...props}

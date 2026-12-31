@@ -1,3 +1,4 @@
+import { InviteComparison } from '../../components/duel/InviteComparison.js';
 import { useDuelInviteMatch, isDuelInviteMissing } from '../useDuelInviteMatch.js';
 import { scheduleChatRefresh } from '../chatRefresh.js';
 import {useAmateurAccess} from '../../amateur/useAmateurAccess.js';
@@ -326,6 +327,44 @@ function DuelInviteActions({
             ? 'Вызов уже недоступен'
             : null;
 
+  const replyActions = (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+      <button
+        type="button"
+        className="btn"
+        disabled={pending || checking || lock?.blocked === true}
+        onClick={onAccept}
+        style={{
+          minHeight: 36,
+          padding: '8px 10px',
+          fontSize: 12,
+          color: '#fff',
+          background: 'linear-gradient(180deg, rgba(34, 197, 94, 0.84), rgba(21, 128, 61, 0.88))',
+          border: '1px solid rgba(22, 101, 52, 0.38)',
+          boxShadow: '0 8px 16px rgba(22, 101, 52, 0.16)',
+        }}
+      >
+        Принять
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={pending || checking}
+        onClick={onDecline}
+        style={{
+          minHeight: 36,
+          padding: '8px 10px',
+          fontSize: 12,
+          color: '#fff',
+          background: 'linear-gradient(180deg, rgba(244, 63, 94, 0.82), rgba(190, 18, 60, 0.88))',
+          border: '1px solid rgba(159, 18, 57, 0.38)',
+          boxShadow: '0 8px 16px rgba(159, 18, 57, 0.15)',
+        }}
+      >
+        Отклонить
+      </button>
+    </div>
+  );
   return (
     <div
       onPointerDown={(event) => event.stopPropagation()}
@@ -344,6 +383,9 @@ function DuelInviteActions({
         />
         <DuelInviteMetric label="Ответить" value={formatInviteReplyWindow(invite)} />
       </div>
+      {!status && matchQuery.data?.match.opponent && (
+        <InviteComparison key={invite.matchId} opponentId={matchQuery.data.match.opponent.user_id} match={matchQuery.data.match} actions={replyActions} />
+      )}
       {lock?.blocked && !status && (
         <p className="modal-copy" style={{ margin: 0 }}>
           {ordinaryDuelLockCopy(lock)}
@@ -364,42 +406,7 @@ function DuelInviteActions({
           {status}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-          <button
-            type="button"
-            className="btn"
-            disabled={pending || checking || lock?.blocked === true}
-            onClick={onAccept}
-            style={{
-              minHeight: 36,
-              padding: '8px 10px',
-              fontSize: 12,
-              color: '#fff',
-              background: 'linear-gradient(180deg, rgba(34, 197, 94, 0.84), rgba(21, 128, 61, 0.88))',
-              border: '1px solid rgba(22, 101, 52, 0.38)',
-              boxShadow: '0 8px 16px rgba(22, 101, 52, 0.16)',
-            }}
-          >
-            Принять
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={pending || checking}
-            onClick={onDecline}
-            style={{
-              minHeight: 36,
-              padding: '8px 10px',
-              fontSize: 12,
-              color: '#fff',
-              background: 'linear-gradient(180deg, rgba(244, 63, 94, 0.82), rgba(190, 18, 60, 0.88))',
-              border: '1px solid rgba(159, 18, 57, 0.38)',
-              boxShadow: '0 8px 16px rgba(159, 18, 57, 0.15)',
-            }}
-          >
-            Отклонить
-          </button>
-        </div>
+        replyActions
       )}
     </div>
   );

@@ -5,6 +5,9 @@ it('caches requested wardrobe images and fetch-loaded player textures, but exclu
   vi.stubGlobal('self', {location: {origin: 'https://dev.ultimatehockey.ru'}});
   const matches = (path: string) => cosmeticsRuntimeCache.urlPattern({url: new URL(path, self.location.origin)});
   expect(matches('/shop/cosmetics/uniforms/red-machine/ultimate-player-left.webp?v=abc')).toBe(true);
+  for (const pose of ['stick','glove','impact','fall']) {
+    expect(matches('/shop/cosmetics/uniforms/start/goalie-'+pose+'.webp?v=123')).toBe(true);
+  }
   expect(matches('/bar/games/cues/carbon-blue-v1.webp')).toBe(true);
   expect(matches('/shop/products/bar-pool-cue-carbon-blue-v1.webp')).toBe(true);
   expect(matches('/locker-room/v1/amateur.webp?v=abc')).toBe(true);

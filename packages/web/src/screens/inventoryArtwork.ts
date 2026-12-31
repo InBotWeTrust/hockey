@@ -1,61 +1,45 @@
 import type { InventoryEquipmentKind, InventoryItem } from '../api/inventory.js';
+import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
 
-type InventoryTier = 'bronze' | 'silver' | 'gold';
-type InventoryArtworkItem = Pick<InventoryItem, 'kind' | 'rarity'> & {
+export type EquipmentTier = 'bronze' | 'silver' | 'gold';
+type InventoryArtworkItem = Pick<InventoryItem, 'kind'> & {
+  rarity?: InventoryItem['rarity'];
   imageUrl?: string | null;
 };
 
-const INVENTORY_ARTWORK_VERSION = '20260911-locker-equipment-v2';
-
-function versionInventoryArtwork(url: string): string {
-  if (!url.startsWith('/inventory/') || url.includes('?')) return url;
-  return `${url}?v=${INVENTORY_ARTWORK_VERSION}`;
+export function equipmentTier(item?: { rarity?: InventoryItem['rarity']; imageUrl?: string | null } | null): EquipmentTier | undefined {
+  if (item?.rarity) return item.rarity === 'common' ? 'bronze' : item.rarity === 'rare' ? 'silver' : 'gold';
+  // Classic tournaments only send the catalog image, without rarity.
+  return item?.imageUrl?.match(/-(bronze|silver|gold)\.webp(?:\?|$)/)?.[1] as EquipmentTier | undefined;
 }
 
-const FALLBACK_ARTWORK: Record<InventoryEquipmentKind, Record<InventoryTier, string>> = {
-  stick: {
-    bronze: versionInventoryArtwork('/inventory/stick-bronze.webp'),
-    silver: versionInventoryArtwork('/inventory/stick-silver.webp'),
-    gold: versionInventoryArtwork('/inventory/stick-gold.webp'),
-  },
-  skates: {
-    bronze: versionInventoryArtwork('/inventory/skates-bronze.webp'),
-    silver: versionInventoryArtwork('/inventory/skates-silver.webp'),
-    gold: versionInventoryArtwork('/inventory/skates-gold.webp'),
-  },
-  nutrition: {
-    bronze: versionInventoryArtwork('/inventory/nutrition-bronze.webp'),
-    silver: versionInventoryArtwork('/inventory/nutrition-silver.webp'),
-    gold: versionInventoryArtwork('/inventory/nutrition-gold.webp'),
-  },
-};
-
-const BASE_ARTWORK: Record<InventoryEquipmentKind, string> = {
-  stick: versionInventoryArtwork('/inventory/stick-base.webp'),
-  skates: versionInventoryArtwork('/inventory/skates-base.webp'),
-  nutrition: versionInventoryArtwork('/inventory/nutrition-none.webp'),
-};
-
-const LEGACY_GROUP_ARTWORK = new Set([
-  '/inventory/sticks.webp',
-  '/inventory/skates.webp',
-  '/inventory/nutrition.webp',
-]);
-
-function tierFor(item: InventoryArtworkItem): InventoryTier {
-  if (item.rarity === 'legendary' || item.rarity === 'epic') return 'gold';
-  if (item.rarity === 'rare') return 'silver';
-  return 'bronze';
+export function protectionParts(tier?: EquipmentTier) {
+  const palette = tier ? { bronze: 'amber', silver: 'polar', gold: 'white-gold' }[tier] : 'club';
+  const base = '/locker-room/career/gear/' + palette;
+  return {
+    stick: cosmeticArtworkUrl(base + '/stick.webp'),
+    glove: cosmeticArtworkUrl(base + '/glove.webp'),
+  };
 }
+
+function sprite(name: string) {
+  return cosmeticArtworkUrl('/locker-room/v1/' + name + '.webp');
+}
+
+export const recoveryArtwork = sprite('recovery');
 
 export function placeholderArtworkForKind(kind: InventoryEquipmentKind): string {
-  return BASE_ARTWORK[kind];
+  return sprite(kind === 'nutrition' ? 'nutrition-empty' : kind);
 }
 
 export function artworkForInventoryItem(item: InventoryArtworkItem): string {
-  if (item.imageUrl && !LEGACY_GROUP_ARTWORK.has(item.imageUrl)) {
-    return versionInventoryArtwork(item.imageUrl);
+  const url = item.imageUrl;
+  if (item.kind === 'recovery' && (!url || /^\/inventory\/recovery(-\d+)?\.webp/.test(url))) return recoveryArtwork;
+  if (url && !/^\/inventory\/(sticks?|skates|nutrition)(-(bronze|silver|gold|base|none))?\.webp(?:\?|$)/.test(url)) {
+    return url.startsWith('/inventory/') && !url.includes('?') ? url + '?v=20260911-locker-equipment-v2' : url;
   }
-  if (item.kind === 'recovery') return versionInventoryArtwork('/inventory/recovery-30.webp');
-  return FALLBACK_ARTWORK[item.kind][tierFor(item)];
+  if (item.kind === 'recovery') return recoveryArtwork;
+  if (item.kind === 'nutrition') return sprite('nutrition');
+  const tier = equipmentTier(item) ?? (url === '/inventory/sticks.webp' || url === '/inventory/skates.webp' ? 'bronze' : undefined);
+  return tier ? sprite((item.kind === 'stick' ? 'sticks/' : 'skates/') + tier) : sprite(item.kind);
 }

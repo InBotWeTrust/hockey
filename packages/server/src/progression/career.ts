@@ -8,6 +8,9 @@ import {
 import type { Preferences } from './preferences.js';
 import type { Pool, PoolClient } from 'pg';
 import {
+  trainKeeper,
+  type KeeperStyle,
+  type KeeperFocus,
   amateurActivity,
   classicMotion,
   amateurSkillLevel,
@@ -23,6 +26,9 @@ import {
   type AmateurSkillGain,
 } from '@hockey/game-core';
 import { AppError } from '../plugins/errors.js';
+
+export const gymAttemptLifetimeMs = 180000;
+export const openPresenceMs = 45000;
 
 const DAY_MS = 86400000;
 const MOSCOW_OFFSET = 3 * 3600000;
@@ -40,7 +46,7 @@ function newAthlete(now: number) {
     })),
   };
 }
-type Athlete = ReturnType<typeof newAthlete>;
+type Athlete = ReturnType<typeof newAthlete> & { style?: KeeperStyle };
 interface Career {
   version: number;
   player: Athlete | null;
@@ -67,6 +73,7 @@ function advance(athlete: Athlete, now: number, resting = true, inBar = false) {
     athlete.updatedMs = until;
     if (until === midnight) {
       athlete.fatigue.barBonus = 0;
+      athlete.fatigue.barVisitBonus = 0;
       for (const skill of athlete.skills) {
         skill.form = closeAmateurFormDay(skill.form, skill.load, skill.workoutQuality);
         skill.load = 0;
@@ -136,10 +143,30 @@ export async function applyBarRest(client: PoolClient, userId: string, from: num
   );
   const player = rows[0]?.player;
   if (!player || player.updatedMs >= now) return;
-  advance(player, from);
-  if (player.fatigue.total <= player.fatigue.floor) return;
-  if (player.fatigue.barBonus >= 10 && day(now) === day(from)) return;
+  // A daily practice row survives leaving the ice. Only the current entry
+  // blocks recovery. Clip a visit spanning exit instead of backdating its bonus.
+  const { rows: [training] } = await client.query<{ until: number }>(
+    `select greatest(
+       (select coalesce((t.career_plan->>'iceUntil')::float8,
+                         extract(epoch from coalesce(t.career_resumed_at,t.started_at))::float8 * 1000 + $4::float8)
+          from training_session t join users u on u.id=t.user_id
+         where t.user_id=$1 and t.state='active'
+           and t.day_date=($2::timestamptz at time zone u.timezone)::date),
+       (select extract(epoch from started_at)::float8 * 1000 + $3::float8
+          from career_gym_attempt where user_id=$1),
+       0::float8
+     ) as until`,
+    [userId, new Date(now), gymAttemptLifetimeMs, openPresenceMs],
+  );
+  const eligibleFrom = Math.max(from, training!.until);
+  if (eligibleFrom >= now) return;
+  advance(player, eligibleFrom);
+  // A floor or a daily cap can cease to apply partway through this pulse.
+  const before = player.fatigue;
   advance(player, now, true, true);
+  // Even at the cap, keep the visit clock while its credit can still shrink.
+  if (!before.barVisitBonus && !player.fatigue.barVisitBonus &&
+      player.fatigue.barBonus === before.barBonus && day(now) === day(eligibleFrom)) return;
   await client.query('update amateur_career set player=$2 where user_id=$1', [userId, player]);
 }
 
@@ -183,6 +210,39 @@ export async function createCareerGoalie(client: PoolClient, userId: string) {
   if (result.rowCount !== 1) throw new AppError('conflict', 'Вратарь уже получен', 409);
 }
 
+export async function readCareerReceipt(
+  client: PoolClient,
+  userId: string,
+  source: 'daily' | 'duel' | 'bonus' | 'tournament_keeper',
+  attemptId: string,
+) {
+  const { rows } = await client.query<{
+    units: number[] | null;
+    levels: number[] | null;
+    changes: WearPlan['changes'] | null;
+  }>(
+    `select result->'gainedUnits' as units, result->'gainedLevels' as levels,
+            result#>'{wear,changes}' as changes
+       from amateur_career_event where user_id=$1 and source=$2 and attempt_id=$3`,
+    [userId, source, attemptId],
+  );
+  return rows[0];
+}
+
+export async function readCareerGains(
+  client: PoolClient,
+  userId: string,
+  source: 'daily' | 'duel' | 'bonus',
+  attemptId: string,
+) {
+  const receipt = await readCareerReceipt(client, userId, source, attemptId);
+  if (!receipt?.units) return;
+  return {
+    gainedUnits: receipt.units,
+    ...(receipt.levels ? { gainedLevels: receipt.levels } : {}),
+  };
+}
+
 /** Only trusted result handlers may call this, inside their settlement transaction.
  * One receipt atomically covers both roles. Never take event details from a client.
  */
@@ -194,6 +254,11 @@ export async function recordCareerActivity(
   options: WearOptions & {
     occurredAt?: Date;
     settledBonusReduction?: number;
+    lessonUnits?: number;
+    settleGoalieOnly?: boolean;
+    goalieUnitLimit?:number;
+    defenseSpent?: number;
+    keeperTraining?: { focus: KeeperFocus; units: number; targeted: number };
     halfway?: boolean;
     workout?: { activeMs: number; volume: number; targetVolume: number; completed: boolean };
   } = {},
@@ -207,7 +272,9 @@ export async function recordCareerActivity(
   const key = [userId, tournament ? 'tournament_keeper' : activity.kind, attemptId];
   const previous = await client.query<{
     result: ReturnType<typeof amateurActivity> & {
+      keeperStyle?: KeeperStyle | undefined;
       gainedUnits?: number[];
+      gainedLevels?: number[];
       wear?: Awaited<ReturnType<typeof spendCareerWear>>;
     };
   }>(
@@ -215,7 +282,18 @@ export async function recordCareerActivity(
     key,
   );
   if (previous.rows[0]) return previous.rows[0].result;
-  const result = amateurActivity(activity);
+  const settlement = activity.kind === 'goalie' && options.settleGoalieOnly;
+  // A stopped drill already consumed its ice time, food and equipment on each verified shot.
+  const result = amateurActivity(settlement ? { ...activity, activeMs: 1 } : activity);
+  if(activity.kind==='goalie'&&options.goalieUnitLimit!==undefined){
+    for(const skill of result.skills.slice(3)) skill.units=Math.min(skill.units,options.goalieUnitLimit);
+  }
+  if (settlement) result.goalie = { total: 0, floor: 0 };
+  if (activity.kind === 'lesson' && options.lessonUnits != null) {
+    for (const gain of result.skills.slice(0, 3)) {
+      gain.units = Math.min(gain.units, options.lessonUnits);
+    }
+  }
   if (
     !row.goalie &&
     ((activity.kind === 'duel' && (!tournament || tournament.faced > 0)) ||
@@ -249,6 +327,10 @@ export async function recordCareerActivity(
     row.goalie?.updatedMs ?? 0,
   );
   const duration = 'activeMs' in activity ? activity.activeMs : options.workout?.activeMs ?? 0;
+  const training = options.keeperTraining;
+  if (row.goalie && training && training.targeted > 0) {
+    row.goalie.style = trainKeeper(row.goalie.style, training.focus, training.targeted);
+  }
   const player = row.player ?? newAthlete(now);
   const tracked = [
     ...player.skills,
@@ -279,10 +361,16 @@ export async function recordCareerActivity(
   ]);
   const receipt = {
     ...result,
+    ...(options.defenseSpent !== undefined ? { defenseSpent: options.defenseSpent } : {}),
+    ...(training ? { keeperStyle: row.goalie?.style } : {}),
+    // Preserve the actual change across curve thresholds and intervening activities.
+    ...(!tournament && ['gym', 'open', 'daily', 'bonus', 'duel'].includes(activity.kind)
+      ? { gainedLevels: tracked.map((s, i) => amateurSkillLevel(s.units) - amateurSkillLevel(before[i]!)) }
+      : {}),
     ...(wear ? { wear } : {}),
     ...(options.workout ? { workout: options.workout } : {}),
     ...(options.halfway ? { halfway: true } : {}),
-    ...(!tournament && ['daily', 'bonus', 'open', 'goalie', 'duel', 'gym'].includes(activity.kind)
+    ...(!tournament && ['daily', 'bonus', 'open', 'goalie', 'duel', 'gym','lesson'].includes(activity.kind)
       ? { gainedUnits: tracked.map((s, i) => s.units - before[i]!) }
       : {}),
   };

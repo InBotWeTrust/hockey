@@ -2,7 +2,8 @@ import type { InventoryEquipmentKind, InventoryState } from '../api/inventory.js
 import type { BonusGameCard, BonusSkillCode } from '../api/bonusGames.js';
 import { achievementThumbnailUrl } from '../achievements/artwork.js';
 import { catalogBonusGameArtwork, versionBonusGameArtwork } from '../game/bonusGameArtwork.js';
-import { artworkForInventoryItem, placeholderArtworkForKind } from '../screens/inventoryArtwork.js';
+import { goalieEquipmentArtwork } from '../screens/careerLockerItems.js';
+import { recoveryArtwork, equipmentTier, protectionParts, artworkForInventoryItem, placeholderArtworkForKind } from '../screens/inventoryArtwork.js';
 import {
   SHOP_CATEGORY_META,
   SHOP_CATEGORY_ORDER,
@@ -68,7 +69,7 @@ export function profileArtworkUrls(
     ...EQUIPMENT_ARTWORK_SLOTS.map(({ kind, equippedKey }) =>
       selectedEquipmentArtwork(inventory, kind, equippedKey),
     ),
-    recoveryItem?.imageUrl ?? '/inventory/recovery-30.webp',
+    recoveryItem ? artworkForInventoryItem(recoveryItem) : recoveryArtwork,
     ...profile.achievements.map((achievement) => achievementThumbnailUrl(achievement.photoUrl)),
     ...PROFILE_COMMUNITY_ARTWORK,
   ];
@@ -87,7 +88,14 @@ export function shopArtworkUrls(
       : [
           ...(selectedCategory === 'bar'
             ? ['/shop/products/bar-card-v1.webp', '/shop/products/bar-pool-cue-carbon-blue-v1.webp', '/shop/products/bar-messages-10-v1.webp', '/shop/products/bar-messages-30-v1.webp', '/shop/products/bar-messages-100-v1.webp']
-            : selectedCategory === 'goalie' || selectedCategory === 'uniform' || selectedCategory === 'arena' ? [SHOP_CATEGORY_META[selectedCategory].artworkUrl] : inventory.items[selectedCategory].map(artworkForInventoryItem)),
+            : selectedCategory === 'goalie'
+              ? (inventory.careerCatalog ?? []).flatMap(item =>
+                  item.kind === 'goalie_skates' || item.kind === 'goalie_protection'
+                    ? [goalieEquipmentArtwork(item.kind, item), ...(item.kind === 'goalie_protection'
+                      ? Object.values(protectionParts(equipmentTier(item))) : [])] : [])
+              : selectedCategory === 'uniform' || selectedCategory === 'arena'
+                ? [SHOP_CATEGORY_META[selectedCategory].artworkUrl]
+                : inventory.items[selectedCategory].map(artworkForInventoryItem)),
         ];
   return [
     ...new Set([

@@ -563,6 +563,39 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/course/*', () => {
     }
   });
 
+  it('keeps partial lesson progress without paying twice on a replay, restart or first clear', async () => {
+    await pool.query('insert into amateur_career(user_id,version) values($1,1)', [userId]);
+    await pool.query(`update game_settings set value=jsonb_set(value,'{targetGoals,first-shot}','3') where key='training.initial_course.config'`);
+    const start = async () => (await app.inject({method:'POST',url:'/duel/training/course/first-shot/start',headers:headers()})).json();
+    const shot = async (session: ReturnType<typeof JSON.parse>, index: number) => {
+      const offsets=getSessionPhaseOffsets(session.seed);
+      let t=0;
+      for (;t<20000;t+=5) if (Math.abs(simulateShooter(t+offsets.shooter,session.scene.speeds.shooter_frequency).x-286)<2)break;
+      const response=await app.inject({method:'POST',url:'/duel/training/course/first-shot/shot',headers:headers(),
+        payload:{run_id:session.run_id,shot_index:index,input:{tapTime:t,shooterTapTime:t},claimed_result:'goal'}});
+      expect(response.statusCode).toBe(200);
+      return response.json();
+    };
+    const first = await start();
+    expect(first.skill_units).toEqual([0,0,0]);
+    expect(first.skill_rewards).toEqual([600,600,600]);
+    const one=await shot(first,1);
+    expect(one).toMatchObject({credited_goal:true,skill_gains:[200,200,200],reward_granted:null});
+    expect(await shot(first,1)).toEqual(one);
+    const second=await start();
+    expect(second.skill_units).toEqual([200,200,200]);
+    expect(second.skill_rewards).toEqual([400,400,400]);
+    expect((await shot(second,1)).skill_gains).toBeUndefined();
+    expect((await shot(second,2)).skill_gains).toEqual([200,200,200]);
+    expect(await shot(second,3)).toMatchObject({skill_gains:[200,200,200],reward_granted:{stars:1,experience:1}});
+    const retry=await start();
+    expect(retry.skill_units).toBeUndefined();
+    expect(retry.skill_rewards).toBeUndefined();
+    expect((await shot(retry,1)).skill_gains).toBeUndefined();
+    const player=(await pool.query('select player from amateur_career where user_id=$1',[userId])).rows[0].player;
+    expect(player.skills.map((s:{units:number})=>s.units)).toEqual([600,600,600]);
+  });
+
   it('grants the first-clear reward once and unlocks the next exercise', async () => {
     await pool.query('insert into amateur_career(user_id,version) values($1,1)',[userId]);
     await pool.query(

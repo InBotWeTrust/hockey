@@ -475,9 +475,7 @@ describe('InventoryScreen', () => {
         ...Array.from({length:5},(_,i)=>`/section-panoramas/shop-${i}.webp`),
         cosmeticArtworkUrl('/shop/cosmetics/uniforms/red-line/locker.webp'),
         cosmeticArtworkUrl('/shop/cosmetics/arenas/toronto/cover.webp'),
-        '/inventory/recovery-15.webp?v=20260911-locker-equipment-v2',
-        '/inventory/recovery-30.webp?v=20260911-locker-equipment-v2',
-        '/inventory/recovery-60.webp?v=20260911-locker-equipment-v2',
+        cosmeticArtworkUrl('/locker-room/v1/recovery.webp'),
       ]),
     );
   });
@@ -1297,7 +1295,7 @@ describe('InventoryScreen', () => {
     expect(screen.getByRole('status')).toHaveClass('inventory-purchase-toast');
     expect(screen.getByRole('img', { name: 'Бронзовая клюшка' })).toHaveAttribute(
       'src',
-      '/inventory/stick-bronze.webp?v=20260911-locker-equipment-v2',
+      cosmeticArtworkUrl('/locker-room/v1/sticks/bronze.webp'),
     );
     expect(globalThis.fetch).toHaveBeenCalledWith(
       '/api/inventory/items/stick-bronze/purchase',
@@ -1327,9 +1325,16 @@ describe('InventoryScreen', () => {
     });
     renderInventory();
     fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Подробнее о Защита вратаря' }));
+    const card = await screen.findByRole('button', { name: 'Подробнее о Защита вратаря' });
+    const art = cosmeticArtworkUrl('/locker-room/career/gear/protection/bronze.webp');
+    expect(card.querySelector('img')).toHaveAttribute('src', art);
+    expect(card.querySelector('[data-tier=bronze]')).toBeInTheDocument();
+    expect(card.querySelector('[data-part=glove]')).toHaveAttribute('src',
+      cosmeticArtworkUrl('/locker-room/career/gear/amber/glove.webp'));
+    fireEvent.click(card);
     const details = within(await screen.findByRole('dialog', { name: offer.title }));
     await waitFor(() => expect(details.getByText('Щитки и ловушка')).toBeVisible());
+    expect(screen.getByRole('dialog', { name: offer.title }).querySelector('img')).toHaveAttribute('src', art);
     expect(details.getByText(/2.400 бросков/)).toBeVisible();
     expect(details.queryByLabelText(/^Монеты:/)).toBeNull();
     fireEvent.click(details.getByRole('button', { name: 'Купить' }));

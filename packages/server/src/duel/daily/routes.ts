@@ -1,3 +1,5 @@
+import { readAim } from '../../profile/aim.js';
+import { officialShot } from '@hockey/game-core';
 import { assertShotVersion } from '../../progression/coreVersion.js';
 import { dailyCareerState, debitDailyStick, soloPlan, soloSpeeds, soloStart, type SoloPlan } from '../../progression/solo.js';
 import { rememberResultContext, readResultComparison, type ResultComparison } from '../resultComparison.js';
@@ -133,6 +135,7 @@ interface DailyHistorySummary {
 }
 
 interface DailyStateResponse {
+  aim?: number;
   career?: NonNullable<Awaited<ReturnType<typeof dailyCareerState>>>['career'];
   completion_comparison?: ResultComparison | null;
   completion_reward?: { stars: number; experience: number } | null;
@@ -548,6 +551,7 @@ async function buildState(
     next_day_starts_at: nextDay,
     server_now: now.toISOString(),
     daily_seed: pool.daily_seed,
+    ...(pool.game_core_version >= 155 && pool.aim != null ? { aim: pool.aim } : {}),
     goalie_id: settings.daily.goalieId,
     shots_per_period: settings.daily.shotsPerPeriod,
     total_periods: settings.daily.totalPeriods,
@@ -710,10 +714,10 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
       const { rows } = await client.query<DayPoolRow>(
         `insert into day_pool
              (user_id, day_date, state, current_period,
-              period_started_at, game_core_version, daily_seed, career_plan)
-           values ($1, $2, 'period_active', 1, $3, $4, $5, $6)
+              period_started_at, game_core_version, daily_seed, career_plan, aim)
+           values ($1, $2, 'period_active', 1, $3, $4, $5, $6, $7)
         returning *`,
-        [req.user.id, localToday, now, GAME_CORE_VERSION, dailySeed, await soloPlan(client,req.user.id,parsed.data.gear)],
+        [req.user.id, localToday, now, GAME_CORE_VERSION, dailySeed, await soloPlan(client,req.user.id,parsed.data.gear), (await readAim(client, req.user.id)).aim],
       );
       await appendEvent(client, req.user.id, 'day_pool_created', {
         day_pool_id: rows[0]!.id,
@@ -870,12 +874,13 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
         goalieFrequency: periodSpeeds.goalieFrequency,
         goalFrequency: periodSpeeds.goalFrequency,
       };
+      const effects = { ...soloShotEffects(pool.game_core_version, skater), aim: pool.game_core_version >= 155 ? pool.aim ?? undefined : undefined };
       const result = resolvePerspectiveCourtShot(
         shotInput,
         goalieCfg,
         shotSeed,
         body.shot_index,
-        soloShotEffects(pool.game_core_version, skater),
+        effects,
         phaseOffsets,
       );
       const serverResult: 'goal' | 'save' | 'miss' = result.type;
@@ -891,7 +896,14 @@ export const dailyRoutes: FastifyPluginAsync<{ dailySeedSecret: string }> = asyn
           pool.current_period,
           body.shot_index,
           shotSeed,
-          JSON.stringify(shotInput),
+          JSON.stringify({
+            ...shotInput,
+            official: officialShot({
+              input: shotInput, skater, goalie: goalieCfg, seed: shotSeed, index: body.shot_index,
+              offsets: phaseOffsets, goal: serverResult === 'goal',
+              effects,
+            }),
+          }),
           serverResult,
           pool.game_core_version,
           now,

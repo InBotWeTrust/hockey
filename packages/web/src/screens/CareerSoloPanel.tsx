@@ -56,24 +56,29 @@ export function FatigueBar({ value, goalie = false }: { value: number; goalie?: 
 
 export function CareerGains({
   units,
+  levels,
   goalie = false,
 }: {
   units?: number[] | undefined;
+  levels?: number[] | undefined;
   goalie?: boolean;
 }) {
-  if (!units) return null;
+  const values = levels ?? units?.map((value) => value / 300);
+  if (!values) return null;
   return (
     <section
       className="career-gains"
+      style={{ flexWrap: 'wrap' }}
       aria-label={goalie ? 'Прогресс вратаря' : 'Прогресс хоккеиста'}
     >
+      {!levels && <small style={{ width: '100%', textAlign: 'center' }}>Очки развития</small>}
       {(goalie ? ['Скорость', 'Защита', 'Выносливость'] : ['Сила', 'Скорость', 'Выносливость']).map(
         (name, i) => (
           <span key={name}>
             {name}
             <b>
-              {units[i]
-                ? '+' + (units[i]! / 300).toLocaleString('ru-RU', { maximumFractionDigits: 3 })
+              {values[i]
+                ? '+' + values[i]!.toLocaleString('ru-RU', { maximumFractionDigits: values[i]! < 0.0005 ? 4 : 3 })
                 : '0'}
             </b>
           </span>

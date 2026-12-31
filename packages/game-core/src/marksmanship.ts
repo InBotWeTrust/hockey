@@ -1,3 +1,4 @@
+import { aimRules } from './aim.js';
 import {
   PERSPECTIVE_COURT_GOALIE_VISUAL_X_SCALE,
   PERSPECTIVE_COURT_GOAL_VISUAL_OFFSET_X_SCALE,
@@ -850,6 +851,13 @@ function measurementsForV5Shot(input: MarksmanshipShotInput, puckX: number): Mar
     goalieCrossTime,
   );
   const goal = getPerspectiveCourtGoalOpening(shot, effectiveGoalie, input.phaseOffsets, goalCrossTime);
+  const aim = input.stickEffects?.aim;
+  if (aim !== undefined) {
+    const center = (goal.xMin + goal.xMax) / 2;
+    const half = 44 - aimRules(aim, input.stickEffects?.career?.postCut).post;
+    goal.xMin = center - half;
+    goal.xMax = center + half;
+  }
   const shooterTime = ((input.shooterMotionAt?shot.shooterMotionTime:undefined) ?? shot.shooterTapTime ?? shot.tapTime) + input.phaseOffsets.shooter;
   const shooterAt = simulateShooter(shooterTime, shot.shooterFrequency).x;
   const shooterBefore = simulateShooter(shooterTime - 5, shot.shooterFrequency).x;
@@ -914,8 +922,12 @@ export function resolveMarksmanshipShotContext(
     ? measurementsForV4Shot(input, resultX(input, result)) : undefined;
   const v5Measurements = input.scoring.version === 5
     ? measurementsForV5Shot(input, resultX(input, result)) : undefined;
-  const v6Measurements = input.scoring.version === 6
+  const v6Measurements: MarksmanshipV6Measurements | undefined = input.scoring.version === 6
     ? measurementsForV5Shot(input, resultX(input, result)) : undefined;
+  if (input.stickEffects?.aim !== undefined && result.type === 'goal' && v6Measurements &&
+      v6Measurements.puckX >= v6Measurements.goalieMin && v6Measurements.puckX <= v6Measurements.goalieMax) {
+    v6Measurements.throughPads = true;
+  }
   const v4CounterDirection = v4Measurements === undefined ? undefined
     : classifyMarksmanshipV4Score(v4Measurements).availableTechniques.includes('counter_direction');
   const v5CounterDirection = v5Measurements === undefined || result.type !== 'goal' ? undefined

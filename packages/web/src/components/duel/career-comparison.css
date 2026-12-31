@@ -7,6 +7,25 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+.modal-card.career-vs--invite,
+.career-vs--invite > div:last-child {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.modal-card.career-vs--invite {
+  overflow: hidden;
+}
+.career-vs--invite .career-vs__content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: -14px;
+  padding-inline: 14px;
+}
+.career-vs__replies {
+  flex: none;
+  padding-top: 12px;
+}
 .career-vs__teams {
   display: grid;
   position: relative;
@@ -216,23 +235,20 @@
 .career-passport section {
   margin-top: 10px;
 }
+button.game-scoreboard__status-line {
+  pointer-events: auto;
+  cursor: pointer;
+  width: 100%;
+  border-inline: 0;
+  border-bottom: 0;
+  text-align: left;
+  font-family: inherit;
+}
 .game-scoreboard__compare {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 4px;
-  position: relative;
-  pointer-events: auto;
-  background: none;
-  border: 0;
-  color: inherit;
-  padding: 0;
-  font: inherit;
-  letter-spacing: inherit;
-}
-.game-scoreboard__compare::before {
-  content: '';
-  position: absolute;
-  inset: -10px 0;
 }
 .game-scoreboard__compare svg {
   flex-shrink: 0;

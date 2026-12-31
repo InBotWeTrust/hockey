@@ -63,6 +63,8 @@ describe('TrainingHistorySection', () => {
     expect(within(modal).getByText('20 из 40')).toBeInTheDocument();
     expect(within(modal).getByText('40 из 100')).toBeInTheDocument();
     expect(within(modal).getByText('50%')).toBeInTheDocument();
+    expect(within(modal).queryByText('Статистика бросков')).toBeNull();
+    expect(within(modal).queryByText('Дисциплина')).toBeNull();
   });
 });
 
@@ -79,5 +81,6 @@ it('renders saves and the goalie exercise instead of skater goals', async () => 
   const dialog = screen.getByRole('dialog');
   expect(dialog).toHaveTextContent('Защита');
   expect(dialog).toHaveTextContent('15 из 21');
+  expect(within(dialog).queryByText('Статистика бросков')).toBeNull();
   expect(screen.queryByText('Голы')).toBeNull();
 });

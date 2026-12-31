@@ -1,11 +1,11 @@
 import { beginnerSpeeds } from '../../progression/solo.js';
-import { recordCareerActivity } from '../../progression/career.js';
+import { readCareer, recordCareerActivity } from '../../progression/career.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import {
-  GAME_CORE_VERSION, isShotCoreVersionCompatible,
+  amateurActivity, addAmateurSkillUnits, GAME_CORE_VERSION, isShotCoreVersionCompatible,
   STICK_NEUTRAL,
   getPerspectiveCourtGoalOpening,
   getGoalie,
@@ -82,7 +82,21 @@ interface InitialTrainingStats {
   goals: number;
 }
 
+// Only a new best fraction earns points. Restarts and changes to the goal count
+// cannot pay more than the original first-clear budget across all attempts.
+async function lessonBudget(client: PoolClient, user: string, key: InitialTrainingExerciseKey) {
+  const lesson = INITIAL_TRAINING_EXERCISE_KEYS.indexOf(key) + 1;
+  const activity = { kind: 'lesson', lesson, firstCompletion: true } as const;
+  const full = amateurActivity(activity).skills[0].units;
+  const { rows } = await client.query<{ paid: number }>(
+    `select coalesce(sum((result #>> '{skills,0,units}')::int),0)::int as paid
+       from amateur_career_event where user_id=$1 and source='lesson'
+        and (attempt_id=$2 or attempt_id like $2 || ':%')`, [user, key]);
+  return { activity, full, paid: rows[0]!.paid };
+}
+
 interface InitialTrainingShotResponse {
+  skill_gains?: number[];
   server_result: ShotResult['type'];
   feedback_code: ReturnType<typeof feedbackCode>;
   credited_goal: boolean;
@@ -358,8 +372,19 @@ export const initialTrainingCourseRoutes: FastifyPluginAsync<{
         );
         const settings = await getGameSettings(client);
         const preset = beginnerSpeeds();
+        const career = exercise.state === 'available' ? await readCareer(client, req.user.id) : null;
+        let rewards: number[] | undefined;
+        if (career) {
+          const { full, paid } = await lessonBudget(client, req.user.id, exerciseKey);
+          rewards = career.player.skills.map(({ units }) =>
+            addAmateurSkillUnits(units, Math.max(0, full - paid) / 300) - units);
+        }
         return {
           run_id: runId,
+          ...(rewards && career ? {
+            skill_rewards: rewards,
+            skill_units: career.player.skills.map(({ units }) => units),
+          } : {}),
           exercise,
           seed,
           game_core_version: GAME_CORE_VERSION,
@@ -536,11 +561,6 @@ export const initialTrainingCourseRoutes: FastifyPluginAsync<{
             if (user.rows[0] === undefined) {
               throw new AppError('not_found', 'user not found', 404);
             }
-            await recordCareerActivity(client, req.user.id, exerciseKey, {
-              kind: 'lesson',
-              lesson: INITIAL_TRAINING_EXERCISE_KEYS.indexOf(exerciseKey) + 1,
-              firstCompletion: true,
-            }, { occurredAt: now });
             if (config.rewardExperience > 0) {
               await observeCareerExperience(client, req.user.id, {
                 eventKey: `initial-training:${exerciseKey}:reward`,
@@ -558,7 +578,20 @@ export const initialTrainingCourseRoutes: FastifyPluginAsync<{
             await grantInitialTrainingOpenAccess(client, req.user.id, 'course', now);
           }
         }
+        let gains: number[] | undefined;
+        if (assessment.credited && (completed ? !!rewardGranted :
+          !(await fetchInitialTrainingCompletions(client, req.user.id)).has(exerciseKey))) {
+          const { activity, full, paid } = await lessonBudget(client, req.user.id, exerciseKey);
+          const earned = Math.min(full, Math.round(full * nextStats.goals / targetGoals));
+          if (earned > paid) {
+            const receipt = await recordCareerActivity(client, req.user.id,
+              completed ? exerciseKey : exerciseKey + ':' + earned,
+              activity, { occurredAt: now, lessonUnits: earned - paid });
+            gains = receipt?.gainedUnits;
+          }
+        }
         const response: InitialTrainingShotResponse = {
+          ...(gains ? { skill_gains: gains } : {}),
           server_result: result.type,
           feedback_code: feedbackCode(result, shotInput, goalieConfig, offsets, assessment.wrongZone),
           credited_goal: assessment.credited,

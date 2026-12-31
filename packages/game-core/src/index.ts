@@ -1,4 +1,7 @@
+export * from './aim.js';
+export * from './officialTechnique.js';
 export * from './amateurClassic.js';
+export * from './keeperStyle.js';
 export { GAME_CORE_VERSION, isShotCoreVersionCompatible } from './version.js';
 export { OBSERVATION_BANK_VERSION, getObservationScene, validateObservationScene,
   evaluateObservationDecision, type ObservationScene, type ObservationStepKey,
@@ -27,7 +30,7 @@ export { evaluateAdvancedTrainingContinuousShot, findNextAdvancedTrainingWindow,
   ADVANCED_TRAINING_WINDOW_SCAN_STEP_MS, ADVANCED_TRAINING_WINDOW_SCAN_HORIZON_MS,
   type AdvancedTrainingContinuousContext, type AdvancedTrainingWindow,
 } from './advancedTrainingContinuous.js';
-export { getAdvancedTrainingEpisode, sampleAdvancedTrainingEpisode,
+export { GOALIE_WIDTH as EPISODE_GOALIE_WIDTH, getAdvancedTrainingEpisode, sampleAdvancedTrainingEpisode,
   evaluateAdvancedTrainingEpisodeShot, validateAdvancedTrainingEpisode,
   type AdvancedTrainingEpisodeProfile, type AdvancedTrainingEpisodeSample,
 } from './advancedTrainingEpisode.js';
@@ -73,6 +76,7 @@ export {
   PERSPECTIVE_COURT_VISUAL_X_CENTER,
   getPerspectiveCourtGoalOpening,
   getPerspectiveCourtGoalieHitbox,
+  perspectiveGoalieWidth,
   resolvePerspectiveCourtEmptyGoalShot,
   resolvePerspectiveCourtShot,
 } from './court/perspective.js';
@@ -253,6 +257,9 @@ export {
 } from './amateurProgression.js';
 export {
   amateurActivity,
+  openDiscipline,
+  OPEN_ENDURANCE_TIERS,
+  openEndurancePercent,
   type AmateurActivity,
   type AmateurWearEvent,
   type AmateurLoad,
@@ -276,3 +283,9 @@ export {
   type AmateurReplacement,
 } from './amateurWear.js';
 export * from './gym.js';
+export * as practiceDrills from './practice/drills.js';
+export * as practiceConeSpeed from './practice/coneSpeed.js';
+export * as practiceSlalom from './practice/slalom.js';
+export * as practiceDefense from './practice/motion.js';
+export * as practiceRewards from './practice/rewards.js';
+export * from './practice/replay.js';

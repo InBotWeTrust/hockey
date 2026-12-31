@@ -1,3 +1,5 @@
+import { readAim } from '../profile/aim.js';
+import { officialShot } from '@hockey/game-core';
 import { assertShotVersion } from '../progression/coreVersion.js';
 import { readCareer, settleCareerClassicPeriod } from '../progression/career.js';
 import { equipmentSnapshot } from '../progression/economy.js';
@@ -69,7 +71,7 @@ interface ClassicSessionRow {
   tournament_day: number;
   state: ClassicSessionState;
   current_period: number;
-  rules_snapshot: TournamentClassicRules & { careerGear?: EquipmentSnapshot };
+  rules_snapshot: TournamentClassicRules & { careerGear?: EquipmentSnapshot; aim?: number };
   game_core_version: number;
   session_seed: string;
   period_started_at: Date | null;
@@ -97,6 +99,7 @@ export interface ClassicPeriodLogEntry {
 }
 
 export interface ClassicGameState {
+  aim?: number;
   careerFatigue?: number;
   career?: ClassicSkater & {
     amateur: true; gearVersion: number; sceneMs: number; skaterMs: number;
@@ -1311,6 +1314,7 @@ async function buildState(
     next_day_starts_at: session.closes_at.toISOString(),
     server_now: now.toISOString(),
     daily_seed: session.session_seed,
+    ...(session.game_core_version >= 155 && session.rules_snapshot.aim !== undefined ? { aim: session.rules_snapshot.aim } : {}),
     goalie_id: session.rules_snapshot.goalieId,
     shots_per_period: session.rules_snapshot.shotsPerPeriod,
     period_duration_ms: session.rules_snapshot.periodDurationMs,
@@ -1618,12 +1622,18 @@ export async function startClassicGamePeriod(
         input.now,
       ],
     );
+    // A preview can exist long before play. Pin aim only when period one starts.
+    const aim = session.game_core_version >= 155 && periodNumber === 1
+      ? (await readAim(client, input.userId)).aim
+      : null;
     const { rows } = await client.query<ClassicSessionRow>(
       `update tournament_classic_session
           set state = 'period_active', current_period = current_period + 1,
+              rules_snapshot = case when $3::float8 is null then rules_snapshot
+                else jsonb_set(rules_snapshot, '{aim}', to_jsonb($3::float8)) end,
               period_started_at = $2, break_started_at = null, updated_at = $2
         where id = $1 returning *`,
-      [session.id, input.now],
+      [session.id, input.now, aim],
     );
     session = rows[0]!;
     await appendEvent(client, input.userId, 'tournament_classic_period_started', {
@@ -1791,12 +1801,13 @@ export async function submitClassicGameShot(
         preset.goalFrequency +
         activeItems.reduce((sum, item) => sum + item.effectGoalFrequencyDelta, 0),
     };
+    const effects = { ...soloShotEffects(session.game_core_version, skater), aim: session.game_core_version >= 155 ? session.rules_snapshot.aim : undefined };
     const result = resolvePerspectiveCourtShot(
       shotInput,
       getGoalie(session.rules_snapshot.goalieId),
       shotSeed,
       input.shotIndex,
-      soloShotEffects(session.game_core_version, skater),
+      effects,
       getSessionPhaseOffsets(session.session_seed),
     );
     const serverResult: ShotResult = result.type;
@@ -1811,7 +1822,14 @@ export async function submitClassicGameShot(
         session.current_period,
         input.shotIndex,
         shotSeed,
-        JSON.stringify(shotInput),
+        JSON.stringify({
+          ...shotInput,
+          official: officialShot({
+            input: shotInput, skater, goalie: getGoalie(session.rules_snapshot.goalieId),
+            seed: shotSeed, index: input.shotIndex, offsets: getSessionPhaseOffsets(session.session_seed),
+            goal: serverResult === 'goal', effects,
+          }),
+        }),
         serverResult,
         session.game_core_version,
         now,

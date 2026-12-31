@@ -1,5 +1,7 @@
 // Content versions invalidate browser and service-worker image caches.
 export const storyImageVersions: Record<string, string> = {
+  "teammate.webp": "ccf76a249450",
+  "team-kit.webp": "77a8a2973faf",
   "scene-01-court-players.webp": "cb02f9676535",
   "scene-01-court.webp": "cad389e0699c",
   "scene-02-car-off.webp": "fec25be24d09",

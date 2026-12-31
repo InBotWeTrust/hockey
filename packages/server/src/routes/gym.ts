@@ -2,10 +2,10 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { replayGym, GAME_CORE_VERSION, type GymAttempt } from '@hockey/game-core';
+import { gymIntensity, replayGym, GAME_CORE_VERSION, type GymAttempt } from '@hockey/game-core';
 import { AppError } from '../plugins/errors.js';
 import { assertGameplayActionAllowed } from '../duel/gameplayLocks.js';
-import { readCareer } from '../progression/career.js';
+import { gymAttemptLifetimeMs, readCareer } from '../progression/career.js';
 import { gymInput, settleVerifiedGym } from '../progression/gym.js';
 
 const run = z
@@ -99,7 +99,8 @@ export const gymRoutes: FastifyPluginAsync = async (app) => {
     try {
       const state = await profile(db, user, new Date());
       const { rows } = await db.query(
-        `select occurred_at as at,activity->>'exercise' as exercise,result->'workout' as workout,result->'gainedUnits' as units
+        `select occurred_at as at,activity->>'exercise' as exercise,result->'workout' as workout,result->'gainedUnits' as units,
+ (result->'gainedLevels'->>(case when activity->>'exercise'='run' then 2 else 0 end))::float8 as "levelGain"
  from amateur_career_event where user_id=$1 and source='gym'
  and occurred_at>=($2::date::timestamp at time zone 'Europe/Moscow')
  and occurred_at<(($2::date+interval '1 month') at time zone 'Europe/Moscow') order by occurred_at desc`,
@@ -116,11 +117,15 @@ export const gymRoutes: FastifyPluginAsync = async (app) => {
         count: number;
         volume: number;
         units: number;
+        levelGain: number | null;
       }>(
         `select activity->>'exercise' as exercise, count(*)::int as count,
                 sum(floor((result->'workout'->>'volume')::float8))::float8 as volume,
                 coalesce(sum((result->'gainedUnits'->>(case when activity->>'exercise'='run'
-                  then 2 else 0 end))::int),0)::float8 as units
+                  then 2 else 0 end))::int),0)::float8 as units,
+                case when bool_and(result ? 'gainedLevels')
+                  then sum((result->'gainedLevels'->>(case when activity->>'exercise'='run'
+                    then 2 else 0 end))::float8) end as "levelGain"
          from amateur_career_event
          where user_id=$1 and source='gym' and activity->>'exercise' in ('barbell','run')
          group by 1`,
@@ -156,6 +161,27 @@ export const gymRoutes: FastifyPluginAsync = async (app) => {
       return attempt;
     });
   });
+  async function discardAttempt(db: PoolClient, user: string, id: string) {
+    const removed = await db.query(
+      'delete from career_gym_attempt where user_id=$1 and id=$2',
+      [user, id],
+    );
+    if (!removed.rowCount) return;
+    // Keep ordinary recovery, but never let a later bar pulse cover the cancelled workout.
+    const career = await readCareer(db, user);
+    if (career) await db.query(
+      'update amateur_career set player=$2 where user_id=$1 and player is not null',
+      [user, career.player],
+    );
+  }
+  app.post('/gym/cancel', auth, async (req) => {
+    const { id } = finish.pick({ id: true }).parse(req.body);
+    const user = req.user.id;
+    return transaction(user, async (db) => {
+      await discardAttempt(db, user, id);
+      return { ok: true };
+    });
+  });
   app.post('/gym/finish', auth, async (req) => {
     const { id, touches } = finish.parse(req.body);
     const user = req.user.id;
@@ -176,7 +202,10 @@ export const gymRoutes: FastifyPluginAsync = async (app) => {
       }
       const { attempt, started_at } = row;
       const elapsed = now.getTime() - started_at.getTime();
-      if (attempt.version !== GAME_CORE_VERSION || elapsed > 180000) throw conflict();
+      // Core changes in 153–167 preserve the gym replay rules from 152.
+      const compatible = attempt.version === GAME_CORE_VERSION ||
+        (GAME_CORE_VERSION === 169 && [152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168].includes(attempt.version));
+      if (!compatible || elapsed > gymAttemptLifetimeMs) throw conflict();
       let score;
       try {
         score = replayGym(attempt, touches);
@@ -187,10 +216,14 @@ export const gymRoutes: FastifyPluginAsync = async (app) => {
       }
       if (score && elapsed < score.activeMs)
         throw new AppError('bad_request', 'Упражнение ещё не завершено');
+      if (!score) {
+        await discardAttempt(db, user, id);
+        return { workout: null };
+      }
       await db.query('delete from career_gym_attempt where user_id=$1', [user]);
-      if (!score) return { workout: null };
       return settleVerifiedGym(db, user, {
         ...score,
+        ...(attempt.version >= 167 ? { intensity: gymIntensity(attempt.config) } : {}),
         attemptId: id,
         exercise: attempt.config.exercise,
         config: attempt.config,

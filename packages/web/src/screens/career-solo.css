@@ -124,21 +124,9 @@ section.career-solo--gear {
   place-items: center;
   width: clamp(44px, 12vw, 52px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  background: #ffffff80;
-  box-shadow: 0 2px 6px #173a6229;
-}
-.daily-gear-icon > img {
-  position: absolute;
-  inset: 0;
-}
-.career-solo .daily-gear-icon[data-slot='goalie_protection'] > img {
-  object-fit: contain;
-  padding: 2px 0 5px;
-  border-radius: 0;
 }
 .daily-gear-icon:has(svg) {
+  border-radius: 50%;
   border: 1.5px dashed #28466580;
   color: #284665;
   background: #ffffff40;
@@ -305,11 +293,6 @@ section.training-rink-setup[data-mode='goalie'] {
 .bonus-career-gear .career-match-gear {
   margin: 15px auto 22px;
   gap: 20px;
-}
-.bonus-career-gear .career-match-gear img,
-.career-solo .career-match-gear img {
-  border-radius: 50%;
-  object-fit: cover;
 }
 .career-gains {
   display: flex;

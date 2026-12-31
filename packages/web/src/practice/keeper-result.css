@@ -1,0 +1,102 @@
+.modal-card.keeper-result {
+  width: min(100%, 372px);
+  max-height: calc(100dvh - 40px - var(--app-safe-top, 0px) - var(--app-safe-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.keeper-result .modal-title {
+  text-align: center;
+  font-size: 21px;
+}
+.kr-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+  margin: 0;
+}
+.kr-metrics > div + div {
+  border-left: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.kr-metrics dt,
+.kr-progress thead th {
+  font-weight: 500;
+  opacity: 0.76;
+  font-size: clamp(11px, 3vw, 13px);
+}
+.kr-metrics dd {
+  margin: 3px 0 0;
+  font-weight: 750;
+  font-size: clamp(16px, 4.8vw, 20px);
+}
+.kr-zone {
+  margin: 13px auto 0;
+}
+.kr-zone .kz-rink {
+  border-radius: 14px;
+}
+.kr-zone .kz-rink svg {
+  max-height: clamp(108px, 19dvh, 165px);
+}
+.kr-progress h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.kr-progress table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 14px;
+}
+.kr-progress :is(td, th) {
+  padding: 5px 0;
+}
+.kr-progress th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.kr-progress tbody tr {
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.kr-progress td:last-child {
+  font-weight: 700;
+}
+.kr-progress td[data-change='better'] {
+  color: #158055;
+}
+.kr-progress td[data-change='worse'] {
+  color: #b04c22;
+}
+:root:not([data-theme='light']) .kr-progress td[data-change='better'] {
+  color: #60e5ac;
+}
+:root:not([data-theme='light']) .kr-progress td[data-change='worse'] {
+  color: #ffb28e;
+}
+.kr-note,
+.kr-progress p {
+  font-size: 13px;
+  line-height: 1.35;
+  margin: 10px 0 0;
+  opacity: 0.8;
+}
+.keeper-result .modal-actions {
+  margin-top: 14px;
+  gap: 8px;
+}
+@media (max-height: 700px) {
+  .modal-card.keeper-result {
+    padding: 14px;
+  }
+  .kr-progress :is(td, th) {
+    padding: 3px 0;
+  }
+  .kr-zone .kz-rink svg {
+    max-height: 104px;
+  }
+  .keeper-result .modal-actions .btn {
+    min-height: 44px;
+  }
+}

@@ -1,6 +1,8 @@
+import { amateurActivity } from '../src/amateurActivity.js';
 import { it, expect } from 'vitest';
 import {
   gymSession,
+  gymIntensity,
   gymPlan,
   replayGym,
   treadmill,
@@ -89,4 +91,17 @@ it('limits partial running credit by metres covered and a physically possible pr
   expect(plan.quality).toBeLessThanOrEqual(
     (base * gymSession(a).run!.maxDistance) / score.targetVolume,
   );
+});
+
+it.each([
+  { exercise: 'barbell', goal: 12, weight: 120 },
+  { exercise: 'run', program: 2, seconds: 60, pace: 24 },
+] as const)('adds at most a quarter to general fatigue without crediting unearned work for $exercise', (config) => {
+  const event = { kind: 'gym', exercise: config.exercise, quality: 0.3 } as const;
+  const base = amateurActivity(event);
+  const hard = amateurActivity({ ...event, intensity: gymIntensity(config) });
+  expect(base.player).toEqual({ total: 6, floor: 2 });
+  expect(hard.player).toEqual({ total: 7.5, floor: 2.5 });
+  expect(hard.skills).toEqual(base.skills);
+  expect(gymPlan({ ...attempt, config }, true).quality).toBeGreaterThan(gymPlan({ ...attempt, config }).quality);
 });

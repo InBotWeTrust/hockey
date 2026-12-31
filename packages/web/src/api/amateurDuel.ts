@@ -147,7 +147,25 @@ export interface AmateurDuelRules {
   tournamentLoadoutLifecycleVersion?: 1;
 }
 
+export interface DuelGearChange {
+  slot: 'stick' | 'skates' | 'nutrition' | 'goalie_skates' | 'goalie_protection';
+  from: string;
+  tier: 1 | 2 | 3 | null;
+}
+
+export type BreakGearChange = {
+  slot: DuelGearChange['slot'];
+  id: string | null;
+  period: number;
+  opponentPeriod: number;
+};
+export type BreakGear = Partial<Record<BreakGearChange['slot'], {
+  id: string; remaining: number; capacity: number; rarity: AmateurDuelLoadoutItem['rarity'];
+}>>;
 export interface AmateurDuelParticipant {
+  break_gear?: BreakGear;
+  break_balances?: Record<string,number>;
+  gear_changes?: DuelGearChange[];
   classic?: ClassicTeam;
   team?: ClassicTeam;
   uniform_sprites?: Record<string, string> | null;
@@ -288,6 +306,7 @@ export interface AmateurDuelMatch {
   accepted_at: string | null;
   settled_at: string | null;
   gainedUnits?: number[];
+  gainedLevels?: number[];
   earned_reward?: { stars: number; experience: number } | null;
   fight_rewards?: Array<{ fight_id: string; won: boolean; stars: number; experience: number }>;
   created_at: string;
@@ -299,6 +318,22 @@ export interface AmateurDuelMatch {
   rules: AmateurDuelRules;
   me: AmateurDuelParticipant;
   opponent: AmateurDuelParticipant;
+}
+
+type ComparisonSide = Pick<AmateurDuelParticipant,
+  'display_name' | 'avatar_url' | 'uniform_sprites' | 'home_arena_artwork_url' | 'classic' | 'team'>;
+
+export interface DuelComparison {
+  me: ComparisonSide;
+  opponent: ComparisonSide;
+  head_to_head?: { me: DuelTotals; opponent: DuelTotals };
+}
+
+export function previewDuelComparison(opponentId: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ opponent_user_id: opponentId });
+  return apiFetch<{ comparison: DuelComparison | null }>(
+    '/duel/amateur/challenge/comparison?' + query, { signal },
+  );
 }
 
 export interface AmateurDuelFight {
@@ -677,7 +712,7 @@ export function startAmateurDuelPeriod(
 
 export function updateAmateurDuelLoadout(
   matchId: string,
-  loadout: Pick<AmateurDuelLoadoutSelection, 'stick'>,
+  loadout: Pick<AmateurDuelLoadoutSelection, 'stick'> | BreakGearChange,
 ): Promise<{ match: AmateurDuelMatchState }> {
   return amateurMutation(
     apiFetch<{ match: AmateurDuelMatchState }>(`/duel/amateur/matches/${matchId}/loadout`, {

@@ -14,7 +14,7 @@ const me = {
 const opponent = {
   display_name: 'Антон',
   home_arena_artwork_url: '/bonus-games/world-tour/arenas/helsinki.webp',
-  classic: classicTeam(athlete, athlete, { stick: 3 }),
+  classic: classicTeam(athlete, {...athlete,style:{bias:1,pads:0}}, { stick: 3 }),
 };
 const stats = {
   played: 0,
@@ -59,6 +59,9 @@ describe('Career comparison', () => {
     expect(screen.getByText('Без бонусов экипировки')).toBeTruthy();
     expect(screen.getByText('Защита')).toBeTruthy();
     expect(screen.getByText('21%')).toBeTruthy();
+    expect(screen.queryByText('Слева')).toBeNull();
+    expect(screen.queryByText('Справа')).toBeNull();
+    expect(screen.getAllByRole('img',{name:/Ширина защиты .*максимальный просвет/})).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Хоккеист · Иван' }));
     expect(screen.getByText('Сила')).toBeTruthy();
     expect(screen.getAllByText('95%').length).toBe(2);

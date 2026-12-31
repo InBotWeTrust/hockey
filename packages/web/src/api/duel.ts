@@ -44,7 +44,8 @@ export interface DailyHistoryResponse {
 }
 
 export interface DailyStateResponse {
-  career?: ClassicSkater & { gearVersion?:number; flightRemainingMs?:number; amateur: boolean; sceneMs:number; skaterMs:number; pauseStart?:string; pauseEnd?:string; gainedUnits?: number[]; stick?: {remaining:number; capacity:number} | null };
+  aim?: number;
+  career?: ClassicSkater & { gearVersion?:number; flightRemainingMs?:number; amateur: boolean; sceneMs:number; skaterMs:number; pauseStart?:string; pauseEnd?:string; gainedUnits?: number[]; gainedLevels?: number[]; stick?: {remaining:number; capacity:number} | null };
   completion_comparison?: CompletionComparisonData | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: DailyState;

@@ -56,3 +56,26 @@ it('keeps shortcut guidance across visits until a shortcut is dragged', () => {
  }
  expect(screen.queryByRole('status')).toBeNull();
 });
+
+it('acknowledges the floating pair with the primary action',()=>{
+ const show=()=>render(<WindowHandleHint owner="pair-primary" kind="shortcuts"/>);
+ const first=show();
+ fireEvent.click(screen.getByRole('button',{name:'Понятно'}));
+ expect(screen.queryByRole('status')).toBeNull();
+ first.unmount();
+ show();
+ expect(screen.queryByRole('status')).toBeNull();
+});
+
+it('waits for layout before placing the two shortcuts on first entry',()=>{
+ let ready=false;
+ vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockImplementation(()=>ready?new DOMRect(0,0,390,800):new DOMRect(0,0,1,1));
+ render(<div className="app-shell">{[0,60].map(offset=>
+   <FloatingShortcut key={offset} owner="layout" storagePrefix={'layout-'+offset} side="left"
+     initialTopFraction={.4} initialTop={offset} label={offset?'Чат':'Игры'} count={0} badgeLabel="Новые" icon={null} onOpen={()=>{}}/>
+ )}</div>);
+ ready=true;
+ fireEvent(window,new Event('resize'));
+ expect(screen.getByRole('button',{name:'Игры'}).style.top).toBe('320px');
+ expect(screen.getByRole('button',{name:'Чат'}).style.top).toBe('380px');
+});

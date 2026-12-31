@@ -13,6 +13,7 @@ import { AmateurStoryFlow } from './AmateurStoryFlow.js';
 
 interface OnboardingFlowProps {
   runId: string;
+  beforeComplete?: () => void;
   required: OnboardingRequired;
   onCompleted: (result: OnboardingRequiredResponse) => void;
   mode?: 'required' | 'preview';
@@ -23,6 +24,7 @@ interface OnboardingFlowProps {
 
 export function OnboardingFlow({
   runId,
+  beforeComplete,
   required,
   onCompleted,
   mode = 'required',
@@ -93,6 +95,7 @@ export function OnboardingFlow({
         setLifecycleError('view');
         return;
       }
+      beforeComplete?.();
       const result = await completeOnboarding(runId);
       onCompleted(result);
     } catch {

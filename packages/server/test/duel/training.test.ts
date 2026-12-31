@@ -581,6 +581,17 @@ describe.skipIf(!hasIntegrationEnv)('/duel/training/*', () => {
     expect(shot.statusCode).toBe(409);
   });
 
+  it('resumes version 141 open practice without enrolling an existing player', async () => {
+    expect((await startTraining(2)).statusCode).toBe(200);
+    await pool.query('update training_session set game_core_version=141, career_plan=null where user_id=$1', [userId]);
+    expect((await getState()).state).toBe('active');
+    expect((await submitShot(1)).statusCode).toBe(200);
+    expect((await submitShot(1)).statusCode).toBe(409);
+    const shots = await pool.query('select game_core_version from shot_session where user_id=$1', [userId]);
+    expect(shots.rows).toEqual([{ game_core_version: 141 }]);
+    expect((await pool.query('select 1 from amateur_career where user_id=$1', [userId])).rowCount).toBe(0);
+  });
+
   it('records shots without incrementing lifetime daily totals', async () => {
     await startTraining(2);
     const r = await submitShot(1);

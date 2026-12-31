@@ -62,6 +62,12 @@ export const PERSPECTIVE_GOALIE_OPTIONS: GoalieOptions = {
   saveVisualYOffset: 10,
 };
 
+export const TRAINING_AMATEUR_GOALIE_OPTIONS: GoalieOptions = {
+  ...PERSPECTIVE_GOALIE_OPTIONS,
+  idleSpriteUrl: '/sprites/training-goalie-amateur.webp',
+  saveSpriteUrl: '/sprites/training-goalie-amateur-save.webp',
+};
+
 export const PERSPECTIVE_PUCK_OPTIONS: PuckOptions = {
   radiusScaleX: 1.16,
   radiusScaleY: 0.82,

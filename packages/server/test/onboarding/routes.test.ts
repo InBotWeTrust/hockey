@@ -1,3 +1,8 @@
+import { once } from 'node:events';
+import { visitorState } from '../../src/bar/visitorService.js';
+import { effectiveAmateurSkill, barDarts, barPool, barCheckers, barBattleship, durak } from '@hockey/game-core';
+import { practiceDrills,practiceDefense,practiceSlalom,practiceRewards,amateurSkillLevel } from '@hockey/game-core';
+import * as aimProfile from '../../src/profile/aim.js';
 import { getGameplayLockState } from '../../src/duel/gameplayLocks.js';
 import { playCareerDay } from './gameDay.js';
 import { playCareerWeek } from './gameWeek.js';
@@ -893,7 +898,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
             getGoalie(daily.goalie_id),
             seed,
             1,
-            STICK_NEUTRAL,
+            { ...STICK_NEUTRAL, aim: daily.aim },
             offsets,
           ).type === 'goal'
         )
@@ -998,6 +1003,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
         const players = [player.authorization, rival.authorization];
         for (const token of players)
           expect((await post(token, 'period/start')).statusCode).toBe(200);
+        const spectator = await barScenario(true);
         const startedAt = Date.now();
         for (let i = 1; i <= 3; i++) {
           vi.setSystemTime(startedAt + 2000 * i);
@@ -1012,6 +1018,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
             const predicted = classicShot({
               attack: p.classic,
               defense: m.opponent.classic,
+              aim: m.stick_effects.aim,
               sceneMs: input.tapTime,
               shooterMs: input.shooterTapTime,
               seed: deriveShotSeed(m.match_seed, 1, i),
@@ -1022,12 +1029,21 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
             const res = await post(token, 'shot', shot);
             expect(res.statusCode).toBe(200);
             expect(res.json().server_result).toBe(predicted);
+            if (i === 1 && token === player.authorization) {
+              const changes = res.json().participant.gear_changes;
+              expect(changes).toEqual([{ slot: 'stick', from: loadout.stick, tier: 1 }]);
+              expect((await reconnect(token)).me.gear_changes).toEqual(changes);
+              expect((await reconnect(rival.authorization)).opponent.gear_changes).toBeUndefined();
+            }
             if (i === 3) expect((await post(token, 'shot', shot)).statusCode).toBe(409);
           }
         }
         for (const token of players) {
           const settled = await reconnect(token);
           expect(settled.status).toBe('settled');
+          if (token === player.authorization) {
+            expect(settled.me.gear_changes).toEqual([{ slot: 'stick', from: loadout.stick, tier: 1 }]);
+          }
           expect(settled.head_to_head.me).toMatchObject({ played: 1, shots: 3 });
           expect(settled.head_to_head.opponent).toMatchObject({ played: 1, shots: 3 });
         }
@@ -1056,6 +1072,22 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
         expect(events.rows.map((r) => r.user_id).sort()).toEqual(
           [player.userId, rival.userId].sort(),
         );
+        // Allow the last shots to clear the spectator delay before reconnecting.
+        await spectator.tick(6000);
+        const token = (await spectator.headers()).authorization.slice('Bearer '.length);
+        for (let connection = 0; connection < 2; connection++) {
+          const ws = await app.injectWS('/bar/ws?kind=duel&id=' + matchId + '&token=' + token);
+          try {
+            const [frame] = await once(ws, 'message', { signal: AbortSignal.timeout(3000) });
+            const replay = JSON.parse(String(frame));
+            expect(replay.match?.id).toBe(matchId);
+            expect(replay.shots).toHaveLength(6);
+            expect(new Set(replay.shots.map((shot: { id: string }) => shot.id)).size).toBe(6);
+          } finally {
+            ws.close();
+          }
+        }
+        expect((await spectator.verify()).bonus).toBeCloseTo(0.04, 6);
       } finally {
         vi.useRealTimers();
       }
@@ -1277,6 +1309,428 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       for (let i = 0; i < 7; i++) await load();
       return { user: u.userId, visit, state, headers };
     }
+
+    async function barScenario(syncFixtureClock = false) {
+      const { user, visit, state, headers } = await barRestSetup();
+      if (syncFixtureClock) {
+        // The qualifying shot advances fake Date beyond PostgreSQL now().
+        // All seven setup duels must already count before the spectator enters the bar.
+        await pool.query(
+          "update amateur_career_event set occurred_at=now() where user_id=$1 and source='duel' and occurred_at>now()",
+          [user],
+        );
+      }
+      const request = async (url: string, payload?: object) => {
+        const res = await app.inject({
+          url, method: payload ? 'POST' : 'GET', headers: await headers(), ...(payload ? { payload } : {}),
+        });
+        expect(res.statusCode, url + ' ' + (res.statusCode === 200 ? '' : res.body)).toBe(200);
+        return res.json();
+      };
+      const snapshot = async () => (await pool.query(
+        `select (select count(*) from amateur_career_event where user_id=$1) events,
+           (select count(*) from shot_session where user_id=$1) shots,
+           (select jsonb_agg(jsonb_build_array(id,charges_available,career_debt) order by id)
+             from user_inventory_instance where user_id=$1) stock,
+           (select daily_goals_total from users where id=$1) goals`, [user],
+      )).rows[0];
+      const before = await state();
+      const stock = await snapshot();
+      const start = Date.now();
+      let last = start, step = 0;
+      const id = randomUUID();
+      await visit(id, step);
+      const pulse = async () => {
+        expect(await visit(id, ++step)).toMatchObject({ blockedUntil: null, fightId: null });
+        last = Date.now();
+      };
+      const tick = async (ms: number) => {
+        const end = Date.now() + ms;
+        while (last + 30000 <= end) {
+          vi.setSystemTime(last + 30000);
+          await pulse();
+        }
+        vi.setSystemTime(end);
+      };
+      const verify = async () => {
+        if (last < Date.now()) await pulse();
+        const ms = Date.now() - start;
+        const after = await state();
+        expect(after.discipline).toEqual(before.discipline);
+        expect(after.player.fatigue.barBonus).toBeCloseTo(Math.min(10, ms / 300000), 6);
+        expect(after.goalie.fatigue.barBonus).toBe(0);
+        for (const role of ['player', 'goalie']) {
+          expect(after[role].fatigue.restMs).toBe(before[role].fatigue.restMs + ms);
+          expect(after[role].skills).toEqual(before[role].skills);
+          const skill = before[role].skills[2];
+          const endurance = Math.round(20 + 0.8 * effectiveAmateurSkill(amateurSkillLevel(skill.units), skill.form.percent));
+          const ordinary = (6 + (endurance - 20) / 40) * ms / 3600000;
+          const expected = before[role].fatigue.total - ordinary - after[role].fatigue.barBonus;
+          expect(after[role].fatigue.total).toBeCloseTo(Math.max(before[role].fatigue.floor, expected), 6);
+        }
+        expect(await snapshot()).toEqual(stock);
+        return { bonus: after.player.fatigue.barBonus };
+      };
+      return { user, request, tick, verify, state, visit, id, headers };
+    }
+
+    it.each(['daria', 'veronika', 'arsenich', 'grigory', 'oleg', 'timofey', 'maria'])(
+      'keeps one visible bar visit during a game with %s', async character => {
+        // PostgreSQL timestamps the start of Maria's game with its wall clock.
+        const noon = new Date();
+        noon.setUTCDate(noon.getUTCDate() + 1);
+        noon.setUTCHours(9, 0, 0, 0);
+        vi.useFakeTimers({ toFake: ['Date'], now: noon });
+        try {
+          const { user, request, tick, verify } = await barScenario();
+          const base = '/bar/games/';
+          let view;
+          if (character === 'grigory') {
+            const { offerId } = await request(base + 'ochko/offer', {});
+            view = await request(base + 'ochko/start', { offerId, requestId: randomUUID(), stars: 2 });
+          } else if (character === 'maria') {
+            view = await request('/bar/cards/maria', {});
+          } else {
+            view = await request(base + 'computer', { character, requestId: randomUUID() });
+          }
+          const url = character === 'maria' ? '/bar/cards/maria/' + view.id : base + 'matches/' + view.id;
+          const act = async (action: object) => {
+            view = await request(url, { requestId: randomUUID(), revision: view.runtime.revision, action });
+          };
+          if (character === 'timofey') {
+            await act({ type: 'naval-shuffle', seed: 777 });
+            await act({ type: 'ready' });
+          }
+          const cardActive = async () => {
+            const db = await pool.connect();
+            try { return (await visitorState(db, user, Date.now())).card.active; }
+            finally { db.release(); }
+          };
+          if (character === 'daria' || character === 'arsenich') {
+            await pool.query('update bar_visitor_accounts set purchased_at=$2, expires_at=$3 where user_id=$1',
+              [user, new Date(), new Date(Date.now() + (character === 'daria' ? 15000 : 3600000))]);
+            expect(await cardActive()).toBe(true);
+          }
+          const finished = () => character === 'maria' ? view.result !== null : view.runtime.game.winner !== null;
+          for (let turn = 1; turn <= 450 && !finished(); turn++) {
+            await tick(character === 'oleg' ? 1000 : 3000);
+            view = await request(url);
+            if (turn === 5 && character === 'daria') {
+              expect(finished()).toBe(false);
+              expect(await cardActive()).toBe(false);
+            }
+            if (finished() || view.ready) continue;
+            if (character === 'maria') {
+              const action = durak.legalActions({ ...view, hands: [view.hand, []] }, 0)[0];
+              if (action) view = await request(url, { revision: view.revision, action });
+              continue;
+            }
+            const game = view.runtime.game;
+            if (game.kind === 'ochko') {
+              const { phase, round } = game.series;
+              if (phase === 'review') await act({ type: 'ochko-next', round });
+              if (phase === 'play' && !game.done[0] && game.dealUntil[0] <= Date.now())
+                await act({ type: 'ochko-stand', seq: game.actionSeq[0] + 1, round });
+            } else if (game.kind === 'armwrestling') {
+              if (Date.now() > game.startedAt)
+                await act({ type: 'arm-input', seq: turn, supportHeld: true, support: 0.6, pressing: true, wrist: 'straight' });
+            } else if (game.turn === 0 && view.runtime.animationUntil <= Date.now()) {
+              if (game.kind === 'darts') {
+                const target = barDarts.rotatePoint(barDarts.botTarget(game.scores[0]), game.boardAngle);
+                const dy = (target.y - 1.6) * 400 / barDarts.SWIPE_GAIN;
+                await act({ type: 'dart', gesture: { dy, dx: -dy * target.x / 1.4, durationMs: 400 } });
+              } else if (game.kind === 'checkers') {
+                await act({ type: 'checkers', path: barCheckers.bot(game, 2) });
+              } else if (game.kind === 'battleship') {
+                await act({ type: 'naval-attack', ...barBattleship.bot(game, turn) });
+              } else if (game.kind === 'billiards') {
+                const shot = barPool.bot(game, true, 0.5, turn, true, 0.8);
+                if (shot.placement) await act({ type: 'place', point: shot.placement });
+                await act({ type: 'shot', ...shot.shot });
+              }
+            }
+          }
+          expect(finished()).toBe(true);
+          expect(await cardActive()).toBe(character === 'arsenich');
+          expect(view.runtime?.reason).not.toBe('inactivity');
+          if (character === 'grigory') expect(view.stake.payout).not.toBeNull();
+          await verify();
+        } finally { vi.useRealTimers(); }
+      }, 60000,
+    );
+
+    it('does not bridge a missing bar confirmation or consume the same interval on late delivery', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+      try {
+        const { visit, state } = await barRestSetup();
+        const id = randomUUID();
+        await visit(id, 0);
+        // The confirmation at 30 s was lost. The tab closes at 40 s.
+        vi.setSystemTime(Date.now() + 40000);
+        await visit(id, 2);
+        expect((await state()).player.fatigue.barBonus).toBe(0);
+        vi.setSystemTime(Date.now() + 1000);
+        await visit(id, 1);
+        await visit(id, 2);
+        vi.setSystemTime(Date.now() + 29000);
+        await visit(id, 3);
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(0.1, 7);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('stops recovery at an unresolved Oleg fight after visiting conversations and the office', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+      try {
+        const { request, tick, verify, state, visit, id } = await barScenario();
+        for (const name of ['daria', 'grigory', 'maria']) {
+          await request('/bar/conversations/' + name);
+          await tick(10000);
+        }
+        const entryId = randomUUID();
+        await request('/bar/staff-room', { action: 'enter', entryId });
+        await tick(10000);
+        await request('/bar/staff-room', { action: 'leave', entryId });
+        await tick(20000);
+        expect((await verify()).bonus).toBeCloseTo(0.2, 7);
+        const fight = await request('/bar/fights/oleg', {});
+        vi.setSystemTime(Date.now() + 30000);
+        expect((await visit(id, 3)).fightId).toBe(fight.id);
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(0.2, 7);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it.each(['darts', 'billiards', 'checkers', 'ochko', 'armwrestling', 'battleship', 'durak'])(
+      'keeps online bar recovery independent of surrender and retries in %s', async kind => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+        try {
+          const a = await barScenario();
+          const b = await barScenario();
+          const cards = kind === 'durak';
+          const root = cards ? '/bar/cards/' : '/bar/games/';
+          await a.request(root + 'queue', cards ? {} : { kind });
+          const { matchId } = await b.request(root + 'queue', cards ? {} : { kind });
+          expect(matchId).toBeTruthy();
+          const path = root + 'matches/' + matchId;
+          for (const [seat, player] of [a, b].entries()) {
+            let view = await player.request(path);
+            if (kind === 'battleship') view = await player.request(path, {
+              revision: view.runtime.revision, requestId: randomUUID(),
+              action: { type: 'naval-shuffle', seed: 777 + seat },
+            });
+            await player.request(path, cards ? { revision: view.revision, action: 'ready' } : {
+              revision: view.runtime.revision, requestId: randomUUID(), action: { type: 'ready' },
+            });
+          }
+          // Both tabs are open throughout setup, play, a lost response and replay.
+          await a.tick(5500);
+          await b.request(path);
+          await a.tick(500);
+          const view = await a.request(path);
+          const final = cards ? { revision: view.revision, action: 'surrender' } : {
+            revision: view.runtime.revision, requestId: randomUUID(), action: { type: 'surrender' },
+          };
+          const replies = await Promise.all([a.request(path, final), a.request(path, final)]);
+          for (const reply of replies) {
+            if (cards) expect(reply.result).toBe(1);
+            else expect(reply.runtime.game.winner).not.toBe(reply.player);
+          }
+          const other = await b.request(path);
+          if (cards) expect(other.result).toBe(0);
+          else expect(other.runtime.game.winner).toBe(other.player);
+          await a.tick(24000);
+          for (const player of [a, b]) expect((await player.verify()).bonus).toBeCloseTo(0.1, 7);
+        } finally { vi.useRealTimers(); }
+      },
+    );
+
+    it('never replaces a newer keeper attempt when a lost start response is retried in another tab', async () => {
+      const { u } = await wearSetup();
+      const send = (payload: object) => app.inject({
+        method: 'POST', url: '/duel/training/keeper', headers: { authorization: u.authorization }, payload,
+      });
+      const first = { action: 'start', skill: 'defense', requestId: randomUUID(), settings: practiceDrills.defaults };
+      const next = { ...first, skill: 'speed', requestId: randomUUID() };
+      const a = await send(first);
+      expect(a.statusCode).toBe(200);
+      const b = await send(next);
+      expect(b.statusCode).toBe(200);
+      const [old, current] = await Promise.all([send(first), send(next)]);
+      expect(old.statusCode).toBe(409);
+      expect(old.json().error.code).toBe('keeper_superseded');
+      expect(current.json()).toEqual(b.json());
+      const finish = { action: 'finish', ms: 1000, moves: [[0, 1, 0]] };
+      const outdated = await send({ ...finish, id: a.json().id });
+      expect(outdated.statusCode).toBe(409);
+      expect(outdated.json().error.code).toBe('keeper_superseded');
+      await pool.query("update keeper_practice set started_at=now()-interval '2 seconds' where id=$1", [b.json().id]);
+      const result = await send({ ...finish, id: b.json().id });
+      expect(result.statusCode).toBe(200);
+      expect((await send({ ...finish, id: b.json().id })).json()).toEqual(result.json());
+      const history = (await send({ action: 'state' })).json().history;
+      expect(history).toHaveLength(1);
+      expect(history[0].skill).toBe('speed');
+    });
+
+    it('lets the free skater rest at the bar during individual keeper practice', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+      try {
+        const { visit, state, headers } = await barRestSetup();
+        const id = randomUUID();
+        await visit(id, 0);
+        const started = await app.inject({
+          method: 'POST', url: '/duel/training/keeper', headers: await headers(),
+          payload: { action: 'start', skill: 'speed', settings: { ...practiceDrills.defaults, seconds: 45 }, requestId: randomUUID() },
+        });
+        expect(started.statusCode, started.body).toBe(200);
+        vi.setSystemTime(Date.now() + 30000);
+        await visit(id, 1);
+        const after = await state();
+        expect(after.player.fatigue.barBonus).toBeCloseTo(0.1, 7);
+        expect(after.goalie.fatigue.barBonus).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each(['open', 'run', 'barbell'])('blocks bar recovery during %s and releases stale attempts', async mode => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+      try {
+        const { visit, state, headers } = await barRestSetup();
+        const post = async (url: string, payload: object) => {
+          const res = await app.inject({ method: 'POST', url, headers: await headers(), payload });
+          expect(res.statusCode, res.body).toBe(200);
+          return res.json();
+        };
+        const id = randomUUID();
+        const tick = (ms: number) => vi.setSystemTime(Date.now() + ms);
+        const open = () => post('/duel/training/start', { goalie: 'guest', period_number: 1 });
+        const presence = (training_seed: string, active: boolean) =>
+          post('/duel/training/presence', { training_seed, active });
+        await visit(id, 0);
+        const started = mode === 'open' ? await open() : await post('/gym/start', mode === 'run'
+          ? { exercise: mode, program: 0, seconds: 60, pace: 8 }
+          : { exercise: mode, weight: 40, goal: 12 });
+        tick(mode === 'barbell' ? 500 : 30000);
+        await visit(id, 1);
+        expect((await state()).player.fatigue.barBonus).toBe(0);
+        if (mode === 'open') {
+          const next = await open();
+          await presence(started.training_seed, false);
+          tick(25000);
+          await presence(next.training_seed, true);
+          await visit(id, 2);
+          tick(25000);
+          await visit(id, 3);
+          expect((await state()).player.fatigue.barBonus).toBe(0);
+          tick(15000);
+          await presence(next.training_seed, false);
+          await presence(next.training_seed, true);
+          tick(15000);
+          await visit(id, 4);
+          expect((await state()).player.fatigue.barBonus).toBeCloseTo(0.05, 7);
+          expect((await open()).shots_taken).toBe(0);
+        }
+        tick(181000);
+        const later = randomUUID();
+        await visit(later, 0);
+        tick(30000);
+        await visit(later, 1);
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(mode === 'open' ? 0.15 : 0.1, 7);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('credits only time after leaving the gym and ignores a delayed cancellation', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+      try {
+        const { visit, state, headers } = await barRestSetup();
+        const post = async (url: string, payload: object) =>
+          app.inject({ method: 'POST', url, headers: await headers(), payload });
+        const id = randomUUID();
+        await visit(id, 0);
+        const first = (await post('/gym/start', {exercise:'run', program:0, seconds:60, pace:8})).json();
+        vi.setSystemTime(Date.now() + 15000);
+        const leave = () => post('/gym/cancel', {id:first.id});
+        expect((await leave()).statusCode).toBe(200);
+        vi.setSystemTime(Date.now() + 15000);
+        await visit(id, 1);
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(0.05, 7);
+        expect((await post('/gym/start', {exercise:'barbell', weight:40, goal:5})).statusCode).toBe(200);
+        expect((await leave()).statusCode).toBe(200);
+        vi.setSystemTime(Date.now() + 1000);
+        await visit(id, 2);
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(0.05, 7);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it.each(['reset', 'floor', 'midnight', 'cap'])('charges only effective bar recovery across the %s boundary', async mode => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(mode === 'midnight' ?
+        '2026-06-02T23:59:45+03:00' : '2026-06-02T18:00:00+03:00') });
+      try {
+        const { user, visit, state } = await barRestSetup();
+        const start = Date.now();
+        const original = (await state()).player;
+        original.skills[2].units = 0;
+        const reset = mode === 'reset';
+        original.fatigue = {
+          initial: reset ? 96 : 20.1, total: reset ? 56 : 20.1, floor: reset ? 56 : 20,
+          restMs: reset ? 8 * 3600000 - 15000 : 0,
+          barBonus: mode === 'midnight' ? 10 : mode === 'cap' ? 9.97 : 0,
+        };
+        for (const n of [1, 2, 3, 6]) {
+          vi.setSystemTime(start);
+          await pool.query('update amateur_career set player=$2 where user_id=$1', [user, original]);
+          const id = randomUUID();
+          await visit(id, 0);
+          for (let i = 1; i <= n; i++) {
+            vi.setSystemTime(start + i * 30000 / n);
+            await Promise.all([visit(id, i), visit(id, i)]);
+          }
+          const { player, goalie } = await state();
+          expect(player.fatigue.total).toBeCloseTo(reset ? 5.125 : mode === 'cap' ? 20.02 : 20, 7);
+          expect(player.fatigue.barBonus).toBeCloseTo(mode === 'cap' ? 10 : 0.05, 7);
+          expect(player.fatigue.restMs).toBe(original.fatigue.restMs + 30000);
+          expect(goalie.fatigue.barBonus).toBe(0);
+          if (mode === 'cap') {
+            // The first short pulse still uses the cap. Later ordinary rest catches up.
+            vi.setSystemTime(start + 35000);
+            await visit(id, n + 1);
+            vi.setSystemTime(start + 60000);
+            await visit(id, n + 2);
+            expect((await state()).player.fatigue.barBonus).toBeCloseTo(9.97, 7);
+          }
+        }
+      } finally { vi.useRealTimers(); }
+    });
+
+    it.each([false, true])('carries effective bar recovery into the next daily period (exit at eight hours: %s)', async exit => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
+      try {
+        const { user, visit, state, headers } = await barRestSetup();
+        const player = (await state()).player;
+        player.skills[2].units = 0;
+        player.fatigue = { initial: 96, total: 56, floor: 56, restMs: 8 * 3600000 - 300000, barBonus: 0 };
+        await pool.query('update amateur_career set player=$2 where user_id=$1', [user, player]);
+        let id = randomUUID(), step = 0;
+        await visit(id, step);
+        for (let i = 1; i <= 20; i++) {
+          vi.setSystemTime(Date.now() + 30000);
+          await visit(id, ++step);
+          if (i === 10 && exit) {
+            id = randomUUID();
+            step = 0;
+            await visit(id, step);
+          }
+        }
+        // 5.2 after eight hours, then 0.5 ordinary and 1 extra over five minutes.
+        expect((await state()).player.fatigue.barBonus).toBeCloseTo(1, 7);
+        const daily = await app.inject({
+          method: 'POST', url: '/duel/daily/period/start', headers: await headers(), payload: {},
+        });
+        expect(daily.statusCode).toBe(200);
+        expect(daily.json().career.player.fatigue).toBeCloseTo(3.7, 7);
+        expect(daily.json().career).toMatchObject({ first: 7000, stop: 2600 });
+      } finally { vi.useRealTimers(); }
+    });
 
     it('counts bar rest once across clients and limits the daily skater bonus', async () => {
       vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-02T18:00:00+03:00') });
@@ -1546,6 +2000,54 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       },
     );
 
+    it.each(['off', 'same', 'sameOrLower', 'best'] as const)(
+      'reconciles all five slots after concurrent settlement with %s replacements', async rule => {
+        const { u, settle, read, id, patch } = await wearSetup();
+        const slots = ['stick', 'skates', 'goalie_skates', 'goalie_protection', 'nutrition'];
+        const replacementRules = Object.fromEntries(slots.map(slot => [slot, rule]));
+        expect((await patch({ replacementRules })).statusCode).toBe(200);
+        // Keep a tenth on each shot item. A full-price shot uses it without
+        // borrowing the missing nine tenths from the spare.
+        await pool.query(
+          `update user_inventory_instance set charges_available=1,
+            career_debt=case when id in ($2,$3) then 0.9 else 0 end where id=any($1::uuid[])`,
+          [slots.map(id), id('stick'), id('goalie_protection')],
+        );
+        await pool.query(
+          `insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+            select $1,id,10000,10000 from admin_inventory_items where deleted_at is null
+              and item_kind=any($2::text[]) and rarity in ('common','legendary')`,
+          [u.userId, slots],
+        );
+        const before = await read();
+        const event = { kind: 'duel', format: 'classic', shots: 4, faced: 3, activeMs: 1000 } as const;
+        const receipts = await Promise.all([settle('retry', event), settle('retry', event)]);
+        expect(receipts[0]).toEqual(receipts[1]);
+        const after = await read();
+        expect(after.balances).toEqual(before.balances);
+        expect(after.preferences.replacementRules).toEqual(replacementRules);
+        expect(after.lastWear.changes).toHaveLength(5);
+        const remains = (await pool.query(
+          `select a.id,i.item_kind as slot,i.rarity,(a.charges_available-a.career_debt)::float8 as stock
+            from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
+            where a.user_id=$1 and i.item_kind=any($2::text[])`, [u.userId, slots],
+        )).rows;
+        const spareCost = [3, 10.5, 4, 2, 1999];
+        for (const [i, slot] of slots.entries()) {
+          const start = id(slot);
+          expect(remains.find(row => row.id === start).stock).toBe(0);
+          const spares = remains.filter(row => row.slot === slot && row.id !== start);
+          expect(spares).toHaveLength(2);
+          const chosen = rule === 'off' ? null : rule === 'best' ? 'legendary' : 'common';
+          const next = spares.find(row => row.rarity === chosen)?.id ?? null;
+          expect(after.lastWear.changes).toContainEqual(expect.objectContaining({ slot, from: start, to: next }));
+          for (const item of spares)
+            expect(item.stock).toBe(10000 - (item.id === next ? spareCost[i]! : 0));
+        }
+        expect(await read()).toEqual(after);
+      },
+    );
+
     it('settles career wear once with a spare, shared shortage and a partial skate distance', async () => {
       const { u, settle, read, id } = await wearSetup();
       const reserve = await pool.query(
@@ -1701,7 +2203,9 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(state.units[2]).toBeGreaterThan(0);
       const previous = (await u.request('/gym?month=2001-01')).json();
       expect(previous.history).toHaveLength(0);
-      expect(previous.totals).toEqual({
+      expect(state.history[0].levelGain).toBeGreaterThan(0);
+      expect(previous.totals.run.levelGain).toBe(state.history[0].levelGain);
+      expect(previous.totals).toMatchObject({
         run: { count: 1, volume: Math.floor(state.history[0].workout.volume), units: state.history[0].units[2] },
         barbell: { count: 0, volume: 0, units: 0 },
       });
@@ -1710,7 +2214,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(state.totals).toBeUndefined();
     });
 
-    it('credits one set, keeps exercises independent and clears local load at Moscow midnight', async () => {
+    it.each([152, 160])('credits one set on core %i, keeps exercises independent and clears local load at Moscow midnight', async version => {
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         vi.setSystemTime(new Date('2027-01-31T20:59:49Z'));
@@ -1730,10 +2234,13 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
         const { id } = (await post('start', cfg)).json();
         vi.setSystemTime(Date.now() + 3000);
         expect((await post('finish', { id: stale.id, touches: taps })).statusCode).toBe(409);
+        // Replay both the original gym release and the last pre-merge release.
+        await pool.query("update career_gym_attempt set attempt=jsonb_set(attempt,'{version}',to_jsonb($2::int)) where user_id=$1", [u.userId, version]);
         const first = (await post('finish', { id, touches: taps })).json();
         expect(first.workout).toMatchObject({ volume: 1, targetVolume: 1, completed: true });
         expect(first.gainedUnits[0]).toBeGreaterThan(0);
         expect(first.gainedUnits[2]).toBe(0);
+        expect(first.gainedLevels[0]).toBeGreaterThan(0);
         const state = (await u.request('/gym')).json();
         expect(state.run.local).toBe(0);
         expect(state.barbell.local).toBeGreaterThan(0);
@@ -1792,6 +2299,341 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(after.goalie.skills).toEqual(before.goalie.skills);
       expect((await read()).items).toEqual(stock.items);
       expect((await pool.query("select count(*)::int as n from amateur_career_event where user_id=$1 and source='gym'",[u.userId])).rows[0].n).toBe(2);
+    });
+
+    it('validates continuous endurance and stores a full timer only once', async () => {
+      const {u}=await wearSetup();
+      const send=(payload:object)=>app.inject({method:'POST',url:'/duel/training/keeper',headers:{authorization:u.authorization},payload});
+      const start=(seconds:number,series=1)=>send({
+        action:'start',skill:'endurance',requestId:randomUUID(),
+        settings:{...practiceDrills.defaults,seconds,series},
+      });
+      for(const seconds of [15,31,361]) expect((await start(seconds)).statusCode).toBe(400);
+      expect((await start(120,3)).statusCode).toBe(400);
+      const opened=await start(360);
+      expect(opened.statusCode).toBe(200);
+      const {id,plan}=opened.json();
+      expect(plan).toMatchObject({duration:360000,series:1});
+      await pool.query("update keeper_practice set started_at=now()-interval '7 minutes' where id=$1",[id]);
+      const finish={action:'finish',id,moves:[],ms:360000};
+      const first=await send(finish);
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toMatchObject({score:{saves:0,ms:360000,done:true},gain:0});
+      expect((await send(finish)).json()).toEqual(first.json());
+      const history=(await send({action:'state'})).json().history;
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({skill:'endurance',continuous:true});
+    });
+
+    it.each(['cones', 'slalom', 'defense', 'endurance', 'legacy'])(
+      'settles keeper skate wear from the replay for %s', async mode => {
+        const { u, id } = await wearSetup();
+        const send = async (payload: object) => {
+          const res = await app.inject({
+            method: 'POST', url: '/duel/training/keeper', headers: { authorization: u.authorization }, payload,
+          });
+          expect(res.statusCode, res.body).toBe(200);
+          return res.json();
+        };
+        const balance = async () => Number((await pool.query(
+          'select charges_available - career_debt as stock from user_inventory_instance where id=$1',
+          [id('goalie_skates')],
+        )).rows[0].stock);
+        const manual = mode !== 'legacy' && mode !== 'endurance';
+        const skill = mode === 'defense' || mode === 'endurance' ? mode : 'speed';
+        for (const move of manual ? [false, true] : [false]) {
+          const before = await balance();
+          const { id: run, plan, seed } = await send({
+            action: 'start', skill, requestId: randomUUID(),
+            settings: { ...practiceDrills.defaults, exercise: Number(mode === 'slalom') },
+          });
+          await pool.query("update keeper_practice set started_at=now()-interval '10 seconds' where id=$1", [run]);
+          if (mode === 'legacy') await pool.query(
+            "update keeper_practice set version=158, plan=plan-'manualSpeed' where id=$1", [run],
+          );
+          // A pre-168 route has no frozen pace and keeps its original gate cutoff.
+          if (move && mode === 'slalom') {
+            delete plan.limit.slalomPace;
+            await pool.query("update keeper_practice set plan=plan #- '{limit,slalomPace}' where id=$1", [run]);
+          }
+          if (move) await pool.query('update keeper_practice set version=160 where id=$1', [run]);
+          const ms = 1000;
+          const moves = skill === 'speed' ? (move ? [[0, 1, 0], [12, 2, 0]] : [[0, 2, 0]])
+            : move ? [[0, 1, 0]] : [];
+          let cost = 0;
+          if (!manual) cost = 2 * plan.team.keeperHz / 10;
+          else if (move && skill === 'defense') cost = practiceDefense.goalLimit / 472 / 10;
+          else if (move) {
+            const sim = practiceSlalom.slalom(plan, practiceSlalom.course(plan, seed), seed);
+            for (let i = 0; i < 60; i++) sim.step({ x: Number(i < 12), y: 0, held: true });
+            cost = (sim.position.x - 286) / 472 / 10;
+            expect(cost).toBeGreaterThan(0);
+          }
+          const finish = { action: 'finish', id: run, ms, moves };
+          const result = await send(finish);
+          expect(await send(finish)).toEqual(result);
+          expect(before - await balance()).toBeCloseTo(cost, 5);
+        }
+      },
+    );
+
+    it('settles actual slalom gates and travel on timeout and manual finish', async () => {
+      const { u } = await wearSetup();
+      const send = async (payload: object) => {
+        const res = await app.inject({
+          method: 'POST', url: '/duel/training/keeper', headers: { authorization: u.authorization }, payload,
+        });
+        expect(res.statusCode, res.body).toBe(200);
+        return res.json();
+      };
+      for (const full of [true, false]) {
+        const preview = await send({ action: 'state' });
+        const settings = { ...practiceDrills.defaults, exercise: 1, route: 2, gap: full ? 2 : 1, laps: full ? 3 : 2 };
+        const expected = practiceDrills.build('speed', settings, undefined, undefined, undefined, 0, preview.team, preview.routeSeed);
+        const start = { action: 'start', requestId: randomUUID(), skill: 'speed', settings };
+        const { id, plan, seed } = await send(start);
+        expect(seed).toBe(preview.routeSeed);
+        expect(plan.limit.slalomMs).toBe(expected.limit!.slalomMs);
+        expect(await send(start)).toMatchObject({ id, plan, seed });
+        if (full) expect(plan.limit.capacity).toBeLessThan(plan.target);
+        const gates = full ? plan.target : Math.floor(plan.limit.capacity / 2);
+        const course = practiceSlalom.course(plan, seed);
+        const run = practiceSlalom.slalom(plan, course, seed);
+        const moves = [];
+        let path = 0;
+        for (let tick = 0; tick < 3600 && !run.score.done && run.score.passed < gates; tick++) {
+          const { x, y } = run.position;
+          const target = course[run.score.passed % course.length]!;
+          const dx = target.x - x, dy = target.y - y;
+          const length = Math.hypot(dx, dy) || 1;
+          moves.push([tick, dx / length, dy / length]);
+          run.step({ held: true, x: dx / length, y: dy / length });
+          path += Math.hypot(run.position.x - x, run.position.y - y);
+        }
+        if (full) expect(run.ms).toBe(plan.limit.slalomMs);
+        else expect(run.score.passed).toBe(gates);
+        await pool.query("update keeper_practice set started_at=now()-interval '2 minutes' where id=$1", [id]);
+        const earned = practiceRewards.fullReward(plan, 0, run.score.passed);
+        const receipt = await send({ action: 'finish', id, ms: run.ms, moves });
+        expect(receipt.gain).toBeGreaterThan(0);
+        expect(receipt.gain).toBe(earned);
+        const { rows } = await pool.query('select last_wear from amateur_career where user_id=$1', [u.userId]);
+        const skates = rows[0].last_wear.spent.find((item: { slot: string }) => item.slot === 'goalie_skates');
+        expect(skates.amount).toBeCloseTo(path / 472 / 10, 7);
+      }
+    });
+
+    it('credits all saves once and ignores obsolete preferences from an older client', async () => {
+      const {u}=await wearSetup();
+      const send=(payload:object)=>app.inject({method:'POST',url:'/duel/training/keeper',headers:{authorization:u.authorization},payload});
+      const settings={...practiceDrills.defaults,focus:'glove',puck:0,shooters:2,shots:10};
+      const start={action:'start',skill:'defense',requestId:randomUUID(),settings};
+      expect((await send({...start,settings:{...settings,focus:'other'}})).statusCode).toBe(400);
+      const opened=await send(start);
+      expect(opened.statusCode).toBe(200);
+      const {id,plan,seed}=opened.json();
+      expect(plan.focus).toBe('balanced');
+      const frame=practiceDefense.defense(plan,seed);
+      let pos=frame(0);
+      const moves=[];
+      while(!pos.done){
+        const at=pos.impact-800;
+        const x=Math.max(0, Math.min(1,(pos.aim-(moves.length < 3 ? 0 : 14)-practiceDefense.middle)/(2*practiceDefense.goalLimit)+0.5));
+        moves.push([at,x,0]);
+        frame(at,x);
+        pos=frame(pos.impact+700);
+      }
+      await pool.query("update keeper_practice set started_at=now()-interval '10 minutes' where id=$1",[id]);
+      const body={action:'finish',id,moves,ms:pos.impact+700};
+      expect((await send({...body,style:{bias:1}})).statusCode).toBe(400);
+      const [a,b]=await Promise.all([send(body),send(body)]);
+      expect(a.statusCode).toBe(200);
+      expect(a.json()).toEqual(b.json());
+      expect(a.json().style).toBeUndefined();
+      const state=(await send({action:'state'})).json();
+      expect(state.team.goalie.style).toBeUndefined();
+      const {score,gain}=a.json();
+      expect(score.saves).toBeGreaterThan(0);
+      expect(gain).toBe(practiceRewards.reward(plan,0,score));
+      expect(state.remaining.defense).toBe(3900-gain);
+    });
+
+    it('checks keeper replays, daily skill budgets, retries, owner and independent inventory',async()=>{
+      const {u,read}=await wearSetup();
+      const url='/duel/training/keeper';
+      const send=(payload:object)=>app.inject({method:'POST',url,headers:{authorization:u.authorization},payload});
+      expect((await app.inject({method:'POST',url,payload:{action:'state'}})).statusCode).toBe(401);
+      const state=async()=> (await send({action:'state'})).json();
+      const before=(await u.request('/me/career')).json();
+      const stock=await read();
+      const start={action:'start',skill:'defense',requestId:randomUUID(),settings:{...practiceDrills.defaults,puck:2,shooters:5,shots:30}};
+      expect((await send({...start,settings:{...start.settings,shots:31}})).statusCode).toBe(400);
+      expect((await state()).remaining).toEqual({speed:3900,defense:3900,endurance:3900});
+      const offset=async(id:string)=>pool.query("update keeper_practice set started_at=now()-interval '10 minutes' where id=$1",[id]);
+      expect((await state()).protectionBonus).toEqual(expect.any(Number));
+      for(let i=0;i<2;i++){
+        const cmd={...start,requestId:randomUUID()};
+        const opened=await send(cmd);
+        expect(opened.statusCode).toBe(200);
+        const {id,plan,seed}=opened.json();
+        if (i === 0) {
+          delete plan.limit;
+          delete plan.manualSpeed;
+          await pool.query("update keeper_practice set version=156, plan=plan-'manualSpeed'-'limit' where id=$1", [id]);
+        }
+        expect((await send(cmd)).json().id).toBe(id);
+        const frame=practiceDefense.defense(plan,seed);
+        let pos=frame(0);
+        const moves=[];
+        while(!pos.done){
+          const at=pos.impact-650;
+          const x=(pos.aim-practiceDefense.middle)/(2*practiceDefense.goalLimit)+0.5;
+          moves.push([at,x,0]);
+          frame(at,x);
+          pos=frame(pos.impact+700);
+        }
+        const body={action:'finish',id,moves,ms:pos.impact+700};
+        expect((await send({...body,id:randomUUID()})).statusCode).toBe(409);
+        expect((await send({...body,quality:1})).statusCode).toBe(400);
+        expect((await send(body)).statusCode).toBe(409);
+        await offset(id);
+        const [one,two]=await Promise.all([send(body),send(body)]);
+        expect(one.statusCode).toBe(200);
+        expect(one.json()).toEqual(two.json());
+        expect(one.json().score.saves).toBe(pos.score.saves);
+        expect(one.json().gain).toBe(i===0?3900:0);
+      }
+      expect((await state()).remaining).toEqual({speed:3900,defense:0,endurance:3900});
+      for(const exercise of [0,1]){
+        const {id,plan,seed}=(await send({...start,skill:'speed',requestId:randomUUID(),settings:{...start.settings,exercise}})).json();
+        await offset(id);
+        const course=practiceSlalom.course(plan,seed);
+        const run=practiceSlalom.slalom(plan,course,seed);
+        const moves=[];
+        for(let tick=0;tick<600&&!run.score.done;tick++){
+          const to=run.target??course[run.score.passed%6]!;
+          const x=to.x-run.position.x,y=to.y-run.position.y;
+          const len=Math.hypot(x,y)||1;
+          moves.push([tick,x/len,y/len]);
+          run.step({held:true,x:x/len,y:y/len});
+        }
+        expect((await send({action:'finish',id,ms:run.ms,moves:[[0,1,1]]})).statusCode).toBe(400);
+        const res=await send({action:'finish',id,ms:run.ms,moves});
+        expect(res.statusCode).toBe(200);
+        expect(res.json().score.passed).toBe(run.score.passed);
+        if(!exercise) expect(res.json().gain).toBeGreaterThan(0);
+      }
+      const {id,plan,seed}=(await send({...start,skill:'endurance',requestId:randomUUID()})).json();
+      await offset(id);
+      let t=100;
+      while(t<30000&&classicShot({attack:plan.team,defense:plan.team,sceneMs:t,shooterMs:t,index:1,seed:deriveShotSeed(seed,1,1),offsets:getSessionPhaseOffsets(seed)}).result.type!=='save') t+=10;
+      const settled=await send({action:'finish',id,ms:t+500,moves:[[t,t,0]]});
+      expect(settled.json().gain).toBeGreaterThan(0);
+      const after=(await u.request('/me/career')).json();
+      expect(after.player.skills).toEqual(before.player.skills);
+      expect(after.player.fatigue.total).toBe(before.player.fatigue.total);
+      expect(after.goalie.skills[1].units-before.goalie.skills[1].units).toBe(3900);
+      expect(after.goalie.fatigue.total).toBeGreaterThan(0);
+      expect((await read()).items.stick).toEqual(stock.items.stick);
+      expect((await state()).history).toHaveLength(5);
+      const old=await send({...start,requestId:randomUUID()});
+      const newer=await send({...start,requestId:randomUUID()});
+      const exit={action:'finish',ms:0,moves:[]};
+      expect((await send({...exit,id:old.json().id})).statusCode).toBe(409);
+      await pool.query("update keeper_practice set day_date=day_date-1 where id=$1",[newer.json().id]);
+      expect((await send({...exit,id:newer.json().id})).statusCode).toBe(409);
+      await pool.query("update amateur_career_event set occurred_at=occurred_at-interval '1 day' where source='goalie' and user_id=$1",[u.userId]);
+      expect((await state()).remaining).toEqual({speed:3900,defense:3900,endurance:3900});
+    });
+
+    it.each(['speed', 'defense', 'endurance'] as const)('settles partial goalie progress once on exit for %s', async skill => {
+      const { u, read } = await wearSetup();
+      const send = async (payload: object) => {
+        const res = await app.inject({ method: 'POST', url: '/duel/training/goalie', headers: { authorization: u.authorization }, payload });
+        expect(res.statusCode).toBe(200);
+        return res.json();
+      };
+      const entry = await send({ action: 'start', skill });
+      const { id, seed, team } = entry;
+      const key = deriveShotSeed(seed, 1, 1);
+      const offsets = getSessionPhaseOffsets(seed);
+      let tapTime = 20;
+      for (; tapTime < 39000; tapTime += 20) {
+        if (classicMotion(team, tapTime).canShoot && classicShot({ attack: team, defense: team, sceneMs: tapTime, shooterMs: tapTime, seed: key, index: 1, offsets }).result.type === 'save') break;
+      }
+      await pool.query("update goalie_drill set started_at=now()-$2::int*interval '1 millisecond' where user_id=$1", [u.userId, tapTime]);
+      const first = await send({ action: 'shot', id, index: 1, tapTime, shooterMs: tapTime });
+      expect(first.earned).toBe(1);
+      const before = await read();
+      const exit = { action: 'leave', id };
+      const [a, b] = await Promise.all([send(exit), send(exit)]);
+      const gains = [0, 0, 0];
+      gains[['speed','defense','endurance'].indexOf(skill)] = Math.round(3900 / first.target);
+      for (const receipt of [a, b, await send({ action: 'state' })]) {
+        expect(receipt).toMatchObject({ state: 'closed', id, gains, earned: 1, shots: 1 });
+      }
+      const career = (await u.request('/me/career')).json();
+      expect(career.goalie.skills.map((s: {units:number}) => s.units)).toEqual(gains);
+      expect(career.player.skills.map((s: {units:number}) => s.units)).toEqual([0,0,0]);
+      expect((await read()).goalieItems).toEqual(before.goalieItems);
+    });
+
+    it.each([false, true])('awards the endurance streak once, split=%s', async split => {
+      const { u } = await wearSetup();
+      const send = (path: string, payload: object) => app.inject({
+        method: 'POST', url: '/duel/training/' + path,
+        headers: { authorization: u.authorization }, payload,
+      });
+      const entry = async (goalie: string) => {
+        const response = await send('start', { period_number: 1, goalie });
+        expect(response.statusCode).toBe(200);
+        return response.json().training_seed;
+      };
+      const before = (await u.request('/me/career')).json().player.skills[2].units;
+      let seed = await entry('own');
+      const shoot = (index: number) => send('shot', {
+        shot_index: index, training_seed: seed, input: { tapTime: index * 10 },
+        claimed_result: 'miss', priorEntryShots: 99,
+      });
+      let keeperUnits=0;
+      for (let i=1;i<=100;i++) {
+        if (split && i===31) {
+          seed = await entry('guest');
+          const state = (await u.request('/duel/training/state')).json();
+          expect(state.preparation.playerRewards[2]).toBe(504);
+        }
+        const responses = await Promise.all(i===26 ? [shoot(i),shoot(i)] : [shoot(i)]);
+        if (i===26) expect(responses.map(r=>r.statusCode).sort()).toEqual([200,409]);
+        const response = responses.find(r=>r.statusCode===200);
+        expect(response?.statusCode).toBe(200);
+        const state = response!.json().state;
+        if(!split||i<=30) keeperUnits+=({save:12,goal:6,miss:0} as Record<string,number>)[response!.json().server_result]!;
+        if(i===25) expect(state.career.gainedUnits[2]).toBe(150);
+        if(i===26) expect(state.career.gainedUnits[2]).toBe(172);
+        if(i===31 && split) expect(state.career.gainedUnits[2]).toBe(204);
+        if(i===100) {
+          expect(state.career.gainedUnits.slice(0,3)).toEqual([600,1500,split?702:900]);
+          expect(state.career.gainedUnits.slice(3)).toEqual([keeperUnits,keeperUnits,keeperUnits]);
+          expect(state.career.gainedLevels[5]).toBeCloseTo(amateurSkillLevel(keeperUnits));
+          expect(state.career.gainedLevels[2]).toBeCloseTo(amateurSkillLevel(before + (split ? 702 : 900)) - amateurSkillLevel(before));
+          expect(state.completion_reward).toEqual({stars:1,experience:1});
+        }
+      }
+      expect((await shoot(100)).statusCode).toBe(409);
+      const after = (await u.request('/me/career')).json().player.skills[2].units;
+      expect(after-before).toBe(split?702:900);
+    });
+
+    it('projects remaining open practice points for both athletes with skill caps', async () => {
+      const { u } = await wearSetup();
+      await pool.query("update amateur_career set goalie=jsonb_set(goalie,'{skills,1,units}','623700') where user_id=$1",[u.userId]);
+      const state = (await u.request('/duel/training/state')).json();
+      expect(state.preparation.playerRewards).toEqual([600,1500,900]);
+      expect(state.preparation.goalieRewards).toEqual([1200,300,1200]);
+      const career = (await u.request('/me/career')).json();
+      expect(state.preparation.skillUnits).toEqual(
+        [...career.player.skills, ...career.goalie.skills].map((s: {units:number}) => s.units),
+      );
     });
 
     it('freezes the adaptive goalie drill independently of form, fatigue, gear and later gains', async () => {
@@ -2009,10 +2851,17 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const shot={action:'shot',id,index:1,tapTime:10,shooterMs:10};
       const pair=await Promise.all([send(shot),send(shot)]);
       expect(pair.map(r=>r.statusCode).sort()).toEqual([200,409]);
-      expect((await send({action:'leave',id})).json().state).toBe('idle');
+      const saved = pair.find(r => r.statusCode === 200)!.json().earned;
+      const exit = (await send({action:'leave',id})).json();
+      expect(exit.state).toBe(saved ? 'closed' : 'idle');
       const after=await read();
       expect(after.items.stick).toEqual(before.items.stick);
       expect(after.goalieItems).toContainEqual(expect.objectContaining({kind:'goalie_protection',chargesAvailable:2399.9}));
+      if (saved) {
+        expect(exit.gains[1]).toBeGreaterThan(0);
+        expect((await send(start)).json().id).toBe(id);
+        return;
+      }
       const replay=await send({action:'start',skill:'speed'});
       expect(replay.json().id).not.toBe(id);
       expect((await send(shot)).statusCode).toBe(409);
@@ -2020,6 +2869,53 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const done=await send({action:'state'});
       expect(done.json()).toMatchObject({state:'closed',quality:0,activeMs:40000});
       expect((await send(start)).json()).toMatchObject({state:'closed',id:replay.json().id});
+    });
+
+    it.each(['own','guest'] as const)('pins open practice pad geometry for the %s keeper without changing official aim',async goalie=>{
+      const {u}=await wearSetup();
+      const read=vi.spyOn(aimProfile,'readAim').mockResolvedValue({aim:100,aimShots:1000});
+      try {
+        const send=(path:string,payload?:object)=>app.inject({method:payload?'POST':'GET',url:'/duel/training/'+path,headers:{authorization:u.authorization},...(payload?{payload}:{})});
+        const entry={period_number:1,goalie,gear:{stickItemId:null,skatesItemId:null,...(goalie==='own'?{goalieSkatesItemId:null,goalieProtectionItemId:null}:{})}};
+        const start=(await send('start',entry)).json();
+        expect(start.career.aim).toBe(100);
+        read.mockResolvedValue({aim:0,aimShots:1000});
+        const seed=goalie==='own'?'pads-3':'pads-0';
+        await pool.query("update training_session set training_seed=$2,career_resumed_at=now()-interval '1 second' where user_id=$1",[u.userId,seed]);
+        expect((await send('state')).json().career.aim).toBe(100);
+        const shot={training_seed:seed,shot_index:1,input:{tapTime:goalie==='own'?613:352},claimed_result:'save'};
+        const reply=await send('shot',shot);
+        expect(reply.statusCode).toBe(200);
+        expect(reply.json().server_result).toBe('goal');
+        expect(reply.json().state.career.gainedUnits.slice(3)).toEqual(goalie==='own'?[6,6,6]:[0,0,0]);
+        expect((await send('shot',shot)).statusCode).toBe(409);
+        expect(read).toHaveBeenCalledTimes(1);
+        expect((await send('start',entry)).json().career.aim).toBe(0);
+      } finally { read.mockRestore(); }
+    });
+
+    it.each(['own', 'guest'] as const)('keeps practice outside official statistics with %s goalie across retries and a new entry',async goalie=>{
+      const {u}=await wearSetup();
+      const before=(await pool.query('select lifetime_shots_total from users where id=$1',[u.userId])).rows;
+      const send=(path:string,payload?:object)=>app.inject({method:payload?'POST':'GET',url:'/duel/training/'+path,headers:{authorization:u.authorization},...(payload?{payload}:{})});
+      const start=(await send('start',{period_number:1,goalie})).json();
+      const shot={training_seed:start.training_seed,shot_index:1,input:{tapTime:50},claimed_result:'goal'};
+      const reply=await send('shot',shot);
+      expect(reply.statusCode).toBe(200);
+      const {server_result,state}=reply.json();
+      expect(state.career).not.toHaveProperty('technique');
+      expect(state).toMatchObject({shots_taken:1, goals:Number(server_result==='goal')});
+      expect((await send('shot',shot)).statusCode).toBe(409);
+      expect((await send('state')).json().shots_taken).toBe(1);
+      const resumed=(await send('start',{period_number:1,goalie:goalie==='own'?'guest':'own'})).json();
+      expect(resumed.shots_taken).toBe(1);
+      const next=await send('shot',{...shot,shot_index:2,training_seed:resumed.training_seed});
+      expect(next.json().state.shots_taken).toBe(2);
+      const history=(await send('history')).json();
+      expect(history.sessions[0]).not.toHaveProperty('technique');
+      expect(history.sessions[0].total_shots).toBe(2);
+      expect((await u.request('/me/shot-statistics')).json().shots).toBe(0);
+      expect((await pool.query('select lifetime_shots_total from users where id=$1',[u.userId])).rows).toEqual(before);
     });
 
     it.each(['own', 'guest'] as const)('keeps the %s open practice snapshot across a core upgrade', async goalie => {
@@ -2032,12 +2928,15 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const initial = (await send('start', entry)).json();
       expect(initial.career.ownGoalie).toBe(goalie === 'own');
       expect(initial.career.gearVersion).toBe(GAME_CORE_VERSION);
+      const legacy = { ...initial.career };
+      delete legacy.aim;
       const seed = initial.training_seed;
       const shot = { training_seed: seed, shot_index: 1, input: { tapTime: 50 }, claimed_result: 'miss' };
-      await pool.query('update training_session set game_core_version=142 where user_id=$1', [u.userId]);
+      await pool.query("update training_session set game_core_version=142,career_plan=career_plan-'entryShots'-'aim' where user_id=$1", [u.userId]);
       const resumed = (await send('state')).json();
+      expect(resumed.career).not.toHaveProperty('aim');
       expect(resumed).toMatchObject({
-        career: { ...initial.career, gearVersion: 142 }, training_seed: seed, period_speed_presets: initial.period_speed_presets,
+        career: { ...legacy, gearVersion: 142 }, training_seed: seed, period_speed_presets: initial.period_speed_presets,
       });
       expect((await send('shot', shot)).statusCode).toBe(200);
       expect((await send('shot', shot)).statusCode).toBe(409);
@@ -2045,6 +2944,10 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect(next.statusCode).toBe(200);
       expect(next.json().training_seed).not.toBe(seed);
       expect(next.json().shots_taken).toBe(1);
+      expect(next.json().career.gainedUnits).toEqual([6,15,6,...(goalie==='own'?[12,12,12]:[0,0,0])]);
+      const remaining = (await send('state')).json().preparation;
+      expect(remaining.playerRewards).toEqual([594,1485,772]);
+      expect(remaining.goalieRewards).toEqual([1188,1188,1188]);
       expect((await send('shot', { ...shot, shot_index: 2 })).statusCode).toBe(409);
       expect((await send('shot', { ...shot, training_seed: next.json().training_seed, shot_index: 2 })).statusCode).toBe(200);
       const versions = await pool.query(
@@ -2133,8 +3036,8 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const inv=await read();
       expect(inv.equipped.stickItemId).toBe(id('stick'));
       expect(inv.goalieItems).toContainEqual(expect.objectContaining({kind:'goalie_protection',chargesAvailable:2400}));
-      // The accepted shot also increased the keeper's speed for the next entry.
-      expect((await start({})).json().career.team.keeperHz).toBeCloseTo(0.54102,5);
+      const speed={save:0.54102,goal:0.54101,miss:0.541};
+      expect((await start({})).json().career.team.keeperHz).toBeCloseTo(speed[shot.json().server_result as keyof typeof speed],5);
     });
 
     it('allows only a guest until promotion and charges a personal keeper only while facing shots',async()=>{
@@ -2150,7 +3053,8 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const shoot=(n:number,training_seed=start.json().training_seed)=>post(u.authorization,'shot',{training_seed,shot_index:n,input:{tapTime:200},claimed_result:'miss'});
       const shot=await shoot(1);
       expect(shot.statusCode).toBe(200);
-      expect(shot.json().state.career.gainedUnits).toEqual([6,15,6,12,12,12]);
+      const credit=shot.json().server_result==='save'?12:shot.json().server_result==='goal'?6:0;
+      expect(shot.json().state.career.gainedUnits).toEqual([6,15,6,credit,credit,credit]);
       expect((await shoot(1)).statusCode).toBe(409);
       const resume=await post(u.authorization,'start',guest);
       expect(resume.json().career.ownGoalie).toBe(false);
@@ -2159,7 +3063,7 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       expect((await shoot(2)).statusCode).toBe(409);
       const second=await shoot(2,resume.json().training_seed);
       expect(second.statusCode).toBe(200);
-      expect(second.json().state.career.gainedUnits).toEqual([12,30,12,12,12,12]);
+      expect(second.json().state.career.gainedUnits).toEqual([12,30,12,credit,credit,credit]);
       expect((await read()).goalieItems).toContainEqual(expect.objectContaining({kind:'goalie_protection',chargesAvailable:2399.9}));
     });
 
@@ -2167,6 +3071,11 @@ describe.skipIf(!hasIntegrationEnv)('onboarding lifecycle routes', () => {
       const u=await prepare();
       const start=(goalie:string)=>app.inject({method:'POST',url:'/duel/training/start',headers:{authorization:u.authorization},payload:{period_number:1,goalie}});
       expect((await start('own')).statusCode).toBe(403);
+      for(const path of ['keeper','goalie']){
+        const call=(payload:object)=>app.inject({method:'POST',url:'/duel/training/'+path,headers:{authorization:u.authorization},payload});
+        expect((await call({action:'state'})).statusCode).toBe(403);
+        expect((await call(path==='keeper'?{action:'start',skill:'speed',requestId:randomUUID(),settings:practiceDrills.defaults}:{action:'start',skill:'speed'})).statusCode).toBe(403);
+      }
       const entry=await start('guest');
       expect(entry.statusCode).toBe(200);
       expect(entry.json().career.amateur).toBe(false);

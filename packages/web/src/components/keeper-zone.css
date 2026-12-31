@@ -1,0 +1,63 @@
+.kz-panel {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.kz-panel .segmented-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1.1fr !important;
+}
+.kz-panel .segmented-tabs__item {
+  font-size: clamp(11px, 3.2vw, 13px);
+  padding-inline: 1px;
+}
+.kz-rink {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 62%, #bcddf9 0 34%, #9dc8ec 34.3% 35%, transparent 35.4%),
+    linear-gradient(#d5e6f4, #f6fcff 60%, #dcebf7);
+}
+.kz-rink svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.kz-values > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.kz-values small,
+.kz-panel p {
+  opacity: 0.72;
+  font-size: 12px;
+  font-weight: 400;
+}
+.kz-values > div {
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+}
+.kz-panel p {
+  margin: 0;
+  line-height: 1.45;
+}
+.kz-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+}
+.kz-pair .kz-rink {
+  margin-bottom: 5px;
+  border-radius: 10px;
+}
+.kz-pair .kz-rink text {
+  font-size: 10px;
+}

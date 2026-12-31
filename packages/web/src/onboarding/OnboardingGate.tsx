@@ -21,6 +21,8 @@ import {
 import { apiFetch } from '../api/apiFetch.js';
 import type { ProfileData } from '../screens/profileTypes.js';
 import { StartupSplash } from './StartupSplash.js';
+import { readWelcome, saveWelcome } from './welcomeProgress.js';
+const AmateurWelcome = lazy(() => import('./AmateurWelcome.js'));
 const OnboardingFlow = lazy(() => import('./OnboardingFlow.js').then(module => ({default:module.OnboardingFlow})));
 
 interface OnboardingGateValue {
@@ -45,6 +47,7 @@ export function OnboardingGate({
   preparePlayer?: () => Promise<void>;
 }): JSX.Element {
   const ownerId = useAuthStore(state => state.user?.id);
+  const [welcomeOwner, setWelcomeOwner] = useState<string>();
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: onboardingQueryKeys.required(),
@@ -165,6 +168,13 @@ export function OnboardingGate({
   const contextValue = useMemo(() => ({ refreshAfterGameExit }), [refreshAfterGameExit]);
 
   function acceptCompletion(result: OnboardingRequiredResponse): void {
+    if (ownerId && run?.required.chain === 'amateur' && run.required.starterSet) {
+      setWelcomeOwner(ownerId);
+      void queryClient.invalidateQueries({queryKey: ['career', ownerId]});
+      void queryClient.invalidateQueries({queryKey: ['training']});
+      void queryClient.invalidateQueries({queryKey: ['keeper-practice']});
+      void import('../stores/cosmeticsStore.js').then(({useCosmeticsStore}) => useCosmeticsStore.getState().invalidate(ownerId));
+    }
     queryClient.setQueryData(onboardingQueryKeys.required(), result);
     void queryClient.invalidateQueries({ queryKey: ['achievements'] });
     void queryClient.invalidateQueries({ queryKey: ['inventory'] });
@@ -187,7 +197,12 @@ export function OnboardingGate({
       />
     );
   } else if (query.data.required === null) {
-    content = playerReady ? (
+    const welcome = ownerId && (readWelcome(ownerId) || welcomeOwner === ownerId);
+    content = playerReady && ownerId && welcome ? (
+      <Suspense fallback={<StartupSplash />}>
+        <AmateurWelcome key={ownerId} owner={ownerId} done={() => setWelcomeOwner(undefined)} />
+      </Suspense>
+    ) : playerReady ? (
       children
     ) : playerPreparationError ? (
       <StartupSplash
@@ -227,6 +242,9 @@ export function OnboardingGate({
       <Suspense fallback={<StartupSplash />}><OnboardingFlow
         runId={run.runId}
         required={run.required}
+        beforeComplete={() => {
+          if (ownerId && run.required.chain === 'amateur' && run.required.starterSet) saveWelcome(ownerId, 'invitation');
+        }}
         onCompleted={acceptCompletion}
         {...(storyProfileQuery.data
           ? { unlockGoalsRequired: storyProfileQuery.data.amateurUnlockGoalsRequired }

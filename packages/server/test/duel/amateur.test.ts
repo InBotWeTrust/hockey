@@ -443,8 +443,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     return { skates, nutrition };
   }
 
-  async function careerClassic(duelKind: 'express' | 'express_plus' | 'classic' | 'sniper' | 'marathon' | 'rhythm' = 'classic',
-    marathonWindowMs?: 4000 | 7000) {
+  async function prepareCareerPair() {
     await pool.query(
       'update users set daily_goals_total=100,amateur_onboarding_completed=true where id=any($1::uuid[])',
       [[userA, userB]],
@@ -463,6 +462,36 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     } finally {
       client.release();
     }
+  }
+
+  it('previews two public teams before sending a challenge and preserves the pending invite', async () => {
+    const preview = (token: string, id: string) => app.inject({
+      method: 'GET', url: '/duel/amateur/challenge/comparison?opponent_user_id=' + id, headers: auth(token),
+    });
+    expect((await app.inject({ url: '/duel/amateur/challenge/comparison' })).statusCode).toBe(401);
+    expect((await preview(tokenA, 'invalid')).statusCode).toBe(400);
+    expect((await preview(tokenA, userA)).statusCode).toBe(400);
+    expect((await preview(tokenA, userB)).json()).toEqual({ comparison: null });
+    await prepareCareerPair();
+    const pair = (await preview(tokenA, userB)).json().comparison;
+    expect(pair.me.team.player.levels[1]).toBe(100);
+    expect(pair.opponent.team.player.levels[1]).toBe(0);
+    expect(pair.head_to_head.me.played).toBe(0);
+    expect(Object.keys(pair.me).sort()).toEqual(['avatar_url','display_name','home_arena_artwork_url','team','uniform_sprites']);
+    expect((await pool.query('select id from amateur_duel_match')).rows).toHaveLength(0);
+    const invite = (await challenge(await createTemplate({ ranked: false }), userB)).json().match;
+    const reverse = (await preview(tokenB, userA)).json().comparison;
+    expect(reverse.me.team.player.levels).toEqual(pair.opponent.team.player.levels);
+    const read = await app.inject({ url: '/duel/amateur/matches/' + invite.id, headers: auth(tokenB) });
+    expect(read.json().match).toMatchObject({
+      status: 'invited', ready_expires_at: invite.ready_expires_at,
+      head_to_head: reverse.head_to_head, me: { state: 'invited' },
+    });
+  });
+
+  async function careerClassic(duelKind: 'express' | 'express_plus' | 'classic' | 'sniper' | 'marathon' | 'rhythm' = 'classic',
+    marathonWindowMs?: 4000 | 7000) {
+    await prepareCareerPair();
     const id = (
       await challenge(
         await createTemplate({
@@ -493,6 +522,39 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect((await call(tokenB, 'accept')).statusCode).toBe(200);
     return { id, call };
   }
+
+  it.each(['classic', 'express', 'express_plus', 'sniper', 'marathon', 'rhythm'] as const)(
+    'matches both comparison views to the actual period physics in %s', async kind => {
+      const { call } = await careerClassic(kind);
+      const read = async (token: string) => (await call(token)).json().match;
+      const preview = await read(tokenB);
+      expect(preview.status).toBe('ready_check');
+      expect(preview.head_to_head.me.played).toBe(0);
+      expect(preview.opponent.classic.player.levels[1]).toBe(100);
+      expect(preview.me.classic.player.levels[1]).toBe(0);
+      for (const token of [tokenA, tokenB])
+        expect((await call(token, 'ready', { loadout: {} })).statusCode).toBe(200);
+      const left = await read(tokenA);
+      const right = await read(tokenB);
+      expect(left.me.classic).toEqual(right.opponent.classic);
+      expect(right.me.classic).toEqual(left.opponent.classic);
+      for (const side of [left, right]) {
+        expect(side.status).toBe('active');
+        expect(side.me.state).toBe('accepted');
+        expect(side.head_to_head.me.played).toBe(0);
+        expect(side.rules.duelKind).toBe(kind);
+        expect(side.rules.shotResultPauseMs).toBe(side.me.classic.resultMs);
+        expect(side.period_speed_presets).toHaveLength(side.rules.totalPeriods);
+        for (const preset of side.period_speed_presets) {
+          expect(preset).toMatchObject({
+            shooterFrequency: side.me.classic.shooterHz,
+            goalieFrequency: side.opponent.classic.keeperHz,
+            puckSpeedPerMs: side.me.classic.puck,
+          });
+        }
+      }
+    },
+  );
 
   it('pins engine and equipment together on second readiness across a deployment', async () => {
     const { call, id } = await careerClassic();
@@ -578,6 +640,293 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     },
   );
 
+  it.each([
+    ['classic', [2, 3, 2, 3, 3, 3], 12, 12],
+    ['express', [1, 3, 1, 4, 3, 2], 7, 7],
+    ['express_plus', [2, 3, 2, 3, 4, 3], 10, 10],
+    ['sniper', [2, 2, 1, 2, 5, 2], 10, 12],
+    ['marathon', [1, 2, 5, 3, 3, 5], 15, 13],
+    ['rhythm', [1, 3, 3, 3, 4, 4], 10, 10],
+  ] as const)('balances both careers and all five slots after reconnect in %s', async (kind, weights, skater, keeper) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { call, id } = await careerClassic(kind);
+    const sides = [
+      { user: userA, token: tokenA, food: 'player', shots: 0 },
+      { user: userB, token: tokenB, food: 'goalie', shots: 0 },
+    ];
+    for (const side of sides) {
+      const { rows } = await pool.query(
+        `with added as (
+           insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+           select $1,id,1000000,1000000 from admin_inventory_items where deleted_at is null and rarity='common'
+             and item_kind in ('stick','skates','nutrition','goalie_skates','goalie_protection')
+           returning id,inventory_item_id
+         ) select i.item_kind,a.id from added a join admin_inventory_items i on i.id=a.inventory_item_id`,
+        [side.user],
+      );
+      const { stick, skates, nutrition, goalie_skates, goalie_protection } =
+        Object.fromEntries(rows.map(row => [row.item_kind, row.id]));
+      expect(rows).toHaveLength(5);
+      const ready = await call(side.token, 'ready', {
+        loadout: { stick, skates, nutrition, preferences: {
+          goalie_skates, goalie_protection, nutritionFor: side.food,
+        } },
+      });
+      expect(ready.statusCode).toBe(200);
+    }
+    const mix = kind === 'express_plus';
+    for (let period = 1; period <= (mix ? 2 : 1); period++) {
+      if (period === 2) {
+        const gear = (await call(tokenA)).json().match.me.break_gear;
+        expect(gear.goalie_protection.remaining).toBe(999999);
+        for (const slot of ['skates','goalie_skates','nutrition']) expect(gear[slot].remaining).toBeLessThan(1000000);
+        vi.setSystemTime(Date.now() + 121000);
+      }
+      for (const side of sides) expect((await call(side.token, 'period/start')).statusCode).toBe(200);
+      const quota = kind === 'classic' ? 3 : mix && period === 1 ? 1 : 2;
+      for (let i = 1; i <= quota; i++) {
+        vi.setSystemTime(Date.now() + 1800);
+        for (const side of sides) {
+          if (quota === 2 && i === 2 && side.user === userB) continue;
+          const p = (await call(side.token)).json().match.me;
+          const shot = { shot_index: i, claimed_result: 'miss', input: {
+            tapTime: p.scene_elapsed_ms, periodTapTime: p.clock.periodElapsedMs, shooterTapTime: p.shooter_elapsed_ms,
+          } };
+          expect((await call(side.token, 'shot', shot)).statusCode).toBe(200);
+          side.shots++;
+          if (i === 1) expect([200, 409]).toContain((await call(side.token, 'shot', shot)).statusCode);
+        }
+      }
+    }
+    vi.setSystemTime(Date.now() + 255000);
+    const read = () => Promise.all(sides.map(async side => (await call(side.token)).json().match));
+    const matches = await read();
+    const snapshot = async () => (await pool.query(
+      `select e.user_id, e.activity, e.result, c.player,c.goalie,
+        (select jsonb_object_agg(i.item_kind, (a.resource_capacity-a.charges_available+a.career_debt)::float8)
+         from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
+         where a.user_id=e.user_id) spent
+       from amateur_career_event e join amateur_career c using(user_id)
+       where e.source='duel' and e.attempt_id=$1 order by e.user_id`, [id],
+    )).rows;
+    const rows = await snapshot();
+    expect(rows).toHaveLength(2);
+    const periods = (await pool.query(
+      `select p.user_id,p.period_number,p.career_movement_ms as ms,
+        array(select (s.input_payload->>'shooterFrequency')::float8 from shot_session s
+          where s.amateur_duel_match_id=p.match_id and s.user_id=p.user_id
+            and s.period_number=p.period_number and s.mode='amateur_duel') as frequencies
+       from amateur_duel_period_log p where p.match_id=$1`, [id],
+    )).rows;
+    // A eats for the skater, B for the goalie facing A. Both use A's clock.
+    const attacking = periods.filter(p => p.user_id === userA);
+    expect(attacking).toHaveLength(mix ? 2 : 1);
+    const goalieFood = attacking.reduce((sum, p) => sum + Number(p.ms), 0);
+    const playerFood = attacking.reduce((sum, p) => {
+      const rates: number[] = p.frequencies;
+      expect(rates.length).toBeGreaterThan(0);
+      const hz = rates.reduce((a, b) => a + b, 0) / rates.length;
+      return sum + p.ms * Math.max(1, hz / 0.75);
+    }, 0);
+    for (const [index, side] of sides.entries()) {
+      const { activity, result, player, goalie, spent } = rows.find(row => row.user_id === side.user);
+      const faced = sides[1 - index]!.shots;
+      expect(matches[index].status).toBe('settled');
+      expect(activity).toMatchObject({ format: kind, shots: side.shots, faced });
+      const gains = weights.map((weight, i) => index === 0 && i === 1 ? 0 : weight * 100);
+      expect(result.gainedUnits).toEqual(gains);
+      expect(matches[index].gainedUnits).toEqual(gains);
+      expect(matches[index].gainedLevels).toEqual(gains.map(units => units / 600));
+      expect([...player.skills, ...goalie.skills].map((skill, i) =>
+        skill.units - (index === 0 && i === 1 ? 624000 : 0))).toEqual(gains);
+      expect(player.fatigue.total).toBeCloseTo(skater * (index === 0 ? 0.97 : 1), 6);
+      expect(goalie.fatigue.total).toBeCloseTo(keeper * (index === 1 ? 0.97 : 1), 6);
+      expect(spent.stick).toBe(side.shots);
+      expect(spent.goalie_protection).toBe(faced);
+      expect(spent.nutrition).toBeCloseTo(index === 0 ? playerFood : goalieFood, 6);
+      for (const slot of ['skates', 'goalie_skates', 'nutrition']) {
+        const debit = result.wear.spent.find((item: { slot: string }) => item.slot === slot);
+        expect(spent[slot]).toBeGreaterThan(0);
+        expect(spent[slot]).toBeCloseTo(debit.amount, 6);
+      }
+    }
+    await read();
+    expect(await snapshot()).toEqual(rows);
+  });
+
+  it.each([false, true])('refreshes depleted gear before the next Mix period with reserve=%s', async reserve => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { call } = await careerClassic('express_plus');
+    const sides = [
+      { user: userA, token: tokenA, food: 'player', shots: 0 },
+      { user: userB, token: tokenB, food: 'goalie', shots: 0 },
+    ];
+    for (const side of sides) {
+      const { rows } = await pool.query(
+        `with added as (
+           insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+           select $1,id,1,1000000 from admin_inventory_items where deleted_at is null and rarity='common'
+             and item_kind in ('stick','skates','nutrition','goalie_skates','goalie_protection')
+           returning id,inventory_item_id
+         ) select i.item_kind,a.id from added a join admin_inventory_items i on i.id=a.inventory_item_id`,
+        [side.user],
+      );
+      const { stick, skates, nutrition, goalie_skates, goalie_protection } =
+        Object.fromEntries(rows.map(row => [row.item_kind, row.id]));
+      expect(rows).toHaveLength(5);
+      if (reserve) await pool.query(`insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+select $1,id,1000000,1000000 from admin_inventory_items where deleted_at is null and rarity='rare'
+and item_kind in ('stick','skates','nutrition','goalie_skates','goalie_protection')`,[side.user])
+      const ready = await call(side.token, 'ready', {
+        loadout: { stick, skates, nutrition, preferences: {
+          goalie_skates, goalie_protection, nutritionFor: side.food, replacementRules:Object.fromEntries(rows.map(row=>[row.item_kind,'best'])),
+        } },
+      });
+      expect(ready.statusCode).toBe(200);
+    }
+
+    const state = async () => (await call(tokenA)).json().match.me;
+    for (const side of sides) expect((await call(side.token, 'period/start')).statusCode).toBe(200);
+    const before = await state();
+    vi.setSystemTime(Date.now()+3600);
+    for (const side of sides) {
+      const p = (await call(side.token)).json().match.me;
+      expect((await call(side.token, 'shot', {
+        shot_index:1, claimed_result:'miss', input:{
+          tapTime:p.scene_elapsed_ms,periodTapTime:p.clock.periodElapsedMs,shooterTapTime:p.shooter_elapsed_ms,
+        },
+      })).statusCode).toBe(200);
+    }
+    vi.setSystemTime(Date.now()+121000);
+    for (const side of sides) expect((await call(side.token, 'period/start')).statusCode).toBe(200);
+    const next = await state();
+    expect(next.classic.width).toBe(reserve ? 72 : 64);
+    if (!reserve) {
+      expect(next.classic.shooterHz).toBeLessThan(before.classic.shooterHz);
+      expect(next.classic.keeperHz).toBeLessThan(before.classic.keeperHz);
+    }
+    expect(next.gear_changes.map((c: {slot:string}) => c.slot).sort()).toEqual(
+      ['goalie_protection','goalie_skates','nutrition','skates','stick'],
+    );
+    expect((await state()).gear_changes).toEqual(next.gear_changes);
+    const stock = async () => (await pool.query(
+      `select i.item_kind, (a.charges_available-a.career_debt)::float8 as remaining
+       from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
+       where a.user_id=$1 and i.rarity='rare'`, [userA],
+    )).rows;
+    if (reserve) expect((await stock()).every(row => row.remaining === 1000000)).toBe(true);
+    for (let shot_index = 1; shot_index <= 2; shot_index++) {
+      vi.setSystemTime(Date.now()+3600);
+      for (const side of sides) {
+        const p = (await call(side.token)).json().match.me;
+        expect((await call(side.token,'shot',{shot_index,claimed_result:'miss',input:{
+          tapTime:p.scene_elapsed_ms,periodTapTime:p.clock.periodElapsedMs,shooterTapTime:p.shooter_elapsed_ms,
+        }})).statusCode).toBe(200);
+      }
+    }
+    vi.setSystemTime(Date.now()+255000);
+    expect((await call(tokenA)).json().match.status).toBe('settled');
+    expect((await state()).gear_changes).toHaveLength(5);
+    if (reserve) {
+      const after = await stock();
+      expect(after.find(row => row.item_kind === 'goalie_protection').remaining).toBe(999998);
+      expect(after.find(row => row.item_kind === 'stick').remaining).toBe(999998);
+      expect(after.every(row => row.remaining < 1000000)).toBe(true);
+      await state();
+      expect(await stock()).toEqual(after);
+    }
+  });
+  it('shows private break gear and applies a different stick only on the next period', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { call } = await careerClassic('express_plus');
+    const give = async (user: string, rarity: string) => (await pool.query(
+      `insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+       select $1,id,10,20 from admin_inventory_items where deleted_at is null and rarity=$2
+       and item_kind='stick' limit 1 returning id`, [user, rarity],
+    )).rows[0].id;
+    const first = await give(userA, 'common');
+    const spare = await give(userA, 'rare');
+    const foreign = await give(userB, 'common');
+    await call(tokenA, 'ready', {loadout:{ stick:first }});
+    await call(tokenB, 'ready', {loadout:{}});
+    const change = (slot: string, id: string | null, opponentPeriod = 1) =>
+      call(tokenA, 'loadout', {loadout:{slot,id,period:1,opponentPeriod}});
+    const original = (await call(tokenA, 'period/start')).json().match.me;
+    const before = (await call(tokenB, 'period/start')).json().match.opponent.classic;
+    expect((await change('stick',spare)).statusCode).toBe(409);
+    const shoot = async () => {
+      vi.setSystemTime(Date.now()+1800);
+      const p = (await call(tokenA)).json().match.me;
+      expect((await call(tokenA, 'shot', {shot_index:1,claimed_result:'miss',input:{
+        tapTime:p.scene_elapsed_ms,periodTapTime:p.clock.periodElapsedMs,shooterTapTime:p.shooter_elapsed_ms,
+      }})).statusCode).toBe(200);
+    };
+    await shoot();
+    const pause = (await call(tokenA)).json().match;
+    expect(pause.me.break_gear.stick).toMatchObject({id:first, remaining:9, capacity:20});
+    expect((await call(tokenB)).json().match.opponent.break_gear).toBeUndefined();
+    expect((await change('stick',foreign)).statusCode).toBe(409);
+    expect((await change('goalie_protection',spare)).statusCode).toBe(409);
+    const kit = await pool.query(
+      `with added as (
+         insert into user_inventory_instance(user_id,inventory_item_id,charges_available,resource_capacity)
+         select $1,id,1000000,1000000 from admin_inventory_items where deleted_at is null and rarity='common'
+         and item_kind in ('goalie_protection','goalie_skates','skates','nutrition') returning id,inventory_item_id
+       ) select i.item_kind,a.id from added a join admin_inventory_items i on i.id=a.inventory_item_id`, [userA],
+    );
+    const {goalie_protection:pads,goalie_skates,skates,nutrition} = Object.fromEntries(kit.rows.map(r=>[r.item_kind,r.id]));
+    for (const [slot,item] of Object.entries({goalie_skates,skates,nutrition}))
+      expect((await change(slot,item)).statusCode).toBe(200);
+    expect((await change('goalie_protection',pads,0)).statusCode).toBe(409);
+    expect((await change('goalie_protection',pads)).statusCode).toBe(200);
+    expect((await call(tokenB)).json().match.opponent.classic).toEqual(before);
+    expect((await change('stick',spare)).statusCode).toBe(200);
+    expect((await change('stick',spare)).statusCode).toBe(200);
+    expect((await call(tokenA)).json().match.me.break_gear.stick.id).toBe(spare);
+    const rivalShot = async () => {
+      vi.setSystemTime(Date.now()+1800);
+      const p = (await call(tokenB)).json().match.me;
+      expect((await call(tokenB,'shot',{shot_index:1,claimed_result:'miss',input:{
+        tapTime:p.scene_elapsed_ms,periodTapTime:p.clock.periodElapsedMs,shooterTapTime:p.shooter_elapsed_ms,
+      }})).statusCode).toBe(200);
+    };
+    await rivalShot();
+    vi.setSystemTime(Date.now()+121000);
+    const second = (await call(tokenB,'period/start')).json().match;
+    expect(second.opponent.classic.width).toBeGreaterThan(before.width);
+    expect(second.opponent.classic.keeperHz).toBeGreaterThan(before.keeperHz);
+    expect((await change('goalie_protection',null,2)).statusCode).toBe(409);
+    await rivalShot();
+    const next = (await call(tokenA,'period/start')).json().match.me;
+    expect(next.classic.puck).toBeGreaterThan(original.classic.puck);
+    expect(next.classic.shooterHz).toBeGreaterThan(original.classic.shooterHz);
+    expect((await call(tokenA)).json().match.me.loadout.items[0].id).toBe(spare);
+    await shoot();
+    const stock = await pool.query('select charges_available from user_inventory_instance where id=any($1::uuid[])', [[first, spare]]);
+    expect(stock.rows.map(row => row.charges_available)).toEqual([9,9]);
+    vi.setSystemTime(Date.now()+255000);
+    expect((await call(tokenA)).json().match.status).toBe('settled');
+    const readStock = async (item: string) => (await pool.query(
+      'select charges_available-career_debt as left from user_inventory_instance where id=$1',[item],
+    )).rows[0].left;
+    expect(Number(await readStock(pads))).toBe(999999);
+    for (const item of [skates,goalie_skates,nutrition]) expect(Number(await readStock(item))).toBeLessThan(1000000);
+    const logs = (await pool.query(
+      `select period_number, input_payload->>'goalieFrequency' as hz, input_payload,seed,server_result from shot_session
+       where user_id=$1 and amateur_duel_match_id=$2 order by period_number`,[userB,(await call(tokenA)).json().match.id],
+    )).rows;
+    expect(logs.map(row=>Number(row.hz))).toEqual([before.keeperHz,second.opponent.classic.keeperHz]);
+    for (const row of logs) {
+      const expected = classicShot({
+        attack: second.me.classic, defense: row.period_number === 1 ? before : second.opponent.classic,
+        sceneMs: row.input_payload.tapTime, shooterMs: row.input_payload.shooterTapTime,
+        aim: second.stick_effects.aim, adaptiveGap: true, sniper: false,
+        seed: row.seed, index: 1, offsets: getSessionPhaseOffsets(second.match_seed),
+      });
+      expect(row.server_result).toBe(expected.result.type);
+    }
+  });
+
   it('career sniper scores the opposing keeper once and settles by technique even with equal goals', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { call, id } = await careerClassic('sniper');
@@ -608,7 +957,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       expect((await call(token, 'shot', payload)).json()).toMatchObject(expected);
     };
     await play(tokenA, 1, 385, 'save', 0, 0);
-    await play(tokenB, 1, 955, 'goal', 17, 17);
+    await play(tokenB, 1, 966, 'goal', 17, 17);
     vi.setSystemTime(start + 1200);
     const paused = (await call(tokenA)).json().match;
     expect(paused.me.clock.periodElapsedMs).toBe(1200);
@@ -617,8 +966,8 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(paused.opponent.format_score).toBe(1.7);
     expect((await call(tokenA, 'shot', { shot_index: 2, input: { tapTime: 500, periodTapTime: 1200 },
       claimed_result: 'goal' })).statusCode).toBe(409);
-    await play(tokenA, 2, 1606, 'goal', 14, 14);
-    await play(tokenB, 2, 1701, 'miss', 0, 17);
+    await play(tokenA, 2, 1615, 'goal', 14, 14);
+    await play(tokenB, 2, 1720, 'miss', 0, 17);
     vi.setSystemTime(start + 163000);
     for (const token of [tokenA, tokenB]) {
       const match = (await call(token)).json().match;
@@ -665,7 +1014,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       }
     };
     await play(tokenA, 1, 385, 'save');
-    await play(tokenB, 1, 955, 'goal');
+    await play(tokenB, 1, 966, 'goal');
     vi.setSystemTime(start + 1200);
     const paused = (await call(tokenA)).json().match;
     expect(paused.me.clock.periodElapsedMs).toBe(1200);
@@ -673,11 +1022,11 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(paused.me.scene_elapsed_ms).toBeCloseTo(385 + 502 / 0.7);
     expect(paused.me.marathon_window_started_at).toBe(at(385 + 502 / 0.7 + 700));
     expect(paused.me.marathon_window_ends_at).toBe(at(windowMs + 700));
-    expect(paused.opponent.marathon_window_ends_at).toBe(at(955 + 520 / 0.7 + 1000 + windowMs));
+    expect(paused.opponent.marathon_window_ends_at).toBe(at(966 + 520 / 0.7 + 1000 + windowMs));
     expect((await call(tokenA, 'shot', { shot_index: 2, input: { tapTime: 500, periodTapTime: 1200 },
       claimed_result: 'goal' })).statusCode).toBe(409);
-    await play(tokenA, 2, 1606, 'goal');
-    const end = 2306 + 520 / 0.7 + 700 + windowMs;
+    await play(tokenA, 2, 1615, 'goal');
+    const end = 2315 + 520 / 0.7 + 700 + windowMs;
     vi.setSystemTime(start + Math.ceil(end) - 1);
     const before = (await call(tokenA)).json().match;
     expect(before.me).toMatchObject({ format_score: 1, marathon_penalties: 0, marathon_window_ends_at: at(end) });
@@ -756,7 +1105,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       }
     };
     await play(tokenA, 1, 385, 'save', 0, 0);
-    await play(tokenB, 1, 955, 'goal', 1, 0);
+    await play(tokenB, 1, 966, 'goal', 1, 0);
     vi.setSystemTime(start + 1200);
     const paused = (await call(tokenA)).json().match;
     expect(paused.me.clock.periodElapsedMs).toBe(1200);
@@ -766,9 +1115,9 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(paused.me.rhythm_travel).toBeCloseTo(0.5005);
     expect((await call(tokenA, 'shot', { shot_index: 2, input: { tapTime: 500, periodTapTime: 1200 },
       claimed_result: 'goal' })).statusCode).toBe(409);
-    await play(tokenA, 2, 1610, 'goal', 1, 0);
-    await play(tokenA, 3, 2915, 'goal', 2, 0);
-    await play(tokenA, 4, 4160, 'goal', 3, 0);
+    await play(tokenA, 2, 1615, 'goal', 1, 0);
+    await play(tokenA, 3, 2922, 'goal', 2, 0);
+    await play(tokenA, 4, 4165, 'goal', 3, 0);
     await play(tokenA, 5, 5510, 'goal', 4, 4);
     vi.setSystemTime(start + 11613);
     const before = (await call(tokenB)).json().match.opponent;
@@ -776,7 +1125,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
     expect(before.rhythm_shots.map((s: {boardContacts: number}) => s.boardContacts)).toEqual([0, 1, 2, 2, 3]);
     vi.setSystemTime(start + 11614);
     expect((await call(tokenA)).json().match.me).toMatchObject({ rhythm_current_series: 0, rhythm_series: [4], format_score: 4 });
-    await play(tokenA, 6, 8499, 'goal', 1, 4);
+    await play(tokenA, 6, 8505, 'goal', 1, 4);
     vi.setSystemTime(start + 163000);
     for (const token of [tokenA, tokenB]) {
       const final = (await call(token)).json().match;
@@ -833,7 +1182,9 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
           expect(m.rules.shotResultPauseMs).toBe(pause);
           expect(defense.width).toBe(token === tokenA ? 64 : 117);
           const input = { tapTime: 1000, shooterTapTime: 1000, periodTapTime: 1000 };
-          const expected = classicShot({ attack, defense, sceneMs: 1000, shooterMs: 1000,
+          expect(m.stick_effects.aim).toBe(0);
+          expect(m.stick_effects.adaptiveGap).toBe(true);
+          const expected = classicShot({ attack, defense, aim: m.stick_effects.aim, sceneMs: 1000, shooterMs: 1000,
             seed: deriveShotSeed(m.match_seed, period, 1), index: 1, offsets: getSessionPhaseOffsets(m.match_seed) });
           const payload = { shot_index: 1, input, claimed_result: expected.result.type };
           const shot = await call(token, 'shot', payload);
@@ -846,6 +1197,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
           )).rows;
           expect(saved).toEqual([{ input_payload: expect.objectContaining({
             shooterFrequency: attack.shooterHz, goalieFrequency: defense.keeperHz,
+            official: { points: expect.any(Number), contacts: expect.any(Number), elapsedMs: expect.any(Number) },
             puckSpeedPerMs: attack.puck, resultPauseMs: pause, goalFrequency: 0.5,
           }) }]);
         }
@@ -888,6 +1240,12 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       }
       vi.setSystemTime(Date.now() + (kind === 'marathon' ? 253000 : 193000));
       expect((await call(tokenA)).json().match.status).toBe('settled');
+      const {readShotStatistics}=await import('../../src/profile/shotStatistics.js');
+      const stats=await readShotStatistics(pool,userA);
+      const measured=await pool.query(`select sum((input_payload#>>'{official,elapsedMs}')::float8) as ms
+        from shot_session where amateur_duel_match_id=$1 and user_id=$2`,[id,userA]);
+      expect(stats.rateShots).toBe(kind==='express_plus'?2:1);
+      expect(stats.rateMs).toBeCloseTo(measured.rows[0].ms);
       const events = await pool.query(
         "select activity from amateur_career_event where source='duel' and attempt_id=$1", [id],
       );
@@ -1142,6 +1500,7 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       const expected = classicShot({
         attack: m.me.classic,
         defense: m.opponent.classic,
+        aim: m.stick_effects.aim,
         sceneMs: 0,
         shooterMs: 0,
         seed: deriveShotSeed(m.match_seed, 1, 1),
@@ -2722,6 +3081,27 @@ describe.skipIf(!hasIntegrationEnv)('/duel/amateur/*', () => {
       ).statusCode,
     ).toBe(200);
     expect((await challenge(templateId, await createOpponent(99))).statusCode).toBe(200);
+  });
+
+  it('resumes dev 142 Classic without introducing career physics or changing shot provenance', async () => {
+    const id = (await challenge(await createTemplate())).json().match.id;
+    const start = await acceptReadyAndStart(id);
+    expect(start.statusCode).toBe(200);
+    await pool.query('update amateur_duel_match set game_core_version=142 where id=$1', [id]);
+    const url = '/duel/amateur/matches/' + id;
+    const resumed = await app.inject({ method: 'GET', url, headers: auth(tokenA) });
+    expect(resumed.statusCode).toBe(200);
+    const match = resumed.json().match;
+    expect(match.me.classic).toBeUndefined();
+    expect(match.opponent.classic).toBeUndefined();
+    expect(match.period_speed_presets).toEqual(start.json().match.period_speed_presets);
+    const shot = await app.inject({
+      method: 'POST', url: url + '/shot', headers: auth(tokenA),
+      payload: { shot_index: 1, input: { tapTime: 1000 }, claimed_result: 'miss' },
+    });
+    expect(shot.statusCode).toBe(200);
+    const shots = await pool.query('select game_core_version from shot_session where amateur_duel_match_id=$1', [id]);
+    expect(shots.rows).toEqual([{ game_core_version: 142 }]);
   });
 
   it('returns a bounded acknowledgement instead of the full match after an accepted shot', async () => {

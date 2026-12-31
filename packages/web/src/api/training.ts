@@ -9,8 +9,8 @@ import type { ClassicTeam,ClassicSkater,DailyPeriodSpeedPreset } from '@hockey/g
 export type TrainingState = 'idle' | 'active' | 'closed';
 
 export interface TrainingStateResponse {
-  preparation?: { player: number; goalie: number | null };
-  career?:{gearVersion?:number;amateur:boolean;skater:ClassicSkater;team:ClassicTeam|null;ownGoalie:boolean;activeMs:number;gainedUnits?:number[]};
+  preparation?: { player: number; goalie: number | null; playerRewards?: number[]; goalieRewards?: number[]; skillUnits?: number[] };
+  career?:{gearVersion?:number;aim?:number;amateur:boolean;skater:ClassicSkater;team:ClassicTeam|null;ownGoalie:boolean;activeMs:number;gainedUnits?:number[];gainedLevels?:number[]};
   completion_comparison?: CompletionComparisonData | null;
   completion_reward?: { stars: number; experience: number } | null;
   state: TrainingState;
@@ -114,6 +114,13 @@ export function startTraining(body: StartTrainingRequest): Promise<TrainingState
     method: 'POST',
     body: JSON.stringify(body),
   }).then(stampTrainingState);
+}
+
+export function updateTrainingPresence(seed: string, active: boolean) {
+  return apiFetch('/duel/training/presence', {
+    method: 'POST',
+    body: JSON.stringify({ training_seed: seed, active }),
+  });
 }
 
 export function submitTrainingShot(

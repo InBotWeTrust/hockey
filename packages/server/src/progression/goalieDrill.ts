@@ -10,6 +10,7 @@ import {
   classicKeeperTime,
   classicMotion,
   classicTeam,
+  keeperProtectionBonus,
   type ClassicTeam,
   deriveShotSeed,
   getSessionPhaseOffsets,
@@ -27,7 +28,7 @@ import { projectKit, publicAthlete } from './classic.js';
 const skill = z.enum(['speed', 'defense', 'endurance']);
 type Skill = z.infer<typeof skill>;
 const id = z.string().uuid();
-const drillGear = openGear
+export const drillGear = openGear
   .pick({ goalieSkatesItemId: true, goalieProtectionItemId: true, nutritionItemId: true })
   .extend({
     nutritionFor: z.enum(['goalie', 'none']).optional(),
@@ -61,6 +62,7 @@ export function drillRules(goalie: { skills: { units: number }[] }) {
     return {
       ...legacyRules[name],
       goal,
+      skillUnits: units,
       rewardUnits: addAmateurSkillUnits(units, points) - units,
     };
   }
@@ -71,16 +73,16 @@ export function drillRules(goalie: { skills: { units: number }[] }) {
   };
 }
 
-async function drillCareer(client: PoolClient, user: string) {
+export async function drillCareer(client: PoolClient, user: string) {
   const career = await readCareer(client, user);
   if (!career?.goalie)
     throw new AppError('forbidden', 'Свой вратарь появится в Любителях.', 403);
   return { ...career, goalie: career.goalie };
 }
 
-type DrillPlan = WearPlan & { team: ClassicTeam; activeMs: number; flightMs: number };
+type DrillPlan = WearPlan & { protectionBonus?: number | undefined; team: ClassicTeam; activeMs: number; flightMs: number };
 
-async function prepareDrill(
+export async function prepareDrill(
   client: PoolClient,
   user: string,
   career: Awaited<ReturnType<typeof drillCareer>>,
@@ -110,10 +112,11 @@ async function prepareDrill(
     nutritionFor: feed ? 'goalie' : 'none',
   };
   const coach = { levels: [0, 0, 0], forms: [80, 80, 80], fatigue: 0 };
-  const team = classicTeam(coach, publicAthlete(career.goalie), await projectKit(client, user, plan));
+  const kit = await projectKit(client, user, plan);
+  const team = classicTeam(coach, publicAthlete(career.goalie), kit);
   // Drills expire at midnight. Keep the coach at a steady speed for the entire day.
   team.first = 24 * 60 * 60 * 1000;
-  return { ...plan, team, activeMs: 0, flightMs: 0 };
+  return { ...plan, team, protectionBonus: keeperProtectionBonus(kit), activeMs: 0, flightMs: 0 };
 }
 
 type Drill = {
@@ -202,7 +205,7 @@ export async function goalieDrill(
   ).rows[0];
   let run = record?.run;
   const idle = async () => ({
-    state: 'idle' as const,
+    state: 'idle' as const, builder:true,
     rules: drillRules((await drillCareer(client, user)).goalie),
   });
   const actionAllowed = () =>
@@ -212,6 +215,7 @@ export async function goalieDrill(
     if (cmd.action === 'state') return idle();
     if (cmd.action !== 'start') throw conflict();
     await actionAllowed();
+    if((await client.query('select 1 from keeper_practice where user_id=$1 and day_date=$2 limit 1',[user,day])).rowCount) throw conflict();
     const career = await drillCareer(client, user);
     const plan = await prepareDrill(client, user, career, cmd.gear);
     const rules = drillRules(career.goalie);
@@ -246,7 +250,8 @@ export async function goalieDrill(
   let dirty = false;
   if (!run.closed) {
     const timeout = rule.limit > 0 && elapsed >= rule.limit;
-    if (!timeout && cmd.action === 'leave') {
+    const leaving = !timeout && cmd.action === 'leave';
+    if (leaving && !run.saves.some(Boolean)) {
       await client.query('delete from goalie_drill where user_id=$1 and day_date=$2', [user, day]);
       return idle();
     }
@@ -279,31 +284,34 @@ export async function goalieDrill(
       plan.flightMs += shot.flightMs;
       elapsed = Math.min(rule.limit || Infinity, Math.round(run.lastContact));
     }
-    if (timeout || result) {
+    // Exit settles only verified saves. Idle time after the last contact is not extra work.
+    if (leaving) elapsed = plan.activeMs;
+    if (timeout || result || leaving) {
       const score = drillScore(run, elapsed);
-      const activeMs = Math.max(1, Math.round(elapsed - plan.activeMs));
+      const activeMs = leaving ? 0 : Math.max(1, Math.round(elapsed - plan.activeMs));
       const motion = classicKeeperTime(team, elapsed) - classicKeeperTime(team, plan.activeMs);
       const receipt = await recordCareerActivity(
         client,
         user,
-        run.id + ':' + (timeout ? 'timeout' : run.shots),
+        run.id + ':' + (timeout ? 'timeout' : leaving ? 'leave' : run.shots),
         {
           kind: 'goalie',
           skill: run.skill,
           shots: result ? 1 : 0,
           activeMs,
-          quality: score.done ? score.quality : 0,
+          quality: score.done || leaving ? score.quality : 0,
         },
-        { plan, occurredAt: now, movement: movementFor(Math.max(0, motion), 0, team.keeperHz) },
+        { plan, occurredAt: now, movement: movementFor(Math.max(0, motion), 0, team.keeperHz),
+          settleGoalieOnly: leaving },
       );
       plan.activeMs = elapsed;
-      run.closed = score.done;
+      run.closed = score.done || leaving;
       if (run.closed) run.gains = receipt?.gainedUnits?.slice(3) ?? [];
       else if (receipt?.wear?.changes.length) {
         for (const change of receipt.wear.changes) plan.selected[change.slot] = change.to;
         // Preserve the original shooter clock, including drills started before the coach rollout.
         plan.team = {
-          ...classicTeam(team.player, team.goalie, await projectKit(client, user, plan)),
+          ...classicTeam(team.player, team.goalie, await projectKit(client, user, plan), run.version < 164),
           first: team.first,
         };
       }
@@ -318,7 +326,7 @@ export async function goalieDrill(
     ]);
   const score = drillScore(run, elapsed);
   return {
-    state: run.closed ? 'closed' : 'active',
+    state: run.closed ? 'closed' : 'active', builder:run.closed,
     id: run.id,
     seed: run.seed,
     team: plan.team,

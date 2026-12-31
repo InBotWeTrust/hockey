@@ -1,8 +1,9 @@
 import { duelFormatLabel } from './scoredDuel.js';
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import type { ClassicTeam, DuelTotals } from '@hockey/game-core';
-import type { AmateurDuelMatchState } from '../../api/amateurDuel.js';
+import { teamZone, ZoneGraphic } from '../KeeperZone';
+import { keeperSummary, type ClassicTeam, type DuelTotals } from '@hockey/game-core';
+import type { AmateurDuelMatchState, DuelComparison } from '../../api/amateurDuel.js';
 import { resolveCosmeticAppearance } from '../../game/cosmeticAppearance.js';
 import {
   PERSPECTIVE_GOALIE_OPTIONS,
@@ -70,9 +71,14 @@ function Metric({
 
 export function CareerComparison({
   match,
+  actions,
   onClose,
 }: {
-  match: AmateurDuelMatchState;
+  match: DuelComparison & {
+    status: AmateurDuelMatchState['status'];
+    rules?: AmateurDuelMatchState['rules'];
+  };
+  actions?: React.ReactNode;
   onClose: () => void;
 }) {
   const [role, setRole] = useState<Role | null>(null);
@@ -83,8 +89,9 @@ export function CareerComparison({
   const { me, opponent } = pair;
   return (
     <AccessibleModal
-      title={'Дуэль · ' + duelFormatLabel(match.rules)}
-      cardClassName="career-vs"
+      title={match.rules ? 'Дуэль · ' + duelFormatLabel(match.rules) : 'Сравнение составов'}
+      backdropStyle={{ zIndex: 950 }}
+      cardClassName={actions ? 'career-vs career-vs--invite' : 'career-vs'}
       onClose={onClose}
       headerAction={
         <button className="icon-btn" type="button" onClick={onClose} aria-label="Закрыть">
@@ -92,113 +99,143 @@ export function CareerComparison({
         </button>
       }
     >
-      <div className="career-vs__teams">
-        {[match.me, match.opponent].map((side, i) => {
-          const { player, goalie } = resolveCosmeticAppearance(
-            PERSPECTIVE_PLAYER_OPTIONS,
-            PERSPECTIVE_GOALIE_OPTIONS,
-            side.home_arena_artwork_url ?? undefined,
-            side.uniform_sprites ?? null,
-          );
-          return (
-            <div className="career-vs__side" key={i}>
-              <div className="career-vs__name">
-                <UserAvatar avatarUrl={side.avatar_url} name={side.display_name} size={24} />
-                <strong>{side.display_name}</strong>
+      <div className="career-vs__content">
+        <div className="career-vs__teams">
+          {[match.me, match.opponent].map((side, i) => {
+            const { player, goalie } = resolveCosmeticAppearance(
+              PERSPECTIVE_PLAYER_OPTIONS,
+              PERSPECTIVE_GOALIE_OPTIONS,
+              side.home_arena_artwork_url ?? undefined,
+              side.uniform_sprites ?? null,
+            );
+            return (
+              <div className="career-vs__side" key={i}>
+                <div className="career-vs__name">
+                  <UserAvatar avatarUrl={side.avatar_url} name={side.display_name} size={24} />
+                  <strong>{side.display_name}</strong>
+                </div>
+                <div className="career-vs__kit">
+                  {(['player', 'goalie'] as const).map((r) => (
+                    <button
+                      type="button"
+                      key={r}
+                      aria-label={roles[r] + ' · ' + side.display_name}
+                      aria-pressed={role === r}
+                      onClick={() => setRole(r)}
+                    >
+                      <img
+                        alt=""
+                        src={
+                          r === 'player'
+                            ? player.spriteUrls?.[i ? 'left' : 'right']
+                            : goalie.idleSpriteUrl
+                        }
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="career-vs__kit">
-                {(['player', 'goalie'] as const).map((r) => (
-                  <button
-                    type="button"
-                    key={r}
-                    aria-label={roles[r] + ' · ' + side.display_name}
-                    aria-pressed={role === r}
-                    onClick={() => setRole(r)}
-                  >
-                    <img
-                      alt=""
-                      src={
-                        r === 'player'
-                          ? player.spriteUrls?.[i ? 'left' : 'right']
-                          : goalie.idleSpriteUrl
+            );
+          })}
+        </div>
+        {role === null ? (
+          <div className="career-vs__section">
+            <strong>Личные встречи{me.played ? ' · ' + me.played : ''}</strong>
+            {!me.played ? (
+              <span>Первая встреча</span>
+            ) : (
+              <>
+                <div className="career-vs__recent" aria-label="Ваши последние результаты">
+                  {me.recent.slice(-10).map((outcome, i) => (
+                    <span
+                      key={i}
+                      role="img"
+                      aria-label={resultLabel[outcome]}
+                      className={
+                        'daily-calendar__duel-result daily-calendar__duel-result--' + outcome
                       }
                     />
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {role === null ? (
-        <div className="career-vs__section">
-          <strong>Личные встречи{me.played ? ' · ' + me.played : ''}</strong>
-          {!me.played ? (
-            <span>Первая встреча</span>
-          ) : (
-            <>
-              <div className="career-vs__recent" aria-label="Ваши последние результаты">
-                {me.recent.slice(-10).map((outcome, i) => (
-                  <span
-                    key={i}
-                    role="img"
-                    aria-label={resultLabel[outcome]}
-                    className={
-                      'daily-calendar__duel-result daily-calendar__duel-result--' + outcome
-                    }
-                  />
-                ))}
-              </div>
-              <Metric label="Победы" a={me.wins} b={opponent.wins} />
-              <Metric label="Голы" a={me.goals} b={opponent.goals} />
+                  ))}
+                </div>
+                <Metric label="Победы" a={me.wins} b={opponent.wins} />
+                <Metric label="Голы" a={me.goals} b={opponent.goals} />
 
-              <Metric label="Точность" unit="%" a={accuracy(me)} b={accuracy(opponent)} max={100} />
-              <Metric label="Скорострельность" a={rate(me)} b={rate(opponent)} />
-              <Metric label="Сейвы вратаря" a={me.saves} b={opponent.saves} />
-              <span>Ничьи · {me.draws}</span>
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="career-vs__section">
-          <strong>{roles[role]}</strong>
-          <span>
-            {match.status === 'ready_check' || match.status === 'invited'
-              ? 'Без бонусов экипировки'
-              : 'С учётом экипировки'}
-          </span>
-          {labels[role].map((label, i) => (
-            <Metric
-              key={label}
-              label={label}
-              max={100}
-              a={a[role].levels[i]!}
-              b={b[role].levels[i]!}
-              forms={[a[role].forms[i]!, b[role].forms[i]!]}
-            />
-          ))}
-          <Metric label="Усталость" max={100} unit="%" a={a[role].fatigue} b={b[role].fatigue} />
-          {role === 'player' ? (
-            <>
-              <Metric label="Движение, Гц" a={a.shooterHz} b={b.shooterHz} />
-              <Metric label="Скорость шайбы" a={a.puck} b={b.puck} />
-              <Metric label="Пауза, мс" a={a.resultMs} b={b.resultMs} />
-            </>
-          ) : (
-            <>
-              <Metric label="Движение, Гц" a={a.keeperHz} b={b.keeperHz} />
-              <Metric label="Ширина защиты" a={a.width} b={b.width} />
-            </>
-          )}
-        </div>
-      )}
-      <button
-        type="button"
-        className="career-vs__action btn btn--ghost"
-        onClick={role ? () => setRole(null) : onClose}
-      >
-        {role ? 'Личные встречи' : 'На лёд'}
-      </button>
+                <Metric
+                  label="Точность"
+                  unit="%"
+                  a={accuracy(me)}
+                  b={accuracy(opponent)}
+                  max={100}
+                />
+                <Metric label="Скорострельность" a={rate(me)} b={rate(opponent)} />
+                <Metric label="Сейвы вратаря" a={me.saves} b={opponent.saves} />
+                <span>Ничьи · {me.draws}</span>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="career-vs__section">
+            <strong>{roles[role]}</strong>
+            <span>
+              {match.status === 'ready_check' || match.status === 'invited'
+                ? 'Без бонусов экипировки'
+                : 'С учётом экипировки'}
+            </span>
+            {role === 'goalie' && (
+              <div className="kz-pair">
+                {[match.me, match.opponent].map((side,i) => {
+                  const zone = teamZone(i ? b : a);
+                  const { goalie } = resolveCosmeticAppearance(
+                    PERSPECTIVE_PLAYER_OPTIONS, PERSPECTIVE_GOALIE_OPTIONS,
+                    side.home_arena_artwork_url ?? undefined, side.uniform_sprites ?? null,
+                  );
+                  return <div key={i}>
+                    <ZoneGraphic zone={zone} sprite={goalie.idleSpriteUrl} />
+                  </div>;
+                })}
+              </div>
+            )}
+            {labels[role].map((label, i) => (
+              <Metric
+                key={label}
+                label={label}
+                max={100}
+                a={a[role].levels[i]!}
+                b={b[role].levels[i]!}
+                forms={[a[role].forms[i]!, b[role].forms[i]!]}
+              />
+            ))}
+            <Metric label="Усталость" max={100} unit="%" a={a[role].fatigue} b={b[role].fatigue} />
+            {role === 'player' ? (
+              <>
+                <Metric label="Движение, Гц" a={a.shooterHz} b={b.shooterHz} />
+                <Metric label="Скорость шайбы" a={a.puck} b={b.puck} />
+                <Metric label="Пауза, мс" a={a.resultMs} b={b.resultMs} />
+              </>
+            ) : (
+              <>
+                <Metric label="Движение, Гц" a={a.keeperHz} b={b.keeperHz} />
+                <Metric label="Ширина защиты" a={a.width} b={b.width} />
+                <Metric
+                  label="Максимальный просвет"
+                  a={keeperSummary(a).maxGap}
+                  b={keeperSummary(b).maxGap}
+                />
+              </>
+            )}
+          </div>
+        )}
+        {(!actions || role) && (
+          <button
+            type="button"
+            className="career-vs__action btn btn--ghost"
+            onClick={role ? () => setRole(null) : onClose}
+          >
+            {role ? 'Личные встречи' : match.status === 'invited' ? 'Назад' : 'На лёд'}
+          </button>
+        )}
+      </div>
+      {actions && <div className="career-vs__replies">{actions}</div>}
     </AccessibleModal>
   );
 }
@@ -238,6 +275,18 @@ export function CareerPassport({ classic, stats }: { classic: ClassicTeam; stats
               </b>
             </div>
           ))}
+          {r === 'goalie' && (
+            <>
+              <div>
+                <span>Ширина защиты</span>
+                <b>{format(classic.width)}</b>
+              </div>
+              <div>
+                <span>Максимальный просвет</span>
+                <b>{format(keeperSummary(classic).maxGap)}</b>
+              </div>
+            </>
+          )}
           <div>
             <span>Усталость</span>
             <b>{format(classic[r].fatigue)}%</b>

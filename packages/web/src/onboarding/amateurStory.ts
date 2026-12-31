@@ -84,10 +84,26 @@ export const amateurStoryScenes: readonly AmateurStoryScene[] = [
 ];
 
 export function getAmateurStoryScenes(unlockGoalsRequired: number, starterSet = false): readonly AmateurStoryScene[] {
-  return amateurStoryScenes.map((scene) => ({
-    ...scene,
-    copy: starterSet && scene.id === 'equipment-gift'
-      ? '– В дуэлях тебе поможет твой вратарь.\n\nАрсенич пододвигает коробки ближе.\n\n– Тебе клюшка и коньки. Ему коньки и защита. Питание на двоих.'
-      : scene.copy.replace('{unlockGoalsRequired}', String(unlockGoalsRequired)),
+  const story = amateurStoryScenes.map(scene => ({
+    ...scene, copy: scene.copy.replace('{unlockGoalsRequired}', String(unlockGoalsRequired)),
   }));
+  if (!starterSet) return story;
+  return [
+    ...story.slice(0, 6),
+    {
+      id: 'teammate', imageA: frames('08').imageB, imageB: '/onboarding/amateur/teammate.webp',
+      copy: 'В гараж заглядывает парень в красной форме.\n\n– В любителях одному не справиться. Вот я и нашёл тебе напарника. Знакомься, это твой вратарь!',
+      cue: 'в красной форме.', action: 'Познакомиться',
+    },
+    {
+      id: 'equipment-gift', imageA: '/onboarding/amateur/teammate.webp', imageB: '/onboarding/amateur/team-kit.webp',
+      copy: 'Арсенич выкладывает на верстак два комплекта.\n\n– Тебе клюшку и коньки, ему коньки и защиту. Спортпитание на двоих. Комплекты найдёшь в раздевалке. Там и подберёшь экипировку для обоих.',
+      cue: 'два комплекта.', action: 'Забрать комплекты',
+    },
+    {
+      id: 'invitation', ...frames('06'),
+      copy: 'Арсенич открывает калитку.\n\n– Ну что, пора в дуэли? Выбирай соперника!',
+      cue: 'открывает калитку.', action: 'В дуэли',
+    },
+  ];
 }

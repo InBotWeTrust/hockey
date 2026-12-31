@@ -187,6 +187,7 @@ function rewardCardIcon(tone: RewardTone): JSX.Element {
 }
 
 export interface AchievementsDataSource {
+  initialFilter?: AchievementFilter;
   competitionLevel: 'beginner' | 'amateur';
   fetch: () => Promise<AchievementsResponse>;
   claim: (id: string) => Promise<ClaimAchievementResponse>;
@@ -211,9 +212,9 @@ export function AchievementsScreen({
   const [filter, setFilter] = useState<AchievementFilter>(() =>
     searchParams.get('filter') === 'claimable'
       ? 'claimable'
-      : searchParams.get('filter') === 'bar' || dataSource
+      : searchParams.get('filter') === 'bar'
         ? 'bar'
-        : 'all',
+        : dataSource?.initialFilter ?? (dataSource ? 'bar' : 'all'),
   );
   const [selected, setSelected] = useState<AchievementDto | null>(null);
   const gate = useOnboardingGate();

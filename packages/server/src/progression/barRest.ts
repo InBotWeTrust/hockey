@@ -9,6 +9,7 @@ local prior = redis.call('HMGET', KEYS[1], 'step', 'seen')
 if prior[1] and tonumber(prior[1]) >= tonumber(ARGV[1]) then return nil end
 redis.call('HSET', KEYS[1], 'step', ARGV[1], 'seen', ARGV[2])
 redis.call('PEXPIRE', KEYS[1], ARGV[3])
+if not prior[1] or tonumber(ARGV[1]) ~= tonumber(prior[1]) + 1 then return nil end
 return prior[2]
 `;
 

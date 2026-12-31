@@ -11,6 +11,7 @@ type ExpectedReward = readonly [coins: number, stars: number, experience: number
 
 const EXPECTED_REWARDS: Record<string, ExpectedReward> = {
   'ideal-day': [0, 25, 25, 0],
+  'city-tour': [0, 1, 0, 0],
   'first-goal': [0, 1, 1, 0],
   'first-daily-game': [0, 2, 2, 0],
   'first-training': [0, 2, 2, 0],

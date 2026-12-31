@@ -1,3 +1,4 @@
+import { TrainingReward } from './TrainingReward.js';
 import type { EquipmentPatch } from '../api/inventory.js';
 import { TrainingSetup, mergeTrainingGear } from './TrainingSetup.js';
 import { useEffect, useRef, useState } from 'react';
@@ -20,19 +21,13 @@ import {
   TRAINING_STREET_PLAYER_OPTIONS,
   formatMs,
 } from '../game/PlayView.js';
-import { CareerGains } from './CareerSoloPanel.js';
 
-const labels = { speed: 'Реакция', defense: 'Защита', endurance: 'Выносливость' };
+const labels = { speed: 'Скорость', defense: 'Защита', endurance: 'Выносливость' };
 type Skill = keyof typeof labels;
-type Rules = Record<Skill, { goal: number; shots: number; rounds: number; limit: number; rewardUnits?: number }>;
-function rewardLabel(units: number) {
-  if (units === 0) return 'максимальный уровень';
-  const points = units / 300;
-  const form = new Intl.PluralRules('ru').select(points);
-  const noun = form === 'one' ? 'очко' : form === 'many' ? 'очков' : 'очка';
-  return 'до +' + points.toLocaleString('ru-RU', { maximumFractionDigits: 3 }) + ' ' + noun;
-}
-
+type Rules = Record<
+  Skill,
+  { goal: number; shots: number; rounds: number; limit: number; rewardUnits?: number; skillUnits?: number }
+>;
 type Drill =
   | { state: 'idle'; rules: Rules }
   | {
@@ -56,7 +51,7 @@ type Drill =
       receivedAt: number;
     };
 async function request(body: object) {
-  const data = await apiFetch<Drill>('/duel/training/goalie', {
+  const data = await apiFetch<Drill & {builder?:boolean}>('/duel/training/goalie', {
     method: 'POST',
     body: JSON.stringify(body),
   });
@@ -64,11 +59,15 @@ async function request(body: object) {
 }
 export const readGoalieDrill = () => request({ action: 'state' });
 
-export function GoalieDrill({ onBack, fatigue }: {
+export function GoalieDrill({
+  onBack,
+  fatigue,
+}: {
   onBack: () => void;
   fatigue?: number | null | undefined;
 }) {
   const [gear, setGear] = useState<EquipmentPatch>();
+  const [confirmExit, setConfirmExit] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
   const [data, setData] = useState<Drill | null>(null);
@@ -80,7 +79,8 @@ export function GoalieDrill({ onBack, fatigue }: {
     let alive = true;
     void readGoalieDrill()
       .then((next) => {
-        if (alive) setData(next);
+        if (alive && next.builder) onBack();
+        else if (alive) setData(next);
       })
       .catch((e) => {
         if (alive) setError(e.message);
@@ -130,6 +130,7 @@ export function GoalieDrill({ onBack, fatigue }: {
     }
   };
   const back = async () => {
+    setConfirmExit(false);
     if (submitting.current) return;
     if (active && game) {
       submitting.current = true;
@@ -176,37 +177,46 @@ export function GoalieDrill({ onBack, fatigue }: {
       <PlayView<Drill>
         suppressedByModal={!active}
         inactiveAction={data.state === 'idle' && !starting ? start : undefined}
-        rinkCover={data.state === 'idle' && (
-          <TrainingSetup
-            mode="goalie"
-            goalieFatigue={fatigue}
-            gear={gear ?? {}}
-            change={patch => setGear(prev => mergeTrainingGear(prev, patch))}
-            disabled={starting}
-            error={startError}
-          >
-            <div className="goalie-drill-tabs">
-              <SegmentedTabs
-                ariaLabel="Задание вратаря"
-                items={Object.entries(labels).map(([id, label]) => ({ id, label }))}
-                activeTab={skill}
-                onChange={(id) => select(id as Skill)}
-                disabled={starting}
-              />
-            </div>
-            <div className="training-goalie-task" aria-live="polite">
-              <strong>Управляй тренером и бросай во вратаря</strong>
-              <span>{goal}</span>
-              <span>{rule.limit ? 'Пока показан результат броска, таймер стоит.' : 'Время не ограничено.'}</span>
+        rinkCover={
+          data.state === 'idle' && (
+            <TrainingSetup
+              mode="goalie"
+              goalieFatigue={fatigue}
+              gear={gear ?? {}}
+              change={(patch) => setGear((prev) => mergeTrainingGear(prev, patch))}
+              disabled={starting}
+              error={startError}
+            >
+              <div className="goalie-drill-tabs">
+                <SegmentedTabs
+                  ariaLabel="Задание вратаря"
+                  items={Object.entries(labels).map(([id, label]) => ({ id, label }))}
+                  activeTab={skill}
+                  onChange={(id) => select(id as Skill)}
+                  disabled={starting}
+                />
+              </div>
+              <div className="training-goalie-task" aria-live="polite">
+                <strong>Управляй тренером и бросай во вратаря</strong>
+                <span>{goal}</span>
+                <span>
+                  {rule.limit
+                    ? 'Пока показан результат броска, таймер стоит.'
+                    : 'Время не ограничено.'}
+                </span>
+              </div>
               {rule.rewardUnits != null && (
-                <strong className="training-goalie-reward">{labels[skill]} · {rewardLabel(rule.rewardUnits)}</strong>
+                <TrainingReward rows={[{ name: labels[skill], gain: rule.rewardUnits, units: rule.skillUnits }]} />
               )}
-            </div>
-          </TrainingSetup>
-        )}
+            </TrainingSetup>
+          )
+        }
         showIceCar={false}
         active={active}
-        onBack={() => void back()}
+        onBack={() => {
+          if (!submitting.current && active && game.earned > 0) setConfirmExit(true);
+          else void back();
+        }}
         backLabel="К тренировкам"
         seed={game?.seed ?? null}
         goalieId="rookie"
@@ -284,7 +294,7 @@ export function GoalieDrill({ onBack, fatigue }: {
                   index: ctx.shotIndex,
                   offsets: ctx.phaseOffsets,
                 });
-                return { ...shot.result, post: shot.post, contactMs: shot.flightMs };
+                return { ...shot.result, post: shot.post, contactMs: shot.flightMs, saveBox: shot.saveBox };
               }
             : undefined
         }
@@ -311,13 +321,32 @@ export function GoalieDrill({ onBack, fatigue }: {
         }}
         applyState={setData}
       />
+      {confirmExit && game?.state === 'active' && (
+        <AccessibleModal title="Завершить тренировку?" onClose={() => setConfirmExit(false)}>
+          <p className="modal-copy">
+            Зачтено сейвов {game.earned} из {game.target}. Прогресс сохранится. Следующая
+            тренировка откроется завтра.
+          </p>
+          <div className="modal-actions">
+            <button className="btn btn--cta" onClick={() => setConfirmExit(false)}>
+              Продолжить
+            </button>
+            <button className="btn btn--ghost" onClick={() => void back()}>
+              Завершить
+            </button>
+          </div>
+        </AccessibleModal>
+      )}
       {game?.state === 'closed' && (
         <AccessibleModal title="Тренировка вратаря завершена" onClose={onBack}>
           <p className="modal-copy">
             {labels[skill]} · Зачтено сейвов {game.earned} из {game.target}
           </p>
           {rule.rounds > 1 && <p className="modal-copy">По периодам · {game.saves.join(' / ')}</p>}
-          <CareerGains goalie units={game.gains} />
+          <TrainingReward
+            title="Прогресс вратаря" preview={false}
+            rows={[{ name: labels[skill], units: rule.skillUnits, gain: game.gains[{ speed: 0, defense: 1, endurance: 2 }[skill]] ?? 0 }]}
+          />
           <div className="modal-actions">
             <button className="btn btn--cta" onClick={onBack}>
               К тренировкам

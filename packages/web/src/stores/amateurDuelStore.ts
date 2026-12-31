@@ -66,7 +66,7 @@ interface AmateurDuelStoreState {
   ) => Promise<AmateurDuelMatchState | null>;
   startPeriod: (loadout?: AmateurDuelLoadoutSelection) => Promise<AmateurDuelMatchState | null>;
   updateLoadout: (
-    loadout: Pick<AmateurDuelLoadoutSelection, 'stick'>,
+    loadout: Parameters<typeof updateAmateurDuelLoadout>[1],
   ) => Promise<AmateurDuelMatchState | null>;
   applyState: (next: AmateurDuelMatchState) => void;
   optimisticAddShot: (claimed: ShotResultType) => void;
@@ -383,9 +383,17 @@ export const useAmateurDuelStore = create<AmateurDuelStoreState>()((set, get) =>
     set({ inFlight: true, error: null });
     try {
       const { match } = await updateAmateurDuelLoadout(current.id, loadout);
+      if (get().match?.id !== current.id) {
+        set({ inFlight: false });
+        return null;
+      }
       set({ match:retainNewerMatch(get().match,match), inFlight: false, error: null });
       return match;
     } catch (err) {
+      if (get().match?.id !== current.id) {
+        set({ inFlight: false });
+        return null;
+      }
       set({
         inFlight: false,
         error: err instanceof Error ? err.message : 'failed to update duel loadout',

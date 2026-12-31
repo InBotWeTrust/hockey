@@ -1,3 +1,4 @@
+import { openDiscipline } from '@hockey/game-core';
 import type { Pool, PoolClient } from 'pg';
 import type { BonusQualificationRules } from '../bonusGames/qualification.js';
 
@@ -28,7 +29,7 @@ export function dayCredit(d: Partial<Day>) {
   return Math.min(
     3,
     daily +
-      threshold((d.shots ?? 0) / 100) +
+      openDiscipline(d.shots ?? 0) +
       threshold(d.keeper) +
       threshold(d.run) +
       threshold(d.barbell) +
@@ -76,7 +77,8 @@ export async function readDiscipline(db: Pool | PoolClient, userId: string) {
     max(case when activity->>'outcome'='abandoned' then 0
        when activity->>'outcome'='failed' then case when result->>'halfway'='true' then 0.5 else 0 end
        else 1 end) filter(where source='bonus')::float8 as bonus,
-    max((activity->>'quality')::float8) filter(where source='goalie') as keeper,
+    max(coalesce((result->'workout'->>'volume')::float8/nullif((result->'workout'->>'targetVolume')::float8,0),
+         (activity->>'quality')::float8)) filter(where source='goalie') as keeper,
     max(case when result->'workout'->>'completed'='true' then 1
         when (result->'workout'->>'volume')::float8*2 >= (result->'workout'->>'targetVolume')::float8 then 0.5 else 0 end)
       filter(where source='gym' and activity->>'exercise'='barbell')::float8 as barbell,

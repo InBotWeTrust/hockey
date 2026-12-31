@@ -1189,6 +1189,7 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
     expect((await pool.query('select game_core_version from shot_session where bonus_game_attempt_id=$1',
       [attemptId])).rows).toEqual([{ game_core_version: 142 }]);
     expect(responses.map(r=>r.attempt.career?.gainedUnits)).toEqual([[900,900,0],[900,900,0]]);
+    expect(responses.map(r=>r.attempt.career?.gainedLevels)).toEqual([[1.5,1.5,0],[1.5,1.5,0]]);
     expect(responses).toEqual([
       expect.objectContaining({ awardedPoints: 155, totalPoints: 155 }),
       expect.objectContaining({ awardedPoints: 155, totalPoints: 155 }),
@@ -1450,6 +1451,38 @@ describe.skipIf(!hasIntegrationEnv)('bonus game deterministic shots and rewards'
     ).rejects.toMatchObject({ code: 'bonus_shot_time_invalid', statusCode: 400 });
 
     expect(await mutationSnapshot(userId, attemptId)).toEqual(before);
+  });
+
+  it('keeps speed, rhythm and endurance bonuses out of accuracy and adds only endurance to the index',async()=>{
+    const {readShotStatistics}=await import('../../src/profile/shotStatistics.js');
+    const userId=await createUser();
+    const game=await createGame({targetGoals:1});
+    const attemptId=await createActiveAttempt(userId,game.id);
+    await submitBonusShot(pool,{userId,attemptId,claimedShotIndex:1,input:GOAL_INPUT,claimedResult:'goal',now:SHOT_AT});
+    await pool.query('update bonus_game_period_log set duration_ms=180000 where attempt_id=$1',[attemptId]);
+    const stats=()=>readShotStatistics(pool,userId);
+    expect(await stats()).toMatchObject({index:null,indexGames:0,rateShots:0,rate:null});
+    for(const skill of ['marksmanship','challenge','speed','rhythm']){
+      await pool.query(`update bonus_game_attempt set rules_snapshot=jsonb_set(rules_snapshot,'{skillCode}',to_jsonb($2::text)) where id=$1`,[attemptId,skill]);
+      const allowed=skill==='speed'||skill==='rhythm';
+      const result=await stats();
+      expect(result).toMatchObject({rateShots:allowed?1:0,index:null,recentShots:0,aimShots:0});
+      if(allowed) expect(result.perMinute).toBeCloseTo(60000/(854+(PUCK_START.y-GOAL_OPENING.y)/PERIODS[0]!.puckSpeedPerMs));
+    }
+    await pool.query(`update bonus_game_attempt set rules_snapshot=jsonb_set(rules_snapshot,'{skillCode}','"endurance"') where id=$1`,[attemptId]);
+    expect(await stats()).toMatchObject({indexGames:1,shots:0,aimShots:0,recentShots:0,rhythmPercent:null,rateShots:1,rateGoals:1});
+    expect((await stats()).index).toBeCloseTo(7/180);
+    const {rows}=await pool.query(`insert into day_pool(user_id,day_date,state,current_period,game_core_version,daily_seed)
+      values ($1,current_date-2,'closed',1,156,'daily') returning id`,[userId]);
+    const day=rows[0].id;
+    await pool.query(`insert into period_log(day_pool_id,period_number,started_at,ended_at,shots_taken,goals,closed_reason)
+      values ($1,1,now()-interval '2 hours',now(),1000,0,'quota')`,[day]);
+    await pool.query(`insert into shot_session(user_id,mode,day_pool_id,period_number,shot_index,seed,input_payload,server_result,game_core_version,created_at)
+      select $1,'daily',$2,1,i,'cut',jsonb_build_object('official',jsonb_build_object('points',0,'elapsedMs',20000+2000*i)),
+      'save',156,$3::timestamptz-interval '2 hours'+interval '2 seconds'*i from generate_series(1,1000) as i`,[userId,day,SHOT_AT]);
+    const mixed=await stats();
+    expect(mixed).toMatchObject({rateShots:1000,rateGoals:1,recentShots:1000,recentGoals:0});
+    expect(mixed.rateMs).toBeCloseTo(999*2000+854+(PUCK_START.y-GOAL_OPENING.y)/PERIODS[0]!.puckSpeedPerMs);
   });
 
   it('keeps a valid completed-shot duplicate idempotently successful', async () => {

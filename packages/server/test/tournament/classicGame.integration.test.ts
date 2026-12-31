@@ -329,12 +329,13 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
   });
 
   it('does not activate the Classic gameplay lock before the first accepted shot', async () => {
-    await getClassicGameState(pool, {
+    const preview = await getClassicGameState(pool, {
       userId: PLAYER_ID,
       tournamentId: TOURNAMENT_ID,
       now: NOW,
       seedSecret: SEED_SECRET,
     });
+    expect(preview.aim).toBeUndefined();
     await expect(
       getGameplayLockState(pool as unknown as PoolClient, {
         userId: PLAYER_ID,
@@ -467,6 +468,7 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
       loadout: { stick: stickId },
     });
     expect(started.state).toBe('period_active');
+    expect(started.aim).toBe(0);
 
     await submitClassicGameShot(pool, {
       userId: PLAYER_ID,
@@ -525,6 +527,12 @@ describe.skipIf(!hasIntegrationEnv)('classic tournament game integration', () =>
     expect(left(nutrition)).toBe(58000);
     const logs=await pool.query("select input_payload from shot_session where tournament_classic_session_id=$1 order by shot_index",[start.session_id]);
     expect(logs.rows.map(r=>r.input_payload.puckSpeedPerMs)).toEqual([puck,0.812]);
+    expect(logs.rows.map(r=>r.input_payload.official.points)).toEqual([expect.any(Number),expect.any(Number)]);
+    const {readShotStatistics}=await import('../../src/profile/shotStatistics.js');
+    await pool.query("update tournament_classic_session set state='closed' where id=$1",[start.session_id]);
+    const stats=await readShotStatistics(pool,PLAYER_ID);
+    expect(stats.rateShots).toBe(2);
+    expect(stats.rateMs).toBeCloseTo(logs.rows[1].input_payload.official.elapsedMs);
   });
 
   it('pins stick replacement eligibility before a catalog update for a classic tournament', async () => {

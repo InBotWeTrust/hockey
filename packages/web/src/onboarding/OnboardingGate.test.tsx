@@ -1,3 +1,5 @@
+import { readWelcome, saveWelcome } from './welcomeProgress.js';
+vi.mock('./AmateurWelcome.js', () => ({default: ()=><p>Приглашение в дуэли</p>}));
 import { useAuthStore } from '../auth/authStore.js';
 import { useCosmeticsStore } from '../stores/cosmeticsStore.js';
 vi.mock('./AmateurStoryFlow.js', () => ({ AmateurStoryFlow: ({ onCompleted, unlockGoalsRequired }: { onCompleted: () => void; unlockGoalsRequired: number }) => <div>Всё начинается здесь<span>Порог любителей: {unlockGoalsRequired}</span><button onClick={onCompleted}>Далее</button></div> }));
@@ -71,6 +73,31 @@ describe('OnboardingGate', () => {
     vi.mocked(startOnboarding).mockReset();
     vi.mocked(completeOnboarding).mockReset();
     vi.mocked(recordStepView).mockReset().mockResolvedValue({ viewed: true });
+  });
+
+  it('resumes the invitation after completion without repeating the grant', async () => {
+    const owner = 'welcome-test';
+    const old = useAuthStore.getState().user;
+    useAuthStore.setState({user: {id:owner,displayName:'Игрок'}});
+    try {
+      const career = {...required,starterSet:true};
+      vi.mocked(fetchRequiredOnboarding).mockResolvedValueOnce({required:career}).mockResolvedValue({required:null});
+      vi.mocked(startOnboarding).mockResolvedValue({runId:'welcome',required:career});
+      vi.mocked(completeOnboarding).mockImplementation(async () => {
+        expect(readWelcome(owner)).toBe('invitation');
+        return {required:null};
+      });
+      const first = renderGate();
+      fireEvent.click(await screen.findByText('Далее'));
+      expect(await screen.findByText('Приглашение в дуэли')).toBeVisible();
+      first.unmount();
+      renderGate();
+      expect(await screen.findByText('Приглашение в дуэли')).toBeVisible();
+      expect(completeOnboarding).toHaveBeenCalledTimes(1);
+    } finally {
+      saveWelcome(owner,null);
+      useAuthStore.setState({user:old});
+    }
   });
 
   it('loads the configured threshold for the amateur story instead of using its fallback', async () => {

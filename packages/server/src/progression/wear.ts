@@ -16,13 +16,17 @@ import type { Preferences } from './preferences.js';
 const slots = ['stick', 'skates', 'nutrition', 'goalie_skates', 'goalie_protection'] as const;
 type Slot = (typeof slots)[number];
 type Choice = Partial<Record<Slot, string | null>>;
-type Change = { slot: Slot; from: string; to: string | null; title: string | null };
+type Change = { tier?: AmateurItem['tier'] | null; slot: Slot; from: string; to: string | null; title: string | null };
 export type EquipmentSnapshot = {
   bonuses?: CareerBonuses;
   replacements?: Record<Slot, boolean[]>;
 };
+type PeriodKit = { selected: Choice; team: ClassicTeam; nutritionFor: Preferences['nutritionFor'] };
+export type PeriodSpend = { id: string; slot: Slot; amount: number; goalieMs: number };
 export type WearPlan = Preferences & EquipmentSnapshot & {
   selected: Choice;
+  periodGear?: boolean;
+  history?: { player: Record<number, PeriodKit>; goalie: Record<number, PeriodKit> };
   classic?: ClassicTeam;
   tournamentGear?: boolean;
   periodFood?: Record<number, string | null>;
@@ -37,6 +41,7 @@ type Item = AmateurItem & { slot: Slot; itemId: string; title: string };
 export type WearOptions = {
   movement?: AmateurMovement;
   plan?: WearPlan;
+  periodSpend?: PeriodSpend[];
   stickPaid?: boolean;
   paidShots?: number;
   goalieMs?: number;
@@ -50,6 +55,53 @@ export function movementFor(ms: number, hz: number, goalieHz = 0) {
     goalieDistance: (2 * ms * goalieHz) / 1000,
     playerHz: hz,
   };
+}
+
+async function loadStock(client: PoolClient, userId: string, needed: Slot[]) {
+  return (
+    await client.query<Item>(
+      `select a.id,a.inventory_item_id as "itemId",i.title,i.item_kind as slot,
+ case i.rarity when 'common' then 1 when 'rare' then 2 else 3 end as tier,
+ (a.charges_available-a.career_debt)::float8 as remaining
+ from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
+ where a.user_id=$1 and a.charges_available>0 and i.deleted_at is null and i.item_kind=any($2::text[])
+ order by a.created_at,a.id for update of a`,
+      [userId, needed],
+    )
+  ).rows;
+}
+
+// Gear stays on for the period it started. Never charge a reserve for distance
+// or shots before its bonus applies. Nutrition covers time continuously.
+function periodAmount(slot: Slot, amount: number, remaining: number) {
+  if (slot === 'nutrition') return amount;
+  return Math.min(amount, slot === 'goalie_protection' ? Math.ceil(remaining) : remaining);
+}
+
+// Replay unposted costs in settlement order without changing inventory.
+export async function projectPeriodStock(
+  client: PoolClient, userId: string, plan: WearPlan, costs: Iterable<PeriodSpend>,
+) {
+  const entries = [...costs];
+  const stock = await loadStock(client, userId, [...new Set(entries.map(c => c.slot))]);
+  const changes: Change[] = [];
+  for (const {slot,id,amount,goalieMs} of entries) {
+    const current = stock.find(item => item.id === id && item.slot === slot && item.remaining > 0);
+    if (!current) continue;
+    const reserve = stock.filter(item => item.slot === slot && item.id !== id && item.remaining > 0 &&
+      plan.replacements?.[slot][item.tier - 1] !== false);
+    const result = spendAmateurSlot(current, reserve, periodAmount(slot, amount + goalieMs, current.remaining),
+      plan.replacementRules[slot] ?? 'off', slot === 'goalie_protection' ? 1 : undefined);
+    for (const [i, debit] of result.spent.entries()) {
+      const item = stock.find(s => s.id === debit.id)!;
+      item.remaining = result.equipped?.id === item.id ? Number(result.equipped.remaining.toFixed(8)) : 0;
+      if (item.remaining) continue;
+      const to = result.spent[i + 1]?.id ?? result.equipped?.id ?? null;
+      const next = stock.find(s => s.id === to);
+      changes.push({slot, from:item.id, to, tier: next?.tier ?? null, title:next?.title ?? null});
+    }
+  }
+  return { changes, balances: new Map(stock.map(item => [item.id, item.remaining])) };
 }
 
 // Use the actual, non-reserved instance balances. All callers hold the career lock.
@@ -86,17 +138,7 @@ async function spendStock(
   const spent: Array<{ slot: Slot; id: string; amount: number }> = [];
   const report = { changes, spent, playerReduction: 0, goalieReduction: 0 };
   if (!needed.length) return report;
-  const stock = (
-    await client.query<Item>(
-      `select a.id,a.inventory_item_id as "itemId",i.title,i.item_kind as slot,
- case i.rarity when 'common' then 1 when 'rare' then 2 else 3 end as tier,
- (a.charges_available-a.career_debt)::float8 as remaining
- from user_inventory_instance a join admin_inventory_items i on i.id=a.inventory_item_id
- where a.user_id=$1 and a.charges_available>0 and i.deleted_at is null and i.item_kind=any($2::text[])
- order by a.created_at,a.id for update of a`,
-      [userId, needed],
-    )
-  ).rows;
+  const stock = await loadStock(client, userId, needed);
   const touched = new Set<string>();
   for (const slot of needed) {
     const current = stock.find((item) => item.slot === slot && item.id === selected[slot]);
@@ -110,7 +152,7 @@ async function spendStock(
       spendAmateurSlot(
         current,
         reserve,
-        amounts[slot],
+        plan.periodGear ? periodAmount(slot, amounts[slot], current.remaining) : amounts[slot],
         rule,
         slot === 'stick' || slot === 'goalie_protection' ? demand.shotCost : undefined,
       );
@@ -132,11 +174,13 @@ async function spendStock(
       spent.push({ slot, id: item.id, amount: entry.amount });
       if (!left) {
         const to = result.spent[index + 1]?.id ?? result.equipped?.id ?? null;
+        const next = stock.find(s => s.id === to);
         changes.push({
+          tier: next?.tier ?? null,
           slot,
           from: item.id,
           to,
-          title: stock.find((s) => s.id === to)?.title ?? null,
+          title: next?.title ?? null,
         });
       }
     }
@@ -188,8 +232,32 @@ export async function spendCareerWear(
     demand.playerNutritionMs = options.nutritionMs;
   // Both roles share each period's selection. Time without food also counts toward coverage.
   const meals = options.meals;
-  const report = await spendStock(client, userId, plan, meals
+  const portions = options.periodSpend;
+  const report = portions
+    ? { changes: [] as Change[], spent: [] as Array<{slot: Slot; id: string; amount: number}>, playerReduction: 0, goalieReduction: 0 }
+    : await spendStock(client, userId, plan, meals
     ? { ...demand, playerNutritionMs: 0, goalieNutritionMs: 0 } : demand);
+  if (portions) {
+    // Each entry is one actual instance, summed over its periods. A club slot
+    // has no debit. Keep the whole match as the denominator for nutrition.
+    for (const {slot,id,amount,goalieMs} of portions) {
+      const part = await spendStock(client, userId, {...plan, selected: {[slot]:id}}, {
+        shotCost: 1, stick: 0,
+        skates: slot === 'skates' ? amount : 0,
+        protection: slot === 'goalie_protection' ? amount : 0,
+        goalieSkates: slot === 'goalie_skates' ? amount : 0,
+        playerNutritionMs: slot === 'nutrition' ? amount : 0, goalieNutritionMs: goalieMs,
+      });
+      report.spent.push(...part.spent);
+      report.changes.push(...part.changes);
+      if (slot === 'nutrition') {
+        if (options.nutritionMs) report.playerReduction += part.playerReduction * amount / options.nutritionMs;
+        if (options.goalieMs) report.goalieReduction += part.goalieReduction * goalieMs / options.goalieMs;
+      }
+    }
+    report.playerReduction = Math.min(0.09, report.playerReduction);
+    report.goalieReduction = Math.min(0.09, report.goalieReduction);
+  }
   if (meals && plan.nutritionFor !== 'none') {
     const replacements = new Map<string, string | null>();
     for (const meal of meals) {
@@ -211,7 +279,9 @@ export async function spendCareerWear(
     report.playerReduction = Math.min(0.09, report.playerReduction);
     report.goalieReduction = Math.min(0.09, report.goalieReduction);
   }
-  report.changes.unshift(...(plan.changes ?? []));
+  // The owner may already have seen the period change on the ice.
+  const posted = new Set(report.changes.map(change => change.from));
+  report.changes.unshift(...(plan.changes ?? []).filter(change => !posted.has(change.from)));
   const receipt = { ...report, source: event.kind };
   await client.query('update amateur_career set last_wear=$2 where user_id=$1', [userId, receipt]);
   return receipt;

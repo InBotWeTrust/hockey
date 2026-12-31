@@ -1,3 +1,4 @@
+import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
 import * as publicProfileApi from '../chat/api.js';
 import { VenuePanorama } from '../components/VenuePanorama.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -332,13 +333,14 @@ describe('ProfileScreen', () => {
 
   it('keeps personal data but removes duplicate apartment destination cards',async()=>{
     mockProfileRequest();renderProfile(true);
-    fireEvent.click(screen.getByRole('tab',{name:'Профиль'}));
+    fireEvent.click(await screen.findByRole('tab',{name:'Профиль'}));
     await screen.findByRole('region',{name:'Спортивный паспорт'});
     expect(screen.queryByRole('heading',{name:'Профиль'})).toBeNull();
     await waitFor(()=>expect(screen.getByRole('region',{name:'Спортивный паспорт'})).toBeVisible());
     expect(screen.queryByRole('button',{name:/^Настройки$/})).toBeNull();
     expect(screen.queryByRole('button',{name:'Открыть раздел «Сюжет»'})).toBeNull();
     expect(screen.queryByLabelText('Витрина наград')).toBeNull();
+    expect(screen.getByRole('button',{name:'Статистика бросков'})).toBeVisible();
     expect(screen.queryByRole('link',{name:'Открыть канал в Telegram'})).toBeNull();
   });
 
@@ -411,13 +413,20 @@ describe('ProfileScreen', () => {
         '/stick.webp',
         '/skates.webp',
         '/food.webp',
-        '/inventory/recovery-30.webp',
+        cosmeticArtworkUrl('/locker-room/v1/recovery.webp'),
         '/achievement-1.webp',
         '/icons/vk-community.png',
         '/icons/telegram-community-v2.png',
         '/profile/story-cinema.webp',
       ]),
     );
+  });
+
+  it('opens official shot statistics from the passport', async () => {
+    mockProfileRequest();
+    renderProfile();
+    fireEvent.click(await screen.findByRole('button', { name: 'Статистика бросков' }));
+    expect(screen.getByText('stats screen')).toBeInTheDocument();
   });
 
   it('renders a direct profile hub instead of the locker hotspots', async () => {
@@ -920,7 +929,7 @@ describe('ProfileScreen', () => {
     expect(screen.getByRole('img', { name: 'Энерго-гель' })).toHaveAttribute('src', '/food.webp');
     expect(screen.getByRole('img', { name: 'Наборы для восстановления' })).toHaveAttribute(
       'src',
-      '/inventory/recovery-30.webp',
+      cosmeticArtworkUrl('/locker-room/v1/recovery.webp'),
     );
   });
 
@@ -979,7 +988,7 @@ describe('ProfileScreen', () => {
     expect(recovery).not.toHaveTextContent('Минут');
     expect(within(recovery).getByRole('img', { name: 'Малый набор для восстановления' })).toHaveAttribute(
       'src',
-      '/inventory/recovery-15.webp',
+      cosmeticArtworkUrl('/locker-room/v1/recovery.webp'),
     );
     fireEvent.click(recovery);
 
@@ -1020,15 +1029,15 @@ describe('ProfileScreen', () => {
     expect(equipmentCard).not.toHaveTextContent('—');
     expect(screen.getByRole('img', { name: 'Базовая клюшка' })).toHaveAttribute(
       'src',
-      expect.stringContaining('/inventory/stick-base.webp'),
+      expect.stringContaining('/locker-room/v1/stick.webp'),
     );
     expect(screen.getByRole('img', { name: 'Базовые коньки' })).toHaveAttribute(
       'src',
-      expect.stringContaining('/inventory/skates-base.webp'),
+      expect.stringContaining('/locker-room/v1/skates.webp'),
     );
     expect(screen.getByRole('img', { name: 'Базовое питание' })).toHaveAttribute(
       'src',
-      expect.stringContaining('/inventory/nutrition-none.webp'),
+      expect.stringContaining('/locker-room/v1/nutrition-empty.webp'),
     );
   });
 
@@ -1038,7 +1047,7 @@ describe('ProfileScreen', () => {
 
     expect(await screen.findByRole('img', { name: 'Ледяной клинок' })).toHaveAttribute(
       'src',
-      expect.stringContaining('/inventory/stick-bronze.webp'),
+      expect.stringContaining('/locker-room/v1/sticks/bronze.webp'),
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Выбрать клюшку' }));
@@ -1047,7 +1056,7 @@ describe('ProfileScreen', () => {
       within(dialog)
         .getByRole('button', { name: /Ледяной клинок/ })
         .querySelector('img'),
-    ).toHaveAttribute('src', expect.stringContaining('/inventory/stick-bronze.webp'));
+    ).toHaveAttribute('src', expect.stringContaining('/locker-room/v1/sticks/bronze.webp'));
   });
 
   it('shows the latest earned achievement in the career band', async () => {

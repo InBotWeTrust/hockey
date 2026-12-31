@@ -1,3 +1,6 @@
+import { EquipmentArt } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
+import { InviteComparison } from '../components/duel/InviteComparison.js';
 import { DuelProfileLink } from '../components/DuelProfileLink.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { useAmateurAccess } from "../amateur/useAmateurAccess.js";
@@ -566,6 +569,34 @@ export function GameHub({
     const invitePending =
       (acceptArenaDuelMut.isPending && acceptArenaDuelMut.variables === event.id) ||
       (declineArenaDuelMut.isPending && declineArenaDuelMut.variables === event.id);
+    const replyActions = isIncomingInvite ? (
+      <>
+        <button
+          type="button"
+          className="btn arena-duel-invite-action arena-duel-invite-action--decline"
+          disabled={invitePending}
+          onClick={() =>
+            guardAmateurMutation(amateurAccess, () => declineArenaDuelMut.mutate(event.id))
+          }
+          style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
+        >
+          Отклонить
+        </button>
+        <button
+          type="button"
+          className="btn arena-duel-invite-action arena-duel-invite-action--accept"
+          disabled={
+            invitePending || (event.source !== 'tournament' && event.duel_lock?.blocked === true)
+          }
+          onClick={() =>
+            guardAmateurMutation(amateurAccess, () => acceptArenaDuelMut.mutate(event.id))
+          }
+          style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
+        >
+          Принять
+        </button>
+      </>
+    ) : null;
     return {
       id: `duel-${event.id}`,
       mapGroup: event.source==='tournament'?'tournament':'duel',
@@ -604,30 +635,9 @@ export function GameHub({
             gap: 8,
           }}
         >
-          <button
-            type="button"
-            className="btn arena-duel-invite-action arena-duel-invite-action--decline"
-            disabled={invitePending}
-            onClick={() =>
-              guardAmateurMutation(amateurAccess, () => declineArenaDuelMut.mutate(event.id))
-            }
-            style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
-          >
-            Отклонить
-          </button>
-          <button
-            type="button"
-            className="btn arena-duel-invite-action arena-duel-invite-action--accept"
-            disabled={
-              invitePending || (event.source !== 'tournament' && event.duel_lock?.blocked === true)
-            }
-            onClick={() =>
-              guardAmateurMutation(amateurAccess, () => acceptArenaDuelMut.mutate(event.id))
-            }
-            style={{ minHeight: 34, fontSize: 'clamp(10px, 1.45vh, 12px)', padding: '0 10px' }}
-          >
-            Принять
-          </button>
+          <InviteComparison key={event.id} opponentId={event.opponent.user_id} match={event}
+            actions={<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{replyActions}</div>} />
+          {replyActions}
         </div>
       ) : undefined,
       onEnter: () => void handleOpenDuel(event),
@@ -2450,10 +2460,9 @@ export const DUEL_INVENTORY_SLOTS = [
 ] as const;
 
 export const DUEL_INVENTORY_ICON_GLASS_STYLE: CSSProperties = {
-  background: 'var(--liquid-inset-bg)',
-  border: '1px solid rgba(255,255,255,0.82)',
-  boxShadow:
-    '0 0 0 1px rgba(15,23,42,0.07), 0 8px 18px rgba(15,23,42,0.14), inset 0 1.5px 0 rgba(255,255,255,0.88), inset 0 -8px 16px rgba(15,23,42,0.06)',
+  background: 'transparent',
+  border: 0,
+  boxShadow: 'none',
 };
 
 export function DuelInventorySlots({ match }: { match: AmateurDuelMatch }): JSX.Element {
@@ -2501,32 +2510,7 @@ export function DuelInventorySlots({ match }: { match: AmateurDuelMatch }): JSX.
               minWidth: 0,
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                width: iconSize,
-                height: iconSize,
-                borderRadius: 10,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                ...DUEL_INVENTORY_ICON_GLASS_STYLE,
-                opacity: item || hasAvailable ? 1 : 0.56,
-              }}
-            >
-              <img
-                src={artwork}
-                alt=""
-                style={{
-                  width: iconSize,
-                  height: iconSize,
-                  objectFit: 'cover',
-                  filter: hasAvailable || item ? 'none' : 'grayscale(1)',
-                  opacity: item ? 1 : hasAvailable ? 0.78 : 0.42,
-                }}
-              />
-            </span>
+            <EquipmentArt src={artwork} tier={equipmentTier(item ?? available)} size={iconSize} />
             <div style={{ minWidth: 0, width: '100%', textAlign: 'center' }}>
               <div
                 style={{

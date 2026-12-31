@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { CircleDollarSign, Star } from 'lucide-react';
 import { rewardColor } from '../app/rewardColors.js';
 const numberText = (value: number) => new Intl.NumberFormat('ru-RU').format(value);
 export function ShopProductCard({
   title,
   artworkUrl,
-  gradeColor,
+  equipmentArt,
   description,
   singleLineDescription = false,
   coinPrice,
@@ -19,7 +20,7 @@ export function ShopProductCard({
 }: {
   title: string;
   artworkUrl: string;
-  gradeColor?: string;
+  equipmentArt?: ReactNode;
   description: string;
   singleLineDescription?: boolean;
   coinPrice: number;
@@ -57,21 +58,21 @@ export function ShopProductCard({
           border: '1px solid rgba(255,255,255,0.78)',
           padding: 0,
           overflow: 'hidden',
-          background: gradeColor ?? 'var(--liquid-inset-bg)',
-          ...(gradeColor ? {padding:5,borderRadius:18} : {}),
+          background: 'var(--liquid-inset-bg)',
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.78), 0 8px 14px rgba(15,23,42,0.08)',
+          ...(equipmentArt ? { background: 'none', border: 0, boxShadow: 'none', borderRadius: 0 } : {}),
           cursor: 'pointer',
         }}
       >
-        <img
+        {equipmentArt ?? <img
           src={artworkUrl}
           alt=""
           loading="lazy"
           decoding="async"
           width={94}
           height={94}
-          style={{ width: '100%', height: '100%', display: 'block', objectFit: gradeColor ? 'contain' : 'cover', borderRadius:gradeColor ? 14 : 0 }}
-        />
+          style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
+        />}
       </button>
       <button
         type="button"

@@ -1,3 +1,5 @@
+import { EquipmentArt } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
 import { AmateurPurchaseRequirement } from '../shop/AmateurPurchaseRequirement.js';
 import { useOwnProfileSummary } from '../profile/useOwnProfileSummary.js';
 import { LocalShopThemeSwitch } from '../shop/LocalShopThemeSwitch.js';
@@ -43,7 +45,7 @@ import {
   type InventoryTransactionCurrency,
   type InventoryTransactionFilter,
 } from '../api/inventory.js';
-import { goalieSkates } from './careerLockerItems.js';
+import { goalieEquipmentArtwork } from './careerLockerItems.js';
 import { artworkForInventoryItem } from './inventoryArtwork.js';
 import {
   parseShopCategory,
@@ -75,13 +77,15 @@ type ShopTab = 'goods' | 'bank' | 'history';
 type ShopItem = InventoryItem | CareerOffer;
 
 function shopArt(item: ShopItem) {
-  if (item.kind === 'goalie_protection') return '/locker-room/career/goalie-pads.webp';
-  if (item.kind === 'goalie_skates') return goalieSkates(item);
+  if (item.kind === 'goalie_protection' || item.kind === 'goalie_skates') {
+    return goalieEquipmentArtwork(item.kind, item);
+  }
   return artworkForInventoryItem({ ...item, kind: item.kind });
 }
 
-function gradeColor(item: ShopItem) {
-  return item.rarity === 'common' ? '#d89b5345' : item.rarity === 'rare' ? '#a4bcde66' : '#ffbe1859';
+function productArtwork(item: ShopItem, size: number | string, alt = '') {
+  return <EquipmentArt src={shopArt(item)} size={size} alt={alt}
+    tier={item.kind === 'recovery' ? undefined : equipmentTier(item)} />;
 }
 
 function shopItems(inventory: InventoryState | undefined, category: InventoryItem['kind'] | 'goalie'): ShopItem[] {
@@ -203,7 +207,7 @@ export function InventoryScreen(): JSX.Element {
   const [purchaseNotice, setPurchaseNotice] = useState<{
     title: string;
     amount: string;
-    imageUrl: string;
+    item: ShopItem;
   } | null>(null);
   const [paymentRedirectError, setPaymentRedirectError] = useState<string | null>(null);
   const [returnedPaymentResult, setReturnedPaymentResult] = useState<CoinPaymentStatus | null>(
@@ -253,7 +257,7 @@ export function InventoryScreen(): JSX.Element {
       setPurchaseNotice({
         title: addedInventoryTitle(item),
         amount: `+${purchaseBundleLabel(item)} в инвентарь`,
-        imageUrl: shopArt(item),
+        item,
       });
       window.setTimeout(() => setPurchaseNotice(null), 2800);
     },
@@ -449,11 +453,7 @@ export function InventoryScreen(): JSX.Element {
 
       {purchaseNotice && (
         <div role="status" aria-live="polite" className="inventory-purchase-toast">
-          <img
-            className="inventory-purchase-toast__artwork"
-            src={purchaseNotice.imageUrl}
-            alt={purchaseNotice.title.replace(/ (добавлен|добавлена|добавлены|добавлено)$/, '')}
-          />
+          {productArtwork(purchaseNotice.item, 52, purchaseNotice.item.title)}
           <div className="inventory-purchase-toast__content">
             <span className="inventory-purchase-toast__status">Покупка добавлена</span>
             <strong>{purchaseNotice.title}</strong>
@@ -878,7 +878,7 @@ function InventoryProductCard({
   onDetails: () => void;
   onBuy: () => void;
 }): JSX.Element {
-  return <ShopProductCard {...('catalogVersion' in item ? {gradeColor:gradeColor(item)} : {})} title={item.title} artworkUrl={shopArt(item)} description={purchaseBundleLabel(item)} coinPrice={item.currencyPrice} starPrice={inventoryStarPrice(item)} canBuy={amateurAccess ? canBuy : true} coinAffordable={coinAffordable} isBuying={isBuying} onDetails={onDetails} onBuy={amateurAccess ? onBuy : onDetails} {...(!amateurAccess ? {actionLabel:'Подробнее',actionAriaLabel:'Подробнее: '+item.title} : {})}/>;
+  return <ShopProductCard equipmentArt={productArtwork(item, '100%')} title={item.title} artworkUrl={shopArt(item)} description={purchaseBundleLabel(item)} coinPrice={item.currencyPrice} starPrice={inventoryStarPrice(item)} canBuy={amateurAccess ? canBuy : true} coinAffordable={coinAffordable} isBuying={isBuying} onDetails={onDetails} onBuy={amateurAccess ? onBuy : onDetails} {...(!amateurAccess ? {actionLabel:'Подробнее',actionAriaLabel:'Подробнее: '+item.title} : {})}/>;
 }
 
 function InventoryEmptyState({ category = false }: { category?: boolean }): JSX.Element {
@@ -956,21 +956,14 @@ function InventoryItemModal({
       <div style={{ display: 'grid', gap: 14 }}>
         <div
           style={{
-            width: '100%',
-            height: 'var(--inventory-item-art-height, auto)',
-            ...('catalogVersion' in item ? {background:gradeColor(item),padding:10,boxSizing:'border-box'} : {}),
+            width: 'min(100%, var(--inventory-item-art-height, 100%))',
+            justifySelf: 'center',
             aspectRatio: '1 / 1',
-            borderRadius: 22,
-            overflow: 'hidden',
-            border: '1px solid rgba(255,255,255,0.78)',
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.78), 0 10px 18px rgba(15,23,42,0.1)',
+            display: 'grid',
+            placeItems: 'center',
           }}
         >
-          <img
-            src={shopArt(item)}
-            alt=""
-            style={{ width: '100%', height: '100%', display: 'block', objectFit: 'catalogVersion' in item ? 'contain' : 'cover', borderRadius:14 }}
-          />
+          {productArtwork(item, '100%')}
         </div>
 
         <div className="glass" style={{ borderRadius: 18, padding: 14, display: 'grid', gap: 9 }}>

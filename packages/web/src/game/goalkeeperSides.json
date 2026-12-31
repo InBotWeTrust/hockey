@@ -1,0 +1,314 @@
+{
+  "/bonus-games/goalkeepers/abandoned-waterpark-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-abandoned-waterpark-stick.webp?v=513728db7c37",
+    "glove": "/sprites/saves/goalkeepers-abandoned-waterpark-glove.webp?v=48b05b1caf35"
+  },
+  "/bonus-games/goalkeepers/beach-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-beach-stick.webp?v=e1cba8f87b63",
+    "glove": "/sprites/saves/goalkeepers-beach-glove.webp?v=4b0c083ffc1c"
+  },
+  "/bonus-games/goalkeepers/castle-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-castle-stick.webp?v=8fe03c29ac66",
+    "glove": "/sprites/saves/goalkeepers-castle-glove.webp?v=86a2300c6fb9"
+  },
+  "/bonus-games/goalkeepers/cyberpunk-yard-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-cyberpunk-yard-stick.webp?v=0a3e439a5225",
+    "glove": "/sprites/saves/goalkeepers-cyberpunk-yard-glove.webp?v=4b582e750daa"
+  },
+  "/bonus-games/goalkeepers/desert-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-desert-stick.webp?v=a52041527f7c",
+    "glove": "/sprites/saves/goalkeepers-desert-glove.webp?v=a77676bdee74"
+  },
+  "/bonus-games/goalkeepers/north-pole-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-north-pole-stick.webp?v=68bc594a787e",
+    "glove": "/sprites/saves/goalkeepers-north-pole-glove.webp?v=3930a2dccf91"
+  },
+  "/bonus-games/goalkeepers/pirate-bay-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-pirate-bay-stick.webp?v=076df543290d",
+    "glove": "/sprites/saves/goalkeepers-pirate-bay-glove.webp?v=d1ebf2167c24"
+  },
+  "/bonus-games/goalkeepers/ski-resort-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-ski-resort-stick.webp?v=9a58a52c12d4",
+    "glove": "/sprites/saves/goalkeepers-ski-resort-glove.webp?v=8ed7c6263084"
+  },
+  "/bonus-games/goalkeepers/space-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-space-stick.webp?v=6fccdd8ac9e1",
+    "glove": "/sprites/saves/goalkeepers-space-glove.webp?v=6ce54af376d6"
+  },
+  "/bonus-games/goalkeepers/volcanic-ice-save.webp": {
+    "stick": "/sprites/saves/goalkeepers-volcanic-ice-stick.webp?v=0ba5666f6714",
+    "glove": "/sprites/saves/goalkeepers-volcanic-ice-glove.webp?v=e15fcfe41fbf"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/astana-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-astana-stick.webp?v=f0ea101f726a",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-astana-glove.webp?v=6300a7c75bfe"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/chelyabinsk-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-chelyabinsk-stick.webp?v=39e01ad744e5",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-chelyabinsk-glove.webp?v=a43e710df435"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/cherepovets-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-cherepovets-stick.webp?v=e25d63f7b6c8",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-cherepovets-glove.webp?v=a51da02f6358"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/kazan-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-kazan-stick.webp?v=03e04eca6d72",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-kazan-glove.webp?v=f38452b6e70a"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/khabarovsk-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-khabarovsk-stick.webp?v=18e7a7ce3e54",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-khabarovsk-glove.webp?v=7199b32dc9cf"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/magnitogorsk-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-magnitogorsk-stick.webp?v=de52a72d0b49",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-magnitogorsk-glove.webp?v=778aaa28a868"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/minsk-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-minsk-stick.webp?v=370e1c98e37b",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-minsk-glove.webp?v=e5504b0fb3f4"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/moscow-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-moscow-stick.webp?v=a1beba4e8080",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-moscow-glove.webp?v=35b3c84a41bf"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/nizhnekamsk-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-nizhnekamsk-stick.webp?v=a8a6b7c05f16",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-nizhnekamsk-glove.webp?v=9e3194bf8c2b"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/nizhny-novgorod-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-nizhny-novgorod-stick.webp?v=94e5578feb32",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-nizhny-novgorod-glove.webp?v=a809fc68b467"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/novosibirsk-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-novosibirsk-stick.webp?v=c4862361146f",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-novosibirsk-glove.webp?v=7d89c5c68958"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/omsk-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-omsk-stick.webp?v=72a799f191a2",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-omsk-glove.webp?v=2be91681f08a"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/saint-petersburg-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-saint-petersburg-stick.webp?v=5e15343fea88",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-saint-petersburg-glove.webp?v=032aede86273"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/shanghai-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-shanghai-stick.webp?v=91089b04f6a8",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-shanghai-glove.webp?v=9b294cc02b8d"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/sochi-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-sochi-stick.webp?v=90fca9eeb025",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-sochi-glove.webp?v=7e90dbed7303"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/tolyatti-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-tolyatti-stick.webp?v=d0d8800140b3",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-tolyatti-glove.webp?v=b0191a9e0ef5"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/ufa-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-ufa-stick.webp?v=cc59eb3346b0",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-ufa-glove.webp?v=bc3251c6b58b"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/vladivostok-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-vladivostok-stick.webp?v=6d0f87a5dcb9",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-vladivostok-glove.webp?v=7faaa2b19770"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/yaroslavl-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-yaroslavl-stick.webp?v=0affb48abe18",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-yaroslavl-glove.webp?v=4d51e1d8c9da"
+  },
+  "/bonus-games/hockey-cities/goalkeepers/yekaterinburg-save.webp": {
+    "stick": "/sprites/saves/hockey-cities-goalkeepers-yekaterinburg-stick.webp?v=f12f0202bafa",
+    "glove": "/sprites/saves/hockey-cities-goalkeepers-yekaterinburg-glove.webp?v=bf016179c367"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/anaheim-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-anaheim-stick.webp?v=74fa08c53374",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-anaheim-glove.webp?v=3440b37206eb"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/boston-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-boston-stick.webp?v=b6244e9c46e3",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-boston-glove.webp?v=6bc3b9fd9b24"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/buffalo-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-buffalo-stick.webp?v=38a6c93541ba",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-buffalo-glove.webp?v=ca3e71d9effb"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/calgary-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-calgary-stick.webp?v=8a3b20b3b9b9",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-calgary-glove.webp?v=9e8afa8cf99c"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/chicago-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-chicago-stick.webp?v=52026465019f",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-chicago-glove.webp?v=1152bae75a4e"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/columbus-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-columbus-stick.webp?v=c5ed29dfbe45",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-columbus-glove.webp?v=3a904b75d3c6"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/dallas-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-dallas-stick.webp?v=684f92b3eeeb",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-dallas-glove.webp?v=fb808c14e50a"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/denver-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-denver-stick.webp?v=46c510a7616c",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-denver-glove.webp?v=8c352f1ba13b"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/detroit-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-detroit-stick.webp?v=3109f6122531",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-detroit-glove.webp?v=d3fb7fc57c70"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/edmonton-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-edmonton-stick.webp?v=8ba127289116",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-edmonton-glove.webp?v=1c73a5ed9393"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/las-vegas-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-las-vegas-stick.webp?v=f42f46f8434d",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-las-vegas-glove.webp?v=484400c1ecbb"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/los-angeles-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-los-angeles-stick.webp?v=cd03488fa666",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-los-angeles-glove.webp?v=af42b67651b8"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/miami-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-miami-stick.webp?v=ff0e0ae97441",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-miami-glove.webp?v=83ac9b25cacc"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/montreal-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-montreal-stick.webp?v=3aaec59f863a",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-montreal-glove.webp?v=edd658ab3621"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/nashville-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-nashville-stick.webp?v=0ffa60ee7cda",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-nashville-glove.webp?v=2d75a2e09f4e"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/new-york-metro-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-new-york-metro-stick.webp?v=6e802dec038e",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-new-york-metro-glove.webp?v=e29e3f534214"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/ottawa-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-ottawa-stick.webp?v=d7d34b9d845e",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-ottawa-glove.webp?v=a7dd33b98735"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/philadelphia-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-philadelphia-stick.webp?v=af96d4671c34",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-philadelphia-glove.webp?v=a55461facccf"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/pittsburgh-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-pittsburgh-stick.webp?v=da52e95082cc",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-pittsburgh-glove.webp?v=71df3f056134"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/raleigh-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-raleigh-stick.webp?v=03e0cc2d9210",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-raleigh-glove.webp?v=8360d4385972"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/saint-paul-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-saint-paul-stick.webp?v=81c885cf125d",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-saint-paul-glove.webp?v=02d005a758c3"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/salt-lake-city-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-salt-lake-city-stick.webp?v=73d21b9c0490",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-salt-lake-city-glove.webp?v=6463226c1860"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/san-jose-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-san-jose-stick.webp?v=1be4eacfc0e1",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-san-jose-glove.webp?v=b972697a7275"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/seattle-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-seattle-stick.webp?v=28b92517228c",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-seattle-glove.webp?v=36af82e3d2a3"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/st-louis-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-st-louis-stick.webp?v=137efd976037",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-st-louis-glove.webp?v=aaf7cbec49f6"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/tampa-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-tampa-stick.webp?v=1f2e5ba8753e",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-tampa-glove.webp?v=5e5eaa9ddecf"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/toronto-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-toronto-stick.webp?v=730a309b66ef",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-toronto-glove.webp?v=c75140469882"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/vancouver-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-vancouver-stick.webp?v=f777424017ef",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-vancouver-glove.webp?v=efda0c993e43"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/washington-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-washington-stick.webp?v=87f52b1d8f15",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-washington-glove.webp?v=fa3ed7a78ce1"
+  },
+  "/bonus-games/nhl-cities/goalkeepers/winnipeg-save.webp": {
+    "stick": "/sprites/saves/nhl-cities-goalkeepers-winnipeg-stick.webp?v=2586277e3cf9",
+    "glove": "/sprites/saves/nhl-cities-goalkeepers-winnipeg-glove.webp?v=322beddaed64"
+  },
+  "/bonus-games/world-tour/goalkeepers/beijing-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-beijing-stick.webp?v=79ce2403acf4",
+    "glove": "/sprites/saves/world-tour-goalkeepers-beijing-glove.webp?v=4c5933b2a858"
+  },
+  "/bonus-games/world-tour/goalkeepers/buenos-aires-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-buenos-aires-stick.webp?v=a1bad2466e21",
+    "glove": "/sprites/saves/world-tour-goalkeepers-buenos-aires-glove.webp?v=8766d79cdabb"
+  },
+  "/bonus-games/world-tour/goalkeepers/cape-town-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-cape-town-stick.webp?v=b42044f7f136",
+    "glove": "/sprites/saves/world-tour-goalkeepers-cape-town-glove.webp?v=599761be0cb3"
+  },
+  "/bonus-games/world-tour/goalkeepers/dubai-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-dubai-stick.webp?v=1ac9e5205436",
+    "glove": "/sprites/saves/world-tour-goalkeepers-dubai-glove.webp?v=7e9ea45d4ef4"
+  },
+  "/bonus-games/world-tour/goalkeepers/istanbul-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-istanbul-stick.webp?v=c9e62fd5c582",
+    "glove": "/sprites/saves/world-tour-goalkeepers-istanbul-glove.webp?v=37210f604891"
+  },
+  "/bonus-games/world-tour/goalkeepers/london-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-london-stick.webp?v=4cfb61ada198",
+    "glove": "/sprites/saves/world-tour-goalkeepers-london-glove.webp?v=9ea0e923d6fb"
+  },
+  "/bonus-games/world-tour/goalkeepers/moscow-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-moscow-stick.webp?v=c9f6296b1913",
+    "glove": "/sprites/saves/world-tour-goalkeepers-moscow-glove.webp?v=be50bc18a7c9"
+  },
+  "/bonus-games/world-tour/goalkeepers/mumbai-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-mumbai-stick.webp?v=3baa8e1ad9fa",
+    "glove": "/sprites/saves/world-tour-goalkeepers-mumbai-glove.webp?v=ac1d7bfac84e"
+  },
+  "/bonus-games/world-tour/goalkeepers/new-york-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-new-york-stick.webp?v=6992afbaa5ab",
+    "glove": "/sprites/saves/world-tour-goalkeepers-new-york-glove.webp?v=b8663c7a7c69"
+  },
+  "/bonus-games/world-tour/goalkeepers/paris-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-paris-stick.webp?v=805627c7e8dd",
+    "glove": "/sprites/saves/world-tour-goalkeepers-paris-glove.webp?v=4368a95fbbd3"
+  },
+  "/bonus-games/world-tour/goalkeepers/rio-de-janeiro-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-rio-de-janeiro-stick.webp?v=02dc94b2ecb3",
+    "glove": "/sprites/saves/world-tour-goalkeepers-rio-de-janeiro-glove.webp?v=e20d4f5e58af"
+  },
+  "/bonus-games/world-tour/goalkeepers/rome-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-rome-stick.webp?v=a4b0995950b7",
+    "glove": "/sprites/saves/world-tour-goalkeepers-rome-glove.webp?v=3dd348e3e48f"
+  },
+  "/bonus-games/world-tour/goalkeepers/singapore-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-singapore-stick.webp?v=572240a22aa1",
+    "glove": "/sprites/saves/world-tour-goalkeepers-singapore-glove.webp?v=037a355ccc23"
+  },
+  "/bonus-games/world-tour/goalkeepers/tokyo-save.webp": {
+    "stick": "/sprites/saves/world-tour-goalkeepers-tokyo-stick.webp?v=c9e93af1ebab",
+    "glove": "/sprites/saves/world-tour-goalkeepers-tokyo-glove.webp?v=f1283cca0be5"
+  },
+  "/new-year/ded-moroz-save.webp": {
+    "stick": "/sprites/saves/new-year-ded-moroz-stick.webp?v=fb243228fbab",
+    "glove": "/sprites/saves/new-year-ded-moroz-glove.webp?v=50cd13c09e19"
+  },
+  "/sprites/test-goalie-black-save.webp": {
+    "stick": "/sprites/saves/sprites-test-goalie-black-stick.webp?v=e942aa4e647d",
+    "glove": "/sprites/saves/sprites-test-goalie-black-glove.webp?v=6a870ed851f1"
+  },
+  "/sprites/training-goalie-amateur-save.webp": {
+    "stick": "/sprites/saves/sprites-training-goalie-amateur-stick.webp?v=0d668e1ce72c",
+    "glove": "/sprites/saves/sprites-training-goalie-amateur-glove.webp?v=1d098b50a000"
+  },
+  "/sprites/save.webp": {
+    "stick": "/sprites/saves/sprites-stick.webp?v=14edcd276e82",
+    "glove": "/sprites/saves/sprites-glove.webp?v=4f7ccc7472a3"
+  }
+}

@@ -6,19 +6,22 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { classicTeam } from '@hockey/game-core';
+import { ProfileStatsScreen } from './ProfileDestinationScreens';
 import { LockerRoomScreen } from './LockerRoomScreen.js';
 import { apiFetch } from '../api/apiFetch.js';
 import { fetchMyInventory, recoverAthlete, patchEquipment, type InventoryState } from '../api/inventory.js';
 vi.mock('../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
 vi.mock('../api/cosmetics.js',()=>({fetchCosmetics:vi.fn(),selectCosmetic:vi.fn()}));
 vi.mock('../api/inventory.js', () => ({ fetchMyInventory: vi.fn(), recoverAthlete: vi.fn(), patchEquipment: vi.fn() }));
-function mount() {
+function mount(path = '/locker-room') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/locker-room']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/locker-room" element={<LockerRoomScreen />} />
+          <Route path="/profile/stats" element={<ProfileStatsScreen />} />
           <Route path="/sections" element={<p>Карта</p>} />
           <Route path="/inventory" element={<p>Магазин</p>} />
         </Routes>
@@ -140,12 +143,15 @@ it('does not open equipment after dragging across an object, but keeps normal ta
 function setupCareer(goalie = true) {
   const athlete = {
     fatigue: { total: 23.6 },
-    skills: [75, 80, 85].map((percent) => ({ form: { percent } })),
+    skills: [75, 80, 85].map((percent) => ({ units: 45000, form: { percent } })),
   };
   vi.mocked(apiFetch).mockImplementation(async (url) =>
     url === '/me/career'
       ? { player: athlete, goalie: goalie ? { ...athlete, fatigue: { total: 12 } } : null }
-      : { competitionLevel: goalie ? 'amateur' : 'beginner', amateurStarterSet: true },
+      : url === '/duel/training/keeper'
+        ? { team: classicTeam({ levels:[25,25,25], forms:[75,80,85], fatigue:0 }, { levels:[25,25,25], forms:[75,80,85], fatigue:12 }, {}) }
+        : url === '/me/shot-statistics' ? {shots:0, recentShots:0, rateShots:0, indexGames:0, aimShots:0}
+      : { id:'locker-owner', stats:{shots:10,goals:4,accuracy:40,playStreakDays:1,bestPlayStreakDays:1}, competitionLevel: goalie ? 'amateur' : 'beginner', amateurStarterSet: true },
   );
   const inventory = {
     preferences: {replacementRules:{},nutritionFor:'both' as const},
@@ -185,6 +191,7 @@ it('shows a partial shot balance without rounding the last shot to zero', async 
   fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
   fireEvent.click(screen.getByRole('button', { name: /Щитки/ }));
   expect(await screen.findByText(/0,4 броска/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(/уменьшает просвет между щитками/)).toBeVisible());
 });
 
 it('reports actual career wear after reloading the locker', async () => {
@@ -231,7 +238,7 @@ it('opens one protection slot from three zones and keeps the selected item on th
   mount();
   fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
   expect(screen.queryByRole('button', { name: 'Выбрать площадку' })).toBeNull();
-  expect(screen.getByRole('button', { name: /Вратарь.*Усталость 12%.*форма 80%/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Карточка/ })).toBeNull();
   for (const zone of [/Ловушка/, /Клюшка вратаря/]) {
     fireEvent.click(screen.getByRole('button', { name: zone }));
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Защита вратаря' })).toBeVisible());
@@ -248,26 +255,25 @@ it('opens one protection slot from three zones and keeps the selected item on th
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Хоккеист' }));
   expect(screen.getByRole('button', { name: 'Выбрать площадку' })).toBeVisible();
-  expect(screen.getByRole('button', { name: /Хоккеист.*Усталость 24%.*форма 80%/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Карточка/ })).toBeNull();
 });
 
 it('keeps the goalie cabinet hidden until the personal goalie is granted', async () => {
   setupCareer(false);
   mount();
-  await screen.findByRole('button', { name: /Хоккеист.*Усталость/ });
+  await screen.findByRole('button', { name: 'Выбрать площадку' });
   expect(screen.queryByRole('tab', { name: 'Вратарь' })).toBeNull();
   expect(screen.queryByRole('button', { name: /Щитки/ })).toBeNull();
 });
 
-it('loads one inventory snapshot and explains the two condition meters', async () => {
-  setupCareer();
-  mount();
-  fireEvent.click(await screen.findByRole('button', { name: /Хоккеист.*Усталость/ }));
-  const modal = await screen.findByRole('dialog', { name: 'Хоккеист' });
-  expect(modal).toHaveTextContent('Сила броска · 75%');
-  expect(modal).toHaveTextContent('Скорость · 80%');
-  expect(modal).toHaveTextContent('Выносливость · 85%');
-  expect(fetchMyInventory).toHaveBeenCalledTimes(1);
+it('opens the player profile with skill levels, individual form and shooting stats', async () => {
+  setupCareer(false);
+  mount('/profile/stats');
+  expect(await screen.findByRole('rowheader', { name: /Сила броска/ })).toBeVisible();
+  expect(screen.getByRole('table')).toHaveTextContent('18,75');
+  expect(screen.getByText('Броски в матчах')).toBeVisible();
+  expect(screen.queryByRole('tab', {name:'Вратарь'})).toBeNull();
+  expect(fetchMyInventory).not.toHaveBeenCalled();
 });
 
 it('keeps the previous selection on failure and retries without purchasing', async () => {
@@ -351,7 +357,6 @@ it('uses shared career recovery for the selected goalie once and refreshes the c
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getByRole('tab', { name: 'Вратарь' }));
-  expect(await screen.findByRole('button', { name: /Вратарь\. Усталость 0%/ })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Восстановление/ }));
   await waitFor(() => expect(screen.getByText('В запасе — 0')).toBeVisible());
   expect(screen.getByRole('button', { name: 'В магазин' })).toBeEnabled();
@@ -359,7 +364,7 @@ it('uses shared career recovery for the selected goalie once and refreshes the c
 
 it('does not redirect a kit to the other athlete when the active goalie is rested', async () => {
   stockRecovery();
-  const skills = [75, 80, 85].map((percent) => ({ form: { percent } }));
+  const skills = [75, 80, 85].map((percent) => ({ units: 45000, form: { percent } }));
   vi.mocked(apiFetch).mockImplementation(async (url) =>
     url === '/me/career'
       ? { player: { fatigue: { total: 24 }, skills }, goalie: { fatigue: { total: 0 }, skills } }
@@ -418,6 +423,19 @@ it('renders the club goalie kit and follows the selected team uniform', async ()
   await waitFor(() => expect(useCosmeticsStore.getState().data).not.toBeNull());
   const jersey = document.querySelector('.career-goalie [data-part=jersey]');
   expect(jersey).toHaveAttribute('src', '/locker-room/career/club-goalie-jersey.webp');
+  function expectKit(slug: string) {
+    for (const part of ['mask', 'glove', 'pads', 'stick']) {
+      const url = '/locker-room/career/gear/' + slug + '/' + part + '.webp';
+      expect(document.querySelector('.career-goalie [data-part=' + part + ']'))
+        .toHaveAttribute('src', cosmeticArtworkUrl(url));
+    }
+  }
+  expectKit('club');
+  for (const [part, label] of [['mask', /Маска вратаря/], ['glove', /Ловушка/], ['food', /Питание/]] as const) {
+    const image = document.querySelector<HTMLElement>('.career-goalie [data-part=' + part + ']')!;
+    const target = screen.getByRole('button', { name: label });
+    expect(Math.abs(parseFloat(image.style.left) - parseFloat(target.style.left))).toBeLessThan(3);
+  }
   act(() =>
     useCosmeticsStore.getState().accept('locker-owner', {
       products: [
@@ -443,6 +461,21 @@ it('renders the club goalie kit and follows the selected team uniform', async ()
     }),
   );
   expect(jersey?.getAttribute('src')).toContain('separate-v7/amber/jersey-');
+  expectKit('amber');
+  fireEvent.click(screen.getByRole('button', { name: /Щитки/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Защита вратаря' });
+  for (const part of ['stick', 'glove']) {
+    expect(dialog.querySelector('[data-part=' + part + ']')).toHaveAttribute(
+      'src', cosmeticArtworkUrl('/locker-room/career/gear/club/' + part + '.webp'),
+    );
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const current = useCosmeticsStore.getState().data!;
+  act(() => useCosmeticsStore.getState().accept('locker-owner', {
+    ...current, products: [{ ...current.products[0]!, owned: false }],
+  }));
+  expectKit('club');
 });
 
 it('uses the starter pack capacity on both sides and disables nutrition with one selection', async () => {
@@ -500,4 +533,104 @@ it('skips a class disabled for automatic replacement but keeps it selectable', a
   fireEvent.click(screen.getByRole('button', { name: /Щитки/ }));
   expect(await screen.findByText(/Дальше —/)).toHaveTextContent('Дальше — Средняя');
   expect(screen.getByText('Элитная')).toBeInTheDocument();
+  expect(document.querySelector('.career-goalie .career-badge--goalie_protection [data-tier=bronze]')).toBeInTheDocument();
+  expect(document.querySelector('.career-goalie [data-part=pads]')).toHaveAttribute('src',
+    cosmeticArtworkUrl('/locker-room/career/gear/club/pads.webp'));
+  const kits = document.querySelectorAll('.career-options[data-slot=goalie_protection] .career-option-art');
+  expect(kits).toHaveLength(4);
+  expect(screen.getByRole('button', { name: /Клубная защита/ }).querySelector('small')).toHaveTextContent('∞');
+  expect(document.querySelector('.career-options[data-slot=goalie_protection] .career-option-badge')).toBeNull();
+  const protection = screen.getByRole('button', { name: /Защита вратаря.*600/ });
+  expect(protection.querySelector('small')).toHaveTextContent('25%');
+  expect(Array.from(kits, kit => kit.querySelector('[data-tier]')?.getAttribute('data-tier')))
+    .toEqual([undefined, 'bronze', 'silver', 'gold']);
+  for (const [index, kit] of Array.from(kits).entries()) {
+    const color = ['club', 'amber', 'polar', 'white-gold'][index];
+    for (const part of ['stick', 'glove']) {
+      expect(kit.querySelector('[data-part=' + part + ']')).toHaveAttribute(
+        'src', cosmeticArtworkUrl('/locker-room/career/gear/' + color + '/' + part + '.webp'),
+      );
+    }
+  }
+  const options = document.querySelectorAll<HTMLImageElement>('.career-option-art [data-part=pads]');
+  expect(Array.from(options, img => img.getAttribute('src'))).toEqual(
+    ['club', 'bronze', 'silver', 'gold'].map(tier =>
+      cosmeticArtworkUrl('/locker-room/career/gear/protection/' + tier + '.webp')),
+  );
+});
+
+it('switches athletes and compares protection in the profile', async () => {
+  setupCareer();
+  mount('/profile/stats');
+  fireEvent.click(await screen.findByRole('tab', { name: 'Вратарь' }));
+  expect(await screen.findByRole('img', {name:/Ширина защиты/})).toBeVisible();
+  expect(screen.getByRole('rowheader', {name:/Защита/})).toBeVisible();
+  expect(screen.queryByText('Броски в матчах')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', {name:'Максимум'}));
+  expect(screen.getByRole('img', {name:/Ширина защиты 120/})).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', {name:'Хоккеист'}));
+  expect(await screen.findByText('Броски в матчах')).toBeVisible();
+  expect(screen.queryByText('Зона защиты')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'В раздевалку' })).toBeNull();
+});
+
+it('offers the guide only on the first amateur visit and stays in the room on dismissal', async () => {
+  localStorage.removeItem('hockey.locker.intro.v1:locker-owner');
+  localStorage.removeItem('hockey.locker.goalie-intro.v1:locker-owner');
+  setupCareer(false);
+  const rookie = mount();
+  await screen.findByRole('button', {name:'Выбрать клюшку'});
+  expect(screen.queryByLabelText('Подсказка Арсенича')).toBeNull();
+  rookie.unmount();
+  const data = setupCareer();
+  vi.mocked(fetchMyInventory).mockResolvedValue({...data,items:{...data.items,stick:[{
+    id:'gift',kind:'stick',title:'Клюшка',description:'',imageUrl:null,currencyPrice:0,chargesPerPurchase:500,
+    rarity:'common',powerScore:1,duelPeriodCost:1,chargesAvailable:500,chargesReserved:0,
+  }]}});
+  const first = mount();
+  expect(await screen.findByLabelText('Подсказка Арсенича')).toHaveTextContent('Твой инвентарь');
+  expect(screen.getByRole('link',{name:'На карту'})).toBeVisible();
+  fireEvent.click(screen.getByLabelText('Пропустить знакомство'));
+  expect(screen.getByRole('tab',{name:'Вратарь'})).toBeVisible();
+  expect(screen.queryByLabelText('Подсказка Арсенича')).toBeNull();
+  first.unmount();
+  mount();
+  await screen.findByRole('tab',{name:'Вратарь'});
+  expect(screen.queryByLabelText('Подсказка Арсенича')).toBeNull();
+});
+
+it('presents both gift groups without equipping anything or leaving the locker', async () => {
+  localStorage.removeItem('hockey.locker.intro.v1:locker-owner');
+  localStorage.removeItem('hockey.locker.goalie-intro.v1:locker-owner');
+  setupCareer();
+  mount();
+  const tip = await screen.findByLabelText('Подсказка Арсенича');
+  expect(tip).toHaveTextContent('клюшку, коньки или спортпитание');
+  fireEvent.click(screen.getByRole('button', {name:'К вратарю'}));
+  expect(screen.getByRole('tab',{name:'Вратарь'})).toHaveAttribute('aria-selected','true');
+  expect(tip).toHaveTextContent('Щитки, ловушка и клюшка меняются вместе');
+  expect(tip).toHaveTextContent('Спортпитание у вас общее');
+  fireEvent.click(screen.getByRole('button',{name:'Понятно'}));
+  expect(screen.queryByLabelText('Подсказка Арсенича')).toBeNull();
+  expect(screen.getByRole('region',{name:'Шкафчик вратаря'})).toBeVisible();
+  expect(patchEquipment).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('keeps the goalie hint after closing the player hint (reopen %s)', async (reopen) => {
+  localStorage.removeItem('hockey.locker.intro.v1:locker-owner');
+  localStorage.removeItem('hockey.locker.goalie-intro.v1:locker-owner');
+  setupCareer();
+  const first = mount();
+  fireEvent.click(await screen.findByLabelText('Пропустить знакомство'));
+  if (reopen) {
+    first.unmount();
+    mount();
+  }
+  fireEvent.click(await screen.findByRole('tab', {name:'Вратарь'}));
+  expect(screen.getByLabelText('Подсказка Арсенича')).toHaveTextContent('Инвентарь вратаря');
+  fireEvent.click(screen.getByRole('button',{name:'Понятно'}));
+  for (const name of ['Хоккеист', 'Вратарь']) {
+    fireEvent.click(screen.getByRole('tab', {name}));
+    expect(screen.queryByLabelText('Подсказка Арсенича')).toBeNull();
+  }
 });

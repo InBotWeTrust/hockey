@@ -6,7 +6,8 @@ import {
   type ClassicTeam,
 } from '@hockey/game-core';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { Shield, Shirt } from 'lucide-react';
+import { HeartPulse, Shield, Shirt } from 'lucide-react';
+import { iceGlass } from '../components/iceGlass.js';
 import './ice-indicator.css';
 
 type RingProps = {
@@ -52,6 +53,7 @@ export function IceFatigueRing(props: RingProps) {
       circleRef={circle}
       tone={slowdown === 100 || !slowdown ? '#169557' : slowdown >= 35 ? '#d82d35' : '#df7b12'}
       goalie={!!ownGoalie}
+      fatigue={{ start: Math.round(athlete.fatigue), slowdown }}
       label={name + '\nОбщая усталость на старте ' + Math.round(athlete.fatigue) + '%\n' + status}
     />
   );
@@ -62,6 +64,7 @@ export function IceIndicator({
   label,
   circleRef,
   tone,
+  fatigue,
   gear = false,
   goalie = false,
 }: {
@@ -69,15 +72,17 @@ export function IceIndicator({
   label: string;
   circleRef?: Ref<SVGCircleElement>;
   tone?: string;
+  fatigue?: { start: number; slowdown: number };
   gear?: boolean;
   goalie?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const isFatigue = !!fatigue;
   useEffect(() => {
     if (!open) return;
-    const timeout = window.setTimeout(() => setOpen(false), 2400);
+    const timeout = window.setTimeout(() => setOpen(false), isFatigue ? 3000 : 2400);
     return () => window.clearTimeout(timeout);
-  }, [open]);
+  }, [open, isFatigue]);
   const pct = Math.min(100, Math.max(0, value));
   const color = tone ?? (pct <= 10 ? '#d82d35' : '#087fc5');
   return (
@@ -87,7 +92,10 @@ export function IceIndicator({
       aria-label={label.replaceAll('\n', ' · ')}
       onBlur={() => setOpen(false)}
       aria-expanded={open}
-      onClick={() => setOpen(!open)}
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen(current => !current);
+      }}
       data-gear={gear || goalie}
     >
       <svg viewBox="0 0 40 40" width="40" height="40" fill="none" aria-hidden="true">
@@ -113,12 +121,22 @@ export function IceIndicator({
           />
         )}
       </svg>
-      {goalie ? (
-        <Shield size={18} strokeWidth={1.5} aria-hidden="true" />
-      ) : (
-        !gear && <Shirt size={18} strokeWidth={1.5} aria-hidden="true" />
+      {!gear && <>
+        <HeartPulse size={21} strokeWidth={1.35} aria-hidden="true" />
+        <i className="career-ring-role" aria-hidden="true">
+          {goalie ? <Shield size={12} /> : <Shirt size={12} />}
+        </i>
+      </>}
+      {open && (
+        <span className="career-ring-tip" style={fatigue ? iceGlass : undefined} aria-hidden="true">
+          {fatigue ? <>
+            <strong>{goalie ? 'Вратарь' : 'Хоккеист'}</strong>
+            <span>Усталость на старте</span>{' '}<b>{fatigue.start}%</b>
+            {fatigue.slowdown === 100 ? <strong>Передышка</strong> :
+              <><span>Замедление</span>{' '}<b>{fatigue.slowdown}%</b></>}
+          </> : label}
+        </span>
       )}
-      {open && <span>{label}</span>}
     </button>
   );
 }

@@ -9,6 +9,7 @@ import {
   type PressConfig,
   type RunConfig,
 } from '@hockey/game-core';
+import { isGameRequestTimeout, withGameRequestTimeout } from '../api/requestTimeout.js';
 import { apiFetch } from '../api/apiFetch.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { useGameMenu } from '../city/GameMenuContext.js';
@@ -16,7 +17,16 @@ import { Calendar } from './Calendar.js';
 import { Exercise } from './Exercise.js';
 import { Setup } from './Setup.js';
 import { GymDialog, Pair, Tiles } from './GymDialog.js';
-import { forecast, fmt, progress, points, type State } from './model.js';
+import {
+  forecast,
+  fmt,
+  progress,
+  gainLabel,
+  skillGain,
+  skillRange,
+  skillNumber,
+  type State,
+} from './model.js';
 import '../components/section-panorama.css';
 import './gym.css';
 
@@ -47,7 +57,7 @@ function Results({
     w?.quality,
   );
   const delta = gainedUnits?.[index] ?? 0;
-  const { level, earned, total, left } = progress(units + delta);
+  const { level, current, earned, next } = progress(units + delta);
   const local = Math.min(100, athlete.local + (w?.local ?? 0));
   const max = level === 100;
   const target =
@@ -65,25 +75,23 @@ function Results({
         <div className="resultGain">
           <div className="duel-result-card__compact-fact">
             <span>{skill}</span>
-            <strong>{level}</strong>
+            <strong>{skillRange(units, delta)}</strong>
           </div>
-          <b>{delta ? '+' + points(delta / 300) : 'Без изменений'}</b>
+          <b>{gainLabel(skillGain(units, delta))}</b>
         </div>
         <div
           className="achievement-card__stage-progress"
           role="progressbar"
           aria-label="Прогресс навыка"
-          aria-valuenow={max ? 1 : earned}
-          aria-valuemax={max ? 1 : total}
+          aria-valuemin={max ? 99 : level}
+          aria-valuenow={current}
+          aria-valuemax={next}
         >
           <span
             className="achievement-card__stage-progress-fill"
-            style={{ width: (max ? 100 : (100 * earned) / total) + '%' }}
+            style={{ width: (max ? 100 : 100 * earned) + '%' }}
           />
-          <strong>{max ? 'Максимум' : fmt(earned) + ' / ' + fmt(total)}</strong>
-        </div>
-        <div className="caption">
-          {max ? 'Максимальный уровень' : 'До уровня ' + (level + 1) + ' осталось ' + points(left)}
+          <strong>{max ? 'Максимум' : skillNumber(current) + ' → ' + next}</strong>
         </div>
         <div className="resultGain fitnessGain">
           <div className="duel-result-card__compact-fact">
@@ -142,6 +150,10 @@ function Results({
 function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
   return (
     <GymDialog title="Как играть" close={close}>
+      <p className="modal-copy">
+        В награде видно, каким станет базовый уровень, если выполнишь всё задание. В игре навык
+        зависит ещё и от спортивной формы. Чем выше нагрузка, тем сильнее ты устанешь.
+      </p>
       {lifting ? (
         <>
           <p className="modal-copy">
@@ -153,8 +165,8 @@ function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
             меньше проседает гриф, тем выше награда.
           </p>
           <p className="modal-copy">
-            Если время выйдет или ты остановишься раньше, засчитаем только полные жимы. От них
-            зависят и награда, и усталость.
+            Если время выйдет или ты остановишься раньше, засчитаем только полные жимы.
+            Общая усталость зависит от выбранного веса и цели, усталость от штанги — от выполненных жимов.
           </p>
           <p className="modal-copy">
             Сила определяет, какой вес ты поднимешь, а выносливость — сколько раз. Общая усталость и
@@ -165,7 +177,7 @@ function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
         <>
           <p>
             Выбери программу, время и скорость. Чтобы получить полную награду, выполни норматив.
-            Сравнивай программы по очкам за 10% усталости на дорожке.
+            Сравнивай программы по приросту выносливости за 10% усталости на дорожке.
           </p>
           <p>
             Нажми на любой след, чтобы начать. Затем нажимай на следы по очереди. Когда шкала пульса
@@ -201,7 +213,7 @@ export default function GymScreen() {
   const [error, warn] = useState('');
   const [busy, wait] = useState(false);
   const pending = useRef(false);
-  const [retry, save] = useState<GymTouch[]>();
+  const [retry, save] = useState<{ touches: GymTouch[]; expired: boolean }>();
   const [result, show] = useState<Result>();
   const scroll = useRef<HTMLDivElement>(null);
   const state = useQuery({
@@ -213,6 +225,12 @@ export default function GymScreen() {
   });
   const data = state.data;
   const home = () => {
+    if (attempt && !pending.current) {
+      // The server also expires attempts if the client loses connectivity.
+      void apiFetch('/gym/cancel', {
+        method: 'POST', body: JSON.stringify({ id: attempt.id }),
+      }).catch(() => {});
+    }
     warn('');
     start(undefined);
     save(undefined);
@@ -227,26 +245,28 @@ export default function GymScreen() {
     warn('');
     try {
       if (touches && attempt) {
-        const receipt = await apiFetch<Receipt>('/gym/finish', {
-          method: 'POST',
-          body: JSON.stringify({ id: attempt.id, touches }),
-        });
+        const receipt = await withGameRequestTimeout((signal) =>
+          apiFetch<Receipt>('/gym/finish', {
+            method: 'POST', signal, body: JSON.stringify({ id: attempt.id, touches }),
+          }),
+        );
         save(undefined);
         show({ receipt, before: data, attempt });
         start(undefined);
         void client.invalidateQueries({ queryKey: ['gym', owner] });
         void client.invalidateQueries({ queryKey: ['career', owner] });
       } else {
-        const next = await apiFetch<Started>('/gym/start', {
-          method: 'POST',
-          body: JSON.stringify(config),
-        });
+        const next = await withGameRequestTimeout((signal) =>
+          apiFetch<Started>('/gym/start', { method: 'POST', signal, body: JSON.stringify(config) }),
+        );
         show(undefined);
         start(next);
       }
     } catch (e) {
-      warn(e instanceof Error ? e.message : 'Ошибка связи');
-      save(touches);
+      warn(isGameRequestTimeout(e) ? 'Сервер не ответил. Попробуй ещё раз.' :
+        e instanceof Error ? e.message : 'Ошибка связи');
+      const expired = e instanceof Error && 'code' in e && e.code === 'gym_changed';
+      save(touches ? { touches, expired } : undefined);
       if (!touches) void state.refetch();
     } finally {
       pending.current = false;
@@ -265,11 +285,11 @@ export default function GymScreen() {
         <>
           {retry || busy ? (
             <GymDialog
-              title={retry ? 'Результат не отправлен' : 'Сохраняем результат…'}
+              title={busy ? 'Сохраняем результат…' : 'Результат не сохранён'}
               close={home}
               busy={busy}
-              primary={busy ? 'Сохраняем…' : 'Повторить отправку'}
-              confirm={() => void play(retry)}
+              primary={busy ? 'Сохраняем…' : retry?.expired ? 'К настройкам' : 'Повторить отправку'}
+              confirm={retry?.expired ? home : () => void play(retry?.touches)}
             >
               <span role="alert">{error}</span>
             </GymDialog>

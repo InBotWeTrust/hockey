@@ -18,6 +18,96 @@ const classic = {
 } as const;
 
 describe('amateur activity', () => {
+  it.each([20, 100])('splits the bar bonus at eight hours, including the daily cap (E=%i)', (e) => {
+    const start = { ...initialAmateurFatigue(), total: 100, initial: 100, floor: 20 };
+    const before = restAmateur(start, e, 8 * 3600000 - 15000);
+    for (const barBonus of [0, 9.925, 9.98, 10]) {
+      const current = { ...before, barBonus };
+      const once = restAmateur(current, e, 30000, true);
+      const split = restAmateur(restAmateur(current, e, 15000, true), e, 15000, true);
+      expect(once.total).toBeCloseTo(split.total, 9);
+      expect(once.barBonus).toBeCloseTo(split.barBonus, 9);
+      expect(once.floor).toBe(0);
+      if (e === 20 && !barBonus) expect(once.total).toBeCloseTo(5.925, 9);
+    }
+  });
+
+  it.each([20, 60, 100])('only spends the recovery beyond ordinary rest near the floor (E=%i)', (e) => {
+    const initial = { ...initialAmateurFatigue(), total: 20.1, initial: 20.1, floor: 20, barBonus: 3 };
+    const away = restAmateur(initial, e, 30000);
+    for (const n of [1, 2, 3, 10, 30]) {
+      let state = initial;
+      for (let i = 0; i < n; i++) state = restAmateur(state, e, 30000 / n, true);
+      expect(state.total).toBe(20);
+      expect(state.barBonus).toBeCloseTo(3 + away.total - 20, 8);
+      expect(restAmateur(state, e, 60000, true).barBonus).toBeCloseTo(3, 8);
+    }
+  });
+
+  it('preserves used allowance across ordinary rest, new load and recovery kits', () => {
+    const initial = { ...initialAmateurFatigue(), total: 20.1, initial: 20.1, floor: 20 };
+    const credited = restAmateur(initial, 20, 30000, true);
+    for (const next of [
+      restAmateur(credited, 20, 1000),
+      applyAmateurLoad(credited, { total: 1, floor: 1 }, 20),
+      useAmateurRecovery({ player: credited, goalie: initial, recoveries: 1 }, 'player').player,
+    ]) {
+      expect(restAmateur(next, 20, 60000, true).barBonus).toBeCloseTo(0.05, 8);
+    }
+  });
+
+  it('settles the whole uninterrupted run at each tier, rounded once in skill units', () => {
+    const open = { kind: 'open', ownGoalie: true, activeMs: 1000 } as const;
+    const checkpoints = new Map([
+      [25, 150],
+      [26, 172],
+      [50, 330],
+      [51, 367],
+      [75, 540],
+      [76, 593],
+      [99, 772],
+      [100, 900],
+    ]);
+    let earned = 0;
+    for (let i = 0; i < 100; i++) {
+      const shot = amateurActivity({ ...open, priorShots: i, priorEntryShots: i, shots: 1 });
+      earned += shot.skills[2].units;
+      if (checkpoints.has(i + 1)) expect(earned).toBe(checkpoints.get(i + 1));
+      const batch = amateurActivity({ ...open, priorEntryShots: 0, shots: i + 1 });
+      expect(earned).toBe(batch.skills[2].units);
+    }
+    const full = amateurActivity({ ...open, priorEntryShots: 0, shots: 100 });
+    const base = amateurActivity({ ...open, shots: 100 });
+    expect(full.skills.map((s) => s.units)).toEqual([600, 1500, 900, 1200, 1200, 1200]);
+    expect(full.skills[2].load).toBe(base.skills[2].load);
+    expect(full.player).toEqual(base.player);
+    expect(full.goalie).toEqual(base.goalie);
+  });
+  it('accepts a legacy open streak beyond 100 without crediting extra skills', () => {
+    const event = { kind: 'open', ownGoalie: true, activeMs: 3000, shots: 1 } as const;
+    for (const priorShots of [101, 499]) {
+      const result = amateurActivity({ ...event, priorShots, priorEntryShots: priorShots });
+      expect(result.skills.map(s => s.units)).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(result.player.total).toBeCloseTo(0.02);
+      expect(result.goalie).toEqual(result.player);
+      expect(() => amateurActivity({ ...event, priorShots, priorEntryShots: priorShots + 1 })).toThrow();
+    }
+  });
+
+  it('keeps prior credit, resets the run on re-entry and respects the daily ceiling', () => {
+    const event = { kind: 'open', ownGoalie: false, activeMs: 1000, priorEntryShots: 0 } as const;
+    const gain = (priorShots: number, shots: number, priorEntryShots = 0) =>
+      amateurActivity({ ...event, priorShots, shots, priorEntryShots }).skills[2].units;
+    expect(gain(0, 50) + gain(50, 50)).toBe(660);
+    expect(gain(0, 30) + gain(30, 70)).toBe(702);
+    expect(gain(30, 100)).toBe(504);
+    expect(gain(100, 1, 100)).toBe(0);
+    expect(gain(25, 1)).toBe(6);
+    expect(gain(99, 1)).toBe(6);
+    expect(() => gain(3, 1, 4)).toThrow(RangeError);
+    expect(() => gain(3, 1, -1)).toThrow(RangeError);
+  });
+
   it.each([
     ['classic', [2, 3, 2, 3, 3, 3], 12, 12],
     ['express', [1, 3, 1, 4, 3, 2], 7, 7],

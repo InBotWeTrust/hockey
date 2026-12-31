@@ -309,6 +309,8 @@ it.skipIf(!process.env.CAREER_LOAD_PAIRS)(
               const predicted = classicShot({
                 attack,
                 defense,
+                aim: m.stick_effects.aim,
+                adaptiveGap: m.stick_effects.adaptiveGap,
                 sceneMs: scene,
                 shooterMs: shooter,
                 seed: deriveShotSeed(m.match_seed, 1, index),

@@ -343,7 +343,7 @@ export interface BonusGameDTO {
 }
 
 export interface BonusGameAttemptDTO {
-  career?: { player: { fatigue: number }; skater?: ClassicSkater; lastTapMs?: number | null; gainedUnits?: number[] };
+  career?: { player: { fatigue: number }; skater?: ClassicSkater; lastTapMs?: number | null; gainedUnits?: number[]; gainedLevels?: number[] };
   rhythmShots?: Array<{travel:number;boardContacts?:number;goal:boolean}>;
   record?: BonusRecordResult | null;
   id: string;

@@ -1,3 +1,4 @@
+import { trainingOpeningWidth } from './trainingNewCourt.js';
 import {
   GOAL,
   GOAL_OPENING,
@@ -9,6 +10,7 @@ import {
 import type { ResultModalKind } from '../components/ResultModal.js';
 
 export interface PuckOutcomeMotion {
+  start?: Vec2;
   end: Vec2;
   durationMs: number;
   waypoint?: {
@@ -178,7 +180,21 @@ export function puckOutcomeMotion(
   reduceMotion = false,
   puckSpeedPerMs = 1,
   obstacles: readonly PuckReboundObstacle[] = [],
+  goalCenterX?: number,
 ): PuckOutcomeMotion | null {
+  // A confirmed goal that grazes the inside edge. Never reclassify the shot.
+  if (kind === 'goal' && goalCenterX !== undefined && contact.y === GOAL_OPENING.y && !reduceMotion) {
+    const dx = contact.x - goalCenterX;
+    if (Math.abs(Math.abs(dx) - trainingOpeningWidth / 2) <= 3.3) {
+      // In perspective the posts meet the ice below the logical goal line.
+      // Keep both ends of the ricochet on the ice in front of the rear rail.
+      return {
+        start: { x: contact.x, y: contact.y + 14 },
+        end: { x: goalCenterX + dx / 3, y: contact.y + 6 },
+        durationMs: 165,
+      };
+    }
+  }
   const rinkCenterX = RINK.width / 2;
 
   if (kind === 'save') {

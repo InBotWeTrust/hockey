@@ -1,5 +1,6 @@
 import {SectionLoading} from '../components/SectionLoading.js';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { withGameRequestTimeout } from '../api/requestTimeout.js';
 import { useNavigate } from 'react-router-dom';
 import { fetchBarAccess, type BarAccess, type BarVisit } from './olegFightApi.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
@@ -17,9 +18,14 @@ export function BarAccessGate({ children }: { children: ReactNode }) {
   const acknowledged = useRef(new Set<string>());
   const navigate = useNavigate();
   useEffect(() => {
-    let cancelled = false,
-      pending = false,
+    let pending: symbol | undefined;
+    let requested = false;
+    let online = navigator.onLine !== false;
+    let pageActive = true;
+    const invalidate = () => {
+      pending = undefined;
       requested = false;
+    };
     let visible = document.visibilityState === 'visible';
     let allowed = true;
     let supportsVisits = typeof globalThis.crypto?.randomUUID === 'function';
@@ -28,15 +34,17 @@ export function BarAccessGate({ children }: { children: ReactNode }) {
       const current = visit;
       visit = null;
       if (current && Date.now() > current.last) {
-        void fetchBarAccess({ visitId: current.id, step: current.step }).catch(() => {});
+        void fetchBarAccess({ visitId: current.id, step: current.step }, { keepalive: true }).catch(() => {});
       }
     };
     const read = async () => {
+      if (!online || !pageActive) return;
       if (pending) {
         requested = true;
         return;
       }
-      pending = true;
+      const check = Symbol();
+      pending = check;
       try {
         // Piggyback on the existing access checks. Only the server measures rest.
         const now = Date.now();
@@ -48,14 +56,16 @@ export function BarAccessGate({ children }: { children: ReactNode }) {
           pulse = { visitId: visit.id, step: visit.step++ };
           visit.last = now;
         }
-        const next = await fetchBarAccess(pulse).catch((error: unknown) => {
-          const status = (error as { status?: number } | null)?.status;
-          if (!pulse || (status !== 404 && status !== 405)) throw error;
-          supportsVisits = false;
-          visit = null;
-          return fetchBarAccess();
-        });
-        if (!cancelled) {
+        const next = await withGameRequestTimeout(signal =>
+          fetchBarAccess(pulse, { signal }).catch((error: unknown) => {
+            const status = (error as { status?: number } | null)?.status;
+            if (pending !== check || !pulse || (status !== 404 && status !== 405)) throw error;
+            supportsVisits = false;
+            visit = null;
+            return fetchBarAccess(undefined, { signal });
+          }),
+        );
+        if (pending === check) {
           const latest = next.fightId && acknowledged.current.has(next.fightId) ? {...next, fightId:null} : next;
           allowed = !latest.blockedUntil && !latest.fightId;
           if (!allowed) visit = null;
@@ -64,28 +74,66 @@ export function BarAccessGate({ children }: { children: ReactNode }) {
           setError(false);
         }
       } catch {
-        visit = null;
-        if (!cancelled) setError(true);
+        if (pending === check) {
+          visit = null;
+          setError(true);
+        }
       } finally {
-        pending = false;
-        if (requested && !cancelled) {
-          requested = false;
-          void read();
+        if (pending === check) {
+          pending = undefined;
+          if (requested) {
+            requested = false;
+            void read();
+          }
         }
       }
     };
-    void read();
+    const offline = () => {
+      online = false;
+      visit = null;
+      invalidate();
+      setError(true);
+    };
+    const reconnect = () => {
+      online = true;
+      void read();
+    };
+    const hide = () => {
+      pageActive = false;
+      invalidate();
+      finish();
+    };
+    const show = () => {
+      if (pageActive) return;
+      pageActive = true;
+      visible = document.visibilityState === 'visible';
+      online = navigator.onLine !== false;
+      void read();
+    };
+    if (online) void read();
+    else setError(true);
     const timer = setInterval(() => void read(), 5000);
     const changed = () => void read();
     const visibility = () => {
       visible = document.visibilityState === 'visible';
       if (visible) void read();
-      else finish();
+      else {
+        invalidate();
+        finish();
+      }
     };
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('bar-access-changed', changed);
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', reconnect);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
     return () => {
-      cancelled = true;
+      invalidate();
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('online', reconnect);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
       clearInterval(timer);
       document.removeEventListener('visibilitychange', visibility);
       finish();

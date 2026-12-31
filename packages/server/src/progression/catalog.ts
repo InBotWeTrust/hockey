@@ -1,3 +1,4 @@
+import { keeperGapReduction } from '@hockey/game-core';
 import type { PoolClient } from 'pg';
 
 import { prices } from './prices.js';
@@ -55,6 +56,7 @@ function describe(kind: Kind, tier: number, bonus: number) {
           : bonus < 4
             ? 'Вратарь перекрывает более широкую зону и чаще достаёт шайбы у края защиты.'
             : 'Вратарь закрывает самую широкую зону и достаёт больше бросков по углам.') +
+        ' Просвет между щитками уменьшается на ' + keeperGapReduction(bonus / 4).toLocaleString('ru-RU') + '%.' +
         ' У щитков, ловушки и клюшки общий запас. Каждый бросок соперника в матче расходует одну единицу.'
       );
     case 'nutrition':

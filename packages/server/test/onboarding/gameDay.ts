@@ -13,7 +13,8 @@ import {
   getSessionPhaseOffsets,
   PUCK_START,
   GOAL_OPENING,
-  STICK_NEUTRAL,
+  openShotEffects,
+  soloShotEffects,
   resolvePerspectiveCourtShot,
   type ClassicTeam,
   useAmateurRecovery,
@@ -105,7 +106,7 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
           getGoalie(m.goalie_id),
           deriveShotSeed(m.daily_seed, period, i),
           i,
-          STICK_NEUTRAL,
+          { ...soloShotEffects(m.career.gearVersion, m.career), aim: m.aim },
           getSessionPhaseOffsets(m.daily_seed),
         ).type;
         const result = await send('/duel/daily/shot', {
@@ -216,7 +217,8 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
     advance(10000);
     const training = await send('/duel/training/start', { period_number: 1, goalie: 'own' });
     expect(training.shots_limit).toBe(100);
-    const team = training.career.team;
+    const { team, gearVersion, skater, aim } = training.career;
+    const { practiceGap } = openShotEffects(gearVersion, skater, aim, team);
     let flights = 0;
     const trainingStart = Date.now();
     for (let i = 1; i <= limit; i++) {
@@ -227,6 +229,7 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
       const shot = classicShot({
         attack: team,
         defense: team,
+        practiceGap,
         sceneMs: tapTime,
         shooterMs: shooterTapTime,
         seed: deriveShotSeed(training.training_seed, 1, i),
@@ -306,10 +309,12 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
     const pair = [user, rival];
     for (let p = 1; p <= 3; p++) {
       const teams: ClassicTeam[] = [];
+      const effects: { aim?: number; adaptiveGap?: boolean }[] = [];
       for (const sub of pair) {
         const { match } = await send(path + '/period/start', {}, sub);
         expect(match.me.current_period).toBe(p);
         teams.push(match.me.classic);
+        effects.push(match.stick_effects);
       }
       const start = Date.now();
       const air = [0, 0];
@@ -324,6 +329,8 @@ export function careerSession({ app, pool, user, id, token, opponent }: DaySetup
           const shot = classicShot({
             attack,
             defense: teams[1 - side]!,
+            aim: effects[side]!.aim,
+            adaptiveGap: effects[side]!.adaptiveGap,
             sceneMs: scene,
             shooterMs: elapsed(),
             seed: deriveShotSeed(active.match_seed, p, i),

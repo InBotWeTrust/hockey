@@ -65,6 +65,7 @@ interface GoalieInventoryItem {
 }
 
 interface InventoryState {
+  nutritionBonuses?: readonly number[];
   replacementAllowed?: ReturnType<typeof gearEffects>['replacements'];
   lastWear?: unknown;
   preferences?: Preferences;
@@ -609,11 +610,13 @@ async function fetchInventoryState(client: DbClient, userId: string): Promise<In
     goalieItems?.find(item => item.kind === kind && item.id === id && item.chargesAvailable > 0)?.id ?? null;
   const card = (await client.query<{ purchased: boolean; active: boolean; expires_at: Date | null }>("select purchased_at is not null as purchased,coalesce(expires_at>clock_timestamp(),false) as active,expires_at from bar_visitor_accounts where user_id=$1", [userId])).rows[0];
   const revision = account.replacement_rules ? await activeGear(client) : undefined;
+  const effects = gearEffects(revision);
   return {
     ...(account.replacement_rules ? {
       ...(account.last_wear ? { lastWear: account.last_wear } : {}),
       careerCatalog: await catalogForRevision(client, revision),
-      replacementAllowed: gearEffects(revision).replacements,
+      replacementAllowed: effects.replacements,
+      ...(effects.bonuses ? { nutritionBonuses: effects.bonuses.nutrition } : {}),
       preferences: {replacementRules:account.replacement_rules, nutritionFor:account.nutrition_for},
     } : {}),
     ...(goalieItems ? {goalieItems} : {}),

@@ -147,6 +147,7 @@ const REMOVED_ACHIEVEMENT_IDS = new Set([
 const ACHIEVEMENT_ARTWORK_VERSION = '20260906-hd1';
 
 function versionArtworkUrl(photoUrl: string): string {
+  if(photoUrl==='/achievements/city-tour.webp') return photoUrl+'?v=20261231';
   if(photoUrl.startsWith('/achievements/fans-')) return `${photoUrl}?v=20261013`;
   return `${photoUrl}?v=${ACHIEVEMENT_ARTWORK_VERSION}`;
 }
@@ -901,6 +902,10 @@ const FAN_ACHIEVEMENT_SEEDS:AchievementSeed[] = [
 export const ACHIEVEMENT_SEEDS: AchievementSeed[] = [...ACHIEVEMENT_SEED_DEFINITIONS,...FAN_ACHIEVEMENT_SEEDS,
 ...DUEL_FORMAT_DEFINITIONS.map((d,i):AchievementSeed=>({id:d.id,photoUrl:d.photoUrl,title:d.title,description:d.description,requirement:d.levels[0]!.requirement,category:"duel",availability:"active",futureTag:null,rewardCurrency:0,rewardStars:d.levels[0]!.stars,rewardExperience:d.levels[0]!.stars,rewardTokens:0,sortOrder:4000+i})),
 ...BAR_DEFINITIONS.map((d,i):AchievementSeed=>({id:d.id,photoUrl:d.photoUrl,title:d.title,description:d.description,requirement:d.levels[0]!.requirement,category:'bar',availability:'active',futureTag:null,rewardCurrency:0,rewardStars:d.levels[0]!.stars,rewardExperience:d.levels[0]!.experience,rewardTokens:0,sortOrder:31000+i})),
+{id:'city-tour',photoUrl:'/achievements/city-tour.webp',title:'Знакомство с городом',
+ description:'От дворового катка до Арены Ультимейт. Теперь ты знаешь весь город!',
+ requirement:'Посмотри подсказки у всех 13 мест на карте. Нажми «Знакомство», чтобы подсветить оставшиеся.',
+ category:'career' as const,availability:'active' as const,futureTag:null,...reward('career'),rewardStars:1,sortOrder:30040},
 {id:'first-period',photoUrl:'/achievements/first-daily-game.webp',title:'Первый период',description:'Первый шаг на игровом льду сделан.',requirement:'Штатно завершить первый период ежедневной игры: по броскам или по времени.',category:'daily' as const,availability:'active' as const,futureTag:null,...approvedReward(0,2),sortOrder:30020},
 {id:'hockey-school',photoUrl:'/achievements/first-training.webp',title:'Школа хоккея',description:'Все упражнения начального курса позади.',requirement:'Пройти все 7 упражнений начального курса.',category:'training' as const,availability:'active' as const,futureTag:null,...approvedReward(0,10),sortOrder:30030},{id:'fans-support',photoUrl:'/achievements/fans-1.webp',title:'Болельщики',description:'Трибуны поддерживают тебя.',requirement:'Набрать 1 болельщика.',category:'career' as const,availability:'active' as const,futureTag:null,rewardCurrency:0,rewardStars:0,rewardExperience:0,rewardTokens:0,sortOrder:30000}].map(
   (achievement) => ({

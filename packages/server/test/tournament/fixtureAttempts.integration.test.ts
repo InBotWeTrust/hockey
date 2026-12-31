@@ -2415,6 +2415,7 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
     });
     expect(firstStart.statusCode).toBe(200);
     expect(firstStart.json().match.stick_effects).toEqual({
+      aim: 0,
       shotZoneMultiplier: 1.5,
       rewardMultiplier: 1,
       streakGrowthMultiplier: 1,
@@ -3199,6 +3200,9 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
               const state = restored.json().match;
               expect(state.me.clock.periodElapsedMs).toBe(1900);
               expect(state.me.shooter_elapsed_ms).toBeCloseTo(1000);
+              if (kind === 'express') expect(state.me.gear_changes).toEqual([
+                { slot: 'stick', from: stick, tier: auto ? 1 : null },
+              ]);
               expect(state.me.classic.puck).toBe(auto ? 0.812 : 0.7);
               expect(state.me.loadout.items.some((i: { kind: string }) => i.kind === 'stick')).toBe(auto);
               expect(state.period_speed_presets[index].puckSpeedPerMs).toBe(auto ? 0.812 : 0.7);
@@ -3222,6 +3226,8 @@ describe.skipIf(!hasIntegrationEnv)('tournament fixture attempts integration', (
         'select user_id, game_core_version from shot_session where amateur_duel_match_id=$1', [opened.duelMatchId],
       );
       expect(shots.rows).toHaveLength(periods.length * 2);
+      const {readShotStatistics}=await import('../../src/profile/shotStatistics.js');
+      expect((await readShotStatistics(pool,home)).rateShots).toBe(periods.length);
       const remaining = async (id: string) => (await pool.query(
         'select charges_available from user_inventory_instance where id=$1', [id],
       )).rows[0].charges_available;

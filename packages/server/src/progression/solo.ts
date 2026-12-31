@@ -8,7 +8,7 @@ import {
   type DailyPeriodSpeedPreset,
 } from '@hockey/game-core';
 import { AppError } from '../plugins/errors.js';
-import { readCareer } from './career.js';
+import { readCareer, readCareerGains } from './career.js';
 import { publicAthlete, equipmentTier, projectKit } from './classic.js';
 import { preferenceSchema } from './preferences.js';
 import { spendMatchStick, type WearPlan } from './wear.js';
@@ -99,15 +99,9 @@ export async function dailyCareerState(
   // A pre-upgrade day keeps its original presets until it closes.
   const plan = pool ? pool.career_plan : await soloPlan(client, userId, undefined, true);
   if (!plan?.skater || plan.amateur === undefined) return null;
-  const gainedUnits =
-    pool?.state === 'closed'
-      ? (
-          await client.query<{ units: number[] }>(
-            "select result->'gainedUnits' as units from amateur_career_event where user_id=$1 and source='daily' and attempt_id=$2",
-            [userId, pool.id],
-          )
-        ).rows[0]?.units
-      : undefined;
+  const gains = pool?.state === 'closed'
+    ? await readCareerGains(client, userId, 'daily', pool.id)
+    : undefined;
   const stick =
     plan.selected.stick && pool?.state === 'period_active'
       ? ((
@@ -124,7 +118,7 @@ export async function dailyCareerState(
       ...(pool ? {gearVersion:pool.game_core_version} : {}),
       amateur: plan.amateur,
       ...plan.skater,
-      gainedUnits,
+      ...gains,
       stick,
       sceneMs: 0,
       skaterMs: 0,

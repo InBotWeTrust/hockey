@@ -1,6 +1,9 @@
+import { useVenueNavigation } from '../components/VenuePanorama.js';
+import { ProfileShotStats } from '../components/ProfileShotStats.js';
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Lock } from 'lucide-react';
+import { AthleteCard } from '../profile/AthleteCard';
 import { useNavigate } from 'react-router-dom';
 import { fetchHomeArenas, type HomeArenasResponse } from '../api/arenas.js';
 import { fetchMyInventory, type InventoryState } from '../api/inventory.js';
@@ -137,6 +140,8 @@ export function ProfileStoryScreen(): JSX.Element {
 }
 
 export function ProfileStatsScreen(): JSX.Element {
+  const embedded = useVenueNavigation() !== null;
+  const navigate = useNavigate();
   const query = useOwnProfileSummary();
 
   if (query.isLoading) return <ProfilePageStatus>Загружаем статистику…</ProfilePageStatus>;
@@ -154,13 +159,12 @@ export function ProfileStatsScreen(): JSX.Element {
   }
 
   const { stats } = query.data;
-  return (
-    <main className="screen profile-detail-screen">
-      <ProfilePageHeader title="Статистика" />
+  const results = <>
       <section className="profile-detail-card glass">
         <p className="profile-detail-card__eyebrow">Общий итог</p>
         <ProfileStatsGrid stats={stats} columns={2} />
       </section>
+      <ProfileShotStats userId={query.data.id} total={stats.shots} />
       <section className="profile-detail-card glass">
         <h2>Как считаем</h2>
         <p>
@@ -168,6 +172,18 @@ export function ProfileStatsScreen(): JSX.Element {
           ежедневную игру.
         </p>
       </section>
+  </>;
+  const career = query.data.amateurStarterSet;
+  return (
+    <main className={career ? 'screen profile-detail-screen athlete-profile' : 'screen profile-detail-screen'}>
+      {embedded ? (
+        <button type="button" className="btn btn--ghost glass" onClick={() => navigate('/profile')}>
+          <ArrowLeft size={16} aria-hidden="true" /> К профилю
+        </button>
+      ) : <ProfilePageHeader title={career ? 'Карточки спортсменов' : 'Статистика'} />}
+      {career ? <AthleteCard key={query.data.id} owner={query.data.id}>
+        {results}
+      </AthleteCard> : results}
     </main>
   );
 }

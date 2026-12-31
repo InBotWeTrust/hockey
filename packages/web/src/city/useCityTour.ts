@@ -14,10 +14,7 @@ const api: CityTourApi = {
     apiFetch('/city-tour/action', { method: 'POST', body: JSON.stringify(action) }),
 };
 export function hasUnseenTourPlaces(state: TourState) {
-  return (
-    (state.eligible || state.viewed.length > 0) &&
-    cityTourPlaces.some((place) => !state.viewed.includes(place.id))
-  );
+  return cityTourPlaces.some((place) => !state.viewed.includes(place.id));
 }
 const openings = new Map<string, Promise<TourState>>();
 const memoryQueues = new Map<string, TourAction[]>();
@@ -60,9 +57,7 @@ export function useCityTour(
   const transport = previewApi ?? api;
   const enabled = Boolean(owner && (previewApi || owner === authenticated));
   const [state, setState] = useState<TourState | null>(null);
-  const [mode, setMode] = useState<'hidden' | 'intro' | 'tour' | 'complete' | 'compact' | 'resume'>(
-    'hidden',
-  );
+  const [mode, setMode] = useState<'hidden' | 'intro' | 'tour' | 'resume'>('hidden');
   const [syncError, setSyncError] = useState(false);
   const running = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -116,11 +111,11 @@ export function useCityTour(
         setMode(
           requested
             ? 'tour'
-            : result.eligible && result.autoShow && queue.length === 0
+            : result.eligible && result.autoShow && merged.viewed.length === 0 && queue.length === 0
               ? 'intro'
               : hasUnseenTourPlaces(merged)
                 ? 'resume'
-                : result.eligible && merged.completed ? 'compact' : 'hidden',
+                : 'hidden',
         );
         void syncRef.current();
       })

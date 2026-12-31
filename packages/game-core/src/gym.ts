@@ -31,17 +31,23 @@ export type GymResult = {
   activeMs: number;
   local: number;
 };
-export function gymPlan({ config, athlete, seed }: GymAttempt) {
+export function gymIntensity(config: GymConfig) {
+  return config.exercise === 'barbell'
+    ? (config.weight / 120) * (config.goal / 12)
+    : (config.pace / 24) * (config.seconds / 60) * (0.6 + config.program * 0.2);
+}
+
+export function gymPlan({ config, athlete, seed }: GymAttempt, fullTarget = false) {
   if (config.exercise === 'barbell') {
     const p = startPress(config, athlete);
     const capacity = possibleReps(p);
-    return { ...pressPlan(p, capacity), target: p.goal, capacity };
+    return { ...pressPlan(p, fullTarget ? p.goal : capacity), target: p.goal, capacity };
   }
   const g = startRun(config, athlete, seed);
   const plan = runPlan(config, athlete);
   return {
     ...plan,
-    quality: plan.quality * Math.min(1, g.maxDistance / g.target),
+    quality: fullTarget ? plan.quality : plan.quality * Math.min(1, g.maxDistance / g.target),
     target: g.target,
     capacity: Math.floor(g.maxDistance),
   };

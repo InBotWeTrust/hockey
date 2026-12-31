@@ -4,7 +4,7 @@ import { projectKit, publicAthlete } from '../progression/classic.js';
 import { reachedHalf } from '../progression/discipline.js';
 import type { PoolClient } from 'pg';
 import type { BonusGameAttemptRow } from './types.js';
-import { readCareer, recordCareerActivity } from '../progression/career.js';
+import { readCareer, readCareerGains, recordCareerActivity } from '../progression/career.js';
 import { getBonusRecordResult } from './records.js';
 import { BONUS_SHOT_RESULT_PAUSE_MS } from './endurance.js';
 
@@ -107,11 +107,6 @@ export async function bonusCareerView(client: PoolClient, attempt: BonusGameAtte
   if (!career) return;
   const player = { fatigue: career.player.fatigue.total };
   if (attempt.state !== 'closed') return { player };
-  const receipt = (
-    await client.query<{ units: number[] }>(
-      "select result->'gainedUnits' as units from amateur_career_event where user_id=$1 and source='bonus' and attempt_id=$2",
-      [attempt.user_id, attempt.id],
-    )
-  ).rows[0];
-  return receipt?.units ? { player, gainedUnits: receipt.units } : undefined;
+  const gains = await readCareerGains(client, attempt.user_id, 'bonus', attempt.id);
+  return gains ? { player, ...gains } : undefined;
 }

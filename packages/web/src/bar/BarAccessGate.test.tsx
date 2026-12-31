@@ -181,3 +181,60 @@ it('keeps bar access available on devices without randomUUID', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['offline', 'pagehide'])('starts a new visit after %s even between access checks', async event => {
+  vi.useFakeTimers();
+  const read = vi.mocked(fetchBarAccess).mockResolvedValue({ blockedUntil: null, fightId: null });
+  const view = render(<MemoryRouter><BarAccessGate><p>Bar</p></BarAccessGate></MemoryRouter>);
+  try {
+    await act(() => vi.advanceTimersByTimeAsync(31000));
+    const visits = () => read.mock.calls.flatMap(args => args[0] ? [args[0]] : []);
+    const first = visits()[0]!.visitId;
+    await act(async () => { window.dispatchEvent(new Event(event)); });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(async () => { window.dispatchEvent(new Event(event === 'offline' ? 'online' : 'pageshow')); });
+    const next = visits().at(-1)!;
+    expect(next.visitId).not.toBe(first);
+    expect(next.step).toBe(0);
+    await act(() => vi.advanceTimersByTimeAsync(33000));
+    expect(visits().at(-1)).toEqual({ visitId: next.visitId, step: 1 });
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
+
+it('does not let a stalled check from before disconnect overwrite the reconnected visit', async () => {
+  vi.useFakeTimers();
+  let resolve!: (value: { blockedUntil: string; fightId: null }) => void;
+  const read = vi.mocked(fetchBarAccess)
+    .mockReturnValueOnce(new Promise(done => { resolve = done; }))
+    .mockResolvedValue({ blockedUntil: null, fightId: null });
+  const view = render(<MemoryRouter><BarAccessGate><p>Bar</p></BarAccessGate></MemoryRouter>);
+  try {
+    await act(async () => {
+      window.dispatchEvent(new Event('offline'));
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Bar')).toBeVisible();
+    await act(async () => resolve({ blockedUntil: '2099-01-01T00:00:00Z', fightId: null }));
+    expect(screen.getByText('Bar')).toBeVisible();
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+it('recovers after a stalled confirmation even without a browser offline event', async () => {
+  vi.useFakeTimers();
+  const read = vi.mocked(fetchBarAccess)
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValue({ blockedUntil: null, fightId: null });
+  const view = render(<MemoryRouter><BarAccessGate><p>Bar</p></BarAccessGate></MemoryRouter>);
+  try {
+    await act(() => vi.advanceTimersByTimeAsync(20000));
+    expect(screen.queryByText('Bar')).toBeVisible();
+    const visits = read.mock.calls.flatMap(args => args[0] ? [args[0]] : []);
+    expect(visits).toHaveLength(2);
+    expect(visits[1]?.visitId).not.toBe(visits[0]?.visitId);
+    expect(visits[1]?.step).toBe(0);
+  } finally { view.unmount(); vi.useRealTimers(); }
+});

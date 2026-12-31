@@ -53,7 +53,7 @@ export function FloatingShortcut({owner,storagePrefix,visible=true,playing=false
     if (!visible || shortcutHost) return;
     const update = () => {
       const r = bounds();
-      if (!r) return;
+      if (!r || r.width < 60 || r.height < 60) return;
       const defaultY = initialTopFraction === undefined ? initialTop ?? r.height - 160 : r.height * initialTopFraction + (initialTop ?? 0);
       const sideChanged = previousSide.current !== side;
       previousSide.current = side;

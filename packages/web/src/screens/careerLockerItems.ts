@@ -1,5 +1,6 @@
+import { cosmeticArtworkUrl } from '../app/cosmeticArtwork.js';
 import type { InventoryState, InventoryItem } from '../api/inventory.js';
-import { artworkForInventoryItem, placeholderArtworkForKind } from './inventoryArtwork.js';
+import { equipmentTier, artworkForInventoryItem, placeholderArtworkForKind } from './inventoryArtwork.js';
 
 export const slots = {
   stick: { title: 'Клюшка', base: 'Клубная клюшка', key: 'stickItemId' },
@@ -38,21 +39,20 @@ export function remaining(item: LockerItem | undefined, slot: Slot): string {
   return value < 1 ? '<1%' : Math.min(100, Math.floor(value)) + '%';
 }
 
-export function goalieSkates(item?: Pick<LockerItem,'rarity'>) {
-  const tier = !item
-    ? ''
-    : item.rarity === 'common'
-      ? 'bronze'
-      : item.rarity === 'rare'
-        ? 'silver'
-        : 'gold';
-  return '/locker-room/career/goalie-skates' + tier + '.webp';
+export function goalieEquipmentArtwork(
+  slot: 'goalie_skates' | 'goalie_protection',
+  item?: Pick<LockerItem, 'rarity'>,
+) {
+  const tier = equipmentTier(item) ?? 'club';
+  if (slot === 'goalie_protection') {
+    return cosmeticArtworkUrl(`/locker-room/career/gear/protection/${tier}.webp`);
+  }
+  return '/locker-room/career/goalie-skates' + (tier === 'club' ? '' : tier) + '.webp';
 }
 
-export function slotArtwork(slot: Slot, item?: LockerItem) {
-  if (slot === 'goalie_skates') return goalieSkates(item);
-  if (slot === 'goalie_protection') return '/locker-room/career/goalie-pads.webp';
-  return item && 'imageUrl' in item
-    ? artworkForInventoryItem(item)
+export function slotArtwork(slot: Slot, item?: Pick<LockerItem, 'rarity'> & {imageUrl?: string | null}) {
+  if (slot === 'goalie_skates' || slot === 'goalie_protection') return goalieEquipmentArtwork(slot, item);
+  return item
+    ? artworkForInventoryItem({ ...item, kind: slot })
     : placeholderArtworkForKind(slot);
 }

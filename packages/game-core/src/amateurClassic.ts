@@ -1,3 +1,5 @@
+import { zoneFor, type KeeperStyle } from './keeperStyle.js';
+import { aimCrossing, aimRules, throughPads } from './aim.js';
 import { countRhythmBoardContacts } from './rhythm.js';
 import { amateurDuelSpeed, effectiveAmateurSkill } from './amateurProgression.js';
 import { amateurGoalieWidthFactor } from './amateurFatigue.js';
@@ -26,6 +28,7 @@ export interface DuelTotals {
 }
 
 export interface ClassicAthlete {
+  style?: KeeperStyle;
   levels: number[];
   forms: number[];
   fatigue: number;
@@ -80,23 +83,68 @@ export function soloShotEffects(version?: number, skater?: ClassicSkater): Stick
   return version && version >= 151 ? bonusShotEffects(version, skater) : STICK_NEUTRAL;
 }
 
-export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit) {
+export function keeperProtectionBonus(kit: Kit) {
+  return kit.goalie_protection
+    ? (bonus(kit, 'goalie_protection') ?? 4 * grade(kit.goalie_protection)) / 4
+    : undefined;
+}
+
+// The three standard protection bonuses (0, 0.5, 1) reduce the gap by 3, 6 and 9 percent.
+export function keeperGapReduction(protectionBonus?: number) {
+  return protectionBonus === undefined ? 0 : 3 + 6 * Math.max(0, Math.min(1, protectionBonus));
+}
+
+function gapScale(protectionBonus?: number) {
+  return 1 - keeperGapReduction(protectionBonus) / 100;
+}
+
+export function keeperDimensions(defense: number, fatigue: number, protectionBonus?: number) {
+  const protection = protectionBonus === undefined
+    ? 0
+    : 6 + 21 * ramp(defense) + (4 - Math.max(0, (defense - 75) / 25)) * protectionBonus;
+  return {
+    width: round((64 + 0.26 * defense + protection) * amateurGoalieWidthFactor(fatigue)),
+    maxGap: aimRules(100, 0, defense).gap * gapScale(protectionBonus),
+  };
+}
+
+export function classicTeam(player: ClassicAthlete, goalie: ClassicAthlete, kit: Kit, legacy = false) {
+  const protection = keeperProtectionBonus(kit);
+  if (!legacy && goalie.style) {
+    const { style: _style, ...symmetric } = goalie;
+    goalie = symmetric;
+  }
   const g = skill(goalie, 0),
     w = skill(goalie, 1);
   const goalieEndurance = Math.round(20 + 0.8 * skill(goalie, 2));
-  const protection = kit.goalie_protection
-    ? 6 + 21 * ramp(w) + (4 - Math.max(0, (w - 75) / 25)) * ((bonus(kit,'goalie_protection') ?? 4*grade(kit.goalie_protection))/4)
-    : 0;
   return {
     ...classicSkater(player, kit),
     goalie,
+    // Absent on pre-164 snapshots. Null means no kit in a new game.
+    ...(legacy ? {} : { protection: protection ?? null }),
     keeperHz: round(0.52 + 0.0012 * g + (kit.goalie_skates ? 0.021 + 0.089 * ramp(g) : 0)),
-    width: round((64 + 0.26 * w + protection) * amateurGoalieWidthFactor(goalie.fatigue)),
+    width: keeperDimensions(w, goalie.fatigue, protection).width,
     slowLoss: bonus(kit,'goalie_skates') ?? (1 - grade(kit.goalie_skates)),
-    goalieFirst: delay(goalieEndurance, 0),
+    goalieFirst: delay(goalieEndurance, goalie.fatigue),
   };
 }
-export type ClassicTeam = ReturnType<typeof classicTeam>;
+export type ClassicTeam = ReturnType<typeof classicTeam> & { enduranceRampMs?: number };
+
+export function openShotEffects(
+  version: number | undefined,
+  skater: ClassicSkater | undefined,
+  aim: number | undefined,
+  team?: ClassicTeam | null,
+): StickEffects {
+  const effects = soloShotEffects(version, skater);
+  if (!version || version < 157 || !skater || aim === undefined) return effects;
+  const defense = team ? skill(team.goalie, 1) : 50;
+  return { ...effects, practiceGap: zoneFor(0, aimRules(aim, 0, defense).gap, team?.goalie.style).maxGap * (version >= 164 ? gapScale(team?.protection ?? undefined) : 1) };
+}
+
+export function keeperSummary(team: ClassicTeam) {
+  return { width: team.width, maxGap: zoneFor(team.width, aimRules(100, 0, skill(team.goalie, 1)).gap, team.goalie.style).maxGap * gapScale(team.protection ?? undefined) };
+}
 
 /** Bonus shots travel to the goal line. Only the elapsed part of the last pause is frozen. */
 export function bonusSkaterClocks(skater: ClassicSkater, elapsedMs: number, shots: number, lastTapMs: number | null) {
@@ -168,6 +216,8 @@ export function classicCondition(team: ClassicSkater, ms: number): DuelPlayerCon
 }
 const KEEPER_SLOWDOWN = 0.15;
 export function classicKeeperSlowdown(team: ClassicTeam, sceneMs: number) {
+  if (team.enduranceRampMs)
+    return KEEPER_SLOWDOWN * Math.min(1, Math.max(0, sceneMs - team.goalieFirst) / team.enduranceRampMs);
   return sceneMs >= team.goalieFirst ? KEEPER_SLOWDOWN : 0;
 }
 /** There is no second slowdown or rest phase for the keeper. */
@@ -177,7 +227,11 @@ export function classicKeeperRemaining(team: ClassicTeam, sceneMs: number) {
     : 1 - classicKeeperSlowdown(team, sceneMs);
 }
 export function classicKeeperTime(team: ClassicTeam, ms: number) {
-  return ms - KEEPER_SLOWDOWN * Math.max(0, ms - team.goalieFirst);
+  const over = Math.max(0, ms - team.goalieFirst);
+  // Integrate the linear drop in skating speed so the sprite never jumps.
+  const ramp = team.enduranceRampMs;
+  const lost = !ramp ? over : over < ramp ? over * over / (2 * ramp) : over - ramp / 2;
+  return ms - KEEPER_SLOWDOWN * lost;
 }
 export function classicShot({
   attack,
@@ -188,7 +242,13 @@ export function classicShot({
   index,
   offsets,
   sniper = false,
+  aim,
+  adaptiveGap = false,
+  practiceGap,
 }: {
+  practiceGap?: number | undefined;
+  adaptiveGap?: boolean | undefined;
+  aim?: number | undefined;
   sniper?: boolean;
   attack: ClassicTeam;
   defense: ClassicTeam;
@@ -197,7 +257,7 @@ export function classicShot({
   seed: string;
   index: number;
   offsets: SessionPhaseOffsets;
-}): { result: ShotResult; post: boolean; flightMs: number; v6Score?: MarksmanshipV6Score } {
+}): { result: ShotResult; post: boolean; flightMs: number; saveBox?: { centerX: number; xMin: number; xMax: number }; v6Score?: MarksmanshipV6Score } {
   const cfg = getGoalie('rookie');
   const input = {
     tapTime: sceneMs,
@@ -219,20 +279,31 @@ export function classicShot({
     offsets,
     classicKeeperTime(defense, crossing),
   );
-  const width =
-    defense.width - (crossing >= defense.goalieFirst ? defense.slowLoss : 0) - 2 * attack.edge;
-  const goalieMin = box.centerX - width / 2;
-  const goalieMax = box.centerX + width / 2;
-  if (sniper ? x >= goalieMin && x <= goalieMax : Math.abs(x - box.centerX) <= width / 2)
+  const slowLoss = defense.enduranceRampMs
+    ? defense.slowLoss * (classicKeeperSlowdown(defense, crossing) / KEEPER_SLOWDOWN)
+    : crossing >= defense.goalieFirst ? defense.slowLoss : 0;
+  const width = defense.width - slowLoss - 2 * attack.edge;
+  const zone = zoneFor(width, 1, defense.goalie.style);
+  const goalieMin = box.centerX - zone.left;
+  const goalieMax = box.centerX + zone.right;
+  const goal = getPerspectiveCourtGoalOpening(input, cfg, offsets);
+  const center = (goal.xMin + goal.xMax) / 2;
+  const measured = aim === undefined ? undefined : aimCrossing(
+    x, { xMin: goalieMin, xMax: goalieMax, centerX: box.centerX }, center, aim, attack.postCut, adaptiveGap ? skill(defense.goalie, 1) : 50, zone.maxGap * gapScale(defense.protection ?? undefined),
+  );
+  const legacySave = sniper || defense.goalie.style ? x >= goalieMin && x <= goalieMax : Math.abs(x - box.centerX) <= width / 2;
+  if (measured === undefined ? legacySave && !throughPads(x, box.centerX, practiceGap) : measured === 'save')
     return {
       result: { type: 'save', goalieContact: { x, y: GOALIE_Y } },
       post: false,
       flightMs: saveMs,
+      saveBox: { centerX: box.centerX, xMin: goalieMin, xMax: goalieMax },
     };
-  const goal = getPerspectiveCourtGoalOpening(input, cfg, offsets);
   const flightMs = (PUCK_START.y - GOAL_OPENING.y) / attack.puck;
   const outside = Math.max(goal.xMin - x, x - goal.xMax);
-  if (outside > attack.postCut)
+  if (measured === 'post' || measured === 'miss')
+    return { result: { type: 'miss', reason: 'wide' }, post: measured === 'post', flightMs };
+  if (measured === undefined && outside > attack.postCut)
     return { result: { type: 'miss', reason: 'wide' }, post: outside <= 6, flightMs };
   const result: ShotResult = { type: 'goal', hitPoint: { x, y: GOAL_OPENING.y } };
   if (!sniper) return { result, post: false, flightMs };
@@ -244,8 +315,12 @@ export function classicShot({
     input, cfg, seed, index, STICK_NEUTRAL, offsets, classicKeeperTime(defense, t),
   ).centerX;
   const goalX = (t: number) => getPerspectiveCourtGoalOpening(input, cfg, offsets, t).xMin;
+  const half = aim === undefined ? undefined : 44 - aimRules(aim, attack.postCut).post;
   const v6Score = classifyMarksmanshipV6Score({
-    puckX: x, goalieMin, goalieMax, goalMin: goal.xMin, goalMax: goal.xMax,
+    puckX: x, goalieMin, goalieMax,
+    ...(measured === 'gap' ? { throughPads: true } : {}),
+    goalMin: half === undefined ? goal.xMin : center - half,
+    goalMax: half === undefined ? goal.xMax : center + half,
     shooterDirection: direction(simulateShooter(shooterTime - 5, attack.shooterHz).x, x),
     goalieDirection: direction(keeperX(crossing - 5), keeperX(crossing + 5)),
     goalDirection: direction(goalX(sceneMs + flightMs - 5), goalX(sceneMs + flightMs + 5)),

@@ -1,12 +1,13 @@
 import type * as Press from './press.js';
 import { expect, vi, it } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiFetch } from '../api/apiFetch.js';
 import { GameMenuProvider } from '../city/GameMenuContext.js';
 import { FloatingShortcut } from '../components/FloatingShortcut.js';
 import GymScreen from './GymScreen.js';
+import { forecast, skillGain, skillRange, progress } from './model.js';
 vi.mock('../api/apiFetch.js', () => ({ apiFetch: vi.fn() }));
 vi.mock('./press.js', async (importOriginal) => ({
   ...(await importOriginal<typeof Press>()),
@@ -23,6 +24,75 @@ const state = {
   totals: { run: { count: 1, volume: 35, units: 600 }, barbell: { count: 0, volume: 0, units: 0 } },
   history: [],
 };
+it('shows actual level gains and playing strength separately on both gym exercises', async () => {
+  vi.mocked(apiFetch)
+    .mockReset()
+    .mockResolvedValue({
+      ...state,
+      units: [73440, 0, 73440],
+      run: { local: 0, attempts: 0 },
+      player: { ...state.player, strength: 24, endurance: 24 },
+    });
+  mount();
+  await screen.findByRole('rowheader', { name: 'Сила броска' });
+  for (const name of ['Штанга', 'Бег']) {
+    fireEvent.click(screen.getByRole('tab', { name }));
+    for (const title of ['Показатели', 'Настройки тренировки', 'Прогресс за полное выполнение']) {
+      const h = screen.getByRole('heading', { name: title });
+      expect(h).toHaveClass('duel-section-title');
+      expect(h.closest('.duel-section')?.parentElement).toHaveClass('duel-game-layout');
+    }
+    const forecast = document.querySelector('#forecast')!;
+    expect(forecast).toHaveTextContent(/\+0,\d+/);
+    expect(forecast).toHaveTextContent(/30 → 30,\d+/);
+    expect(forecast.querySelector('svg[data-skill]')).toHaveAttribute(
+      'data-skill',
+      name === 'Штанга' ? 'shot' : 'endurance',
+    );
+    expect(screen.queryByText(/До уровня .* осталось/)).toBeNull();
+    const table = screen.getByRole('table');
+    expect(table).toHaveTextContent('НавыкБазовый уровеньС учётом формы');
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(table.querySelector('tbody th')).toHaveTextContent(
+      name === 'Штанга' ? 'Сила броска' : 'Выносливость',
+    );
+    expect(table.querySelector('td:last-child')).toHaveTextContent(/^24 → 24,\d+$/);
+    expect(forecast).toContainElement(table);
+    expect(screen.queryByText(/твой предел|расчётный предел/i)).toBeNull();
+    if (name === 'Бег') {
+      expect(forecast).toHaveTextContent('Награда за подход уже максимальная');
+      fireEvent.change(screen.getByRole('slider'), { target: { value: '24' } });
+      expect(screen.getByText('Может не хватить сил')).toBeVisible();
+      expect(forecast).toHaveTextContent('Награда за подход уже максимальная');
+    }
+    expect(table.querySelector('td strong')).toHaveTextContent(/^30,\d+/);
+    const top = screen.getByRole('region', { name: 'Показатели' });
+    expect(top.querySelector('table')).toBeNull();
+    expect(top.querySelector('.athlete-condition img')).toBeVisible();
+    expect(top.querySelectorAll('.athlete-condition .conditionRow')).toHaveLength(2);
+    const start = screen.getByRole('button', { name: 'Начать тренировку' });
+    expect(start.closest('.training-config-card, .section-scene__panel')).toBeNull();
+    expect(start.previousElementSibling).toHaveClass('training-config-card');
+    expect(start.previousElementSibling).toBe(forecast);
+    expect(forecast.querySelector('.open-reward-skills')).toBeNull();
+    expect(forecast.closest('.duel-section')).toContainElement(
+      screen.getByRole('heading', { name: 'Прогресс за полное выполнение' }),
+    );
+    expect(forecast.closest('.duel-section')).not.toContainElement(screen.getByRole('slider'));
+    expect(document.body).not.toHaveTextContent(/пункт/i);
+  }
+});
+it('uses the career curve across thresholds and keeps single-unit gains and the cap visible', () => {
+  expect(skillRange(73440, 900)).toBe('30 → 30,16');
+  expect(skillRange(149 * 300, 900)).toBe('24,88 → 25,11');
+  expect(skillRange(624000 - 1, 1)).toBe('99,9999 → 100');
+  expect(skillRange(624000, 900)).toBe('100');
+  expect(skillGain(73440, 900)).toBeCloseTo(0.1582, 4);
+  expect(skillGain(624000, 900)).toBe(0);
+  expect(progress(74340).earned).toBeCloseTo(0.16, 2);
+  expect(progress(623999).level).toBe(99);
+  expect(progress(624000).next).toBe(100);
+});
 function mount() {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -40,10 +110,15 @@ it('keeps the barbell open while the treadmill rests and submits only the chosen
   mount();
   expect(await screen.findByRole('heading', { name: 'Жим штанги' })).toBeVisible();
   expect(screen.getByRole('tab', { name: 'Штанга' })).toHaveAttribute('aria-selected', 'true');
-  expect(await screen.findByText('Сила броска в игре')).toBeVisible();
+  expect(await screen.findByRole('rowheader', { name: 'Сила броска' })).toBeVisible();
   expect(screen.getByText('Усталость после тренировки')).toBeVisible();
   fireEvent.click(screen.getByText('Бег'));
-  expect(screen.getByRole('button', { name: 'Дорожка недоступна' })).toBeDisabled();
+  const disabled = screen.getByRole('button', { name: 'Дорожка недоступна' });
+  expect(disabled).toBeDisabled();
+  expect(disabled.previousElementSibling).toHaveTextContent('Пора отдохнуть от бега');
+  expect(disabled.previousElementSibling).toContainElement(screen.getByRole('table'));
+  expect(screen.getByRole('table')).not.toHaveTextContent('→');
+  expect(screen.queryByRole('heading', { name: 'Прогресс за полное выполнение' })).toBeNull();
   fireEvent.click(screen.getByText('Штанга'));
   fireEvent.click(screen.getByLabelText('Увеличить вес на 5 кг'));
   fireEvent.change(screen.getByRole('slider', { name: /Количество жимов/ }), {
@@ -52,7 +127,7 @@ it('keeps the barbell open while the treadmill rests and submits only the chosen
   fireEvent.click(screen.getByText('Начать тренировку'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи');
   expect(apiFetch).toHaveBeenCalledWith('/gym/start', {
-    method: 'POST',
+    method: 'POST', signal: expect.any(AbortSignal),
     body: JSON.stringify({ exercise: 'barbell', goal: 2, weight: 45 }),
   });
 });
@@ -66,12 +141,13 @@ it('reads the previous calendar month and filters by Moscow day', async () => {
           exercise: 'run',
           at: '2026-12-21T21:15:00Z',
           units: [0, 0, 600],
+          levelGain: 0.10548,
           workout: { volume: 35, targetVolume: 40 },
         },
       ],
     });
   mount();
-  await screen.findByText('Сила броска в игре');
+  await screen.findByRole('rowheader', { name: 'Сила броска' });
   fireEvent.click(screen.getByText('История'));
   await screen.findByText('За всё время');
   expect(screen.getByText('22').closest('button')).toBeNull();
@@ -80,6 +156,7 @@ it('reads the previous calendar month and filters by Moscow day', async () => {
   await screen.findByText('За всё время');
   fireEvent.click(screen.getByText('22'));
   expect(await screen.findByRole('dialog')).toHaveTextContent('35 из 40 м');
+  expect(screen.getByRole('dialog')).toHaveTextContent('Выносливость +0,11');
   fireEvent.click(screen.getByLabelText('Закрыть'));
   expect(screen.getByText('21').closest('button')).toBeNull();
   fireEvent.click(screen.getByLabelText('Предыдущий месяц'));
@@ -112,7 +189,7 @@ it('keeps both shortcuts off the gym controls without changing their saved posit
     </QueryClientProvider>
   );
   const { rerender } = render(view(true));
-  await screen.findByText('Сила броска в игре');
+  await screen.findByRole('rowheader', { name: 'Сила броска' });
   for (const name of ['games', 'chat']) {
     const button = screen.getByRole('button', { name });
     expect(button.closest('.section-scene__panel')).not.toBeNull();
@@ -146,11 +223,11 @@ it.each(['barbell', 'run'])(
     const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     try {
       mount();
-      await screen.findByText('Сила броска в игре');
+      await screen.findByRole('rowheader', { name: 'Сила броска' });
       if (exercise === 'run') {
         fireEvent.click(screen.getByText('Бег'));
         expect(screen.getByText('200 м за 60 с')).toBeVisible();
-        expect(screen.getByText('Награда за забег')).toBeVisible();
+        expect(screen.getByRole('region', { name: 'Награда за забег' })).toBeVisible();
         expect(screen.getByText('Усталость после забега')).toBeVisible();
       }
       fireEvent.click(screen.getByText('Начать тренировку'));
@@ -165,6 +242,9 @@ it.each(['barbell', 'run'])(
       fireEvent.click(screen.getByText(exercise === 'run' ? 'К тренировке' : 'Завершить'));
       expect(await screen.findByText('Начать тренировку')).toBeEnabled();
       expect(apiFetch).not.toHaveBeenCalledWith('/gym/finish', expect.anything());
+      expect(apiFetch).toHaveBeenCalledWith('/gym/cancel', {
+        method: 'POST', body: JSON.stringify({ id: 'attempt' }),
+      });
     } finally {
       context.mockRestore();
     }
@@ -181,16 +261,17 @@ it('shows actual day-end form support and keeps the selected weight between tabs
     .mockReset()
     .mockResolvedValue({ ...state, conditions: [condition, condition, condition] });
   mount();
-  await screen.findByText('Сила броска в игре');
+  await screen.findByRole('rowheader', { name: 'Сила броска' });
   fireEvent.click(screen.getByLabelText('Увеличить вес на 5 кг'));
   fireEvent.click(screen.getByRole('tab', { name: 'Бег' }));
   fireEvent.click(screen.getByRole('tab', { name: 'Штанга' }));
   expect(screen.getByText('45 кг')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Спортивная форма/ }));
-  expect(await screen.findByRole('dialog')).toHaveTextContent('5 из 10 пунктов за 7 дней');
+  expect(await screen.findByRole('dialog')).toHaveTextContent('50% нормы за 7 дней');
+  expect(screen.getByRole('dialog')).toHaveTextContent('Сила броска с учётом формы');
 });
 
-it('freezes the press clock, preserves the first touch and submits only once', async () => {
+it.each(['finish', 'expired', 'stalled'])('preserves the first press and handles the result (%s)', async (scenario) => {
   const cfg = { exercise: 'barbell', weight: 40, goal: 5 };
   const start = {
     config: cfg,
@@ -198,12 +279,19 @@ it('freezes the press clock, preserves the first touch and submits only once', a
     seed: 42,
     athlete: { ...state.player, ...state.barbell },
   };
+  let saving!: () => void;
+  const submitted = new Promise<void>(resolve => { saving = resolve; });
   vi.mocked(apiFetch)
     .mockReset()
     .mockResolvedValueOnce(state)
     .mockResolvedValueOnce(start)
-    .mockResolvedValueOnce({ workout: null })
-    .mockResolvedValue(state);
+    .mockImplementationOnce(async () => {
+      saving();
+      if (scenario === 'expired') throw Object.assign(new Error('Попытка устарела.'), { code: 'gym_changed', status: 409 });
+      if (scenario === 'stalled') return new Promise(() => {});
+      return { workout: null };
+    })
+    .mockImplementation(async path => path === '/gym/finish' ? { workout: null } : state);
   const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   const now = vi.spyOn(performance, 'now').mockReturnValue(100);
   try {
@@ -215,17 +303,46 @@ it('freezes the press clock, preserves the first touch and submits only once', a
     now.mockReturnValue(10600);
     fireEvent.click(screen.getByText('Продолжить'));
     expect(screen.getByRole('timer')).toHaveTextContent('2,0 с');
+    if (scenario === 'stalled') vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     now.mockReturnValue(14100);
+    if (scenario === 'expired') {
+      expect(await screen.findByRole('alert')).toHaveTextContent('Попытка устарела');
+      expect(screen.queryByText('Повторить отправку')).toBeNull();
+      fireEvent.click(screen.getByText('К настройкам'));
+      expect(await screen.findByText('Начать тренировку')).toBeVisible();
+      return;
+    }
+    if (scenario === 'stalled') {
+      await act(async () => { await submitted; });
+      expect(screen.getByText('Сохраняем результат…')).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(12001); });
+      vi.useRealTimers();
+      fireEvent.click(await screen.findByText('Повторить отправку'));
+    }
     const message = await screen.findByText(/Нет выполненных движений/);
     now.mockRestore();
     await waitFor(() => expect(message).toBeVisible());
     const sent = vi.mocked(apiFetch).mock.calls.filter(([url]) => url === '/gym/finish');
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(scenario === 'stalled' ? 2 : 1);
+    if (scenario === 'stalled') expect(sent[1]![1]?.body).toBe(sent[0]![1]?.body);
     expect(sent[0]![1]?.body).toBe(
       JSON.stringify({ id: start.id, touches: [{ x: 200, y: 500, at: 0 }] }),
     );
   } finally {
+    vi.useRealTimers();
     now.mockRestore();
     context.mockRestore();
+  }
+});
+
+it('quotes full work even above physical capacity and charges more for harder settings', () => {
+  const available = { ...state, run: { local: 0, attempts: 0 } };
+  for (const exercise of ['barbell', 'run'] as const) {
+    const quote = (hard: boolean) => forecast(available, exercise === 'barbell'
+      ? {exercise, weight: 60, goal: hard ? 5 : 2}
+      : {exercise, program: 0, pace: hard ? 24 : 14, seconds: 15});
+    expect(quote(true).capacity).toBeLessThan(quote(true).plan.target);
+    expect(quote(true).rewardUnits).toBeGreaterThan(quote(false).rewardUnits);
+    expect(quote(true).cost).toBeGreaterThan(quote(false).cost);
   }
 });

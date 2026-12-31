@@ -1,9 +1,12 @@
+import { IceContact } from '../game/renderer/IceContact.js';
+import { contactPose, saveText, type SavePose } from '../game/savePose';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Container } from 'pixi.js';
 import type { Application } from 'pixi.js';
 import {
   getGoalie,
+  getPerspectiveCourtGoalieHitbox,
   getSessionPhaseOffsets,
   simulateGoalie,
   simulateGoal,
@@ -144,6 +147,8 @@ export function DuelScreen(): JSX.Element {
   const puckRef = useRef<Puck | null>(null);
   const playerRef = useRef<Player | null>(null);
   const goalRef = useRef<Goal | null>(null);
+  const contactRef = useRef<IceContact | null>(null);
+  useEffect(() => () => { contactRef.current?.destroy(); contactRef.current = null; }, []);
   const goalieRef = useRef<Goalie | null>(null);
   const hitboxesRef = useRef<Hitboxes | null>(null);
   const refreshRef = useRef<((s: Scale) => void) | null>(null);
@@ -224,6 +229,8 @@ export function DuelScreen(): JSX.Element {
     gameLayer.addChild(hitboxes.container);
 
     app.stage.addChild(gameLayer);
+    contactRef.current?.destroy();
+    contactRef.current = new IceContact(app.ticker, gameLayer, goalie.container);
 
     const refresh = (s: Scale): void => {
       scaleRef.current = s;
@@ -295,26 +302,14 @@ export function DuelScreen(): JSX.Element {
     const tGoalCross = tapTime + (PUCK_START.y - GOAL_OPENING.y) / overrides.puckSpeed;
     const goalAtCross = simulateGoal(activeCfg, tGoalCross, offsets.goal ?? 0);
 
+    let pose: SavePose = 'save';
     // Flavor text — deterministic, mirrors resolveShot internals
     let subText: string | null = null;
     let displayKind: ResultModalKind = result.type;
     if (result.type === 'save') {
-      const tGoalieCross = tapTime + (PUCK_START.y - GOALIE_Y) / overrides.puckSpeed;
-      const gs = simulateGoalie(
-        activeCfg,
-        st.seed,
-        st.shotIndex,
-        tGoalieCross,
-        offsets.goalie ?? 0,
-      );
-      const rel = sx - gs.position.x;
-      const sixth = gs.width / 6;
-      subText =
-        rel < -sixth
-          ? 'Уверенная игра блином'
-          : rel > sixth
-            ? 'Точно в ловушку!'
-            : 'Вратарь на месте!';
+      const box = getPerspectiveCourtGoalieHitbox(input, activeCfg, st.seed, st.shotIndex, STICK_NEUTRAL, offsets);
+      pose = contactPose(result.goalieContact.x, box);
+      subText = saveText(pose);
     } else if (result.type === 'goal') {
       const goalOffsetAtGoal = goalAtCross.offsetX;
       const oMin = GOAL_OPENING.xMin + goalOffsetAtGoal;
@@ -344,13 +339,8 @@ export function DuelScreen(): JSX.Element {
       start: puck.bladePoint(sx),
       end: puckResultContact(result, sx),
     };
-    puck.playShot(
-      puckShotPath.start,
-      puckShotPath.end,
-      loop.getRenderNow(),
-      visualFlightDurationMs,
-    );
-    const outcomeMotion = puckOutcomeMotion(
+    const caught = result.type === 'save' && pose === 'glove';
+    const outcomeMotion = caught ? null : puckOutcomeMotion(
       displayKind,
       puckShotPath.end,
       reduceMotion,
@@ -361,13 +351,20 @@ export function DuelScreen(): JSX.Element {
             simulateGoalie(activeCfg, st.seed, st.shotIndex, tGoalCross, offsets.goalie ?? 0),
           )
         : [],
+      (GOAL_OPENING.xMin + GOAL_OPENING.xMax) / 2 +
+        goalAtCross.offsetX * PERSPECTIVE_GOAL_OPTIONS.visualOffsetXScale,
     );
+    puck.playShot(puckShotPath.start, outcomeMotion?.start ?? puckShotPath.end,
+      loop.getRenderNow(), visualFlightDurationMs);
+    const fx = contactRef.current;
 
     window.setTimeout(() => {
       loop.beginScenePause();
-      if (outcomeMotion && outcomeMotion.durationMs > 0) {
+      if (caught) {
+        puck.holdInGlove(goalie);
+      } else if (outcomeMotion && outcomeMotion.durationMs > 0) {
         puck.playOutcomeMotion(
-          puckShotPath.end,
+          outcomeMotion.start ?? puckShotPath.end,
           outcomeMotion.end,
           loop.getRenderNow(),
           outcomeMotion.durationMs,
@@ -376,7 +373,11 @@ export function DuelScreen(): JSX.Element {
       } else {
         puck.holdAt(outcomeMotion?.end ?? puckShotPath.end);
       }
-      if (result.type === 'save') goalie.setSavePose(true);
+      if (result.type === 'save') goalie.setSavePose(true, pose);
+      if (!reduceMotion && fx === contactRef.current) {
+        if (result.type === 'save') fx?.play('save');
+        else if (displayKind === 'post' || outcomeMotion?.start) fx?.play('post');
+      }
       useTrainingStore.getState().applyResult(result);
       setResultSubText(subText);
       setResultDisplayKind(displayKind);
@@ -385,6 +386,7 @@ export function DuelScreen(): JSX.Element {
     }, visualFlightDurationMs);
 
     window.setTimeout(() => {
+      fx?.stop();
       loop.endScenePause();
       loop.endShooterPause();
       puck.release();

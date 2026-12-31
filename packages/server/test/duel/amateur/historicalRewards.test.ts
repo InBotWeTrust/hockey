@@ -53,6 +53,8 @@ describe.skipIf(!hasIntegrationEnv)('historical duel reward API compatibility', 
     for (const name of ['183_ordinary_duel_fight_clocks.sql', '184_ordinary_duel_fights.sql']) {
       await pool.query(await fs.readFile(path.join(migrations, name), 'utf8'));
     }
+    // Match readers also select the nullable rating. Old snapshots keep a null aim.
+    await pool.query(await fs.readFile(path.join(migrations, '302_match_aim.sql'), 'utf8'));
     // Current appearance readers require empty cosmetic relations. Reuse only
     // migration 275's schema: its catalog seed expects fifty later city games
     // that deliberately do not exist in this pre-121 fixture.

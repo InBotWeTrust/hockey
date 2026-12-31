@@ -147,6 +147,7 @@ export function GameScoreboard({
   notice,
   ariaLabel = 'Игровое табло',
 }: GameScoreboardProps): JSX.Element {
+  const StatusRow = statusLine?.onCompare ? 'button' : 'div';
   return (
     <section className="game-scoreboard game-scoreboard--stable-surface" aria-label={ariaLabel}>
       <div className="game-scoreboard__rows">
@@ -205,9 +206,11 @@ export function GameScoreboard({
         ))}
       </div>
       {statusLine && (
-        <div
+        <StatusRow
+          type={statusLine.onCompare ? 'button' : undefined}
+          onClick={statusLine.onCompare}
           className={`game-scoreboard__status-line game-scoreboard__status-line--${statusLine.tone ?? 'muted'}`}
-          aria-label={`${statusLine.id === 'opponent' ? 'Соперник' : 'Статус'}: ${statusLine.label}`}
+          aria-label={statusLine.onCompare ? `Сравнить с ${statusLine.label}` : `${statusLine.id === 'opponent' ? 'Соперник' : 'Статус'}: ${statusLine.label}`}
         >
           {statusLine.avatarUrl ? (
             <AvatarImage className="game-scoreboard__status-avatar" src={statusLine.avatarUrl} alt="" />
@@ -217,14 +220,13 @@ export function GameScoreboard({
             </span>
           )}
           {statusLine.onCompare ? (
-            <button type="button" className="game-scoreboard__compare" aria-label={'Сравнить с '+statusLine.label}
-              onClick={statusLine.onCompare}>
+            <span className="game-scoreboard__compare">
               <span className="game-scoreboard__status-label">{statusLine.label}</span>
               <ChevronRight size={14} aria-hidden="true"/>
-            </button>
+            </span>
           ) : <span className="game-scoreboard__status-label">{statusLine.label}</span>}
           <span className="game-scoreboard__status-value">{statusLine.value}</span>
-        </div>
+        </StatusRow>
       )}
       {notice && <div className="game-scoreboard__notice">{notice}</div>}
     </section>

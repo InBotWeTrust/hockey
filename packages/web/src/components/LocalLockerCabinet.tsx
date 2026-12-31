@@ -1,3 +1,6 @@
+import { GradeDot } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
+import { equipped } from '../screens/careerLockerItems.js';
 import { Fragment, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMyInventory } from '../api/inventory.js';
@@ -45,9 +48,10 @@ const variants: Record<string, Variant> = variantData.assets;
 const registeredUniforms: Record<string, LockerUniformRegistration> = uniformRegistration;
 
 /** Cabinet bound to actual ownership, equipment and stock. */
-export function LocalLockerCabinet({ level, onOpen, resources, children }: {
+export function LocalLockerCabinet({ level, onOpen, resources, showStock, children }: {
   level: Level;
   onOpen?: (kind: LockerCategory) => void;
+  showStock?: boolean;
   resources?: Record<'stick' | 'skates' | 'nutrition', string>;
   children?: ReactNode;
 }): JSX.Element {
@@ -79,7 +83,7 @@ export function LocalLockerCabinet({ level, onOpen, resources, children }: {
     enabled: !resources,
   });
   const appearance = lockerCabinetAppearance(shownLevel, cosmetics, inventory.data);
-  if (resources && !inventory.data?.equipped.nutritionItemId) appearance.nutrition = 'nutrition-empty';
+  if (resources && !showStock && !inventory.data?.equipped.nutritionItemId) appearance.nutrition = 'nutrition-empty';
   const stock = lockerCabinetStock(cosmetics, inventory.data);
   function badge(kind: LockerCategory) {
     if (resources && (kind === 'stick' || kind === 'skates' || kind === 'nutrition')) return resources[kind];
@@ -161,6 +165,9 @@ export function LocalLockerCabinet({ level, onOpen, resources, children }: {
               aria-label={badgeDescription(target.kind)} title={badgeDescription(target.kind)}>
               <SectionNavigationIcon id={target.kind} label={stockLabels[target.kind]} />
               <span aria-hidden="true">{badge(target.kind)}</span>
+              {resources && inventory.data && (target.kind === 'stick' || target.kind === 'skates' || target.kind === 'nutrition') && (
+                <GradeDot tier={equipmentTier(equipped(inventory.data, target.kind))} />
+              )}
             </span>
           </button>
         ))}

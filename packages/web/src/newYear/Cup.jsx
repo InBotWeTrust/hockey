@@ -1,3 +1,4 @@
+import { sideUrl } from '../game/savePose';
 /* eslint-env browser */
 import { usePlayLayout } from '../game/usePlayLayout';
 import { ornamentStory } from './Ornaments';
@@ -67,6 +68,14 @@ const artwork = [
   'wire.webp',
 ];
 async function loadArt() {
+  for (const pose of ['stick', 'glove']) {
+    const key = 'ded-moroz-' + pose;
+    const url = sideUrl('/new-year/ded-moroz-save.webp', pose);
+    if (!url || images[key]) continue;
+    const image = new Image();
+    image.src = url;
+    void image.decode().then(() => { images[key] = image; }).catch(() => undefined);
+  }
   const sources = [
     ...artwork.map((file) => '/new-year/' + file + '?v=2'),
     ...[

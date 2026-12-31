@@ -1,8 +1,9 @@
+import { keeperPractice } from '../../progression/keeperPractice.js';
 import { supportsCareerShot } from '../../progression/coreVersion.js';
 import { goalieDrill, goalieDrillHistory } from '../../progression/goalieDrill.js';
 import {randomUUID} from 'node:crypto';
 import {openGear,beginOpen,openView,openSpeeds,settleOpenShot,type OpenPlan} from '../../progression/open.js';
-import { readCareer, recordCareerActivity } from '../../progression/career.js';
+import { openPresenceMs, readCareer, recordCareerActivity } from '../../progression/career.js';
 import { movementFor } from '../../progression/wear.js';
 import { rememberResultContext, readResultComparison, type ResultComparison } from '../resultComparison.js';
 import { grantCompletionReward, readCompletionReward } from '../completionRewards.js';
@@ -11,8 +12,9 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import {
   GAME_CORE_VERSION,
+  amateurActivity, addAmateurSkillUnits,
   classicMotion,classicShot,PUCK_START,GOAL_OPENING,
-  soloShotEffects,
+  openShotEffects,
   getGoalie,
   getSessionPhaseOffsets,
   resolvePerspectiveCourtShot,
@@ -91,7 +93,7 @@ interface TrainingSessionRow {
 }
 
 interface TrainingStateResponse {
-  preparation?: { player: number; goalie: number | null };
+  preparation?: { player: number; goalie: number | null; playerRewards?: number[]; goalieRewards?: number[]; skillUnits?: number[] };
   career?:Awaited<ReturnType<typeof openView>>["career"];
   completion_comparison?: ResultComparison | null;
   completion_reward?: { stars: number; experience: number } | null;
@@ -413,6 +415,15 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
     );
   };
 
+  app.post('/duel/training/keeper', { preHandler: [app.authenticate], bodyLimit: 2500000 }, async (req) =>
+    withTransaction(app, async (client) => {
+      await lockUserGameplay(client, req.user.id);
+      const now = new Date();
+      const day = await fetchLocalToday(client, await fetchUserTimezone(client, req.user.id), now);
+      return keeperPractice(client, req.user.id, day, now, req.body);
+    }),
+  );
+
   app.post('/duel/training/goalie', { preHandler: [app.authenticate] }, async (req) =>
     withTransaction(app, async (client) => {
       await lockUserGameplay(client, req.user.id);
@@ -435,9 +446,21 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
       // A goalie can still train after the skater has finished for the day.
       if (state.career && (state.state !== 'closed' || state.career.amateur)) {
         const current = await readCareer(client, req.user.id);
-        if (current) state.preparation = {
-          player: current.player.fatigue.total, goalie: current.goalie?.fatigue.total ?? null,
-        };
+        if (current) {
+          const preview = amateurActivity({
+            kind: 'open', ownGoalie: !!current.goalie, priorShots: state.shots_taken, priorEntryShots: 0,
+            shots: Math.max(0, state.shots_limit - state.shots_taken), activeMs: 1,
+          });
+          const rewards = (skills: { units: number }[], offset: number) =>
+            skills.map(({ units }, i) =>
+              addAmateurSkillUnits(units, preview.skills[i + offset]!.units / 300) - units);
+          state.preparation = {
+            player: current.player.fatigue.total, goalie: current.goalie?.fatigue.total ?? null,
+            skillUnits: [...current.player.skills, ...(current.goalie?.skills ?? [])].map(s => s.units),
+            playerRewards: rewards(current.player.skills, 0),
+            ...(current.goalie ? { goalieRewards: rewards(current.goalie.skills, 3) } : {}),
+          };
+        }
       }
       return state;
     }),
@@ -453,6 +476,28 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
       }
       await reconcileTrainingSession(client, req.user.id, now);
       return fetchTrainingHistory(client, req.user.id, parsed.data.limit, parsed.data.offset);
+    });
+  });
+
+  app.post('/duel/training/presence', { preHandler: [app.authenticate] }, async (req) => {
+    const { training_seed, active } = z.object({
+      training_seed: z.string().min(1).max(256),
+      active: z.boolean(),
+    }).strict().parse(req.body);
+    return withTransaction(app, async (client) => {
+      await lockUserGameplay(client, req.user.id);
+      const now = new Date();
+      const today = await fetchLocalToday(client, await fetchUserTimezone(client, req.user.id), now);
+      // A late heartbeat cannot reopen a finished entry or affect a new seed.
+      await client.query(
+        `update training_session set career_plan=career_plan || $4::jsonb
+          where user_id=$1 and day_date=$2 and training_seed=$3 and state='active'
+            and career_plan is not null and not (career_plan ? 'leftIce')`,
+        [req.user.id, today, training_seed, active
+          ? { iceUntil: now.getTime() + openPresenceMs }
+          : { iceUntil: now.getTime(), leftIce: true }],
+      );
+      return { ok: true };
     });
   });
 
@@ -483,7 +528,8 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
       if (parsed.data.goalie && session?.state!=='closed') {
         if (session && !supportsCareerShot(session.game_core_version))
           throw new AppError('conflict','Обнови тренировку после смены дня.',409);
-        const plan = await beginOpen(client,req.user.id,parsed.data.goalie==='own',session?.career_plan,parsed.data.gear);
+        const plan: OpenPlan = await beginOpen(client,req.user.id,parsed.data.goalie==='own',session?.career_plan,parsed.data.gear);
+        plan.iceUntil = now.getTime() + openPresenceMs;
         const seed=deriveTrainingSeed(req.user.id,localToday+':'+randomUUID(),1,opts.trainingSeedSecret);
         const created=(await client.query<TrainingSessionRow>(
           `insert into training_session(user_id,day_date,selected_period,state,game_core_version,
@@ -624,7 +670,7 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
 
         if (session.career_plan && !supportsCareerShot(session.game_core_version))
           throw new AppError('conflict', 'Версия тренировки недоступна.', 409);
-        if (session.career_plan && body.training_seed !== session.training_seed) {
+        if (session.career_plan && (session.career_plan.leftIce || body.training_seed !== session.training_seed)) {
           throw new AppError('conflict', 'Тренировка уже перезапущена.', 409);
         }
         const stats = await aggregateTraining(client, session.id);
@@ -666,14 +712,15 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
           goalieFrequency: periodSpeeds.goalieFrequency,
           goalFrequency: periodSpeeds.goalFrequency,
         };
-        const personal=plan?.team ? classicShot({attack:plan.team,defense:plan.team,sceneMs:body.input.tapTime,
+        const effects = openShotEffects(session.game_core_version, plan?.skater, plan?.aim, plan?.team);
+        const personal=plan?.team ? classicShot({attack:plan.team,defense:plan.team,practiceGap:effects.practiceGap,sceneMs:body.input.tapTime,
           shooterMs,seed:shotSeed,index:body.shot_index,offsets:getSessionPhaseOffsets(session.training_seed)}) : null;
         const result = personal?.result??resolvePerspectiveCourtShot(
           shotInput,
           getGoalie(settings.training.goalieId),
           shotSeed,
           body.shot_index,
-          soloShotEffects(session.game_core_version, plan?.skater),
+          effects,
           getSessionPhaseOffsets(session.training_seed),
         );
         const serverResult: 'goal' | 'save' | 'miss' = result.type;
@@ -718,9 +765,11 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
         );
         if (previous.rows[0]) {
           const activeMs = Math.max(1, now.getTime() - previous.rows[0].previous.getTime());
-          if(plan) await settleOpenShot(client,req.user.id,session.id,plan,stats.shots,now,activeMs,
-            personal?.flightMs??(PUCK_START.y-GOAL_OPENING.y)/periodSpeeds.puckSpeedPerMs);
-          else await recordCareerActivity(
+          if (plan) {
+            await settleOpenShot(client, req.user.id, session.id, plan, stats.shots, now, activeMs,
+              personal?.flightMs ?? (PUCK_START.y - GOAL_OPENING.y) / periodSpeeds.puckSpeedPerMs,
+              session.game_core_version >= 156 ? serverResult : undefined);
+          } else await recordCareerActivity(
             client,
             req.user.id,
             session.id + ':' + expectedShotIndex,

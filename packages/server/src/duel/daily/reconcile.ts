@@ -30,6 +30,7 @@ export const DEFAULT_DAILY_RULES: DailyRules = {
 export type DayPoolState = 'idle' | 'period_active' | 'break_active' | 'closed';
 
 export interface DayPoolRow {
+  aim?: number | null;
   career_plan?: WearPlan | null;
   id: string;
   user_id: string;

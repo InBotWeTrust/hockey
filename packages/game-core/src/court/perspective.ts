@@ -1,3 +1,4 @@
+import { aimCrossing, throughPads } from '../aim.js';
 import { simulateGoal } from '../goal/simulate.js';
 import { simulateGoalie } from '../goalie/simulate.js';
 import type { GoalieConfig } from '../goalie/types.js';
@@ -125,7 +126,15 @@ export function resolvePerspectiveCourtShot(
     input.shooterFrequency,
   ).x;
   const goalieHitbox = getPerspectiveCourtGoalieHitbox(input, cfg, seed, shotIndex, stick, phaseOffsets, crossings?.goalieTimeMs);
-  if (shooterX >= goalieHitbox.xMin && shooterX <= goalieHitbox.xMax) {
+  if (stick.aim !== undefined) {
+    const opening = getPerspectiveCourtGoalOpening(input, cfg, phaseOffsets, crossings?.goalTimeMs);
+    const outcome = aimCrossing(shooterX, goalieHitbox, (opening.xMin + opening.xMax) / 2, stick.aim, stick.career?.postCut);
+    if (outcome === 'save') return { type: 'save', goalieContact: { x: shooterX, y: GOALIE_Y } };
+    if (outcome === 'miss' || outcome === 'post') return { type: 'miss', reason: 'wide', post: outcome === 'post' };
+    return { type: 'goal', hitPoint: { x: shooterX, y: GOAL_OPENING.y } };
+  }
+  if (shooterX >= goalieHitbox.xMin && shooterX <= goalieHitbox.xMax &&
+      !throughPads(shooterX, goalieHitbox.centerX, stick.practiceGap)) {
     return { type: 'save', goalieContact: { x: shooterX, y: GOALIE_Y } };
   }
 

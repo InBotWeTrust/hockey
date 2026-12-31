@@ -16,6 +16,7 @@ describe('goalie drill', () => {
 
   it('applies each goalie drill target independently and caps the displayed gain', () => {
     const rules = drillRules({ skills: [0, 624, 2078].map(points => ({ units: points * 300 })) });
+    expect(rules.endurance.skillUnits).toBe(2078 * 300);
     expect(rules.endurance.rewardUnits).toBe(600);
     expect(drillScore({ rules, skill: 'speed', shots: 14, saves: [14] }, 35000))
       .toMatchObject({ done: true, quality: 1, target: 14 });

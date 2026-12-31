@@ -19,10 +19,10 @@ export interface BarVisit {
   visitId: string;
   step: number;
 }
-export function fetchBarAccess(visit?: BarVisit) {
-  return visit
-    ? apiFetch<BarAccess>('/bar/access', { method: 'POST', body: JSON.stringify(visit) })
-    : apiFetch<BarAccess>('/bar/access');
+export function fetchBarAccess(visit?: BarVisit, options: Pick<RequestInit, 'signal' | 'keepalive'> = {}) {
+  return apiFetch<BarAccess>('/bar/access', visit
+    ? { ...options, method: 'POST', body: JSON.stringify(visit) }
+    : options);
 }
 export const fetchOlegFight = (id: string, signal?: AbortSignal) => apiFetch<OlegSnapshot>(`/bar/fights/${id}`, { ...(signal ? { signal } : {}) });
 export const commandOlegFight = (id: string, command: OlegCommand, signal?: AbortSignal) =>

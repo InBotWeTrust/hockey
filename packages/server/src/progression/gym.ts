@@ -25,6 +25,7 @@ const result = z
     local: z.number().min(0).max(100).optional(),
     volume: z.number().finite().positive(),
     targetVolume: z.number().finite().positive(),
+    intensity: z.number().min(0).max(1).default(0),
     quality: z.number().min(0).max(1),
     completed: z.boolean(),
     activeMs: z.number().int().positive().safe(),
@@ -34,12 +35,12 @@ const result = z
 // Only for the gym server's verified result, inside its completion transaction.
 // Never expose this as a route accepting client scores.
 export async function settleVerifiedGym(client: PoolClient, userId: string, verified: unknown) {
-  const { attemptId, exercise, quality, ...workout } = result.parse(verified);
+  const { attemptId, exercise, quality, intensity, ...workout } = result.parse(verified);
   return recordCareerActivity(
     client,
     userId,
     attemptId,
-    { kind: 'gym', exercise, quality },
+    { kind: 'gym', exercise, quality, intensity },
     { workout },
   );
 }

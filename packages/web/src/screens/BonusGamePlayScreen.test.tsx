@@ -823,9 +823,24 @@ describe('BonusGamePlayScreen', () => {
 
   it('shows only server-confirmed skill gains on a failed endurance attempt',()=>{
     setStore({attempt:enduranceAttempt({status:'failed',state:'closed',closed_at:'2026-08-24T10:01:05.000Z',
+      career:{player:{fatigue:12},gainedUnits:[0,0,450],gainedLevels:[0,0,0.75]}})});
+    renderScreen();
+    expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+0,75');
+  });
+
+  it('shows a single unit of progress near the level cap without rounding to zero', () => {
+    setStore({attempt:enduranceAttempt({status:'failed',state:'closed',closed_at:'2026-08-24T10:01:05.000Z',
+      career:{player:{fatigue:12},gainedUnits:[0,0,1],gainedLevels:[0,0,0.00010016]}})});
+    renderScreen();
+    expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+0,0001');
+  });
+
+  it('labels legacy development points when the original level is unknown',async()=>{
+    setStore({attempt:enduranceAttempt({status:'failed',state:'closed',closed_at:'2026-08-24T10:01:05.000Z',
       career:{player:{fatigue:12},gainedUnits:[0,0,450]}})});
     renderScreen();
     expect(screen.getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Выносливость+1,5');
+    await waitFor(() => expect(screen.getByText('Очки развития')).toBeVisible());
   });
 
   it('keeps the last authoritative survived time when the terminal DTO clears period timestamps', async () => {

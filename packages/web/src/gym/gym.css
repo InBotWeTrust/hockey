@@ -685,7 +685,7 @@
   font-weight: 750;
 }
 :where(.gym-screen, .gym-dialog) .caption,
-:where(.gym-screen, .gym-dialog) #forecast span,
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) span,
 :where(.gym-screen, .gym-dialog) .earned small {
   color: var(--muted);
   font-size: 12px;
@@ -712,22 +712,21 @@
   font-size: 13px;
   line-height: 1.25;
 }
-:where(.gym-screen, .gym-dialog) #forecast section {
-  background: var(--liquid-inset-bg);
-  border-radius: 12px;
-  padding: 7px 10px;
+.gym-screen #forecast .gym-load {
+  border-top: 1px solid var(--liquid-border);
+  padding-top: 6px;
 }
-:where(.gym-screen, .gym-dialog) #forecast h3 {
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) h3 {
   font-size: 14px;
   margin: 0 0 4px;
 }
-:where(.gym-screen, .gym-dialog) #forecast div {
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 5px;
 }
-:where(.gym-screen, .gym-dialog) #forecast div + div {
+:where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) > div + div {
   margin-top: 3px;
 }
 :where(.gym-screen, .gym-dialog) #forecast strong {
@@ -800,8 +799,9 @@
   color: var(--ink);
 }
 :where(.gym-screen, .gym-dialog) .meter span {
-  font-size: 12px;
+  font-size: clamp(10px, 3.1vw, 12px);
   font-weight: 750;
+  white-space: nowrap;
 }
 :where(.gym-screen, .gym-dialog) .meter .track {
   flex: 1;
@@ -1059,23 +1059,52 @@
 :where(.gym-screen, .gym-dialog) #detail .training-summary-grid small {
   letter-spacing: 0.08em;
 }
-:where(.gym-screen, .gym-dialog) .conditionRows {
-  display: grid;
+.athlete-condition {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 3vw, 14px);
+  min-width: 0;
 }
+.athlete-condition > img {
+  width: clamp(62px, 21vw, 90px);
+  height: clamp(76px, 10dvh, 90px);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #10172c33);
+  pointer-events: none;
+}
+.athlete-condition .conditionRows {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.athlete-condition .conditionRow .conditionTrack {
+  grid-column: 1 / -1;
+  height: 9px;
+}
+.athlete-condition .conditionRow strong {
+  white-space: nowrap;
+}
+
 :where(.gym-screen, .gym-dialog) .conditionRow {
   display: grid;
-  grid-template-columns: 134px minmax(0, 1fr) 48px 14px;
+  grid-template-columns: minmax(0, 1fr) auto 15px;
+  min-width: 0;
   align-items: center;
-  gap: 6px;
-  min-height: 31px;
+  gap: 3px 4px;
+  min-height: 36px;
   padding: 0;
   background: none;
   border: 0;
   color: var(--ink);
   font: inherit;
-  font-weight: 750;
-  font-size: 13px;
   text-align: left;
+}
+:where(.gym-screen, .gym-dialog) .conditionRow,
+.gym-screen #forecast :is(.open-reward, .gym-load) h3 {
+  font-size: 13px;
+  font-weight: 750;
+  line-height: normal;
 }
 :where(.gym-screen, .gym-dialog) button.conditionRow {
   cursor: pointer;
@@ -1105,11 +1134,6 @@
 :where(.gym-screen, .gym-dialog) #formDetails .conditionTrack > span {
   background: linear-gradient(90deg, #337eb5, #54b7cf);
 }
-:where(.gym-screen, .gym-dialog) #powerStat {
-  font-size: 19px;
-  line-height: 1.1;
-  font-weight: 900;
-}
 :where(.gym-screen, .gym-dialog) .fatigueGroup {
   padding-top: 9px;
   border-top: 1px solid #26395330;
@@ -1126,10 +1150,12 @@
   margin-top: 7px;
 }
 @media (max-width: 380px) {
-  :where(.gym-screen, .gym-dialog) .conditionRow {
+  :where(.gym-screen, .gym-dialog) .conditionRow,
+  .gym-screen #forecast :is(.open-reward, .gym-load) h3 {
     font-size: 12px;
-    grid-template-columns: 123px minmax(0, 1fr) 43px 13px;
-    gap: 4px;
+  }
+  .athlete-condition > img {
+    width: 21%;
   }
 }
 :where(.gym-screen, .gym-dialog) #chooseRun {
@@ -1187,9 +1213,16 @@
   color: #fff;
   filter: drop-shadow(0 1px 2px #0009);
 }
-:where(.gym-screen, .gym-dialog) #menu .training-config-card > :is(#runStart, #start) {
-  margin-top: calc(var(--card-inset) - var(--card-gap));
-  margin-bottom: 0;
+.gym-screen #menu .duel-section > .training-start {
+  margin: 0;
+  width: 100%;
+  flex-shrink: 0;
+}
+@media (max-height: 999px) {
+  .gym-screen #menu .duel-section > .training-start {
+    height: 44px;
+    min-height: 44px;
+  }
 }
 :where(.gym-screen, .gym-dialog) #programSummary {
   display: grid;
@@ -1284,14 +1317,11 @@
   :where(.gym-screen, .gym-dialog) #forecast {
     gap: 4px;
   }
-  :where(.gym-screen, .gym-dialog) #forecast section {
-    padding: 5px 10px;
-  }
-  :where(.gym-screen, .gym-dialog) #forecast h3 {
+  :where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) h3 {
     margin-bottom: 2px;
     font-size: 13px;
   }
-  :where(.gym-screen, .gym-dialog) #forecast div + div {
+  :where(.gym-screen, .gym-dialog) #forecast :is(.gym-load, .gym-rest) > div + div {
     margin-top: 1px;
   }
   :where(.gym-screen, .gym-dialog) :is(#runnerInfo, #info) .fatigueGroup {
@@ -1310,17 +1340,10 @@
   :where(.gym-screen, .gym-dialog) :is(#runnerSetup, #setup) .explain {
     line-height: 1.2;
   }
-  :where(.gym-screen, .gym-dialog) :is(#runStart, #start) {
-    min-height: 44px;
-    height: 44px;
-  }
 }
 :where(.gym-screen, .gym-dialog) #menu .runTitle {
   margin: 0;
   text-align: left;
-}
-:where(.gym-screen, .gym-dialog) #menu .mode-shell > .runTitle {
-  margin-bottom: -6px;
 }
 :where(.gym-screen, .gym-dialog) #menu .bonus-games-catalog__heading {
   min-height: 28px;
@@ -1437,13 +1460,123 @@
   color: var(--ink);
   font-size: 12px;
 }
-:where(.gym-screen, .gym-dialog) #forecast .rewardRate {
-  border-top: 1px solid #14274424;
-  margin-top: 5px;
-  padding-top: 5px;
-  font-size: 12px;
+.training-skills {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: clamp(11px, 3.2vw, 13px);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+}
+.training-skills th,
+.training-skills td {
+  padding: 0;
+  text-align: inherit;
+  font-weight: 750;
+}
+.training-skills thead th {
+  white-space: pre-line;
+  line-height: normal;
+  font-size: clamp(10px, 2.6vw, 11px);
+  font-weight: 500;
+  color: #475973;
+  padding-bottom: 4px;
+}
+:root:not([data-theme='light']) .training-skills thead th {
+  color: var(--liquid-muted);
+}
+.training-skills th:first-child {
+  width: 37%;
+}
+.training-skills tr > :not(:first-child) {
+  text-align: center;
+}
+.training-skills tr > :last-child {
+  width: 31.5%;
+}
+.training-skills tbody tr {
+  height: 24px;
+}
+.training-skills tbody td {
+  white-space: normal;
+  text-wrap: balance;
+  padding-inline: 1px;
+  font-size: clamp(10px, 2.85vw, 12px);
+  font-weight: 550;
+}
+.training-skills td strong {
+  color: var(--green-deep);
+  font-weight: 800;
+}
+.training-skills td strong.decrease {
+  color: var(--liquid-danger, #c24134);
+}
+.training-skills tbody th {
+  font-size: clamp(10px, 3vw, 12px);
+  white-space: normal;
+}
+.training-skills th svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+@media (max-width: 355px) {
+  .training-skills tbody th {
+    font-size: 10px;
+  }
+  .training-skills th svg {
+    width: 14px;
+    height: 14px;
+    margin-right: 2px;
+  }
+  .training-skills tbody td {
+    font-size: 10px;
+  }
+}
+@media (max-height: 760px) {
+  .training-skills tbody tr {
+    height: 21px;
+  }
+}
+@media (max-height: 999px) {
+  .gym-screen .training-reward-group {
+    gap: 4px;
+  }
+  .gym-screen .open-reward h3 {
+    margin-bottom: 1px;
+  }
+  .gym-screen .open-reward-skills > div {
+    gap: 1px;
+  }
+  .gym-screen .open-reward-skills svg {
+    width: 20px;
+    height: 20px;
+  }
 }
 
+.gym-screen .training-config-card :is(.open-reward, .training-reward) {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.gym-screen .training-config-card .open-reward h3 {
+  margin-left: 0;
+}
+.gym-screen #forecast .rewardRate {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+.gym-screen #forecast .rewardRate strong {
+  color: var(--ink);
+}
 :where(.gym-screen, .gym-dialog) #play #pull[data-action='break'] {
   opacity: 1;
   background: var(--liquid-inset-bg) !important;
@@ -1578,6 +1711,13 @@
   :is(.gym-screen, .gym-dialog)
   :is(.caption, #breath, .entry, .dayTotal, .entry > b, .paceScale strong[data-capacity]) {
   color: var(--ink);
+}
+:root:not([data-theme='light']) .gym-screen .meter .track {
+  background: #ffffff3d;
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+:root:not([data-theme='light']) .gym-screen .meter .track > div {
+  background: linear-gradient(90deg, #1a9663, #38c990);
 }
 :root:not([data-theme='light']) .gym-dialog .entry {
   background: var(--liquid-inset-bg);

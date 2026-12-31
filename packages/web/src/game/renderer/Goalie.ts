@@ -1,3 +1,4 @@
+import { glovePocket, sideUrl, type SavePose } from '../savePose';
 import { goalkeeperSpriteLayout, type GoalkeeperSpriteLayout } from '../goalkeeperSpriteLayout.js';
 import { Assets, Container, Sprite, Texture } from 'pixi.js';
 import { type GoalieState } from '@hockey/game-core';
@@ -46,7 +47,7 @@ export class Goalie {
   private isSlipping = false;
   private destroyed = false;
   private appearanceRevision = 0;
-  private appearanceKey = "";
+  private appearanceKey = '';
 
   constructor(options: GoalieOptions = {}) {
     this.visualYScale = options.visualYScale ?? 1;
@@ -64,6 +65,7 @@ export class Goalie {
     this.sprite = new Sprite(Texture.EMPTY);
     this.sprite.anchor.set(0.5, 0.5);
     this.container.addChild(this.sprite);
+    this.loadSides(options.saveSpriteUrl ?? '/sprites/save.webp', 0);
     Assets.load<Texture>(options.idleSpriteUrl ?? '/sprites/goalkeeper.webp')
       .then((tex) => {
         if (this.destroyed || this.appearanceRevision !== 0) return;
@@ -75,42 +77,97 @@ export class Goalie {
       .then((tex) => {
         if (this.destroyed || this.appearanceRevision !== 0) return;
         this.saveTex = tex;
-        if (this.isSaving || this.isSlipping) this.sprite.texture = tex;
+        this.refreshTexture();
       })
       .catch(() => undefined);
   }
 
   setAppearance(options: GoalieOptions): void {
-    const urls=[options.idleSpriteUrl??'/sprites/goalkeeper.webp',options.saveSpriteUrl??'/sprites/save.webp'];
-    const key=JSON.stringify(urls);if(key===this.appearanceKey)return;this.appearanceKey=key;const revision=++this.appearanceRevision;
-    void Promise.all(urls.map(url=>Assets.load<Texture>(url))).then(textures=>{
-      if(this.destroyed||revision!==this.appearanceRevision)return;
-      this.idleLayout=goalkeeperSpriteLayout(urls[0]!);this.saveLayout=goalkeeperSpriteLayout(urls[1]!);
-      this.idleTex=textures[0]!;this.saveTex=textures[1]!;this.setSavePose(this.isSaving);
-    }).catch(()=>{if(revision===this.appearanceRevision)this.appearanceKey='';});
+    const urls = [
+      options.idleSpriteUrl ?? '/sprites/goalkeeper.webp',
+      options.saveSpriteUrl ?? '/sprites/save.webp',
+    ];
+    const key = JSON.stringify(urls);
+    if (key === this.appearanceKey) return;
+    this.appearanceKey = key;
+    const revision = ++this.appearanceRevision;
+    void Promise.all(urls.map((url) => Assets.load<Texture>(url)))
+      .then((textures) => {
+        if (this.destroyed || revision !== this.appearanceRevision) return;
+        this.idleLayout = goalkeeperSpriteLayout(urls[0]!);
+        this.saveLayout = goalkeeperSpriteLayout(urls[1]!);
+        this.idleTex = textures[0]!;
+        this.saveTex = textures[1]!;
+        this.loadSides(urls[1]!, revision);
+        this.refreshTexture();
+      })
+      .catch(() => {
+        if (revision === this.appearanceRevision) this.appearanceKey = '';
+      });
   }
 
-  setSavePose(saving: boolean): void {
+  private sideTextures: Partial<Record<SavePose, Texture>> = {};
+  private pose: SavePose = 'save';
+
+  private pocket = glovePocket('');
+
+  glovePoint() {
+    const [u, v] = this.sideTextures.glove ? this.pocket : glovePocket('');
+    return {
+      x: this.container.x + this.sprite.x + (u! - 0.5) * this.sprite.width,
+      y: this.container.y + this.sprite.y + (v! - 0.5) * this.sprite.height,
+    };
+  }
+
+  private loadSides(base: string, revision: number) {
+    this.sideTextures = {};
+    for (const pose of ['stick', 'glove'] as const) {
+      const url = sideUrl(base, pose);
+      if (!url) continue;
+      if (pose === 'glove') this.pocket = glovePocket(url);
+      void Assets.load<Texture>(url)
+        .then((texture) => {
+          if (this.destroyed || revision !== this.appearanceRevision) return;
+          this.sideTextures[pose] = texture;
+          this.refreshTexture();
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  private refreshTexture() {
+    if (this.destroyed) return;
+    const texture = this.isSaving
+      ? (this.sideTextures[this.pose] ?? this.saveTex)
+      : this.isSlipping
+        ? this.saveTex
+        : this.idleTex;
+    if (texture !== Texture.EMPTY) this.sprite.texture = texture;
+  }
+
+  setSavePose(saving: boolean, pose: SavePose = 'save'): void {
     if (this.destroyed) return;
     this.isSaving = saving;
-    const tex = (saving || this.isSlipping) ? this.saveTex : this.idleTex;
-    if (tex !== Texture.EMPTY) this.sprite.texture = tex;
+    this.pose = saving ? pose : 'save';
+    this.refreshTexture();
   }
 
   setSlipPose(slipping: boolean): void {
     if (this.isSlipping === slipping) return;
     this.isSlipping = slipping;
-    this.setSavePose(this.isSaving);
+    this.refreshTexture();
   }
 
   update(state: GoalieState, scale: Scale): void {
     if (this.destroyed) return;
     const s = scale.factor;
     const size =
-      ((this.isSaving || this.isSlipping) ? SAVE_SIZE * this.saveSizeScale : IDLE_SIZE * this.idleSizeScale) *
+      (this.isSaving || this.isSlipping
+        ? SAVE_SIZE * this.saveSizeScale
+        : IDLE_SIZE * this.idleSizeScale) *
       this.sizeScale *
       s;
-    const layout = (this.isSaving || this.isSlipping) ? this.saveLayout : this.idleLayout;
+    const layout = this.isSaving || this.isSlipping ? this.saveLayout : this.idleLayout;
     this.sprite.width = size * layout.scale;
     this.sprite.height = size * layout.scale;
     // Без визуального clamp — диапазон движения задан patterns.ts /
@@ -121,10 +178,11 @@ export class Goalie {
       this.visualMinX ?? -Infinity,
       Math.min(this.visualMaxX ?? Infinity, scaledX),
     );
-    const poseYOffset = (this.isSaving || this.isSlipping) ? this.saveVisualYOffset : 0;
+    const poseYOffset = this.isSaving || this.isSlipping ? this.saveVisualYOffset : 0;
     this.sprite.position.set(
       x * s + size * layout.offsetX,
-      (state.position.y * this.visualYScale + this.visualYOffset + poseYOffset) * s + size * layout.offsetY,
+      (state.position.y * this.visualYScale + this.visualYOffset + poseYOffset) * s +
+        size * layout.offsetY,
     );
     this.container.position.set(scale.offsetX, scale.offsetY);
   }

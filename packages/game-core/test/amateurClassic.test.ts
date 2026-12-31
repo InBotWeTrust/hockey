@@ -177,6 +177,8 @@ describe('career classic', () => {
       expect(classicShot(input)).toEqual(shot);
       const wider = classicShot({ ...input, defense: { ...club, width: elite.width } });
       if (wider.result.type === 'save') {
+        expect(wider.saveBox?.xMin).toBeLessThanOrEqual(wider.result.goalieContact.x);
+        expect(wider.saveBox?.xMax).toBeGreaterThanOrEqual(wider.result.goalieContact.x);
         expect(wider.v6Score).toBeUndefined();
         blocked++;
       }

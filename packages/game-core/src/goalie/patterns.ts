@@ -13,6 +13,7 @@ const halfOpening = (GOAL.width / 2) * 0.9; // leave post margin (for in-net pat
 // не наезжала на борт.
 const BOARD_MARGIN = 50;
 const halfRink = RINK.width / 2 - BOARD_MARGIN; // = 236
+export const keeperLaneWidth = 2 * halfRink;
 
 function clampGoalFrame(x: number): number {
   const half = GOALIE_SIZE.width / 2;

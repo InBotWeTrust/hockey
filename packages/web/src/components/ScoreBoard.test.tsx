@@ -23,7 +23,10 @@ describe('ScoreBoard', () => {
     }}/>);
     expect(calls).toBe(0);
     fireEvent.click(screen.getByRole('button',{name:'Сравнить с Иван'}));
-    expect(calls).toBe(1);
+    fireEvent.click(screen.getByText('И'));
+    fireEvent.click(screen.getByText('Иван'));
+    fireEvent.click(document.querySelector('.game-scoreboard__status-value')!);
+    expect(calls).toBe(4);
   });
   it('keeps long feedback from widening the rink scoreboard stack', () => {
     const stackRule = designSystemCss.match(/\.game-scoreboard-stack \{(?<body>[\s\S]*?)\n\}/)?.groups?.body;

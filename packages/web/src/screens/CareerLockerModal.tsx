@@ -1,3 +1,5 @@
+import { EquipmentArt } from '../components/EquipmentArt.js';
+import { equipmentTier } from '../screens/inventoryArtwork.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { spendAmateurSlot, type AmateurItem } from '@hockey/game-core';
@@ -14,6 +16,14 @@ import {
   type Slot,
 } from './careerLockerItems.js';
 import { formatInventoryResourceAmount } from './inventoryResourceLabels.js';
+
+const equipmentEffects = {
+  stick: 'Улучшенная клюшка ускоряет шайбу.',
+  skates: 'В улучшенных коньках хоккеист быстрее перемещается по льду.',
+  goalie_skates: 'В улучшенных коньках вратарь быстрее перемещается между штангами.',
+  goalie_protection: 'Улучшенная защита расширяет зону сейва и уменьшает просвет между щитками.',
+  nutrition: 'Спортпитание снижает усталость во время игры.',
+};
 
 const rules = [
   { value: 'off', label: 'Выключена' },
@@ -46,16 +56,20 @@ export function CareerLockerModal({
   state,
   slot,
   close,
+  saveEquipment = patchEquipment,
   onMatchChange,
   training = false,
   goalieOnly = false,
   solo = false,
   period = false,
+  periodHint,
 }: {
+  saveEquipment?: typeof patchEquipment;
   training?: boolean;
   goalieOnly?: boolean;
   solo?: boolean;
   period?: boolean;
+  periodHint?: string | undefined;
   onMatchChange?: (patch: EquipmentPatch) => void;
   state: InventoryState;
   slot: Slot;
@@ -66,7 +80,7 @@ export function CareerLockerModal({
   const current = equipped(state, slot);
   const changes = state.lastWear?.changes.filter((change) => change.slot === slot) ?? [];
   const save = useMutation({
-    mutationFn: (patch: EquipmentPatch) => patchEquipment(patch),
+    mutationFn: (patch: EquipmentPatch) => saveEquipment(patch),
     onSuccess: async (data, patch) => {
       await client.cancelQueries({ queryKey: ['inventory', 'me'] });
       client.setQueryData(['inventory', 'me'], data);
@@ -115,7 +129,7 @@ export function CareerLockerModal({
             {training
               ? 'Только на этот выход на лёд'
               : period
-                ? 'На этот период'
+                ? periodHint ?? 'На этот период'
                 : solo
                   ? 'На все периоды ежедневной игры'
                   : 'Только на эту дуэль'}
@@ -127,6 +141,7 @@ export function CareerLockerModal({
         {slot === 'nutrition' && hasGoalie && (
           <p className="modal-copy">Общий запас для хоккеиста и вратаря.</p>
         )}
+        {!onMatchChange && <p className="modal-copy">{equipmentEffects[slot]}</p>}
         <div className="career-options" data-slot={slot}>
           {[undefined, ...available(state, slot)].map((item) => {
             const selected = current?.id === item?.id;
@@ -144,12 +159,12 @@ export function CareerLockerModal({
                 }}
               >
                 <span className="career-option-art">
-                  <img alt="" src={slotArtwork(slot, item)} />
-                  {percent !== '—' && <span className="career-option-badge">{percent}</span>}
+                  <EquipmentArt src={slotArtwork(slot, item)} tier={equipmentTier(item)} size={50} />
                 </span>
                 <span>
                   <strong>{item?.title ?? meta.base}</strong>
                   <small>
+                    {percent === '∞' && <span aria-hidden="true">∞ </span>}
                     {item
                       ? (item.resourceUnit === 'shot' || item.resourceUnit === 'distance') &&
                         !Number.isInteger(item.chargesAvailable)
@@ -168,6 +183,7 @@ export function CareerLockerModal({
                       : slot === 'nutrition'
                         ? 'Не расходуется'
                         : 'Без ограничения'}
+                    {item && percent !== '—' && ` · ${percent}`}
                   </small>
                 </span>
                 <DuelEquipmentSelectionRadio selected={selected} />

@@ -1,7 +1,7 @@
 import { RINK } from './rink.js';
 import type { MarksmanshipV5Measurements } from './marksmanshipV5.js';
 
-export type MarksmanshipV6Measurements = MarksmanshipV5Measurements;
+export type MarksmanshipV6Measurements = MarksmanshipV5Measurements & { throughPads?: boolean };
 
 export type MarksmanshipV6Technique =
   | 'ordinary'
@@ -37,6 +37,8 @@ function inRange(value: number, min: number, max: number): boolean {
 }
 
 export function classifyMarksmanshipV6Score(m: MarksmanshipV6Measurements): MarksmanshipV6Score {
+  // A pad opening is not a narrow outside lane. Count the goal only once.
+  if (m.throughPads) return { technique: 'ordinary', points: 10, availableTechniques: ['ordinary'] };
   const side = m.puckX < m.goalieMin ? 'left' : m.puckX > m.goalieMax ? 'right' : null;
   if (side === null) throw new Error('a saved puck cannot be classified as a V6 goal');
 

@@ -37,6 +37,7 @@ const puckOutcomePaths = vi.hoisted(
 
 vi.mock('pixi.js', () => ({
   Container: class Container {
+    position = { set: vi.fn() };
     children: unknown[] = [];
     addChild(...children: unknown[]): void {
       this.children.push(...children);
@@ -54,6 +55,8 @@ vi.mock('./renderer/Goal.js', () => ({
   },
 }));
 
+const catches = vi.hoisted(() => vi.fn());
+const saveCalls = vi.hoisted(() => vi.fn());
 vi.mock('./renderer/Goalie.js', () => ({
   Goalie: class Goalie {
     container = { visible: true };
@@ -62,7 +65,7 @@ vi.mock('./renderer/Goalie.js', () => ({
       goalieContainers.push(this.container);
     }
     update(): void {}
-    setSavePose(): void {}
+    setSavePose = saveCalls;
     setAppearance(options: unknown): void { appearanceProbe.goalie(options); }
     destroy(): void {}
   },
@@ -131,6 +134,7 @@ vi.mock('./renderer/Puck.js', () => ({
     ): void {
       puckOutcomePaths.push({ start, end, durationMs, ...(waypoint ? { waypoint } : {}) });
     }
+    holdInGlove = catches;
     holdAt(): void { resizePuck.held = true; }
     release(): void { resizePuck.held = false; }
     update(): void {}
@@ -345,8 +349,16 @@ describe('PlayView', () => {
     await act(async () => Promise.resolve());
     const player = screen.getByRole('button', { name: /Хоккеист.*Общая усталость.*0%.*Замедление 0%/ });
     const keeper = screen.getByRole('button', { name: /Вратарь.*42%.*Замедление 15%/ });
+    for (const button of [player, keeper]) expect(button.querySelector('.lucide-heart-pulse')).toBeTruthy();
+    expect(player.querySelector('.lucide-shirt')).toBeTruthy();
+    expect(keeper.querySelector('.lucide-shield')).toBeTruthy();
     const ring = (button: HTMLElement) => button.querySelector('circle[stroke-dasharray]');
     expect(ring(keeper)).toHaveAttribute('stroke-dasharray', '85 100');
+    fireEvent.click(keeper);
+    expect(keeper).toHaveTextContent('Усталость на старте 42%');
+    expect(keeper).toHaveTextContent('Замедление 15%');
+    fireEvent.click(keeper);
+    expect(keeper).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(player);
     expect(ring(player)).toHaveAttribute('stroke-dasharray', '13 100');
     for (const [ms, loss, fill, color] of [
@@ -925,7 +937,10 @@ describe('PlayView', () => {
     expect(puckShotPaths.at(-1)?.end).toEqual({ x: 180, y: 60 });
   });
 
-  it('plays a deflection from the authoritative goalie contact after a save', async () => {
+  it.each([[270,'stick'],[250,'save'],[230,'glove']] as const)(
+    'plays the correct deflection and save pose for keeper at %i', async (centerX, pose) => {
+    saveCalls.mockClear();
+    catches.mockClear();
     vi.useFakeTimers();
 
     render(
@@ -940,7 +955,8 @@ describe('PlayView', () => {
         periodNumber={1}
         goals={0}
         shots={0}
-        shotResolver={() => ({ type: 'save', goalieContact: { x: 250, y: 80 } })}
+        shotResolver={() => ({ type: 'save', goalieContact: { x: 250, y: 80 },
+          saveBox: { centerX, xMin: centerX - 35, xMax: centerX + 35 } })}
         optimisticAddShot={() => undefined}
         submitShot={() => new Promise(() => undefined)}
         applyState={() => undefined}
@@ -950,6 +966,15 @@ describe('PlayView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'БРОСОК' }));
     await act(async () => vi.advanceTimersByTimeAsync(500));
 
+    expect(saveCalls).toHaveBeenCalledWith(true, pose);
+    if (pose === 'glove') {
+      expect(puckOutcomePaths).toHaveLength(0);
+      expect(catches).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(puckOutcomePaths).toHaveLength(0);
+      return;
+    }
+    expect(catches).not.toHaveBeenCalled();
     expect(puckOutcomePaths.at(-1)).toEqual({
       start: { x: 250, y: 94 },
       end: { x: 190, y: 194 },
@@ -2165,16 +2190,23 @@ it('stops a beach shot in deep water without a rebound or a second tap', async (
 
   it.each([
     {kind: 'save', time: 0, pattern: 8},
+    {kind: 'glove', time: 0, pattern: 8},
     {kind: 'miss', time: 2000, pattern: 18},
     {kind: 'post', time: 823, pattern: 35},
-  ])('retains Beach $kind rebound and impact feedback outside water', async ({kind, time, pattern}) => {
+  ])('renders Beach $kind motion and impact feedback outside water', async ({kind, time, pattern}) => {
     vi.useFakeTimers();
     const vibrate = vi.fn(() => true);
     Object.defineProperty(window.navigator, 'vibrate', {configurable: true, value: vibrate});
-    const flight = gameCore.traceBeachPuckFlight({x:286, startY:580, endY:60, speedPerMs:1.2, puddles:[]});
-    const resolver = vi.spyOn(gameCore, 'resolveBeachCourtShot').mockReturnValue({
-      result: kind === 'save' ? {type:'save', goalieContact:{x:286,y:80}} : {type:'miss',reason:'wide'},
-      blockedByWater:false, flight,
+    catches.mockClear();
+    const resolver = vi.spyOn(gameCore, 'resolveBeachCourtShot').mockImplementation((input,cfg,seed,index,_water,offsets) => {
+      const box = gameCore.getPerspectiveCourtGoalieHitbox(input,cfg,seed,index,gameCore.STICK_NEUTRAL,offsets);
+      const x = kind === 'glove' ? box.xMax - 1 : kind === 'save' ? box.centerX : 286;
+      const flight = gameCore.traceBeachPuckFlight({x, startY:580, endY:60, speedPerMs:1.2, puddles:[]});
+      return {
+        result: kind === 'save' || kind === 'glove'
+          ? {type:'save', goalieContact:{x,y:80}} : {type:'miss',reason:'wide'},
+        blockedByWater:false, flight,
+      };
     });
     try {
       render(<PlayView suppressedByModal={false} showIceCar={false} onBack={() => undefined}
@@ -2186,6 +2218,13 @@ it('stops a beach shot in deep water without a rebound or a second tap', async (
         optimisticAddShot={() => undefined} submitShot={() => new Promise(() => undefined)} applyState={() => undefined}/>);
       fireEvent.click(screen.getByRole('button',{name:'БРОСОК'}));
       await act(async () => vi.advanceTimersByTimeAsync(700));
+      if (kind === 'glove') {
+        expect(catches).toHaveBeenCalledTimes(1);
+        expect(puckOutcomePaths).toHaveLength(0);
+        expect(vibrate).toHaveBeenCalledWith(pattern);
+        return;
+      }
+      expect(catches).not.toHaveBeenCalled();
       expect(puckOutcomePaths).toHaveLength(1);
       // Default perspective options add a flight offset only during outcome motion.
       const shotEnd = puckShotPaths.at(-1)!.end;

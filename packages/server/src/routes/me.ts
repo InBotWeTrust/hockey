@@ -1,3 +1,4 @@
+import { readShotStatistics } from '../profile/shotStatistics.js';
 import { gymRoutes } from './gym.js';
 import { readDiscipline } from '../progression/discipline.js';
 import { gymInput } from '../progression/gym.js';
@@ -216,6 +217,11 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   app.get('/me/tournament-congratulations', { preHandler: [app.authenticate] }, async (req) => ({
     pendingTournamentCongratulations: await listPendingRegularSeasonPodiumCongratulations(app.pg, req.user.id),
   }));
+
+  app.get('/me/shot-statistics', { preHandler: [app.authenticate] }, async (req) => {
+    z.object({}).strict().parse(req.query);
+    return readShotStatistics(app.pg, req.user.id);
+  });
 
   app.get('/me/career', { preHandler: [app.authenticate] }, async (req) => {
     z.object({}).strict().parse(req.query);

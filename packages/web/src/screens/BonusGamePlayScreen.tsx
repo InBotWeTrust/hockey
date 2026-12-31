@@ -415,7 +415,7 @@ export function BonusResult({
           <BonusResultMetric label="Попадания" value={`${accuracy}%`} />
         </div>
       ) : null}
-      <CareerGains units={attempt.career?.gainedUnits}/>
+      <CareerGains levels={attempt.career?.gainedLevels} units={attempt.career?.gainedUnits}/>
       {kind === 'completed' && attempt.record && <dl className="bonus-game-record-result">
         {!enduranceRules && <div><dt>Время прохождения</dt><dd>{formatBonusRecord('speed',attempt.record)}</dd></div>}
         <div><dt>Личный рекорд</dt><dd>{formatBonusRecord(attempt.rules.skill_code,attempt.record.personalBest)}</dd></div>

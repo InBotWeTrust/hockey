@@ -32,6 +32,7 @@ import {
 const designSystemCss = readFileSync(resolve(process.cwd(), 'src/app/design-system.css'), 'utf8');
 import {
   DailyScreen,
+  DuelListCard,
   AmateurDuelPlayView,
   DuelInventoryMiniHud,
   GameHub,
@@ -369,6 +370,86 @@ describe('daily and training appearance routing', () => {
     }
   });
 
+  it.each([false,true])('uses the career open setup before entering the rink (amateur=%s)',async amateur=>{
+    const player={levels:[0,0,0],forms:[80,80,80],fatigue:0};
+    const team=classicTeam(player,player,{});
+    const requests:string[]=[];
+    const state={...trainingIdleState,career:{amateur,skater:team,ownGoalie:false,team:null,activeMs:0},
+      preparation:{player:0,goalie:amateur?0:null,skillUnits:amateur?[0,0,0,0,0,0]:[0,0,0]}};
+    vi.mocked(fetch).mockImplementation(async input=>{
+      const url=String(input);requests.push(url);
+      if(url.includes('training/course'))return Response.json(initialTrainingCatalog);
+      if(url.includes('training/state'))return Response.json(state);
+      if(url.includes('inventory/me'))return Response.json(trainingGear);
+      if(url.includes('training/keeper'))return Response.json({team,units:[0,0,0],history:[]});
+      return Response.json(baseState);
+    });
+    let props:PlayViewModule.PlayViewProps<TrainingStateResponse>|undefined;
+    vi.spyOn(PlayViewModule,'PlayView').mockImplementation(p=>{props=p as PlayViewModule.PlayViewProps<TrainingStateResponse>;return <div data-testid="ready-rink"/>});
+    renderWith(['/?view=training&section=open&from=sections']);
+    await screen.findByRole('heading',{name:'Открытая тренировка'});
+    expect(screen.getByRole('button',{name:'Назад'})).toHaveAttribute('data-section-back');
+    expect(screen.getByRole('table',{name:'Навыки хоккеиста'})).toBeVisible();
+    if(amateur){
+      fireEvent.click(screen.getByRole('tab',{name:'Свой'}));
+      fireEvent.click(await screen.findByRole('button',{name:'Показатели вратаря'}));
+      expect(await screen.findByRole('region',{name:'Награда вратаря'})).toBeVisible();
+      fireEvent.click(screen.getByRole('tab',{name:'Случайный'}));
+      expect(screen.queryByRole('button',{name:'Показатели вратаря'})).toBeNull();
+    }else{
+      expect(screen.queryByRole('tab',{name:/Вратарь|Свой|Случайный/})).toBeNull();
+      expect(requests.some(url=>/training\/(goalie|keeper)|inventory\/me/.test(url))).toBe(false);
+    }
+    fireEvent.click(screen.getByRole('button',{name:'На лёд'}));
+    await screen.findByTestId('ready-rink');
+    expect(props?.rinkCover).toBeFalsy();
+    expect(props?.readyPresence).toEqual({playerReady:true,goalieReady:true});
+  });
+
+  it('uses the career open setup from the quick games panel',async()=>{
+    const player={levels:[0,0,0],forms:[80,80,80],fatigue:0};
+    const state={...trainingIdleState,career:{amateur:false,skater:classicTeam(player,player,{}),ownGoalie:false,team:null,activeMs:0}, preparation:{player:0,goalie:null,skillUnits:[0,0,0]}};
+    vi.mocked(fetch).mockImplementation(async input=>Response.json(String(input).includes('training/state')?state:baseState));
+    vi.spyOn(PlayViewModule,'PlayView').mockImplementation(()=> <div data-testid="old-rink"/>);
+    renderWith(['/?view=training&play=1']);
+    await screen.findByRole('heading',{name:'Открытая тренировка'});
+    expect(screen.queryByTestId('old-rink')).toBeNull();
+    expect(screen.queryByRole('tab',{name:'Свой'})).toBeNull();
+  });
+
+  it('redirects a novice from a legacy keeper URL without requesting the keeper',async()=>{
+    const calls:string[]=[];
+    vi.mocked(fetch).mockImplementation(async input=>{
+      const url=String(input);calls.push(url);
+      if(url.includes('training/course'))return Response.json(initialTrainingCatalog);
+      return Response.json(url.includes('training/state')?{...trainingIdleState,career:{amateur:false}}:baseState);
+    });
+    renderWith(['/?view=training&section=keeper&play=1']);
+    await screen.findByRole('region',{name:'Информация о тренировке'});
+    expect(calls.some(url=>/training\/(goalie|keeper)/.test(url))).toBe(false);
+  });
+
+  it('uses the live keeper builder from the training tab and returns to open practice',async()=>{
+    const {Assets}=await import('pixi.js');
+    const assets=vi.spyOn(Assets,'load').mockResolvedValue({width:90,height:110});
+    const athlete={levels:[0,0,0],forms:[80,80,80],fatigue:0};
+    vi.mocked(fetch).mockImplementation(async input=>{
+      const url=input instanceof Request?input.url:String(input);
+      if(url.includes('training/course'))return Response.json(initialTrainingCatalog);
+      if(url.includes('training/state'))return Response.json({...trainingIdleState,career:{amateur:true}});
+      if(url.includes('training/goalie'))return Response.json({state:'idle',builder:true});
+      if(url.includes('training/keeper'))return Response.json({team:classicTeam(athlete,athlete,{}),units:[0,0,0],remaining:{speed:3900,defense:3900,endurance:3900},history:[]});
+      return Response.json(baseState);
+    });
+    try{
+      renderWith(['/?view=training&section=open&from=sections']);
+      fireEvent.click(await screen.findByRole('tab',{name:'Вратарь'}));
+      expect(await screen.findByRole('button',{name:'Слалом'})).toBeVisible();
+      fireEvent.click(screen.getByRole('tab',{name:'Открытая'}));
+      expect(await screen.findByRole('tab',{name:'Хоккеист'})).toHaveAttribute('aria-selected','true');
+    }finally{assets.mockRestore()}
+  });
+
   it.each([true, false])('selects the training athlete before entering the rink (%s)', async (amateur) => {
     const calls: string[] = [];
     vi.mocked(fetch).mockImplementation(async (input) => {
@@ -426,9 +507,9 @@ describe('daily and training appearance routing', () => {
 
   it('shows independent keeper targets and the completed daily receipt', async () => {
     const rules={
-      speed:{goal:16,rewardUnits:3900,shots:40,rounds:1,limit:40000},
+      speed:{goal:16,rewardUnits:3900,skillUnits:187200,shots:40,rounds:1,limit:40000},
       defense:{goal:17,rewardUnits:0,shots:30,rounds:1,limit:0},
-      endurance:{goal:12,rewardUnits:3900,shots:30,rounds:3,limit:0},
+      endurance:{goal:12,rewardUnits:3900,skillUnits:187200,shots:30,rounds:3,limit:0},
     };
     let sent: unknown;
     vi.mocked(fetch).mockImplementation(async(input,init)=>{
@@ -448,10 +529,10 @@ describe('daily and training appearance routing', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(modal).getByText(/тренер/i)).toBeVisible();
     expect(within(modal).getByText(/16 сейвов за 40 секунд/)).toBeVisible();
-    expect(within(modal).getByText(/Реакция · до \+13 очков/)).toBeVisible();
+    expect(within(modal).getByRole('region',{name:'Награда за тренировку'})).toHaveTextContent('Скорость+0,52Уровень 50 → 50,52');
     fireEvent.click(within(modal).getByRole('tab', { name: 'Защита' }));
     expect(within(modal).getByText(/17 сейвов за 30 бросков/)).toBeVisible();
-    expect(within(modal).getByText(/Защита · максимальный уровень/)).toBeVisible();
+    expect(within(modal).getByRole('region',{name:'Награда за тренировку'})).toHaveTextContent('ЗащитаМаксимум');
     const skates = await within(modal).findByRole('button', { name: /Коньки вратаря.*Клубные коньки/ });
     expect(within(skates).getByText('Клубные коньки').textContent).toBe('Клубные\nконьки');
     const pads = within(modal).getByRole('button', { name: /Защита вратаря.*Клубная защита/ });
@@ -461,12 +542,13 @@ describe('daily and training appearance routing', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Шторм/ }));
     expect(sent).toBeUndefined();
     fireEvent.click(within(modal).getByRole('tab', { name: 'Выносливость' }));
-    expect(within(modal).getByText(/Выносливость · до \+13 очков/)).toBeVisible();
+    expect(within(modal).getByRole('region',{name:'Награда за тренировку'})).toHaveTextContent('Выносливость+0,52');
     expect(screen.getByText(/По 12 сейвов за 30 бросков/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'НАЧАТЬ' }));
     expect(await screen.findByText(/Зачтено сейвов 27 из 36/)).toBeInTheDocument();
     expect(sent).toMatchObject({ skill: 'endurance', gear: { goalieSkatesItemId: 'storm' } });
-    expect(screen.getByText('+9,75')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Прогресс вратаря')).toBeVisible());
+    expect(screen.getByText('+0,39')).toBeInTheDocument();
   });
 
   it.each(['daily','training'] as const)('supplies guest gear for a new %s period', async mode => {
@@ -476,13 +558,30 @@ describe('daily and training appearance routing', () => {
     const seen = vi.spyOn(PlayViewModule, 'PlayView').mockImplementation(() => <div data-testid="gear-shot" />);
     vi.mocked(fetch).mockImplementation(async input => new Response(JSON.stringify(
       String(input).includes('training/state') ? {...trainingActiveState,career} :
-        {...baseState,state:'period_active',current_period:1,daily_seed:'test',career}
+        {...baseState,state:'period_active',current_period:1,daily_seed:'test',career,aim:82.2}
     ),{status:200,headers:{'content-type':'application/json'}}));
     renderWith([mode==='daily'?'/?view=daily&play=1':'/?view=training&section=open&play=1']);
     await screen.findByTestId('gear-shot');
+    expect(seen.mock.lastCall?.[0].stickEffects?.aim).toBe(mode==='daily'?82.2:undefined);
     expect(seen.mock.lastCall?.[0].stickEffects?.career).toEqual({edge:1,postCut:0.25});
     expect(seen.mock.lastCall?.[0].iceFatigue?.skater?.player.fatigue).toBe(0);
     expect(seen.mock.lastCall?.[0].iceFatigue?.ownGoalie ?? null).toBeNull();
+  });
+
+  it('keeps daily shot count, goals and accuracy on returning to open ice', async()=>{
+    const athlete={levels:[0,0,0],forms:[80,80,80],fatigue:0};
+    const career={amateur:true,ownGoalie:false,skater:classicTeam(athlete,athlete,{}),team:null,activeMs:32000};
+    const session={...trainingActiveState,career,shots_limit:100,shots_taken:2,goals:1};
+    vi.mocked(fetch).mockImplementation(async input=>Response.json(String(input).includes('training/state')?session:baseState));
+    renderWith(['/?view=training&section=open&play=1']);
+    const board=await screen.findByRole('region',{name:'Игровое табло'});
+    expect(await screen.findByRole('region',{name:'Награда хоккеиста'})).toBeVisible();
+    expect(screen.queryByText(/к приросту выносливости|За оставшиеся 98 бросков/)).toBeNull();
+    expect(screen.queryByText('Статистика бросков')).toBeNull();
+    expect(board).toHaveTextContent('2/100');
+    expect(board).toHaveTextContent(/ТОЧНОСТЬ\s*50%/);
+    expect(board).toHaveTextContent(/ГОЛЫ\s*1/);
+    expect(board).toHaveTextContent(/НА ЛЬДУ\s*00:00/);
   });
 
   it('prepares an open career session on the rink without a period picker', async()=>{
@@ -493,8 +592,8 @@ describe('daily and training appearance routing', () => {
       const url=String(input);
       if(url.includes('inventory/me')) return Response.json(trainingGear);
       if(url.includes('training/start')) sent=JSON.parse(String(init?.body));
-      return new Response(JSON.stringify(url.includes('training/start')?{...trainingActiveState,career:{...career,ownGoalie:true,team}}:
-        url.includes('training/state')?{...trainingIdleState,career,preparation:{player:13,goalie:37}}:baseState),
+      return new Response(JSON.stringify(url.includes('training/start')?{...trainingActiveState,career:{...career,gearVersion:158,ownGoalie:true,team}}:
+        url.includes('training/state')?{...trainingIdleState,career,preparation:{player:13,goalie:37,playerRewards:[600,1500,600],goalieRewards:[1200,300,1200],skillUnits:[0,0,73440,0,623700,0]}}:baseState),
         {status:200,headers:{'content-type':'application/json'}});
     });
     renderWith(['/?view=training&section=open&play=1']);
@@ -505,7 +604,16 @@ describe('daily and training appearance routing', () => {
     expect(within(modal).queryByRole('button', { name: /Коньки вратаря/ })).toBeNull();
     expect(sent).toBeUndefined();
     expect(modal).toHaveTextContent('Стандартный вратарь лиги');
+    expect(modal).not.toHaveTextContent('За оставшиеся 100 бросков');
+    expect(modal).not.toHaveTextContent('к приросту выносливости');
+    expect(within(modal).getByRole('region',{name:'Награда хоккеиста'})).toHaveTextContent('Скорость+2,5');
+    expect(within(modal).queryByRole('region',{name:'Награда вратаря'})).toBeNull();
+    expect(within(modal).queryByRole('slider')).toBeNull();
     fireEvent.click(within(modal).getByRole('tab', { name: 'Свой' }));
+    const keeperReward = within(modal).getByRole('region', { name: 'Награда вратаря' });
+    expect(keeperReward).toHaveTextContent('Защита+0,0399,97 → 100');
+    expect(within(modal).getByRole('region', { name: 'Награда хоккеиста' }).nextElementSibling).toBe(keeperReward);
+    expect(keeperReward.nextElementSibling).toBeNull();
     expect(screen.getByRole('progressbar',{name:'Усталость вратаря'})).toHaveAttribute('aria-valuenow','37');
     expect(screen.getByRole('progressbar',{name:'Усталость'})).toHaveAttribute('aria-valuenow','13');
     expect(screen.queryByText('1 период')).toBeNull();
@@ -542,6 +650,11 @@ describe('daily and training appearance routing', () => {
     await waitFor(()=>expect(sent).toMatchObject({goalie:'own',gear:{goalieSkatesItemId:'storm',nutritionFor:'player',nutritionItemId:'charge'}}));
     expect(await screen.findByRole('button',{name:'БРОСОК'})).toBeInTheDocument();
     expect(screen.getByText('ТОЧНОСТЬ')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name:'К тренировке'}));
+    await waitFor(() => {
+      const exit = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/training/presence'));
+      expect(JSON.parse(String(exit?.[1]?.body))).toEqual({ training_seed: trainingActiveState.training_seed, active: false });
+    });
   });
 
   it('lets an amateur pick only skater gear for this daily game', async () => {
@@ -587,8 +700,8 @@ describe('daily and training appearance routing', () => {
     expect(screen.queryByText(/на эту дуэль/i)).toBeNull();
     const picker = within(screen.getByRole('dialog'));
     const item = within(picker.getByRole('button', { name: /Лёд/ }));
-    await waitFor(() => expect(item.getByText('10 бросков')).toBeVisible());
-    expect(item.getByText('50%').parentElement?.querySelector('img')).toBeInTheDocument();
+    await waitFor(() => expect(item.getByText('10 бросков · 50%')).toBeVisible());
+    expect(item.getByText('10 бросков · 50%').closest('button')?.querySelector('[data-tier]')).toBeInTheDocument();
     expect(picker.getByText('∞')).toBeVisible();
     expect(picker.queryByText(/Без покупок/)).toBeNull();
     const rule = picker.getByRole('combobox', { name: 'Автозамена из запаса' });
@@ -981,8 +1094,11 @@ describe('DailyScreen', () => {
       id: 'my-skates', kind: 'skates', title: 'Коньки', rarity: 'common',
       powerScore: 0, duelPeriodCost: 0, chargesReserved: 0, resourceUnit: 'distance',
     } as const;
+    const totals = {played:0,wins:0,draws:0,goals:0,shots:0,saves:0,activeMs:0,recent:[]};
     const match: AmateurDuelMatchState = {
       ...settledDuelMatch, source: 'challenge', status: 'active', outcome: null, settled_at: null,
+      opponent: {...settledDuelMatch.opponent, team:classicTeam(athlete, athlete, {})},
+      head_to_head: {me:totals, opponent:totals},
       rules: { ...settledDuelMatch.rules, duelKind: 'express_plus', totalPeriods: 2 },
       server_now: new Date(now).toISOString(),
       starts_at: new Date(now - 100000).toISOString(), ends_at: new Date(now + 600000).toISOString(),
@@ -1002,6 +1118,60 @@ describe('DailyScreen', () => {
     const button = await screen.findByRole('button', { name: /^Коньки:/ });
     expect(button).toBeDisabled();
     await waitFor(() => expect(button).toHaveTextContent('38'));
+    fireEvent.click(screen.getByRole('button', {name: /Сравнить с Duel Opponent/}));
+    expect(screen.getByText('Личные встречи')).toBeInTheDocument();
+  });
+
+  it.each([1,2])('shows both break gear groups during opponent period %i and switches only match gear', async opponentPeriod => {
+    const { inventoryWithItems } = await import('../section-preview/fixtures.js');
+    const now = Date.now();
+    const inventory = structuredClone(inventoryWithItems);
+    inventory.preferences = {replacementRules:{}, nutritionFor:'both'};
+    const stick = inventory.items.stick[0]!;
+    Object.assign(stick, {chargesAvailable:10, resourceCapacity:20});
+    const athlete = { levels:[0,0,0], forms:[80,80,80], fatigue:0 };
+    const match = {
+      ...settledDuelMatch, source:'challenge', status:'active', outcome:null, settled_at:null,
+      rules:{...settledDuelMatch.rules, duelKind:'express_plus', totalPeriods:2},
+      server_now:new Date(now).toISOString(), starts_at:new Date(now-30000).toISOString(),
+      ends_at:new Date(now+600000).toISOString(), break_ends_at:new Date(now+60000).toISOString(),
+      opponent:{...settledDuelMatch.opponent,state:'period_active',current_period:opponentPeriod},
+      me:{...settledDuelMatch.me, state:'break_active',current_period:1,
+        classic:classicTeam(athlete,athlete,{}),break_balances:{[stick.id]:9},break_gear:{
+          stick:{id:stick.id,remaining:9,capacity:20,rarity:stick.rarity},
+          goalie_protection:{id:'pads',remaining:1,capacity:200,rarity:'rare'},
+        }},
+    };
+    const writes: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === 'PATCH') {
+        writes.push(url);
+        const {loadout} = JSON.parse(String(init.body));
+        expect(loadout).toMatchObject({slot:'stick',id:null,period:1});
+        Reflect.deleteProperty(match.me.break_gear, 'stick');
+      }
+      return Response.json(url.includes('/matches/') ? {match} : inventory);
+    });
+    renderWith(['/?view=amateur&match=match-1&play=1']);
+    const player = await screen.findByLabelText('Инвентарь хоккеиста');
+    const goalie = screen.getByLabelText('Инвентарь вратаря');
+    const pads = within(goalie).getByLabelText('Защита вратаря · <1%');
+    expect(pads).toBeVisible();
+    if (opponentPeriod === 2) expect(pads).toBeDisabled();
+    else {
+      fireEvent.click(pads);
+      await waitFor(() => expect(screen.getByText('Со 2-го периода соперника')).toBeVisible());
+      fireEvent.click(screen.getByRole('button',{name:'Закрыть'}));
+    }
+    expect(within(goalie).getByLabelText('Коньки вратаря · ∞')).toBeVisible();
+    expect(within(player).getByLabelText('Питание · —')).toBeVisible();
+    fireEvent.click(within(player).getByLabelText('Клюшка · 45%'));
+    await waitFor(() => expect(screen.getByText('Со 2-го периода')).toBeVisible());
+    expect(screen.getByRole('button',{name:/Бронзовая клюшка.*45%/})).toBeVisible();
+    fireEvent.click(await screen.findByRole('button',{name:/Клубная клюшка/}));
+    expect(await screen.findByLabelText('Клюшка · ∞')).toBeVisible();
+    expect(writes.some(url=>url.includes('/inventory/equipment'))).toBe(false);
   });
 
   it('updates the Mix break countdown across second boundaries between polls', async () => {
@@ -1117,6 +1287,7 @@ describe('DailyScreen', () => {
       settled_at: null,
       state_revision: 0,
       match_seed: 'ice',
+      stick_effects: {...STICK_NEUTRAL,aim:82.2,adaptiveGap:true},
       ...(duelKind === 'rhythm' ? { current_period_shots: 5 } : {}),
       server_now: new Date(now).toISOString(),
       ends_at: new Date(now + 600000).toISOString(),
@@ -1190,11 +1361,12 @@ describe('DailyScreen', () => {
     );
     expect(props?.canStartAction?.()).toBe(false);
     expect(props?.sceneTimeScale?.(1000)).toBe(0);
-    for (const ms of [50, 777, 2000, 3000, 8900]) {
+    for (const ms of [50, 777, 2000, 3000, 8900, ...Array.from({length:200},(_,i)=>i*47)]) {
       const offsets = getSessionPhaseOffsets('ice');
       const expected = classicShot({
         attack: a,
         defense: b,
+        aim:82.2,adaptiveGap:true,
         sceneMs: ms,
         shooterMs: ms,
         seed: 's',
@@ -1208,7 +1380,7 @@ describe('DailyScreen', () => {
           shotIndex: 1,
           phaseOffsets: offsets,
         } as PlayViewModule.PlayShotContext),
-      ).toEqual({ ...expected.result, post: expected.post, contactMs: expected.flightMs });
+      ).toEqual({ ...expected.result, post: expected.post, contactMs: expected.flightMs, saveBox: expected.saveBox });
     }
     if (duelKind === 'rhythm') {
       expect(screen.getByText('Серия 4')).toBeInTheDocument();
@@ -1228,7 +1400,7 @@ describe('DailyScreen', () => {
         } as PlayViewModule.PlayShotContext);
         props!.onResultVisibilityChange?.(true);
       });
-      notify(1606, 1606 - 502 / 0.7, 2);
+      notify(1615, 1615 - 502 / 0.7, 2);
       expect(screen.getByLabelText('Очки за бросок')).toHaveTextContent('Меткий+1,4');
       notify(385, 385, 1);
       expect(screen.queryByLabelText('Очки за бросок')).toBeNull();
@@ -1901,8 +2073,36 @@ describe('DailyScreen', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });
 
+  it('splits duel gear between the player and goalie sides before readiness', async () => {
+    const { inventoryWithItems } = await import('../section-preview/fixtures.js');
+    const now = Date.now();
+    const match: AmateurDuelMatchState = {
+      ...settledDuelMatch, status: 'ready_check', outcome: null, settled_at: null,
+      winner_user_id: null, settled_reason: null, server_now: new Date(now).toISOString(),
+      ready_expires_at: new Date(now + 60000).toISOString(), ends_at: new Date(now + 600000).toISOString(),
+      me: {...settledDuelMatch.me, state: 'loadout_pending', current_period: 0},
+    };
+    const inventory = {...inventoryWithItems, preferences:{replacementRules:{}, nutritionFor:'both'}};
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = input instanceof Request ? input.url : String(input);
+      return Response.json(url.includes('/matches/') ? {match} : inventory);
+    });
+    renderWith(['/?view=amateur&match=match-1&play=1']);
+    const player = await screen.findByLabelText('Инвентарь хоккеиста');
+    const goalie = screen.getByLabelText('Инвентарь вратаря');
+    expect(within(player).getAllByRole('button')).toHaveLength(3);
+    expect(within(player).getByRole('button', {name:/^Питание/})).toBeEnabled();
+    expect(within(goalie).getAllByRole('button')).toHaveLength(2);
+    expect(within(goalie).getByRole('button', {name:/^Коньки вратаря/})).toBeEnabled();
+    expect(within(goalie).getByRole('button', {name:/^Защита вратаря/})).toBeEnabled();
+    expect(player).toHaveClass('career-match-gear--duel');
+    expect(goalie).toHaveClass('career-match-gear--duel');
+    expect(player.parentElement?.style.left).toBeTruthy();
+    expect(goalie.parentElement?.style.right).toBeTruthy();
+  });
+
   it.each(['challenge', 'tournament'] as const)(
-    'locks rink inventory after readiness and during an active period in %s', async source => {
+    'locks rink inventory after readiness and hides it during an active period in %s', async source => {
       const now = Date.now();
       const match: AmateurDuelMatchState = {
         ...settledDuelMatch, source, status: 'ready_check',
@@ -1926,8 +2126,8 @@ describe('DailyScreen', () => {
         period_ends_at: new Date(now + 180000).toISOString(),
         me: {...match.me, state: 'period_active', current_period: 1},
       }));
-      const activeSlots = await screen.findByLabelText('Инвентарь дуэли');
-      for (const button of within(activeSlots).getAllByRole('button')) expect(button).toBeDisabled();
+      await waitFor(() => expect(screen.queryByLabelText('Выбор инвентаря')).toBeNull());
+      expect(screen.queryByLabelText('Инвентарь дуэли')).toBeNull();
     },
   );
 
@@ -2078,7 +2278,7 @@ describe('DailyScreen', () => {
         dialog: 'Коньки',
         title: 'Обычные коньки',
         copy: 'Возможны спотыкания',
-        artwork: '/inventory/skates-base.webp',
+        artwork: '/locker-room/v1/skates.webp',
         purchasedTitle: 'Коньки Профи',
       },
       {
@@ -2086,7 +2286,7 @@ describe('DailyScreen', () => {
         dialog: 'Питание',
         title: 'Без питания',
         copy: 'Игрок будет уставать',
-        artwork: '/inventory/nutrition-none.webp',
+        artwork: '/locker-room/v1/nutrition-empty.webp',
         purchasedTitle: 'Энерго-комплекс',
       },
       {
@@ -2094,7 +2294,7 @@ describe('DailyScreen', () => {
         dialog: 'Клюшка',
         title: 'Обычная клюшка',
         copy: 'Шайба будет лететь медленно',
-        artwork: '/inventory/stick-base.webp',
+        artwork: '/locker-room/v1/stick.webp',
         purchasedTitle: 'Клюшка Профи',
       },
     ];
@@ -2112,6 +2312,8 @@ describe('DailyScreen', () => {
       const purchasedOption = within(dialog).getByRole('button', {
         name: new RegExp(item.purchasedTitle),
       });
+      expect(option.querySelector('[data-tier]')).toBeNull();
+      expect(purchasedOption.querySelector('[data-tier=gold]')).toBeInTheDocument();
       const baseImage = option.querySelector('img');
       const purchasedImage = purchasedOption.querySelector('img');
       const purchasedTitle = within(purchasedOption).getByText(item.purchasedTitle);
@@ -2139,7 +2341,7 @@ describe('DailyScreen', () => {
     const career={...classicTeam(athlete,athlete,{skates:3,stick:3}),gearVersion:151,sceneMs:2000,skaterMs:1300};
     const seen=vi.spyOn(PlayViewModule,'PlayView').mockImplementation(()=><div data-testid="classic-shot"/>);
     vi.mocked(fetch).mockImplementation(async()=>new Response(JSON.stringify({
-      ...classicIdleState,career,state:'period_active',current_period:1,
+      ...classicIdleState,career,aim:67.5,state:'period_active',current_period:1,
       period_started_at:new Date().toISOString(),period_ends_at:new Date(Date.now()+60000).toISOString(),
       loadout_editable:false,
     }),{status:200,headers:{'content-type':'application/json'}}));
@@ -2147,7 +2349,7 @@ describe('DailyScreen', () => {
     await screen.findByTestId('classic-shot');
     expect(seen.mock.lastCall?.[0].iceFatigue).toEqual({ skater: career });
     expect(seen.mock.lastCall?.[0]).toMatchObject({initialSceneElapsedMs:2000,initialShooterElapsedMs:1300,
-      freezeShooterInFlight:true,stickEffects:{career:{edge:1,postCut:0.25}}});
+      freezeShooterInFlight:true,stickEffects:{aim:67.5,career:{edge:1,postCut:0.25}}});
   });
 
   it('locks classic inventory circles while a period is active', async () => {
@@ -7465,6 +7667,15 @@ describe('DailyScreen', () => {
     expect(monthlyExpress?.parentElement).toHaveTextContent('Экспресс: осталось 39 из 43');
   });
 
+  it('keeps invite comparison keyboard actions inside the card without opening a match', () => {
+    const onOpen = vi.fn();
+    render(<DuelListCard match={{ ...settledDuelMatch, status: 'invited' }} onOpen={onOpen} />);
+    const compare = screen.getByRole('button', { name: 'Сравнить составы' });
+    fireEvent.keyDown(compare, { key: 'Enter' });
+    fireEvent.keyDown(compare, { key: ' ' });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it('renders plain duel metadata and muted invite actions', async () => {
     const currentMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
@@ -7540,6 +7751,7 @@ describe('DailyScreen', () => {
     expect(currentStatus.querySelector('[aria-hidden="true"]')).not.toBeInTheDocument();
 
     const incomingRegion = await screen.findByRole('region', { name: 'Входящие приглашения' });
+    expect(within(incomingRegion).getByRole('button', { name: 'Сравнить составы' })).toHaveTextContent('Мария Север');
     expect(within(incomingRegion).queryByLabelText('Статус: Вас вызвали')).not.toBeInTheDocument();
     const venue = within(incomingRegion).getByLabelText('Площадка: Нейтральное поле');
     expect(venue).toHaveClass('duel-card-venue');
@@ -7664,15 +7876,15 @@ describe('DailyScreen', () => {
     expect(lockerSlots[2]).toHaveAccessibleName('Питание: Без питания. Базовый вариант');
     expect(lockerSlots[0]?.querySelector('img')).toHaveAttribute(
       'src',
-      expect.stringContaining('/inventory/skates-base.webp'),
+      expect.stringContaining('/locker-room/v1/skates.webp'),
     );
     expect(lockerSlots[1]?.querySelector('img')).toHaveAttribute(
       'src',
-      expect.stringContaining('/inventory/stick-base.webp'),
+      expect.stringContaining('/locker-room/v1/stick.webp'),
     );
     expect(lockerSlots[2]?.querySelector('img')).toHaveAttribute(
       'src',
-      expect.stringContaining('/inventory/nutrition-none.webp'),
+      expect.stringContaining('/locker-room/v1/nutrition-empty.webp'),
     );
     expect(await screen.findByRole('button', { name: 'Восстановление: 90 минут' })).toHaveTextContent(
       'В запасе: 90 минут',
@@ -8379,7 +8591,10 @@ describe('DailyScreen', () => {
     expect(status).toHaveClass('duel-card-status');
     expect(status.parentElement).toHaveClass('duel-card-heading');
     expect(status.parentElement).toContainElement(opponentName);
-    expect(status.previousElementSibling).toBe(opponentName);
+    const compare = screen.getByRole('button', { name: 'Сравнить составы' });
+    expect(compare).toContainElement(opponentName);
+    expect(status.previousElementSibling).toBe(compare.parentElement);
+    expect(compare.parentElement).toHaveStyle({ minWidth: '0' });
     expect(designSystemCss).toMatch(
       /\.duel-card-details\s*\{[^}]*display:\s*grid;[^}]*justify-items:\s*start;/s,
     );
@@ -9901,6 +10116,7 @@ describe('DailyScreen', () => {
     const expressMatch: AmateurDuelMatchState = {
       ...settledDuelMatch,
       gainedUnits: [200,0,200,300,300,300],
+      gainedLevels: [1/3,0,1/3,0.5,0.125,0.5],
       earned_reward: { stars: 5, experience: 5 },
       ...{fight_rewards: [{fight_id:'one',won:true,stars:1,experience:1},{fight_id:'two',won:false,stars:0,experience:1}]},
       me: {
@@ -9945,8 +10161,10 @@ describe('DailyScreen', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Результат дуэли' });
     expect(dialog).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Прогресс вратаря')).toHaveTextContent('Защита+1');
-    expect(within(dialog).getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Сила+0,667');
+    // The rink has its own stacking context below the floating game and chat buttons.
+    expect(dialog.parentElement).toBe(document.body);
+    expect(within(dialog).getByLabelText('Прогресс вратаря')).toHaveTextContent('Защита+0,125');
+    expect(within(dialog).getByLabelText('Прогресс хоккеиста')).toHaveTextContent('Сила+0,333');
     const fightResults = within(dialog).getAllByLabelText('Результат драки');
     expect(fightResults).toHaveLength(2);
     expect(fightResults[1]).toHaveTextContent('Драка: поражение');

@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Backpack } from 'lucide-react';
+import { Backpack, Shield, Shirt } from 'lucide-react';
 import { fetchMyInventory, type EquipmentPatch } from '../api/inventory.js';
 import { useGameMenu } from '../city/GameMenuContext.js';
 import { CareerMatchGear } from './CareerMatchGear.js';
 import { FatigueBar } from './CareerSoloPanel.js';
+
+export function useTrainingInventory(enabled: boolean) {
+  return useQuery({ queryKey: ['inventory', 'me'], queryFn: fetchMyInventory, enabled });
+}
 
 export function TrainingSetup({
   children,
@@ -26,11 +30,7 @@ export function TrainingSetup({
   error?: string | null;
 }) {
   const { setShortcutHost } = useGameMenu();
-  const inventory = useQuery({
-    queryKey: ['inventory', 'me'],
-    queryFn: fetchMyInventory,
-    enabled: mode !== 'beginner',
-  });
+  const inventory = useTrainingInventory(mode !== 'beginner');
   const joint = mode === 'own';
   const drill = mode === 'goalie';
   const athletes: Array<'player' | 'goalie'> = joint
@@ -49,6 +49,7 @@ export function TrainingSetup({
           {athletes.map((role) => {
             const goalie = role === 'goalie';
             const fatigue = goalie ? goalieFatigue : playerFatigue;
+            const Icon = goalie ? Shield : Shirt;
             return (
               <div
                 className="daily-gear-row"
@@ -57,6 +58,12 @@ export function TrainingSetup({
                 aria-label={goalie ? 'Подготовка вратаря' : 'Подготовка хоккеиста'}
               >
                 {fatigue != null && <FatigueBar value={fatigue} goalie={goalie} />}
+                {joint && fatigue == null && (
+                  <strong>
+                    <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                    {goalie ? 'Вратарь' : 'Хоккеист'}
+                  </strong>
+                )}
                 {mode !== 'beginner' && inventory.data?.preferences && (
                   <>
                     {!joint && (
