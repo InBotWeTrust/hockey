@@ -273,7 +273,7 @@ function ClassicBarScene({
   );
 }
 
-export type BarSceneProps=Parameters<typeof ClassicBarScene>[0];
+export type BarSceneProps=Parameters<typeof ClassicBarScene>[0] & { novice?: boolean };
 export function BarScene(props:BarSceneProps){
  const art=new URLSearchParams(location.search).get('bar-art');
  const localMap=import.meta.env.DEV&&location.pathname.endsWith('/durak-preview.html')&&(art==='map-v29'||art==='map-v30');

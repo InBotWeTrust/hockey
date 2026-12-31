@@ -5,7 +5,7 @@ import { UserProfileSheet } from '../chat/components/UserProfileSheet.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { BarGamesLobby } from './games/BarGamesLobby.js';
-import { GAME_CHOICES } from './barLobbyNavigation.js';
+import { availableBarGames } from './useBarNovice.js';
 function currentSeason() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Moscow',
@@ -19,6 +19,7 @@ function currentSeason() {
 import type { OnlineBarGame } from './barLobbyNavigation';
 import type { UserPickerItem } from '../chat/api';
 export function Scoreboard({
+  novice,
   style,
   label,
   disabled,
@@ -28,6 +29,7 @@ export function Scoreboard({
   onOpen,
   onResume,
 }: {
+  novice: boolean;
   onResume: () => void;
   selection: OnlineBarGame | null;
   onChoose: (id: OnlineBarGame) => void;
@@ -37,9 +39,10 @@ export function Scoreboard({
   paused: boolean;
   onOpen: (id: OnlineBarGame) => void;
 }) {
+  const games = availableBarGames(novice);
   const [automaticIndex, setAutomaticIndex] = useState(0);
   const index =
-    selection === null ? automaticIndex : GAME_CHOICES.findIndex((game) => game.id === selection);
+    selection === null ? automaticIndex % games.length : Math.max(0, games.findIndex((game) => game.id === selection));
   const screen = useRef<HTMLButtonElement>(null);
   const wheelGesture = useRef({ at: -Infinity, delta: 0, done: false });
   const start = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -47,10 +50,10 @@ export function Scoreboard({
   const [direction, setDirection] = useState(1);
   const step = (delta: number) => {
     setDirection(delta);
-    onChoose(GAME_CHOICES[(index + delta + GAME_CHOICES.length) % GAME_CHOICES.length]!.id);
+    onChoose(games[(index + delta + games.length) % games.length]!.id);
   };
   const [held, setHeld] = useState(false);
-  const item = GAME_CHOICES[index]!;
+  const item = games[index]!;
   useEffect(() => {
     const el = screen.current;
     if (!el || disabled || paused) return;
@@ -85,7 +88,7 @@ export function Scoreboard({
       timer = window.setTimeout(
         () => {
           setDirection(1);
-          setAutomaticIndex((index + 1) % GAME_CHOICES.length);
+          setAutomaticIndex((index + 1) % games.length);
           if (selection !== null) onResume();
         },
         selection === null ? 4500 : 10000,
@@ -99,7 +102,7 @@ export function Scoreboard({
       reduce.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [disabled, paused, held, selection, index, onResume]);
+  }, [disabled, paused, held, selection, index, games.length, onResume]);
   return (
     <button
       ref={screen}
@@ -239,10 +242,10 @@ export function Scoreboard({
             </g>
           </g>
           <g transform="translate(100 109) skewX(-12)">
-            {GAME_CHOICES.map((game, i) => (
+            {games.map((game, i) => (
               <rect
                 key={game.id}
-                x={(i - 3) * 13 - 5}
+                x={(i - (games.length - 1) / 2) * 13 - 5}
                 width="10"
                 height="3"
                 fill={i === index ? '#fff' : '#94cfff'}
@@ -264,12 +267,14 @@ export function Scoreboard({
 export type TerminalTab = 'play' | 'rating';
 
 export function BarTerminal({
+  novice,
   tab,
   select,
   initial,
   onChoose,
   close,
 }: {
+  novice: boolean;
   tab: TerminalTab;
   select: (tab: TerminalTab) => void;
   initial: OnlineBarGame;
@@ -310,6 +315,7 @@ export function BarTerminal({
         onChange={select}
       />
       <BarGamesLobby
+        novice={novice}
         initial={initial}
         onChoose={onChoose}
         embedded

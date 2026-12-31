@@ -163,3 +163,21 @@ it.each([
     await app.close();
   }
 });
+
+it('checks rating access before serving cached results', async () => {
+  const app = Fastify();
+  let completed = false;
+  app.decorate('pg', { query: vi.fn(async () => ({ rows: [{ completed }] })) } as unknown as Pool);
+  registerBarNoviceAccess(app);
+  const cached = vi.fn(async () => ({ rating: [] }));
+  app.get('/bar/rating', { preHandler: [async (req) => { req.user = { id: 'player' }; }] }, cached);
+  const get = async (scope: string) =>
+    (await app.inject({ url: '/bar/rating?season_key=2026-12&scope=' + scope })).statusCode;
+  const locked = ['cards', 'checkers', 'battleship'];
+  for (const scope of locked) expect(await get(scope)).toBe(403);
+  expect(cached).not.toHaveBeenCalled();
+  for (const scope of ['darts', 'billiards', 'ochko', 'armwrestling']) expect(await get(scope)).toBe(200);
+  completed = true;
+  for (const scope of locked) expect(await get(scope)).toBe(200);
+  await app.close();
+});
