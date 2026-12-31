@@ -36,3 +36,31 @@ it('shares the app lock with a chat modal when loading finishes first', () => {
  expect(root).not.toHaveAttribute('aria-hidden');
  root.remove();
 });
+
+it('keeps the original shield available after a retry and releases it after the map', async () => {
+  const initial = document.createElement('main');
+  initial.id = 'initial-launch';
+  initial.className = 'snow-launch';
+  document.body.append(initial);
+  try {
+    const retry = vi.fn();
+    const view = render(<StartupSplash />);
+    view.rerender(<StartupSplash message="Ошибка" retry={retry} />);
+    await Promise.resolve();
+    expect(initial.isConnected).toBe(true);
+    expect(initial).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(retry).toHaveBeenCalledOnce();
+    view.rerender(<StartupSplash />);
+    expect(initial).toBeVisible();
+    view.rerender(<section><StartupSplash /></section>);
+    await Promise.resolve();
+    expect(document.querySelectorAll('.snow-launch')).toHaveLength(1);
+    expect(initial).toBeVisible();
+    view.unmount();
+    await Promise.resolve();
+    expect(initial.isConnected).toBe(false);
+  } finally {
+    initial.remove();
+  }
+});
