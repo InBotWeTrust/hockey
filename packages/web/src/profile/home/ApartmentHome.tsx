@@ -1,3 +1,4 @@
+import { AvatarImage } from '../../components/AvatarImage.js';
 import { apartmentInteractiveObjects, type ApartmentShortcut } from './apartmentInteractiveObjects.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -421,7 +422,7 @@ export function ApartmentHome({
               onClick={(e) => openPage('profile', e.currentTarget)}
             >
               {profile.data?.avatarUrl ? (
-                <img src={profile.data.avatarUrl} alt="Аватар игрока" />
+                <AvatarImage src={profile.data.avatarUrl} alt="Аватар игрока" />
               ) : (
                 <span>{profile.data?.displayName.trim().charAt(0) || <UserRound size={20} />}</span>
               )}

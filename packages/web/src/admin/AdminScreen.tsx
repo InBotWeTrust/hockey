@@ -1,3 +1,4 @@
+import { AvatarImage } from '../components/AvatarImage.js';
 import {CareerEconomy} from './CareerEconomy.js';
 import {
   type CSSProperties,
@@ -2234,7 +2235,7 @@ function UserAvatar({ user }: { user: AdminUser }): JSX.Element {
   const initial = user.displayName.charAt(0).toUpperCase() || '?';
   if (user.avatarUrl) {
     return (
-      <img
+      <AvatarImage
         src={user.avatarUrl}
         alt=""
         style={{ width: 42, height: 42, borderRadius: 999, objectFit: 'cover' }}
@@ -2849,7 +2850,7 @@ function IdentityAvatar({ identity }: { identity: AdminIdentity }): JSX.Element 
   const initial = identity.displayName.charAt(0).toUpperCase() || '?';
   if (identity.avatarUrl) {
     return (
-      <img
+      <AvatarImage
         src={identity.avatarUrl}
         alt=""
         style={{
@@ -3743,7 +3744,7 @@ function AdminChatAvatarControl({
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         {avatarUrl ? (
-          <img
+          <AvatarImage
             src={avatarUrl}
             alt=""
             style={{ width: 38, height: 38, borderRadius: 999, objectFit: 'cover', flexShrink: 0 }}
@@ -5125,7 +5126,7 @@ function MismatchLogCard({ log }: { log: AdminMismatchLog }): JSX.Element {
         }}
       >
         {log.userAvatarUrl ? (
-          <img
+          <AvatarImage
             src={log.userAvatarUrl}
             alt=""
             style={{ width: 42, height: 42, borderRadius: 999, objectFit: 'cover' }}

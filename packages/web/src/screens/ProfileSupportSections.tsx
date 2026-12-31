@@ -17,7 +17,7 @@ import { getTelegramMiniApp } from '../auth/telegramMiniApp.js';
 import { OFFICIAL_ACCOUNT_AVATAR_URL } from '../chat/chatAvatar.js';
 import { AccessibleModal } from '../components/AccessibleModal.js';
 import { AndroidAppCard } from '../components/AndroidAppCard.js';
-import { AdminAndroidReleaseOnly } from '../components/AdminAndroidReleaseOnly.js';
+import { AndroidReleaseAccess } from '../components/AndroidReleaseAccess.js';
 import { isNativeAndroid } from '../platform/runtime.js';
 import { nativePush } from '../platform/push.js';
 
@@ -867,7 +867,7 @@ export function ProfileSupportSections({ profileReady, section = 'all' }: { prof
         </>
       )}
 
-      <AdminAndroidReleaseOnly>
+      <AndroidReleaseAccess>
         <>
           <div className="section-label" style={{ marginBottom: 8 }}>
             Мобильное приложение
@@ -876,7 +876,7 @@ export function ProfileSupportSections({ profileReady, section = 'all' }: { prof
             <AndroidAppCard />
           </div>
         </>
-      </AdminAndroidReleaseOnly>
+      </AndroidReleaseAccess>
 
       </>}
       {section !== 'notifications' && <>

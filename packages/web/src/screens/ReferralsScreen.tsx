@@ -1,3 +1,4 @@
+import { AvatarImage } from '../components/AvatarImage.js';
 import { useVenueAttention, useVenueNavigation } from '../components/VenuePanorama.js';
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,7 +46,7 @@ function ReferralSection({ level, title, onSelect }: { level: ReferralLevel; tit
     ) : <div className="glass referral-player-list">
       {query.isLoading ? <p className="referral-empty">Загружаем…</p> : null}
       {items.map((player) => <button type="button" className="referral-player" key={player.userId} onClick={() => onSelect({ userId: player.userId, displayName: player.displayName, avatarUrl: player.avatarUrl, accountKind: 'player' })}>
-        <span className="referral-player__avatar">{player.avatarUrl ? <img src={player.avatarUrl} alt="" /> : player.displayName.charAt(0).toUpperCase()}</span>
+        <span className="referral-player__avatar">{player.avatarUrl ? <AvatarImage src={player.avatarUrl} alt="" /> : player.displayName.charAt(0).toUpperCase()}</span>
         <span className="referral-player__copy">
           <strong>{player.displayName}</strong>
           <small>

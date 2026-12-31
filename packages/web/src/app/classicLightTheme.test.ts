@@ -32,3 +32,35 @@ it('keeps neutral glass overrides off historical light surfaces', () => {
   document.body.innerHTML = '';
   delete document.documentElement.dataset.theme;
 });
+
+it('increases light card opacity only in the Android shell', () => {
+  const style = document.createElement('style');
+  style.textContent = readFileSync('src/app/classic-light-theme.css', 'utf8');
+  const root = document.documentElement;
+  const shell = document.createElement('div');
+  shell.className = 'app-shell app-shell--unified-glass';
+  document.head.append(style);
+  document.body.append(shell);
+  try {
+    root.dataset.theme = 'light';
+    const color = () => getComputedStyle(root).getPropertyValue('--liquid-card-bg').trim();
+    const surface = () => getComputedStyle(shell).getPropertyValue('--surface-card-bg').trim();
+    for (const mode of ['app-standalone', 'app-telegram', 'app-ios-standalone']) {
+      root.classList.add(mode);
+      expect(color()).toBe('rgba(226, 233, 241, 0.64)');
+      expect(surface()).toBe(color());
+      root.classList.remove(mode);
+    }
+    root.classList.add('app-native-android');
+    expect(color()).toBe('rgba(226, 233, 241, 0.87)');
+    expect(surface()).toBe('var(--liquid-card-bg)');
+    root.dataset.theme = 'dark';
+    expect(color()).toBe('');
+    expect(surface()).toBe('');
+  } finally {
+    root.classList.remove('app-native-android', 'app-standalone', 'app-telegram', 'app-ios-standalone');
+    delete root.dataset.theme;
+    shell.remove();
+    style.remove();
+  }
+});

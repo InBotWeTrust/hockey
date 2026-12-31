@@ -26,6 +26,7 @@ export interface State extends OchkoState {
   series: Series;
   character: boolean;
   roundPauseMs?: number;
+  variedBluffs?: true;
   cheatBudget: number;
   cheatSeed: number;
   actualAward: number;
@@ -51,9 +52,11 @@ export function create(
   seed: number,
   roundPauseMs?: number,
   totalRounds = 4,
+  engineVersion = 26,
 ): State {
   const base = createOchkoFromDeck(cards, now);
   const chance = (seed >>> 0) % 100;
+  const variedBluffs = character && engineVersion >= 27;
   const g: State = {
     ...base,
     ...(roundPauseMs === undefined ? {} : {roundPauseMs}),
@@ -61,7 +64,10 @@ export function create(
     done: [false, false],
     golden: [false, false],
     character,
-    cheatBudget: chance < 40 ? 0 : chance < 95 ? 1 : 2,
+    ...(variedBluffs ? { variedBluffs: true as const } : {}),
+    cheatBudget: variedBluffs
+      ? (chance < 2 ? 0 : chance < 7 ? 1 : chance < 16 ? 2 : 3)
+      : (chance < 40 ? 0 : chance < 95 ? 1 : 2),
     cheatSeed: seed,
     actualAward: 0,
     stoppedAt: [null, null],
@@ -188,7 +194,8 @@ export function advance(state: State, now: number): State {
       s.phase = 'reveal';
       g.actualAward = g.scores[1];
       s.declared = g.actualAward;
-      if (g.character && g.cheatBudget > 0 && g.actualAward > 0 && g.actualAward < 21) {
+      if (g.character && g.cheatBudget > 0 && g.actualAward > 0 && g.actualAward < 21 &&
+          (!g.variedBluffs || rng(g) * ((s.totalRounds ?? 4) - s.round + 1) < g.cheatBudget)) {
         s.declared += Math.min(21 - g.actualAward, 1 + Math.floor(rng(g) * 3));
         g.cheatBudget--;
       }
@@ -305,4 +312,25 @@ export function view(g: State, p: Player, now: number): View {
       : pair(p === 0 ? g.golden[0] : false, p === 1 ? g.golden[1] : false),
     series: s,
   };
+}
+
+// Compare the value of standing with one more draw using only revealed cards.
+export function grigoryShouldHit(hand: number[], series: Series): boolean {
+  const score = total(hand);
+  if (score >= 21) return false;
+  const lead = series.totals[1] - series.totals[0];
+  const last = series.round === (series.totalRounds ?? 4);
+  if (last && lead + score > 21) return false;
+  const seen = new Set([...hand, ...series.history.flatMap(round => round.hands.flat())]);
+  // In the final round protect a lead, or chase a typical opponent score if behind.
+  const value = (points: number) => last ? Math.min(21, Math.max(0, points + lead)) : points;
+  let gain = 0;
+  let canCatchUp = false;
+  for (let card = 0; card < 36; card++) {
+    if (seen.has(card)) continue;
+    const next = award(total([...hand, card]));
+    gain += value(next) - value(score);
+    if (next > score) canCatchUp = true;
+  }
+  return gain > 0 || (last && lead < 0 && lead + score < 15 && canCatchUp);
 }

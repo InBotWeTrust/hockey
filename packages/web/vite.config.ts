@@ -21,6 +21,21 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: 'hockey-non-blocking-startup-css',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          if (!html.includes('name="hockey-startup-css" content="non-blocking"')) return html;
+          return html
+            .replace(/\s*<meta name="hockey-startup-css" content="non-blocking" \/>/, '')
+            .replace(
+              /<link rel="stylesheet" crossorigin href="([^"]+\.css)">/,
+              `<link id="hockey-app-styles" rel="stylesheet" crossorigin href="$1" media="print">`,
+            );
+        },
+      },
+    },
+    {
       name: 'hockey-exclude-local-artwork',
       writeBundle(options) {
         const output = options.dir ?? 'dist';
@@ -64,6 +79,7 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: [
         'icons/icon-512.png',
+        'icons/app-logo.webp',
         'icons/icon-192.png',
         'icons/apple-touch-icon.png',
         'icons/notification-badge.png',
@@ -100,6 +116,16 @@ export default defineConfig({
         })],
         runtimeCaching: [
           cosmeticsRuntimeCache,
+          {
+            urlPattern: ({ url }) => url.origin === self.location.origin &&
+              /^\/bar\/(?:map-v\d+|emotions\/[a-z]+|greetings|novice-furniture-v\d+)\/[\w-]+\.webp$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hockey-bar-scene-v1',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 96, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
           {
             urlPattern: ({url}) => url.origin === self.location.origin && url.pathname.startsWith('/maps/studio-20261110/'),
             handler: 'CacheFirst',

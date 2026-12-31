@@ -1,3 +1,4 @@
+import { chooseMariaAction } from './mariaStrategy.js';
 import { createCharacterReactionPlan, observeMariaAction, queueCharacterReaction, tickCharacterReaction, type CharacterReactionPlan } from './characterReactions.js';
 import { emptyPoolReactions, type PoolReactions } from '@hockey/game-core';
 import { resetCardReactions } from './cardReactionState.js';
@@ -27,7 +28,7 @@ type Match = {
   ended_at: Date | null;
   created_at: Date;
 };
-type MariaMatch = { id:string; user_id:string; state:{ game: durak.Game; telemetry: DurakAchievementTelemetry; characterReactions?: CharacterReactionPlan }; deadline_at:Date|null; ended_at:Date|null; started_at:Date };
+type MariaMatch = { id:string; user_id:string; state:{ game: durak.Game; strategy?: 2; telemetry: DurakAchievementTelemetry; characterReactions?: CharacterReactionPlan }; deadline_at:Date|null; ended_at:Date|null; started_at:Date };
 export async function cardTransaction<T>(
   pool: Pool,
   run: (client: PoolClient, now: number) => Promise<T>,
@@ -457,7 +458,9 @@ async function reconcileMaria(client: PoolClient, row: MariaMatch, now: number) 
   let deadline = row.deadline_at.getTime();
   for (let i=0;i<100 && game.result === null && deadline <= now;i++) {
     const actor = durak.activePlayer(game);
-    const action = actor===1?mariaAction(game):durak.timeoutAction(game, actor);
+    const action = actor === 1
+      ? (row.state.strategy === 2 ? chooseMariaAction(game) : mariaAction(game))
+      : durak.timeoutAction(game, actor);
     if (!action) break;
     const next = durak.applyAction(game, actor, action);
     observeDurakGameTransition(row.state.telemetry, game, next, actor, action);
@@ -484,7 +487,7 @@ export async function startMariaMatch(pool: Pool, user: string) {
     const id = randomUUID();
     await admitVisitorGame(client, user, 'maria', id, now);
     const game = durak.createGame(() => randomInt(0, 0x100000000) / 0x100000000);
-    const state = { game, telemetry: createDurakAchievementTelemetry(game), characterReactions:createCharacterReactionPlan(`${id}:maria`,now) };
+    const state = { game, strategy: 2 as const, telemetry: createDurakAchievementTelemetry(game), characterReactions:createCharacterReactionPlan(`${id}:maria`,now) };
     const deadline = new Date(now + mariaDuration(game));
     await client.query('insert into bar_maria_matches(id,user_id,state,deadline_at) values($1,$2,$3,$4)',[id,user,JSON.stringify(state),deadline]);
     return mariaView({id,user_id:user,state,deadline_at:deadline,ended_at:null,started_at:new Date(now)}, now);

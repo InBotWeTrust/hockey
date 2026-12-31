@@ -37,7 +37,7 @@ export type BarGameAction =
   | { type: 'naval-attack'; x: number; y: number; salvo: boolean; vertical: boolean }
   | { type: 'naval-move'; x: number; y: number }
   | { type: 'surrender' };
-export const ENGINE_VERSION = 26;
+export const ENGINE_VERSION = 27;
 export const CHECKERS_STEP_MS = 450;
 export const TURN_MS = 40000;
 export const DART_FLIGHT_MS = 700;
@@ -72,6 +72,7 @@ function supportedVersion(version: number): boolean {
     version === 23 ||
     version === 24 ||
     version === 25 ||
+    version === 26 ||
     version === ENGINE_VERSION
   );
 }
@@ -460,7 +461,10 @@ function advanceInternal(m: Runtime, now: number, transitions?: Array<[Runtime, 
       const at = Math.max(n.botAt ?? 0, g.dealUntil[1]);
       g = series.advance(g, at);
       if (g.series.phase !== 'play' || g.done[1]) break;
-      g = series.act(g, 1, g.scores[1] < 17 ? 'hit' : 'stand', g.series.round, at);
+      const hit = m.engineVersion >= 27
+        ? series.grigoryShouldHit(g.hands[1], g.series)
+        : g.scores[1] < 17;
+      g = series.act(g, 1, hit ? 'hit' : 'stand', g.series.round, at);
       n = { ...n, botAt: at + 3700 };
     }
     const result = seriesRuntime(n, series.advance(g, now), now);
@@ -727,6 +731,7 @@ function createSeries(seed: number, now: number, computer: boolean, version: num
     seed,
     version >= 17 ? 3000 : undefined,
     version >= 20 && computer ? 5 : 4,
+    version,
   );
 }
 function seriesRuntime(m: Runtime, g: series.State, now: number): Runtime {

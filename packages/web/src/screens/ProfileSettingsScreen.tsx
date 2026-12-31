@@ -1,3 +1,4 @@
+import { AvatarImage } from '../components/AvatarImage.js';
 import {SectionLoading} from '../components/SectionLoading.js';
 import { ChatPositionSettings } from '../components/ChatPositionSettings.js';
 import {CitySettings} from '../city/CitySettings.js';
@@ -215,7 +216,7 @@ export function ProfileSettingsScreen(): JSX.Element {
             aria-label={`Аккаунт ${providerLabel}`}
           >
             {accountAvatar ? (
-              <img src={accountAvatar} alt="" aria-hidden />
+              <AvatarImage src={accountAvatar} alt="" aria-hidden />
             ) : (
               <span className="profile-registration-account__avatar" aria-hidden>
                 {accountName.charAt(0).toUpperCase() || '?'}
@@ -248,7 +249,7 @@ export function ProfileSettingsScreen(): JSX.Element {
             <div className="profile-customization-card__avatar-row">
               <div className="profile-customization-card__avatar">
                 {avatarPreviewUrl || data?.avatarUrl ? (
-                  <img
+                  <AvatarImage
                     src={avatarPreviewUrl ?? data?.avatarUrl ?? undefined}
                     alt="Текущий аватар"
                   />

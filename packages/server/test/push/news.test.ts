@@ -76,6 +76,15 @@ describe.skipIf(!hasIntegrationEnv)('news push delivery', () => {
     });
 
     expect(result).toEqual({ total: 3, queued: 2, skipped: 1 });
+    await expect(
+      sendNewsPostPush(pool, {
+        senderUserId: admin.id,
+        title: 'Новости игры',
+        body: 'Большое обновление уже на льду',
+        url: '/chat/news',
+        tag: 'news-test',
+      }),
+    ).resolves.toEqual({ total: 3, queued: 0, skipped: 1 });
     const queued = await pool.query<{
       user_id: string;
       event_type: string;
@@ -101,5 +110,6 @@ describe.skipIf(!hasIntegrationEnv)('news push delivery', () => {
         }),
       ]),
     );
+    expect(queued.rows).toHaveLength(2);
   });
 });

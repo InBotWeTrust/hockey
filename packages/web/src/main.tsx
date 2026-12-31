@@ -50,7 +50,52 @@ if (!rootElement) {
   throw new Error('Root element #root not found');
 }
 
-void initializeApplicationAuth().finally(() => {
+function activateApplicationStyles(): Promise<void> {
+  const styles = document.getElementById('hockey-app-styles');
+  if (!(styles instanceof HTMLLinkElement) || styles.media !== 'print') return Promise.resolve();
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let retries = 0;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const loaded = () => finish();
+    const retry = () => {
+      if (settled) return;
+      if (retries === 1) {
+        // The application can surface its regular startup error instead of
+        // leaving the initial splash on screen forever when CSS is unavailable.
+        finish();
+        return;
+      }
+      retries += 1;
+      const url = new URL(styles.href, window.location.href);
+      url.searchParams.set('retry', String(retries));
+      styles.href = url.toString();
+    };
+    const failed = () => retry();
+    const completedBeforeSubscription = () => {
+      if (settled || styles.sheet) {
+        finish();
+        return;
+      }
+      const entries = performance.getEntriesByName(styles.href);
+      const resource = entries[entries.length - 1];
+      if (resource instanceof PerformanceResourceTiming && resource.responseEnd > 0) retry();
+    };
+
+    styles.addEventListener('load', loaded, { once: true });
+    styles.addEventListener('error', failed);
+    styles.media = 'all';
+    completedBeforeSubscription();
+    queueMicrotask(completedBeforeSubscription);
+  });
+}
+
+void Promise.allSettled([initializeApplicationAuth(), activateApplicationStyles()]).then(() => {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <MotionConfig reducedMotion="user">

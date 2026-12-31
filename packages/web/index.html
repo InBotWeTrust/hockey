@@ -12,17 +12,23 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#08182b" />
+    <meta name="hockey-startup-css" content="non-blocking" />
+    <style>
+      .snow-launch{position:fixed;inset:0;z-index:2000;overflow:hidden;background:radial-gradient(circle at 50% 39%,#56adf9 0,#174f87 17%,#09294e 34%,#010e23 72%)}
+      .snow-launch__shield{position:absolute;top:42%;left:50%;width:min(66vw,33dvh,360px);transform:translate(-50%,-50%);filter:drop-shadow(0 10px 10px #00132fd9);animation:launch-appear .7s ease-out}
+      .snow-launch__shield img{display:block;width:100%;height:auto;clip-path:polygon(50% 12.5%,57% 16%,66% 19.2%,79.6% 22.2%,81% 34%,81.1% 46%,80% 56%,78% 63%,75% 69%,71% 74%,65% 79%,57% 84%,50% 87.6%,43% 84%,35% 79%,29% 74%,25% 69%,22% 63%,20% 56%,18.9% 46%,19% 34%,20.4% 22.2%,34% 19.2%,43% 16%)}
+      .snow-launch__track{position:absolute;bottom:max(12%,calc(env(safe-area-inset-bottom) + 22px));left:50%;transform:translateX(-50%);width:min(53vw,270px);height:6px;border-radius:6px;background:#082a49;box-shadow:0 0 0 1px #4484b7}
+      .snow-launch__track::before{content:"";display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#30bfff,#60ecff 92%,white);box-shadow:2px 0 10px #29cbff;transform-origin:left;animation:launch-fill 2s ease-out both}
+      @keyframes launch-appear{from{opacity:.15}}@keyframes launch-fill{from{transform:scaleX(.03)}to{transform:scaleX(.58)}}
+      @media (prefers-reduced-motion:reduce){.snow-launch__shield,.snow-launch__track::before{animation:none!important}}
+    </style>
     <title>Ультимейт Хоккей</title>
   </head>
   <body style="margin: 0; background: #08182b">
     <div id="root">
-      <main
-        aria-label="Загрузка приложения"
-        style="min-height: 100dvh; display: grid; place-items: center; color: rgba(238, 246, 255, 0.82); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro', 'Segoe UI', Roboto, sans-serif; background: radial-gradient(ellipse at 68% 12%, rgba(59, 130, 246, 0.2), transparent 36%), radial-gradient(ellipse at 26% 88%, rgba(23, 79, 138, 0.24), transparent 42%), linear-gradient(165deg, #102137 0%, #08182b 52%, #050d18 100%)"
-      >
-        <div style="display: grid; justify-items: center; font-size: 16px; font-weight: 650">
-          <span>Идёт загрузка…</span>
-        </div>
+      <main class="snow-launch" role="status" aria-label="Загрузка приложения">
+        <div class="snow-launch__shield"><img src="data:image/webp;base64,UklGRoYEAABXRUJQVlA4IHoEAADQFwCdASpgAGAAPxFwr1EsJiQirxh7yYAiCWIAw1X0fHTutyF327hTV+sTHlfAcve0+vkHVjH0SCIpKARTEZGP4UUS7O679ISgANNN5ZnGqK7tvZRbk6WPpMyOGZ+5+m31/0OuPtRfmc6AV8TMCQBzpdoTNigkMnYyHOqgs8ZuqqyzZx0IMnBdoQ3cnCEWsZ/Xhw499prye01uaqGxImxR1yebvRb0Y5A1apZt9WlrJNEQyM+30BP6K1EsaZgKJ4XCbgtOjwqgAOkKM113spn11yED84/i7sRxk8Pr1S1ydcUUD9/ajIqKB/JSQ3AgBlGyoEFLgTiJS6JA4Y9kC5Lq1ssbJUD+TTjqBhe3VcPK/PiAXIEsg1iCM3HoZrETgbttikPLqryX/p699zIXfMXSXiYxtwn1EOeVD4MnnOUCcipJ3x2Bc+gXcJ7dTZMmw6iJKrBjmQQtsBPyHaSPs6lAP4H5pJQJ4j6BoCqzftokYLAxLK6JQTeRrxg9Gz885OlMzIfamjt/hvMpnVaXyinnQ3WVi/j32Hdt6ovUmBVG35F2vFdjJKT+zNdkGHFPmnQHVkeaY8v4PImRyiwRGf2e6yFFBXEvRbFh4fRnX//mxXonV4K5wRGOx81cmPfA9Yq3xW7x8IAnsHmOpA2amqlxTa7za4mQr2fZxZPLNpTW75NP2z1LSzWsQQ32Zq6OwR+ZL+Ys+f4sFkzaqOXHcDQegz+67dKNYiUFi3ZnARwMl4ui8D+mnyjnCyfo2zoyoYYMB1rpZwqqJWw2uzIiHOHHqVOP/VN83R7xofersE3ZL27KZkdyDzt9XeKk0EqfHCKY1iEHxzo0U3aqvXLXamIG150QK1xec1pF+wn0H6KQ8IBFVJGBu9hFNe2RQ4OVgS+IDRPr1RVWbgrXDz6Gy86gjVKP+HF26PQB7fd0OZzi1Z2UViLWGXTgODNdcNx1Tj8pTrcJytzIv9KR1qoNK24BIXGa6nWhrGAg84qlUU26R58HSEHUAKQYeadB/XrErnekgBEdtepZrUdMP0ybhjsyte0D7vWRw8WAmvzLH4VHjpHHhVnJybUREIIM4WxBSHxMWfbvnxhlO484O76D55gfSjQb4gHp2DOxw6Eg5Zk+QCw/p0sNKEYpfSjj3bXaSNjz+AbZFrq70MFGICCk4gHfO1ywLdt9x41ppTzJZmyC+LQVGEnL1c7s43wy2HPhomESKpIhbQARiVdf3HzHyAFP/zQYnipcvG4lOSS5TCM5ckmGLtcDU39VeUQb71oPSNuKs4saOC6E7gSOtfM9nQGLSGIF1yGQlJLykJMxmVUE6U+q5K4JJk6dtUDHesALZKiFJ+Bk1y9wwo3P/ATNm/yed35IO5J+urigV6AwYjJ602zByNoJkzWdP83BEJVIYgGnfBKyKZkCfgQK9QYGkLd/bHutO7ytde4h5TX8Jvl52psgOTAQfJAI6vYn7oZZPQTy4q++w2qlP1L4e3G8Rl1H1fpWIFm3gQd8gxv80z6n66XY3VuMXH5fwAA=" alt="" /></div>
+        <div class="snow-launch__track"></div>
       </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>

@@ -1,3 +1,4 @@
+import { AvatarImage } from './AvatarImage.js';
 import {ChevronRight} from 'lucide-react';
 
 export type GameScoreboardMetricTone = 'default' | 'timer' | 'muted' | 'warning' | 'danger';
@@ -209,7 +210,7 @@ export function GameScoreboard({
           aria-label={`${statusLine.id === 'opponent' ? 'Соперник' : 'Статус'}: ${statusLine.label}`}
         >
           {statusLine.avatarUrl ? (
-            <img className="game-scoreboard__status-avatar" src={statusLine.avatarUrl} alt="" />
+            <AvatarImage className="game-scoreboard__status-avatar" src={statusLine.avatarUrl} alt="" />
           ) : (
             <span className="game-scoreboard__status-avatar-fallback" aria-hidden="true">
               {statusLine.label.trim().charAt(0).toUpperCase() || '?'}

@@ -1,3 +1,4 @@
+import { AvatarImage } from '../../components/AvatarImage.js';
 import { useState } from 'react';
 
 interface UserAvatarProps {
@@ -10,7 +11,11 @@ interface UserAvatarProps {
   style?: React.CSSProperties;
 }
 
-export function UserAvatar({
+export function UserAvatar(props: UserAvatarProps): JSX.Element {
+  return <AvatarWithFallback key={props.avatarUrl} {...props} />;
+}
+
+function AvatarWithFallback({
   avatarUrl,
   name,
   size,
@@ -47,7 +52,7 @@ export function UserAvatar({
     >
       <span className="user-avatar__initial" data-initial={initial} aria-hidden />
       {avatarUrl && !imgError && (
-        <img
+        <AvatarImage
           src={avatarUrl}
           alt={alt}
           onError={() => setImgError(true)}

@@ -545,7 +545,7 @@ function PoolSpinPicker({
   );
 }
 export function PoolField({
-  cueKind='standard',engineVersion=25,equipmentControl,retainPowerWhenDisabled=false,veronikaCue=false,veronikaShot=false,
+  againstVeronika=false,cueKind='standard',engineVersion=25,equipmentControl,retainPowerWhenDisabled=false,veronikaCue=false,veronikaShot=false,
   game,
   balls,
   disabled,
@@ -557,6 +557,7 @@ export function PoolField({
   opponent = false,
   pregame = false,
 }: {
+  againstVeronika?: boolean;
   cueKind?: PoolCueKind;engineVersion?:number;equipmentControl?:ReactNode;retainPowerWhenDisabled?:boolean;veronikaCue?:boolean;veronikaShot?:boolean;
   aim?: Runtime['poolAim'];
   shot?: Runtime['poolShot'];
@@ -615,19 +616,19 @@ export function PoolField({
     strokeClock.current = { start: animationStart, delay: Math.max(0, now - animationStart) };
   const stroking = !!shot && now >= animationStart && now < animationStart + POOL_STROKE_MS + 500;
   const hintPosition = `${game.turn}:${game.break}:${game.ballInHand}:${game.winner}:${game.groups.join(':')}:${game.balls.map(b=>`${b.id}:${b.x}:${b.y}:${b.pocketed}`).join(',')}`;
-  const hintAllowed = engineVersion >= 26 && cueKind === 'carbon' && !disabled && !opponent &&
+  const hintAllowed = againstVeronika && engineVersion >= 26 && cueKind === 'carbon' && !disabled && !opponent &&
     !pregame && !stroking && !game.ballInHand && game.winner === null;
   const lastHintPosition = useRef<string | null>(null);
   const [ballHint, setBallHint] = useState<{id:number;position:string} | null>(null);
   useEffect(() => {
-    if (cueKind !== 'carbon' || opponent || pregame || game.winner !== null)
+    if (!againstVeronika || cueKind !== 'carbon' || opponent || pregame || game.winner !== null)
       lastHintPosition.current = null;
     if (!hintAllowed) { setBallHint(null); return; }
     if (lastHintPosition.current === hintPosition) return;
     lastHintPosition.current = hintPosition;
     const id = recommendedPoolBall(game);
     setBallHint(id === null ? null : {id,position:hintPosition});
-  }, [hintAllowed, hintPosition, cueKind, opponent, pregame, game]);
+  }, [againstVeronika, hintAllowed, hintPosition, cueKind, opponent, pregame, game]);
   useEffect(() => {
     if (ballHint === null) return;
     const timer = window.setTimeout(() => setBallHint(null), 1400);

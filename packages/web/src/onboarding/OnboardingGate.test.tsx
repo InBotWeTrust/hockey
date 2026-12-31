@@ -115,7 +115,7 @@ describe('OnboardingGate', () => {
   it('shows loading, then passes through only when no onboarding is required', async () => {
     vi.mocked(fetchRequiredOnboarding).mockResolvedValue({ required: null });
     renderGate();
-    expect(screen.getByText('Идёт загрузка…')).toBeInTheDocument();
+    expect(screen.getByLabelText('Загрузка приложения')).toBeInTheDocument();
     expect(await screen.findByText('Профиль')).toBeInTheDocument();
   });
 
@@ -131,7 +131,7 @@ describe('OnboardingGate', () => {
 
     renderGate(<div>Готовая арена</div>, false, preparePlayer);
 
-    expect(await screen.findByText('Идёт загрузка…')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Загрузка приложения')).toBeInTheDocument();
     expect(screen.queryByText('Готовая арена')).not.toBeInTheDocument();
 
     await waitFor(() => expect(preparePlayer).toHaveBeenCalledTimes(1));

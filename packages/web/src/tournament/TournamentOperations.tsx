@@ -1,3 +1,4 @@
+import { AvatarImage } from '../components/AvatarImage.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Ellipsis, Pencil, X } from 'lucide-react';
@@ -1101,7 +1102,7 @@ export function TournamentOperations({
                         onClick={() => invite.mutate(user.id)}
                       >
                         {user.avatarUrl ? (
-                          <img src={user.avatarUrl} alt="" />
+                          <AvatarImage src={user.avatarUrl} alt="" />
                         ) : (
                           <span aria-hidden="true">{user.displayName.slice(0, 1)}</span>
                         )}

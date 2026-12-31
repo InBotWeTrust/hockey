@@ -246,19 +246,12 @@ export async function buildApp(options: BuildAppOptions = {}) {
   });
   await app.register(inventoryRoutes);
   await app.register(cosmeticRoutes);
-  await app.register(
-    mediaRoutes,
-    objectStorage !== undefined
-      ? {
-          objectStorage,
-          mediaAccessSecret: config.JWT_SECRET,
-          ...(config.SYSTEM_USER_ID !== undefined ? { systemUserId: config.SYSTEM_USER_ID } : {}),
-        }
-      : {
-          mediaAccessSecret: config.JWT_SECRET,
-          ...(config.SYSTEM_USER_ID !== undefined ? { systemUserId: config.SYSTEM_USER_ID } : {}),
-        },
-  );
+  await app.register(mediaRoutes, {
+    mediaAccessSecret: config.JWT_SECRET,
+    ...(objectStorage ? { objectStorage } : {}),
+    ...(config.SYSTEM_USER_ID !== undefined ? { systemUserId: config.SYSTEM_USER_ID } : {}),
+    ...(config.TELEGRAM_AVATAR_PROXY_URL ? { telegramAvatarProxyUrl: config.TELEGRAM_AVATAR_PROXY_URL } : {}),
+  });
   await app.register(dailyRoutes, { dailySeedSecret: config.DAILY_SEED_SECRET });
   await app.register(trainingRoutes, { trainingSeedSecret: config.DAILY_SEED_SECRET });
   await app.register(initialTrainingCourseRoutes, {

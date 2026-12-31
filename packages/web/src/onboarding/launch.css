@@ -1,0 +1,94 @@
+.snow-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 39%, #56adf9 0, #174f87 17%, #09294e 34%, #010e23 72%);
+}
+
+.snow-launch::before,
+.snow-launch::after {
+  content: "";
+  position: absolute;
+  inset: -480px -240px 0 0;
+  background: url('./flakes.svg') repeat;
+  animation: launch-snow 12s linear infinite;
+}
+
+.snow-launch::after {
+  background-size: 120px 240px;
+  opacity: .72;
+  animation-duration: 30s;
+}
+
+.snow-launch__shield {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: min(66vw, 33dvh, 360px);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 10px 10px #00132fd9);
+}
+
+.snow-launch__shield img {
+  display: block;
+  width: 100%;
+  height: auto;
+  clip-path: polygon(50% 12.5%, 57% 16%, 66% 19.2%, 79.6% 22.2%, 81% 34%, 81.1% 46%, 80% 56%, 78% 63%, 75% 69%, 71% 74%, 65% 79%, 57% 84%, 50% 87.6%, 43% 84%, 35% 79%, 29% 74%, 25% 69%, 22% 63%, 20% 56%, 18.9% 46%, 19% 34%, 20.4% 22.2%, 34% 19.2%, 43% 16%);
+}
+
+.snow-launch__shield::after {
+  content: "";
+  position: absolute;
+  width: 24%;
+  aspect-ratio: 1;
+  left: 9%;
+  top: 10%;
+  background: radial-gradient(white, #b9e8ff80 14%, transparent 64%);
+  animation: launch-glint 3s ease-in-out infinite;
+}
+
+.snow-launch__track {
+  position: absolute;
+  bottom: max(12%, calc(env(safe-area-inset-bottom) + 22px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(53vw, 270px);
+  height: 6px;
+  border-radius: 6px;
+  background: #082a49;
+  box-shadow: 0 0 0 1px #4484b7;
+}
+
+.snow-launch__track::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #30bfff, #60ecff 92%, white);
+  box-shadow: 2px 0 10px #29cbff;
+  transform-origin: left;
+  animation: launch-fill 2s ease-out both;
+}
+
+.snow-launch:not(.snow-launch--ready) .snow-launch__shield {
+  animation: launch-appear .7s ease-out;
+}
+
+.snow-launch--ready .snow-launch__track::before {
+  animation-name: launch-finish;
+}
+
+@keyframes launch-snow { to { transform: translate(-240px, 480px); } }
+@keyframes launch-glint { 0%, 62%, 100% { opacity: 0; } 32% { opacity: 1; } }
+@keyframes launch-appear { from { opacity: .15; } }
+@keyframes launch-fill { from { transform: scaleX(.03); } to { transform: scaleX(.58); } }
+@keyframes launch-finish { from { transform: scaleX(.58); } to { transform: scaleX(.94); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-launch::before, .snow-launch::after, .snow-launch .snow-launch__shield,
+  .snow-launch__shield::after, .snow-launch__track::before {
+    animation: none !important;
+  }
+}
