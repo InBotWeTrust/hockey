@@ -139,3 +139,19 @@ it('uses the same map return route for the exit sign and the bottom back circle'
  const sign=view.container.querySelector('.bar-map-exit');expect(sign).not.toBeNull();
  expect(sign).toHaveAttribute('href','/sections');expect(sign).toHaveAttribute('href',view.container.querySelector('.bar-avatar-dock__exit')!.getAttribute('href'));
 });
+
+it('wraps the novice TV within four games and restores seven for amateurs',()=>{
+ const layout=createDefaultBarLayout();
+ const scene=(novice:boolean)=><MemoryRouter><BarMapScene novice={novice} layered layout={layout} activeSlotId={layout.defaultSlotId} onSelectSlot={vi.fn()} onAction={vi.fn()}/></MemoryRouter>;
+ const view=render(scene(true));
+ const tv=view.container.querySelector('[data-map-target="scoreboard"]')!;
+ const dots=()=>tv.querySelectorAll('rect[height="3"][width="10"]').length;
+ expect(dots()).toBe(4);
+ expect(tv.getAttribute('aria-description')).toMatch(/^Дартс/);
+ fireEvent.wheel(tv,{deltaY:-40});
+ expect(tv.getAttribute('aria-description')).toMatch(/^Армрестлинг/);
+ fireEvent.wheel(tv,{deltaY:40});
+ expect(tv.getAttribute('aria-description')).toMatch(/^Дартс/);
+ view.rerender(scene(false));
+ expect(dots()).toBe(7);
+});

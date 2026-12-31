@@ -27,6 +27,7 @@
   left: 50%;
   width: min(66vw, 33dvh, 360px);
   transform: translate(-50%, -50%);
+  animation: launch-appear .7s ease-out;
   filter: drop-shadow(0 10px 10px #00132fd9);
 }
 
@@ -60,8 +61,7 @@
   box-shadow: 0 0 0 1px #4484b7;
 }
 
-.snow-launch__track::before {
-  content: "";
+.snow-launch__track span {
   display: block;
   width: 100%;
   height: 100%;
@@ -69,26 +69,18 @@
   background: linear-gradient(90deg, #30bfff, #60ecff 92%, white);
   box-shadow: 2px 0 10px #29cbff;
   transform-origin: left;
-  animation: launch-fill 2s ease-out both;
+  animation: launch-fill 4s ease-out both;
 }
 
-.snow-launch:not(.snow-launch--ready) .snow-launch__shield {
-  animation: launch-appear .7s ease-out;
-}
-
-.snow-launch--ready .snow-launch__track::before {
-  animation-name: launch-finish;
-}
 
 @keyframes launch-snow { to { transform: translate(-240px, 480px); } }
 @keyframes launch-glint { 0%, 62%, 100% { opacity: 0; } 32% { opacity: 1; } }
 @keyframes launch-appear { from { opacity: .15; } }
-@keyframes launch-fill { from { transform: scaleX(.03); } to { transform: scaleX(.58); } }
-@keyframes launch-finish { from { transform: scaleX(.58); } to { transform: scaleX(.94); } }
+@keyframes launch-fill { from { transform: scaleX(.03); } to { transform: scaleX(.94); } }
 
 @media (prefers-reduced-motion: reduce) {
   .snow-launch::before, .snow-launch::after, .snow-launch .snow-launch__shield,
-  .snow-launch__shield::after, .snow-launch__track::before {
+  .snow-launch__shield::after, .snow-launch__track span {
     animation: none !important;
   }
 }
