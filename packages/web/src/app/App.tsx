@@ -10,6 +10,7 @@ import {FloatingChatShortcut} from '../components/FloatingChatShortcut.js';
 import {useChatUnreadActivity} from '../components/useChatUnreadActivity.js';
 import { SectionLoading } from '../components/SectionLoading.js';
 import { VenuePanorama } from '../components/VenuePanorama.js';
+import { useLaunchHandoff } from '../onboarding/StartupSplash.js';
 import {InitialMapGate} from '../city/InitialMapGate.js';
 import {GameEntryRoute} from './GameEntryRoute.js';
 import { useApplicationTheme } from './theme.js';
@@ -740,6 +741,7 @@ function AppEntry(): JSX.Element {
 
 export function App(): JSX.Element {
   useApplicationTheme();
+  useLaunchHandoff();
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
