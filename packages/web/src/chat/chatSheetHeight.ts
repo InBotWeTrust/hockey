@@ -7,17 +7,19 @@ const keyFor = (owner?: string) => `chat-sheet-height-v1:${owner ?? 'anonymous'}
 export function clampChatSheetHeight(height: number): number {
   return Number.isFinite(height) ? Math.max(1 / 3, Math.min(1, height)) : 0.75;
 }
-export function readChatSheetHeight(owner?: string): ChatSheetHeight {
+export function readChatSheetHeight(owner?: string, initialHeight = DEFAULT_HEIGHT.height): ChatSheetHeight {
+  const height = clampChatSheetHeight(initialHeight);
+  const fallback = { height, compactHeight: height };
   try {
     const saved = JSON.parse(localStorage.getItem(keyFor(owner)) ?? 'null');
     if (!saved || !Number.isFinite(saved.height) || !Number.isFinite(saved.compactHeight))
-      return { ...DEFAULT_HEIGHT };
+      return fallback;
     return {
       height: clampChatSheetHeight(saved.height),
-      compactHeight: saved.compactHeight < 1 ? clampChatSheetHeight(saved.compactHeight) : 0.75,
+      compactHeight: saved.compactHeight < 1 ? clampChatSheetHeight(saved.compactHeight) : height,
     };
   } catch {
-    return { ...DEFAULT_HEIGHT };
+    return fallback;
   }
 }
 export function withChatSheetHeight(previous: ChatSheetHeight, height: number): ChatSheetHeight {

@@ -1,3 +1,4 @@
+import { SoundButton } from '../audio/SoundControls.js';
 import { MapExitLink } from '../components/MapExitLink.js';
 import '../components/navigation-geometry.css';
 import {useHorizontalPan} from './useHorizontalPan.js';
@@ -34,6 +35,7 @@ export function BarAvatarDock({layout,activeSlotId,activityCounts={},onSelectSlo
             <span className="bar-avatar-dock__label">{s.occupantId==='online'?'Онлайн':p?.name??'В разработке'}</span>
           </button>;
         })}
+        <SoundButton room="bar" />
         </div>
       </nav>;
 }

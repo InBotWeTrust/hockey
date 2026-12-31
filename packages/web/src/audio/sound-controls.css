@@ -135,20 +135,21 @@
 .section-scene__panel > .sound-button + .section-scene__navigation {
   margin-right: 38px;
 }
-.bar-space__header > .sound-button,
-.bar-staff-room__header > .sound-button {
-  margin-left: auto;
-  pointer-events: auto;
+.app-shell .bar-staff-room__menu .bar-avatar-dock > .icon-btn.sound-button,
+.app-shell .bar-avatar-dock__slots > .icon-btn.sound-button,
+.app-shell .district-dock > .icon-btn.sound-button {
+  align-self: flex-start;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  border: var(--navigation-border);
+  background: rgba(225, 235, 255, 0.08);
+  box-shadow: none;
+  color: inherit;
 }
-.bar-space__header > .sound-button {
-  position: static;
-}
-
-.bar-space .bar-space__header:has(.sound-button) {
-  width: 100%;
-  display: flex;
-  align-items: center;
-}
+.app-shell .district-dock > .icon-btn.sound-button { margin-top: calc(-2px - var(--navigation-row-pad)); }
+.app-shell .bar-avatar-dock__slots > .icon-btn.sound-button { margin-top: 0px; color: var(--liquid-ink); }
 .sound-group button[role='switch'][aria-checked='true'] > span[aria-hidden='true'] {
   background: #2678c5 !important;
 }

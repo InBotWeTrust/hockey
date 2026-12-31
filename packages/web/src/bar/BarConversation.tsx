@@ -1,3 +1,5 @@
+import { useChatSheetHeight } from '../chat/useChatSheetHeight.js';
+import { useAuthStore } from '../auth/authStore.js';
 import {chatBackdropStyle} from '../components/chatBackdrop.js';
 import { useVisitor, visitorChanged, visitorTime } from './visitorApi.js';
 import { apiFetch } from '../api/apiFetch.js';
@@ -48,7 +50,10 @@ export function BarConversation({
   const [confirmFight,setConfirmFight]=useState(false);
   const [closing, setClosing] = useState(false);
   const close = () => setClosing(true);
-  const [expanded, setExpanded] = useState(false);
+  const account = useAuthStore(state => state.user?.id) ?? 'preview';
+  const { selection, expanded, change, grabber } = useChatSheetHeight('bar:' + account, 1 / 3);
+  const toggleHeight = () => change(expanded ? selection.compactHeight : 1);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const inFlight = useRef(false);
   const [localMessages, setLocalMessages] = useState<LocalMessage[]>([]);
@@ -163,7 +168,7 @@ export function BarConversation({
   return (
     <AccessibleModal
       title={
-        <button type="button" className="bar-conversation__identity" aria-label={expanded ? 'Свернуть карточку разговора' : 'Развернуть карточку разговора'} onClick={()=>setExpanded(value=>!value)}>
+        <button type="button" className="bar-conversation__identity" aria-label={expanded ? 'Свернуть карточку разговора' : 'Развернуть карточку разговора'} onClick={toggleHeight}>
           <span data-character={character} className={`bar-conversation__avatar${character === 'elina' ? ' bar-conversation__avatar--elina' : ''}`}>
             {avatar && !avatarFailed ? (
               <img src={avatar} alt="" onError={() => setAvatarFailed(true)} />
@@ -185,19 +190,22 @@ export function BarConversation({
       backdropStyle={chatBackdropStyle}
       smoothSheet
       dragListener={false}
-      cardClassName={`sheet-card game-scoreboard game-scoreboard--stable-surface bar-conversation${!data?.turns.length ? ' bar-conversation--empty' : ''}${expanded ? ' bar-conversation--expanded' : ''}`}
+      initialFocusRef={closeButton}
+      beforeHeader={grabber}
+      cardStyle={{ height: Math.round(selection.height * 10000) / 100 + '%' }}
+      cardClassName={`sheet-card game-scoreboard game-scoreboard--stable-surface bar-conversation${expanded ? ' bar-conversation--expanded' : ''}`}
       headerAction={
         <div className="bar-conversation__controls">
           {character==='oleg'&&<button className="icon-btn" aria-label="Подраться с Олегом" disabled={waiting} onClick={()=>setConfirmFight(true)}><HandFist size={18}/></button>}
-          <button className="icon-btn" aria-label={showMemory ? 'К разговору' : 'Память'} title={showMemory ? 'К разговору' : 'Память'} disabled={sending || !!data?.pending} onClick={()=>{setShowMemory(value=>!value);setExpanded(true);}}>{showMemory ? <MessageCircle size={18}/> : <NotebookText size={18}/>}</button>
+          <button className="icon-btn" aria-label={showMemory ? 'К разговору' : 'Память'} title={showMemory ? 'К разговору' : 'Память'} disabled={sending || !!data?.pending} onClick={()=>{if(!showMemory) change(1,false); else change(selection.compactHeight,false); setShowMemory(value=>!value);}}>{showMemory ? <MessageCircle size={18}/> : <NotebookText size={18}/>}</button>
           <button
             className="icon-btn"
             aria-label={expanded ? 'Свернуть разговор' : 'Развернуть разговор'}
-            onClick={() => setExpanded((v) => !v)}
+            onClick={toggleHeight}
           >
             {expanded ? <Minimize2 size={18} /> : <Expand size={18} />}
           </button>
-          <button className="icon-btn" aria-label="Закрыть разговор" onClick={close}>
+          <button ref={closeButton} className="icon-btn" aria-label="Закрыть разговор" onClick={close}>
             <X size={18} />
           </button>
         </div>

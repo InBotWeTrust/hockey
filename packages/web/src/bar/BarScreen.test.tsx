@@ -167,7 +167,7 @@ it('opens the bar at the manager and pages to the online terminal', async () => 
   );
   expect(await screen.findByRole('button',{name:'Вероника'})).toHaveAttribute('aria-current','page');
   expect(
-    screen.getByRole('navigation', { name: 'Места в баре' }).querySelectorAll('button'),
+    screen.getByRole('navigation', { name: 'Места в баре' }).querySelectorAll('button[data-slot]'),
   ).toHaveLength(10);
   fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
   expect(screen.getByRole('button',{name:'Играть онлайн'})).toHaveAttribute('aria-current','page');

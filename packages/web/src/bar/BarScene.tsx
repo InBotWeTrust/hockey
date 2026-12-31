@@ -1,4 +1,3 @@
-import { SoundButton } from '../audio/SoundControls.js';
 import type {OnlineBarGame} from './barLobbyNavigation.js';
 import {BarMapScene} from './BarMapScene.js';
 import {BarInteriorBackdrop} from './BarInteriorBackdrop.js';
@@ -216,7 +215,6 @@ function ClassicBarScene({
           </button>
         )}
         <h1 className="bonus-games-catalog__title screen-title-on-arena">Бар «4-й период»</h1>
-        <SoundButton room="bar" />
       </header>
       {notice && <div className="bar-space__notice">{notice}</div>}
       {preview && profile?.composition && failedImages.includes(profile.composition) && (

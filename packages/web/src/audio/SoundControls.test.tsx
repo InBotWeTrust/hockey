@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
   change(readPreferences(null));
 });
-it('keeps the city speaker inside the scrolling dock and the bar speaker by its title', () => {
+it('keeps both city and bar speakers inside their scrolling docks', () => {
   const style = document.createElement('style');
   style.textContent = city + styles;
   document.head.append(style);
@@ -27,10 +27,10 @@ it('keeps the city speaker inside the scrolling dock and the bar speaker by its 
             <nav className="district-dock"><SoundButton room="city" /></nav>
           </section>
         </div>
-        <div className="bar-space">
-          <header className="bar-space__header">
+        <div className="app-shell bar-space">
+          <div className="bar-avatar-dock__slots">
             <SoundButton room="bar" />
-          </header>
+          </div>
         </div>
       </>,
     );
@@ -40,9 +40,10 @@ it('keeps the city speaker inside the scrolling dock and the bar speaker by its 
     const speaker = getComputedStyle(container.querySelector('.district-dock .sound-button')!);
     expect(speaker.position).not.toBe('absolute');
     expect([speaker.width, speaker.height]).toEqual(['34px', '34px']);
-    expect(
-      getComputedStyle(container.querySelector('.bar-space__header .sound-button')!).position,
-    ).not.toBe('absolute');
+    const bar = getComputedStyle(container.querySelector('.bar-avatar-dock__slots .sound-button')!);
+    expect(['absolute','fixed','sticky']).not.toContain(bar.position);
+    expect([bar.width, bar.height]).toEqual([speaker.width, speaker.height]);
+    expect(bar.marginTop).toBe('0px');
   } finally {
     style.remove();
   }
