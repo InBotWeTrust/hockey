@@ -38,26 +38,31 @@
   font: 700 14px system-ui;
   cursor: pointer;
 }
-.exercise-guide-steps {
+.exercise-guide-steps .segmented-tabs {
   display: flex;
   gap: 2px;
-  border-radius: 12px;
-  padding: 3px;
-  background: #829ab427;
+  padding: 2px;
 }
-.exercise-guide-steps button {
+.exercise-guide-steps .segmented-tabs .segmented-tabs__item {
   flex: 1;
-  padding: 8px 1px;
-  border: 0;
-  border-radius: 9px;
-  color: inherit;
-  font: 600 clamp(11px, 3.3vw, 13px) system-ui;
-  background: none;
-  cursor: pointer;
+  min-height: 0;
+  padding: 7px 0;
+  font-size: clamp(11px, 3.3vw, 13px);
+  line-height: normal;
 }
-.exercise-guide-steps button[aria-pressed='true'] {
-  background: #1768be;
-  color: #fff;
+/* The dialog is portalled outside the app shell. */
+:root:not([data-theme='light']) .exercise-guide-steps .segmented-tabs {
+  background: var(--liquid-chrome-bg);
+  border-color: var(--liquid-border);
+  box-shadow: var(--liquid-shadow);
+}
+:root:not([data-theme='light']) .exercise-guide-steps .segmented-tabs__item {
+  color: var(--liquid-ink);
+  text-shadow: var(--liquid-text-shadow);
+}
+:root:not([data-theme='light']) .exercise-guide-steps .segmented-tabs__item--active {
+  border-color: var(--liquid-border);
+  box-shadow: var(--liquid-selected-shadow);
 }
 @media (max-height: 675px) {
   .gym-dialog:has(.exercise-guide) {
@@ -74,4 +79,42 @@
   .exercise-guide-scene canvas {
     max-height: 34dvh;
   }
+}
+.guide-action {
+  pointer-events: none;
+  position: absolute;
+  inset: 83% 0 auto;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: center;
+}
+.guide-action .btn {
+  min-width: 46%;
+  font-size: 13px;
+  padding: 9px 16px;
+  line-height: 1;
+}
+:root:not([data-theme='light']) .guide-action .btn {
+  background: linear-gradient(var(--liquid-selected-bg), var(--liquid-selected-bg)), #182435;
+  border-color: var(--liquid-border);
+  box-shadow: var(--liquid-selected-shadow);
+  color: var(--liquid-ink);
+}
+.guide-action svg {
+  position: absolute;
+  left: 52%;
+  top: 24%;
+  height: min(9dvh, 60px);
+  transform: rotate(-14deg);
+  filter: drop-shadow(0 2px 3px #0f172a66);
+}
+.guide-action [data-gesture='done'] + svg,
+.guide-action [data-gesture='ready'] + svg circle {
+  display: none;
+}
+.guide-action [data-gesture='tap'] {
+  transform: scale(0.94);
+}
+.guide-action [data-gesture='tap'] + svg {
+  transform: translateY(-7px) rotate(-14deg) scale(0.86);
 }

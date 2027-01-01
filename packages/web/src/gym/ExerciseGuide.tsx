@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { SegmentedTabs } from '../components/SegmentedTabs';
 import { GymDialog } from './GymDialog';
-import { drawGuide } from './guideScene';
+import { drawGuide, guideHand } from './guideScene';
 import './guide.css';
 
 const guides = {
@@ -55,6 +56,7 @@ export function ExerciseGuide({
   rules?: () => void;
   partner?: boolean;
 }) {
+  const action = useRef<HTMLSpanElement>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const [step, select] = useState(0);
   const [paused, pause] = useState(
@@ -68,7 +70,7 @@ export function ExerciseGuide({
     clock.current.elapsed = clock.current.paused ? 1.56 : 0;
     const canvas = ref.current!;
     if (typeof CanvasRenderingContext2D === 'undefined') return;
-    return drawGuide(canvas, id, step, clock.current);
+    return drawGuide(canvas, action.current, id, step, clock.current);
   }, [id, step]);
   return (
     <GymDialog
@@ -80,15 +82,25 @@ export function ExerciseGuide({
       <div className="exercise-guide">
         {id === 'run' && (
           <div className="exercise-guide-steps">
-            {steps.map(([text], index) => (
-              <button key={text} aria-pressed={step === index} onClick={() => select(index)}>
-                {text}
-              </button>
-            ))}
+            <SegmentedTabs
+              ariaLabel="Управление на дорожке"
+              items={steps.map(([label], index) => ({ id: String(index), label }))}
+              activeTab={String(step)}
+              onChange={(value) => select(Number(value))}
+            />
           </div>
         )}
         <div className="exercise-guide-scene">
           <canvas width="800" height="840" aria-hidden="true" ref={ref} />
+          {(id === 'barbell' || id === 'open' || id === 'endurance') && (
+            <div className="guide-action" aria-hidden="true">
+              <span ref={action} className="btn btn--cta" />
+              <svg viewBox="-25 -24 80 96">
+                <circle r="19" fill="none" stroke="#15e3ff" strokeWidth="3" />
+                <path d={guideHand} fill="white" stroke="#123251" strokeWidth="3" />
+              </svg>
+            </div>
+          )}
           <button
             onClick={() => pause(!paused)}
             aria-label={paused ? 'Запустить показ' : 'Приостановить показ'}

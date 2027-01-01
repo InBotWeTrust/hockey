@@ -1,8 +1,11 @@
+import { guideIce as sizes } from './guideGeometry';
 import { bench, treadmill } from '@hockey/game-core';
 import { createBelt } from './belt';
 import { createPress } from './press';
 import type { GuideId } from './ExerciseGuide';
 
+export const guideHand =
+  'M-6 28V0a6 6 0 0 1 12 0v15q7-5 12 2q8-3 12 5q10-2 10 10v12q0 10-7 19H4L-19 34q-3-10 6-8l7 6Z';
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => (1 - Math.cos(Math.PI * clamp(x))) / 2;
 const athlete = { strength: 10, endurance: 20, fatigue: 0, local: 0, attempts: 0 };
@@ -10,6 +13,7 @@ const athlete = { strength: 10, endurance: 20, fatigue: 0, local: 0, attempts: 0
 // A separate display clock and scratch canvas keep demonstrations out of live input and replay.
 export function drawGuide(
   canvas: HTMLCanvasElement,
+  control: HTMLSpanElement | null,
   id: GuideId,
   step: number,
   clock: { paused: boolean; elapsed: number },
@@ -41,9 +45,12 @@ export function drawGuide(
       h = image.naturalHeight * k;
     ctx.drawImage(image, x - w / 2, y - h / 2, w, h);
   }
-  const hand = new Path2D(
-    'M-6 28V0a6 6 0 0 1 12 0v15q7-5 12 2q8-3 12 5q10-2 10 10v12q0 10-7 19H4L-19 34q-3-10 6-8l7 6Z',
-  );
+  const hand = new Path2D(guideHand);
+  function action(text: string, down: boolean, show: boolean) {
+    if (!control) return;
+    if (control.textContent !== text) control.textContent = text;
+    control.dataset.gesture = show ? (down ? 'tap' : 'ready') : 'done';
+  }
   function finger(x: number, y: number, down: boolean) {
     ctx.save();
     ctx.translate(x, y);
@@ -120,10 +127,9 @@ export function drawGuide(
     bar.phase = count === 8 ? 'lower' : count ? 'lift' : 'ready';
     bar.height = (count / 8) * (1 - smooth((t - 2.85) / 0.6));
     press!(bar, 0.03);
-    ctx.drawImage(scratch, 0, 350, 1000, 1000, 0, 0, 400, 400);
+    ctx.drawImage(scratch, 0, 350, 1000, 825, 0, 0, 400, 330);
     const down = hits.some((at) => t >= at && t - at < 0.12);
-    badge(count === 8 ? 'Жим засчитан' : 'ЖАТЬ', 344, down ? '#0c9d81' : '#196cd3');
-    if (count !== 8) finger(224, down ? 346 : 353, down);
+    action(count === 8 ? 'Жим засчитан' : 'ЖАТЬ', down, count !== 8);
   }
   function ice(t: number) {
     const grad = ctx.createLinearGradient(0, 0, 0, 420);
@@ -177,25 +183,45 @@ export function drawGuide(
       open = id === 'open';
     const side = t < 3.2 ? 1 : -1;
     const a = t % 3.2;
-    const lane = 200 + side * 54;
+    const lane = 200 + side * 29;
     const keeper =
       200 +
-      (open ? -side : side) * 54 * smooth((a - 0.35) / 1.22) * (1 - smooth((a - 2.55) / 0.65));
+      (open ? -side * 42 : side * 29) * smooth((a - 0.35) / 1.22) * (1 - smooth((a - 2.55) / 0.65));
     const fired = a > 1.5,
       save = !open && a >= 2.02;
-    sprite('test-goal-clean', 200, 90, 226, 123);
+    const size = save ? sizes.save : sizes.keeper;
+    sprite('test-goal-clean', 200, 57, sizes.gate, sizes.gateHeight);
     sprite(
       save ? 'training-goalie-amateur-save' : 'training-goalie-amateur',
       keeper,
-      129,
-      save ? 116 : 84,
-      92,
+      104 + (save ? sizes.saveShift : 0),
+      size,
+      size,
     );
-    sprite('street-player-right' + (fired && a < 1.98 ? '-shoot' : ''), lane - 25, 268, 109, 118);
+    const playerY = 245;
+    // The street player's blade is on the right, above skate level.
+    const bladeX = sizes.player * 0.43;
+    const bladeY = playerY + sizes.playerHeight * 0.25;
+    sprite(
+      'street-player-right' + (fired && a < 1.98 ? '-shoot' : ''),
+      lane - bladeX,
+      playerY,
+      sizes.player,
+      sizes.playerHeight,
+    );
     const flight = clamp((a - 1.5) / 0.52);
+    const radius = 5.4 - 1.6 * flight;
     ctx.fillStyle = '#122235';
     ctx.beginPath();
-    ctx.ellipse(lane, 312 - flight * (open ? 217 : 168), 9, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      lane,
+      bladeY + (open ? 67 - bladeY : 132 - bladeY) * flight,
+      radius,
+      radius * 0.68,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
     if (defense)
       finger(
@@ -204,10 +230,9 @@ export function drawGuide(
         true,
       );
     else {
-      badge(!open && save ? 'ОТДЫХ' : 'БРОСОК', 349, fired && a < 1.72 ? '#0d9b7c' : '#196cd3');
-      if (!save) finger(230, fired && a < 1.72 ? 350 : 355, fired && a < 1.72);
+      action(!open && save ? 'ОТДЫХ' : 'БРОСОК', fired && a < 1.72, !save);
     }
-    if (a >= 2.02 && a < 2.8) badge(open ? 'Гол' : 'Сейв', 202, '#076c60');
+    if (a >= 2.02 && a < 2.8) badge(open ? 'Гол' : 'Сейв', 174, '#076c60');
   }
   let frame = 0,
     last = -100;
