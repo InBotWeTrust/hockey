@@ -63,14 +63,14 @@ it.each(['retry', 'start', 'finish', 'stalled', 'saves'])('handles keeper reques
       <Practice onBack={() => {}} onPlayer={() => {}} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText(/сегодня этот навык/i)).toBeVisible();
+  expect(await screen.findByText(/сегодня ты набрал все очки за этот навык/i)).toBeVisible();
   expect(screen.getByRole('rowheader', { name: 'Максимальный просвет' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'На лёд' })).toBeEnabled();
   fireEvent.click(screen.getByRole('tab', { name: 'Защита' }));
   expect(screen.getByText(/До дневного лимита.*1 сейв\./)).toBeVisible();
   expect(screen.queryByText(/10 сейвов из 10/)).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: 'Выносливость' }));
-  expect(screen.queryByText(/сегодня этот навык/i)).toBeNull();
+  expect(screen.queryByText(/сегодня ты набрал все очки за этот навык/i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'На лёд' }));
   expect(requests.map((r) => r.action)).toEqual(['state']);
   if (scenario === 'stalled') vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

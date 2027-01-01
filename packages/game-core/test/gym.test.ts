@@ -105,3 +105,47 @@ it.each([
   expect(hard.skills).toEqual(base.skills);
   expect(gymPlan({ ...attempt, config }, true).quality).toBeGreaterThan(gymPlan({ ...attempt, config }).quality);
 });
+
+it('allows a slower step at high pulse without changing legacy attempts or awarding free distance', () => {
+  function sample(version: number) {
+    const s = gymSession({ ...attempt, version, config: { ...attempt.config, pace: 24 } });
+    s.touch({ at: 0, x: 143, y: 401 });
+    const g = s.run!;
+    Object.assign(g, { pulse: 172, cadence: 3, effort: 3, speed: 4 });
+    s.advance(760);
+    return g;
+  }
+  expect(sample(169).misses).toBe(1);
+  expect(sample(171).misses).toBe(0);
+  expect(sample(171).distance).toBeLessThan(3.5);
+});
+
+it('warns at 155, keeps the recovery cue until below 150, and replays adaptive runs', () => {
+  const input = { ...attempt, version: 171 };
+  const game = gymSession(input);
+  const g = game.run!;
+  const touches: GymTouch[] = [];
+  let next = 0;
+  let warned = false;
+  let recovered = false;
+  for (let at = 0; !game.advance(at); at += 10) {
+    if (!warned && g.recovering) {
+      expect(g.pulse).toBeGreaterThanOrEqual(155);
+      expect(g.pulse).toBeLessThan(156);
+      warned = true;
+    }
+    if (warned && !g.recovering && !recovered) {
+      expect(g.pulse).toBeLessThan(150);
+      recovered = true;
+    }
+    if (at < next) continue;
+    const target = treadmill.targets(g)[0];
+    if (!target) continue;
+    const touch = { at, x: target.x, y: target.y };
+    game.touch(touch);
+    touches.push(touch);
+    next = at + (g.recovering ? 600 : 280);
+  }
+  expect(warned && recovered).toBe(true);
+  expect(replayGym(input, touches)).toEqual(game.result());
+});

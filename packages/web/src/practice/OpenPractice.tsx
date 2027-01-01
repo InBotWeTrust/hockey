@@ -124,6 +124,8 @@ export function OpenPractice({
     />;
   return (
     <Page
+      owner={preview ? undefined : owner}
+      guide="open"
       role="player"
       stats={{
         units: skillUnits.slice(0, 3),

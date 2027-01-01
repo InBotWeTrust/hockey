@@ -108,7 +108,7 @@ export function OpenGains({ levels }: { levels?: number[] | undefined }) {
 }
 
 export const keeperRewardHint =
-  'Прогноз за все сейвы. За пропущенную шайбу вратарь получит половину, за промах — ничего.';
+  'В прогнозе вратарь отбивает все броски. Если забьёшь гол, вратарь получит половину очков за бросок. Если промахнёшься, он не получит очков.';
 
 export function AthleteRewards({
   goalie,

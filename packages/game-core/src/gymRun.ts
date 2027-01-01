@@ -64,7 +64,7 @@ export type RunConfig = { exercise: 'run'; program: number; seconds: number; pac
 export function ready(daily: number, local: number) {
   return (1 - 0.0025 * daily) * (1 - 0.004 * local);
 }
-export function startRun(config: RunConfig, player: AthleteInput, runSeed: number) {
+export function startRun(config: RunConfig, player: AthleteInput, runSeed: number, adaptive = true) {
   const { program, seconds, pace } = config;
   const { fatigue, local: runFatigue } = player;
   const end = 20 + 0.8 * player.endurance;
@@ -130,6 +130,9 @@ export function startRun(config: RunConfig, player: AthleteInput, runSeed: numbe
     pulseRise: (5.5 + fitness) * (1 - 0.003 * runFatigue),
     pulseRecovery: 5.5 - 2.6 * fitness,
     burstHeat: 0,
+    adaptive,
+    recovering: false,
+    relaxedStep: false,
     pulse: initialPulse,
     peak: initialPulse,
     breathless: false,
@@ -195,6 +198,7 @@ function mark(g: RunState, points: number, reason: string) {
   g.feedback = reason;
   g.until = g.time + 0.28;
 }
+export const recoveryBeat = 0.6;
 export function runTick(g: RunState, seconds: number) {
   const prev = g.time;
   g.time = clamp(seconds, prev, g.duration);
@@ -231,6 +235,10 @@ export function runTick(g: RunState, seconds: number) {
     );
     g.peak = Math.max(g.peak, g.pulse);
     g.breathless = g.pulse >= (g.breathless ? 150 : 180);
+    if (g.adaptive) {
+      g.recovering = g.pulse >= (g.recovering ? 150 : 155);
+      if (g.recovering) g.relaxedStep = true;
+    }
     if (g.breathless) g.breathlessTime += dt;
     const boost = g.drill === 'burst' ? 1.32 : g.drill === 'finish' ? 1.15 : 1;
     // Integrate the maximum distance independently of input, including bonus moves.
@@ -258,10 +266,14 @@ export function runTick(g: RunState, seconds: number) {
         rest: 185,
         burst: 370,
       };
-      const movement = dt * g.beltFactor * (pace[g.drill] ?? 180 + g.speed * 25);
+      const velocity = g.beltFactor * (pace[g.drill] ?? 180 + g.speed * 25);
+      // Keep the current print slow until it is consumed, even if pulse drops mid-step.
+      const relaxed = g.relaxedStep && g.drill !== 'burst';
+      const movement = dt * (relaxed ? Math.min(velocity, 210 / 0.8) : velocity);
       g.travel += movement;
       if (until >= g.restUntil) g.offset += movement;
       if (g.offset >= 210) {
+        g.relaxedStep = g.recovering;
         g.serial++;
         if (g.drill === 'offer') {
           enter(g, 'run');
@@ -332,6 +344,7 @@ export function runPress(g: RunState, foot: number, dy = 0) {
   g.nextFoot = 1 - foot;
   g.started = true;
   g.lastFoot = foot;
+  g.relaxedStep = g.recovering;
   g.lastStep = g.time;
 
   mark(

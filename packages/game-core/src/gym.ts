@@ -21,7 +21,7 @@ import {
 export * as treadmill from './gymRun.js';
 export type { AthleteInput, RunConfig };
 export type GymConfig = RunConfig | PressConfig;
-export type GymAttempt = { config: GymConfig; athlete: AthleteInput; seed: number };
+export type GymAttempt = { version?: number; config: GymConfig; athlete: AthleteInput; seed: number };
 export type GymTouch = { at: number; x: number; y: number; swipe?: boolean | undefined };
 export type GymResult = {
   quality: number;
@@ -83,10 +83,10 @@ function pressSession(config: PressConfig, athlete: AthleteInput) {
   }
   return { press, run: undefined, advance, touch, result };
 }
-export function gymSession({ config, athlete, seed }: GymAttempt) {
+export function gymSession({ config, athlete, seed, version = 171 }: GymAttempt) {
   if (config.exercise === 'barbell') return pressSession(config, athlete);
   let time = 0;
-  const run = startRun(config, athlete, seed);
+  const run = startRun(config, athlete, seed, version >= 171);
   const reward = runPlan(config, athlete);
   let drag: { x: number; y: number; foot: number; serial: number } | undefined;
   // Exactly the same integration boundaries on displays at 60/120 Hz and in replay.

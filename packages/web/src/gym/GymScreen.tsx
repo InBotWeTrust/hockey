@@ -1,3 +1,4 @@
+import { ExerciseGuide, FirstGuide } from './ExerciseGuide';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -151,8 +152,8 @@ function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
   return (
     <GymDialog title="Как играть" close={close}>
       <p className="modal-copy">
-        В награде видно, каким станет базовый уровень, если выполнишь всё задание. В игре навык
-        зависит ещё и от спортивной формы. Чем выше нагрузка, тем сильнее ты устанешь.
+        В прогнозе видно, как вырастет базовый уровень навыка, если выполнишь всё задание.
+        В игре на навык влияет и спортивная форма. Чем выше нагрузка, тем быстрее ты устанешь.
       </p>
       {lifting ? (
         <>
@@ -166,11 +167,12 @@ function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
           </p>
           <p className="modal-copy">
             Если время выйдет или ты остановишься раньше, засчитаем только полные жимы.
-            Общая усталость зависит от выбранного веса и цели, усталость от штанги — от выполненных жимов.
+            Общая усталость зависит от веса и цели. Усталость от штанги растёт с каждым полным жимом.
           </p>
           <p className="modal-copy">
-            Сила определяет, какой вес ты поднимешь, а выносливость — сколько раз. Общая усталость и
-            усталость от штанги снижают твой предел. При 90% штанга закроется до полуночи по Москве.
+            Сила определяет, какой вес ты поднимешь. Чем выше выносливость, тем больше раз ты его выжмешь.
+            Общая усталость и усталость от штанги снижают твой предел. Если усталость от штанги
+            достигнет 90%, вернуться к жиму сможешь после полуночи по Москве.
           </p>
         </>
       ) : (
@@ -180,9 +182,9 @@ function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
             Сравнивай программы по приросту выносливости за 10% усталости на дорожке.
           </p>
           <p>
-            Нажми на любой след, чтобы начать. Затем нажимай на следы по очереди. Когда шкала пульса
-            пожелтеет, сбавь темп. При 180 уд/мин начнётся одышка. Беги медленнее, пока пульс не
-            опустится ниже 150.
+            Начни с любого следа. Дальше чередуй левую и правую ногу. При 155 уд/мин шкала
+            пожелтеет. Сбавь темп и нажимай на след, когда кольцо вокруг него станет зелёным.
+            При 180 уд/мин начнётся одышка. Беги медленнее, пока пульс не опустится ниже 150.
           </p>
           <p>
             Когда появятся два разных следа, выбери белый для обычного бега или золотой для рывка на
@@ -190,8 +192,8 @@ function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
           </p>
           <p>Если видишь стрелку, потяни след вниз. Для прыжка нажми на оба следа одновременно.</p>
           <p>
-            С четвёртого забега награда дополнительно ограничена. При 90% усталости на дорожке бег
-            закроется до полуночи по Москве.
+            С четвёртого забега за день ты получаешь меньше очков. Если усталость на дорожке
+            достигнет 90%, бег снова откроется после полуночи по Москве.
           </p>
         </>
       )}
@@ -204,6 +206,7 @@ export default function GymScreen() {
   const client = useQueryClient();
   const owner = useAuthStore((s) => s.user?.id);
   const [month, change] = useState('');
+  const [demo, display] = useState(false);
   const [rules, help] = useState(false);
   const [run, setRun] = useState<RunConfig>({ exercise: 'run', program: 0, seconds: 60, pace: 12 });
   const [press, setPress] = useState<PressConfig>({ exercise: 'barbell', goal: 5, weight: 40 });
@@ -326,33 +329,38 @@ export default function GymScreen() {
                             aria-label="Как играть"
                             aria-haspopup="dialog"
                             disabled={busy}
-                            onClick={() => help(true)}
+                            onClick={() => display(true)}
                           >
                             <Info size={12} />
                           </button>
                         )}
                       </div>
                     </header>
-                    <div className="segmented-tabs" role="tablist" aria-label="Раздел спортзала">
-                      {['Тренировка', 'История'].map((tab, i) => (
-                        <button
-                          role="tab"
-                          className={
-                            'segmented-tabs__item' +
-                            (Boolean(month) === Boolean(i) ? ' segmented-tabs__item--active' : '')
-                          }
-                          key={tab}
-                          disabled={busy || (!data && !!i)}
-                          aria-selected={!!month === !!i}
-                          onClick={() => {
-                            if (i && data) change(data.today.slice(0, 7));
-                            else home();
-                            if (scroll.current) scroll.current.scrollTop = 0;
-                          }}
-                        >
-                          {tab}
-                        </button>
-                      ))}
+                    <div className="exercise-hint-anchor">
+                      <div className="segmented-tabs" role="tablist" aria-label="Раздел спортзала">
+                        {['Тренировка', 'История'].map((tab, i) => (
+                          <button
+                            role="tab"
+                            className={
+                              'segmented-tabs__item' +
+                              (Boolean(month) === Boolean(i) ? ' segmented-tabs__item--active' : '')
+                            }
+                            key={tab}
+                            disabled={busy || (!data && !!i)}
+                            aria-selected={!!month === !!i}
+                            onClick={() => {
+                              if (i && data) change(data.today.slice(0, 7));
+                              else home();
+                              if (scroll.current) scroll.current.scrollTop = 0;
+                            }}
+                          >
+                            {tab}
+                          </button>
+                        ))}
+                      </div>
+                      {owner && data && !month && !result && !rules && !demo && (
+                        <FirstGuide key={owner + config.exercise} owner={owner} id={config.exercise} />
+                      )}
                     </div>
                     {!data ? (
                       state.error ? (
@@ -442,6 +450,8 @@ export default function GymScreen() {
               </div>
             </section>
           </main>
+          {demo && <ExerciseGuide id={config.exercise} close={() => display(false)}
+            rules={() => { display(false); help(true); }} />}
           {rules && <Rules lifting={lifting} close={() => help(false)} />}
           {result && (
             <Results

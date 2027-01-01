@@ -412,6 +412,8 @@ function Drill({ visible = true, onPlayer, onBack, course, preview }: PracticePr
     const atMax = balance[skill] >= 624000;
     return (
       <Page
+        owner={preview ? undefined : owner}
+        guide={skill === 'speed' ? (plan.chase ? 'cones' : 'slalom') : skill}
         navigation={
           <TrainingNavigation
             role="goalie"
@@ -481,7 +483,7 @@ function Drill({ visible = true, onPlayer, onBack, course, preview }: PracticePr
             </p>
           ) : !available && (
             <p className="training-rink-hint" role="status">
-              Сегодня этот навык уже получил максимум. Можно продолжить без прироста или выбрать
+              Сегодня ты набрал все очки за этот навык. Можешь продолжить без очков или выбрать
               другой навык.
             </p>
           )}

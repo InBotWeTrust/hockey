@@ -204,7 +204,7 @@ export const gymRoutes: FastifyPluginAsync = async (app) => {
       const elapsed = now.getTime() - started_at.getTime();
       // Core changes in 153–167 preserve the gym replay rules from 152.
       const compatible = attempt.version === GAME_CORE_VERSION ||
-        (GAME_CORE_VERSION === 169 && [152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168].includes(attempt.version));
+        (GAME_CORE_VERSION === 171 && [152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170].includes(attempt.version));
       if (!compatible || elapsed > gymAttemptLifetimeMs) throw conflict();
       let score;
       try {
