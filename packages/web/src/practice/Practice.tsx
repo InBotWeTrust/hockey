@@ -412,6 +412,8 @@ function Drill({ visible = true, onPlayer, onBack, course, preview }: PracticePr
     const atMax = balance[skill] >= 624000;
     return (
       <Page
+        owner={preview ? undefined : owner}
+        guide={skill === 'speed' ? (plan.chase ? 'cones' : 'slalom') : skill}
         navigation={
           <TrainingNavigation
             role="goalie"

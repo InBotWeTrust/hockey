@@ -1,3 +1,4 @@
+import { ExerciseGuide, FirstGuide, type GuideId } from '../gym/ExerciseGuide';
 import { OPEN_ENDURANCE_TIERS } from '@hockey/game-core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Info, ArrowLeft, Shield, Goal, GraduationCap, CalendarDays } from 'lucide-react';
@@ -86,6 +87,7 @@ export function TrainingNavigation({
 }
 
 export function TrainingPage({
+  guide, owner,
   role,
   navigation,
   theme,
@@ -101,6 +103,8 @@ export function TrainingPage({
   keeperStats,
   shotLimit,
 }: NavProps & {
+  guide: GuideId;
+  owner?: string | undefined;
   enter: (() => void) | undefined;
   history: HistoryRow[];
   historyContent?: ReactNode;
@@ -116,6 +120,7 @@ export function TrainingPage({
   shotLimit?: number;
 }) {
   const [tab, select] = useState<'today' | 'history'>('today');
+  const [demo, display] = useState(false);
   const [help, show] = useState(false);
   const goalie = role === 'goalie';
   const selected = keeperStats?.active ? keeperStats : stats;
@@ -160,7 +165,7 @@ export function TrainingPage({
                       aria-label="Как играть"
                       aria-haspopup="dialog"
                       disabled={tab === 'history'}
-                      onClick={() => show(true)}
+                      onClick={() => display(true)}
                     >
                       <Info size={12} />
                     </button>
@@ -216,6 +221,11 @@ export function TrainingPage({
         </div>
         {navigation}
       </main>
+      {owner && tab === 'today' && !help && !demo && (
+        <FirstGuide key={owner + guide} id={guide} owner={owner} partner={!novice} />
+      )}
+      {demo && <ExerciseGuide id={guide} partner={!novice} close={() => display(false)}
+        rules={() => { display(false); show(true); }} />}
       {help && (
         <GymDialog title="Как играть" close={() => show(false)}>
           {goalie ? (

@@ -1,3 +1,4 @@
+import { ExerciseGuide, FirstGuide } from './ExerciseGuide';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -181,7 +182,7 @@ function Rules({ lifting, close }: { lifting: boolean; close: () => void }) {
           </p>
           <p>
             Нажми на любой след, чтобы начать. Затем нажимай на следы по очереди. Когда шкала пульса
-            пожелтеет, сбавь темп. При 180 уд/мин начнётся одышка. Беги медленнее, пока пульс не
+            пожелтеет при 155 уд/мин, нажимай реже, когда кольцо станет зелёным. При 180 уд/мин начнётся одышка. Беги медленнее, пока пульс не
             опустится ниже 150.
           </p>
           <p>
@@ -204,6 +205,7 @@ export default function GymScreen() {
   const client = useQueryClient();
   const owner = useAuthStore((s) => s.user?.id);
   const [month, change] = useState('');
+  const [demo, display] = useState(false);
   const [rules, help] = useState(false);
   const [run, setRun] = useState<RunConfig>({ exercise: 'run', program: 0, seconds: 60, pace: 12 });
   const [press, setPress] = useState<PressConfig>({ exercise: 'barbell', goal: 5, weight: 40 });
@@ -326,7 +328,7 @@ export default function GymScreen() {
                             aria-label="Как играть"
                             aria-haspopup="dialog"
                             disabled={busy}
-                            onClick={() => help(true)}
+                            onClick={() => display(true)}
                           >
                             <Info size={12} />
                           </button>
@@ -442,6 +444,11 @@ export default function GymScreen() {
               </div>
             </section>
           </main>
+          {owner && data && !month && !result && !rules && !demo && (
+            <FirstGuide key={owner + config.exercise} owner={owner} id={config.exercise} />
+          )}
+          {demo && <ExerciseGuide id={config.exercise} close={() => display(false)}
+            rules={() => { display(false); help(true); }} />}
           {rules && <Rules lifting={lifting} close={() => help(false)} />}
           {result && (
             <Results

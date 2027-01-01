@@ -32,7 +32,7 @@ export function createBelt(ctx: CanvasRenderingContext2D) {
     ctx.clearRect(0, 0, 400, 600);
     const s = g.stages[g.stage]!;
     const green = '#82ffbe',
-      color = g.breathless ? '#ff756b' : g.pulse >= 165 ? '#ffcf68' : green;
+      color = g.breathless ? '#ff756b' : (g.adaptive ? g.recovering : g.pulse >= 165) ? '#ffcf68' : green;
     if (treadmillImage.naturalWidth) ctx.drawImage(treadmillImage, 0, 0, 400, 600);
     ctx.textAlign = 'center';
     ctx.fillStyle = color;
@@ -147,6 +147,14 @@ export function createBelt(ctx: CanvasRenderingContext2D) {
             ? '#dfcaff'
             : '#a0e3ff';
       ctx.stroke();
+      if (!hit && !gold && g.recovering && g.drill !== 'rest') {
+        const progress = Math.min(1, (g.time - g.lastStep) / treadmill.recoveryBeat);
+        ctx.beginPath();
+        ctx.arc(x, y, r + 3 + 16 * (1 - progress), 0, Math.PI * 2);
+        ctx.lineWidth = progress === 1 ? 6 : 3;
+        ctx.strokeStyle = progress === 1 ? '#82ffbe' : '#ffcf68';
+        ctx.stroke();
+      }
       shoe(x, y, r / 31, foot, hit);
       ctx.restore();
     }

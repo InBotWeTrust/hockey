@@ -1,0 +1,77 @@
+.exercise-guide {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.exercise-guide p {
+  font: 500 15px/1.4 system-ui;
+  margin: 0;
+  text-align: left;
+  color: inherit;
+}
+.exercise-guide-scene {
+  position: relative;
+  background: #102239;
+  border-radius: 16px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.exercise-guide-scene canvas {
+  position: static;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(41dvh, 370px);
+  object-fit: contain;
+}
+.exercise-guide-scene button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: 1px solid #ffffff55;
+  color: white;
+  background: #071528b8;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font: 700 14px system-ui;
+  cursor: pointer;
+}
+.exercise-guide-steps {
+  display: flex;
+  gap: 2px;
+  border-radius: 12px;
+  padding: 3px;
+  background: #829ab427;
+}
+.exercise-guide-steps button {
+  flex: 1;
+  padding: 8px 1px;
+  border: 0;
+  border-radius: 9px;
+  color: inherit;
+  font: 600 clamp(11px, 3.3vw, 13px) system-ui;
+  background: none;
+  cursor: pointer;
+}
+.exercise-guide-steps button[aria-pressed='true'] {
+  background: #1768be;
+  color: #fff;
+}
+@media (max-height: 675px) {
+  .gym-dialog:has(.exercise-guide) {
+    padding: 14px;
+    gap: 8px;
+  }
+  .exercise-guide {
+    gap: 8px;
+  }
+  .exercise-guide p {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .exercise-guide-scene canvas {
+    max-height: 34dvh;
+  }
+}

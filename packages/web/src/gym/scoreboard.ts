@@ -80,7 +80,7 @@ export function scoreboard(root: HTMLElement) {
     timer.dataset.tone = left <= 4 ? 'danger' : left <= 10 ? 'warning' : 'success';
     const slope = treadmill.incline(g),
       next = g.stages[g.stage + 1];
-    const warn = g.pulse >= 165;
+    const warn = (g.adaptive ? g.recovering : g.pulse >= 165);
     let title = 'Нажми на любой след',
       tip = 'Дальше чередуй ноги';
     if (g.started) {
@@ -110,6 +110,13 @@ export function scoreboard(root: HTMLElement) {
     };
     if (prompts[g.drill]) [title, tip] = prompts[g.drill]!;
     if (g.drill === 'run' && g.time < g.until && g.feedback === 'Серия!') title = 'Рывок удался!';
+    if (g.recovering) {
+      if (g.drill === 'offer') tip = 'Выбери белый след для отдыха';
+      else if (g.drill === 'run' || g.drill === 'finish') {
+        title = g.breathless ? 'Одышка · снизь пульс ниже 150' : 'Сбавь темп';
+        tip = 'Нажимай, когда кольцо сойдётся';
+      }
+    }
     hint(title, tip, g.breathless ? 'danger' : warn ? 'warning' : 'success');
     const state = !g.started
       ? 'Готов к старту'
