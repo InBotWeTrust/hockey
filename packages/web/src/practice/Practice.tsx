@@ -483,7 +483,7 @@ function Drill({ visible = true, onPlayer, onBack, course, preview }: PracticePr
             </p>
           ) : !available && (
             <p className="training-rink-hint" role="status">
-              Сегодня этот навык уже получил максимум. Можно продолжить без прироста или выбрать
+              Сегодня ты набрал все очки за этот навык. Можешь продолжить без очков или выбрать
               другой навык.
             </p>
           )}

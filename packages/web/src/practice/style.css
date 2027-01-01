@@ -31,7 +31,10 @@
 }
 .ice-task {
   display: grid;
-  grid-template-columns: 58px 1fr;
+  grid-template-columns: 58px minmax(0, 1fr) 28px;
+  text-align: left;
+  color: white;
+  text-shadow: 0 1px 4px #071525, 0 0 10px #071525;
   gap: 12px;
   align-items: center;
 }
@@ -371,14 +374,14 @@
   height: 54px;
 }
 .ice-page .ice-task {
-  grid-template-columns: 54px 1fr;
+  grid-template-columns: 54px minmax(0, 1fr) 28px;
 }
 @media (max-height: 999px) {
   .ice-page .ice-example {
     height: 36px;
   }
   .ice-page .ice-task {
-    grid-template-columns: 36px 1fr;
+    grid-template-columns: 36px minmax(0, 1fr) 28px;
     gap: 8px;
   }
 }

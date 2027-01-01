@@ -1,4 +1,5 @@
-import { ExerciseGuide, FirstGuide, type GuideId } from '../gym/ExerciseGuide';
+import { TaskExample } from './Setup';
+import { ExerciseGuide, FirstGuide, exerciseTitle, type GuideId } from '../gym/ExerciseGuide';
 import { OPEN_ENDURANCE_TIERS } from '@hockey/game-core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Info, ArrowLeft, Shield, Goal, GraduationCap, CalendarDays } from 'lucide-react';
@@ -132,6 +133,18 @@ export function TrainingPage({
       document.title = previous;
     };
   }, [title]);
+  const infoButton = tab === 'today' && (
+    <button
+      type="button"
+      className="section-info-btn"
+      id="runHelp"
+      aria-label="Как играть"
+      aria-haspopup="dialog"
+      onClick={() => display(true)}
+    >
+      <Info size={12} />
+    </button>
+  );
   const startButton = (
     <button
       type="button"
@@ -155,32 +168,32 @@ export function TrainingPage({
                 <header className="bonus-games-catalog__header">
                   <div className="bonus-games-catalog__heading">
                     <h1 className="bonus-games-catalog__title screen-title-on-arena">{title}</h1>
+                    {!goalie && infoButton}
                   </div>
-                  <div className="ice-actions">
-                    {theme}
-                    <button
-                      type="button"
-                      className="section-info-btn"
-                      id="runHelp"
-                      aria-label="Как играть"
-                      aria-haspopup="dialog"
-                      disabled={tab === 'history'}
-                      onClick={() => display(true)}
-                    >
-                      <Info size={12} />
-                    </button>
-                  </div>
+                  {theme && <div className="ice-actions">{theme}</div>}
                 </header>
-                <SegmentedTabs
-                  ariaLabel="Раздел тренировки"
-                  items={[
-                    { id: 'today', label: 'Тренировка' },
-                    { id: 'history', label: 'История' },
-                  ]}
-                  activeTab={tab}
-                  onChange={select}
-                />
-                {tab === 'today' && skillSelect}
+                <div className="exercise-hint-anchor">
+                  <SegmentedTabs
+                    ariaLabel="Раздел тренировки"
+                    items={[
+                      { id: 'today', label: 'Тренировка' },
+                      { id: 'history', label: 'История' },
+                    ]}
+                    activeTab={tab}
+                    onChange={select}
+                  />
+                  {tab === 'today' && skillSelect}
+                  {tab === 'today' && goalie && (
+                    <div className="ice-task">
+                      <TaskExample guide={guide} />
+                      <strong>{exerciseTitle(guide)}</strong>
+                      {infoButton}
+                    </div>
+                  )}
+                  {owner && tab === 'today' && !help && !demo && (
+                    <FirstGuide key={owner + guide + (novice ? ':novice' : ':team')} id={guide} owner={owner} partner={!novice} />
+                  )}
+                </div>
                 {tab === 'history' ? (
                   (historyContent ?? <IceHistory history={history} open={!goalie} />)
                 ) : (
@@ -221,9 +234,6 @@ export function TrainingPage({
         </div>
         {navigation}
       </main>
-      {owner && tab === 'today' && !help && !demo && (
-        <FirstGuide key={owner + guide} id={guide} owner={owner} partner={!novice} />
-      )}
       {demo && <ExerciseGuide id={guide} partner={!novice} close={() => display(false)}
         rules={() => { display(false); show(true); }} />}
       {help && (
@@ -231,42 +241,46 @@ export function TrainingPage({
           {goalie ? (
             <>
               <p className="modal-copy">
-                Выбери навык и задание. На скорости сбивай фишки или проходи слалом. В защите
-                перекрывай ворота. На выносливости отбей как можно больше шайб за выбранное время.
+                Чтобы развить скорость, сбивай фишки или проходи слалом. В «Последнем рубеже»
+                развивай защиту. Двигай вратаря ползунком и отбивай броски. В упражнении на выносливость бросаешь ты.
+                Подгадай момент, чтобы вратарь отбил как можно больше шайб за выбранное время.
               </p>
               <p className="modal-copy">
-                Твой хоккеист отдыхает. Только вратарь устаёт и расходует инвентарь. За день можно
-                заработать до 13 очков на каждый навык. У фишек и слалома общий лимит скорости.
-                Количество попыток не ограничено. Чем выше нагрузка, тем быстрее устаёт вратарь. Если выполнишь часть задания, получишь часть награды.
+                Хоккеист отдыхает. Устаёт только вратарь, изнашивается только его экипировка.
+                Чем выше нагрузка, тем быстрее он устанет.
+              </p>
+              <p className="modal-copy">
+                Попыток сколько угодно. За день ты можешь набрать до 13 очков на каждый навык.
+                Очки за фишки и слалом идут в один лимит по скорости.
               </p>
             </>
           ) : (
             <p className="modal-copy">
-              На день даётся {shotLimit} бросков. Можно уйти со льда и вернуться позже.{' '}
+              У тебя {shotLimit} бросков в день. Можешь уйти со льда и вернуться позже.{' '}
               {novice
                 ? 'Бросай по воротам с клубным вратарём.'
-                : 'Перед тренировкой можно сменить вратаря и инвентарь. Если выберешь случайного вратаря, твой отдохнёт. Со своим вратарём тренируются и устают оба. Запас питания общий.'}
+                : 'Перед выходом на лёд выбери вратаря и инвентарь. Со случайным вратарём тренируется только хоккеист. Если выберешь своего, оба получат очки и устанут. Запас спортпитания у них общий.'}
             </p>
           )}
           {!goalie && (
             <p className="modal-copy">
               Чем больше бросков сделаешь, не уходя со льда, тем быстрее растёт выносливость.{' '}
               {OPEN_ENDURANCE_TIERS.map(
-                ({ shots, percent }, i) => `${i === 0 ? 'С' : 'с'} ${shots}-го броска +${percent}%`,
+                ({ shots, percent }, i) => `${i === 0 ? 'С' : shots === 100 ? 'со' : 'с'} ${shots}-го броска на ${percent}%`,
               ).join(', ')}
               . Бонус действует на все броски серии. На льду можно передохнуть. Если уйдёшь со льда,
               серия прервётся, а прогресс сохранится.
             </p>
           )}
           <p className="modal-copy">
-            В награде видно, каким станет базовый уровень, если выполнишь всё задание. В игре навык
-            зависит ещё и от спортивной формы.
+            В прогнозе видно, как вырастет базовый уровень навыка, если выполнишь всё задание.
+            В игре на навык влияет и спортивная форма.
           </p>
           <p className="modal-copy">
             Нажми «На лёд», затем «Начать».{' '}
             {goalie
-              ? 'Если закончишь раньше, засчитаем выполненную часть.'
-              : 'Каждый бросок развивает навыки. За весь дневной лимит получишь 1 звезду и 1 очко опыта.'}
+              ? 'Если закончишь раньше, получишь награду за то, что успел сделать.'
+              : 'Каждый бросок развивает навыки. Сделай все броски за день, чтобы получить 1 звезду и 1 очко опыта.'}
           </p>
         </GymDialog>
       )}

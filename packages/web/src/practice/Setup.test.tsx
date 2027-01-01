@@ -32,7 +32,7 @@ it.each([[1, 1, 2, 12], [2, 2, 3, 15]])(
     const settings = { ...defaults, exercise: 1, route, gap, laps };
     const plan = build('speed', settings);
     render(<Setup plan={plan} settings={settings} change={() => {}} />);
-    expect(screen.getByText(`Цель — пройти ${laps * 6} ворот за ${seconds} с.`)).toBeVisible();
+    expect(screen.getByText(`Пройди ${laps * 6} ворот за ${seconds} с.`)).toBeVisible();
   },
 );
 
@@ -40,5 +40,5 @@ it('keeps the slalom timer visible when fewer gates earn the daily limit', () =>
   const settings = { ...defaults, exercise: 1, route: 2, gap: 2, laps: 3 };
   const plan = build('speed', settings);
   render(<Setup plan={plan} settings={settings} dailyLimit={1} change={() => {}} />);
-  expect(screen.getByText('18 ворот за 15 с. До лимита — 1.')).toBeVisible();
+  expect(screen.getByText('Пройди 18 ворот за 15 с. Для дневного лимита хватит 1 из 18.')).toBeVisible();
 });

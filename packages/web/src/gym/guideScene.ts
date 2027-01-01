@@ -1,9 +1,10 @@
 import { guideIce as sizes } from './guideGeometry';
-import { bench, treadmill } from '@hockey/game-core';
+import { bench, treadmill, type ShotResult } from '@hockey/game-core';
 import { createBelt } from './belt';
 import { createPress } from './press';
 import type { GuideId } from './ExerciseGuide';
 
+export const guideResultMs = 780;
 export const guideHand =
   'M-6 28V0a6 6 0 0 1 12 0v15q7-5 12 2q8-3 12 5q10-2 10 10v12q0 10-7 19H4L-19 34q-3-10 6-8l7 6Z';
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -17,7 +18,9 @@ export function drawGuide(
   id: GuideId,
   step: number,
   clock: { paused: boolean; elapsed: number },
+  onResult: (result: ShotResult | null) => void,
 ) {
+  let showingResult = false;
   const ctx = canvas.getContext('2d')!;
   const scratch = document.createElement('canvas');
   scratch.width = 1000;
@@ -131,6 +134,34 @@ export function drawGuide(
     const down = hits.some((at) => t >= at && t - at < 0.12);
     action(count === 8 ? 'Жим засчитан' : 'ЖАТЬ', down, count !== 8);
   }
+  function keeperSlider(position: number) {
+    // Match the training slider's 17% inset, 66% width and thumb travel.
+    const x = 200 + position * 111;
+    const y = 353;
+    ctx.save();
+    const track = ctx.createLinearGradient(0, y - 6, 0, y + 6);
+    track.addColorStop(0, '#52709499');
+    track.addColorStop(1, '#8393a949');
+    ctx.fillStyle = track;
+    ctx.beginPath();
+    ctx.roundRect(68, y - 6, 264, 12, 6);
+    ctx.fill();
+    const thumb = ctx.createLinearGradient(x - 21, y - 18, x + 21, y + 18);
+    thumb.addColorStop(0, '#435874');
+    thumb.addColorStop(1, '#152039');
+    ctx.fillStyle = thumb;
+    ctx.shadowColor = '#132a4945';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x - 21, y - 18, 42, 36, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    finger(x, y, true);
+  }
   function ice(t: number) {
     const grad = ctx.createLinearGradient(0, 0, 0, 420);
     grad.addColorStop(0, '#aae0fa');
@@ -184,9 +215,8 @@ export function drawGuide(
     const side = t < 3.2 ? 1 : -1;
     const a = t % 3.2;
     const lane = 200 + side * 29;
-    const keeper =
-      200 +
-      (open ? -side * 42 : side * 29) * smooth((a - 0.35) / 1.22) * (1 - smooth((a - 2.55) / 0.65));
+    const direction = side * smooth((a - 0.35) / 1.22) * (1 - smooth((a - 2.55) / 0.65));
+    const keeper = 200 + (open ? -42 : 29) * direction;
     const fired = a > 1.5,
       save = !open && a >= 2.02;
     const size = save ? sizes.save : sizes.keeper;
@@ -202,19 +232,35 @@ export function drawGuide(
     // The street player's blade is on the right, above skate level.
     const bladeX = sizes.player * 0.43;
     const bladeY = playerY + sizes.playerHeight * 0.25;
-    sprite(
-      'street-player-right' + (fired && a < 1.98 ? '-shoot' : ''),
-      lane - bladeX,
-      playerY,
-      sizes.player,
-      sizes.playerHeight,
-    );
+    const shooting = fired && a < 1.98;
+    const launchX = defense ? 200 + side * 62 : lane;
+    if (defense) {
+      for (const flank of [-1, 1]) {
+        const hand = flank < 0 ? 'right' : 'left';
+        const pose = flank === side && shooting ? '-shoot' : '';
+        sprite(
+          'street-player-' + hand + pose,
+          200 + flank * (62 + bladeX),
+          playerY,
+          sizes.player,
+          sizes.playerHeight,
+        );
+      }
+    } else {
+      sprite(
+        'street-player-right' + (shooting ? '-shoot' : ''),
+        lane - bladeX,
+        playerY,
+        sizes.player,
+        sizes.playerHeight,
+      );
+    }
     const flight = clamp((a - 1.5) / 0.52);
     const radius = 5.4 - 1.6 * flight;
     ctx.fillStyle = '#122235';
     ctx.beginPath();
     ctx.ellipse(
-      lane,
+      launchX + (lane - launchX) * flight,
       bladeY + (open ? 67 - bladeY : 132 - bladeY) * flight,
       radius,
       radius * 0.68,
@@ -223,16 +269,17 @@ export function drawGuide(
       Math.PI * 2,
     );
     ctx.fill();
-    if (defense)
-      finger(
-        200 + side * 85 * smooth((a - 0.2) / 1.2) * (1 - smooth((a - 2.55) / 0.65)),
-        327,
-        true,
-      );
+    if (defense) keeperSlider(direction);
     else {
       action(!open && save ? 'ОТДЫХ' : 'БРОСОК', fired && a < 1.72, !save);
     }
-    if (a >= 2.02 && a < 2.8) badge(open ? 'Гол' : 'Сейв', 174, '#076c60');
+    const visible = flight === 1 && a < 2.02 + guideResultMs / 1000;
+    if (visible !== showingResult) {
+      showingResult = visible;
+      onResult(!visible ? null : open
+        ? { type: 'goal', hitPoint: { x: lane, y: 67 } }
+        : { type: 'save', goalieContact: { x: lane, y: 132 } });
+    }
   }
   let frame = 0,
     last = -100;

@@ -118,3 +118,60 @@
 .guide-action [data-gesture='tap'] + svg {
   transform: translateY(-7px) rotate(-14deg) scale(0.86);
 }
+.guide-result {
+  container-type: inline-size;
+  position: absolute;
+  inset: 50% 0 auto;
+  width: min(56%, 18dvh, 185px);
+  margin-inline: auto;
+  pointer-events: none;
+}
+.guide-result[data-pair='false'] {
+  transform: translateX(36%);
+}
+.guide-result[data-paused='true'] [role='status'] {
+  animation-play-state: paused !important;
+}
+.exercise-hint-anchor {
+  display: grid;
+  gap: inherit;
+  position: relative;
+  min-width: 0;
+}
+.city-tour.guide-bubble.exercise-hint {
+  inset: calc(100% + 18px) 4px auto;
+  text-align: left;
+}
+.exercise-hint p svg {
+  vertical-align: -2px;
+}
+
+/* Match the locker spotlight while keeping the exercise tabs and navigation usable. */
+.gym-screen .section-scene__page:has(.exercise-hint)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #030b18a8;
+  pointer-events: none;
+  z-index: 2;
+}
+.gym-screen #menu:has(.exercise-hint) :is(#runHelp, #rules) {
+  position: relative;
+  z-index: 4;
+  color: #152238;
+  background: #edf3fb;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 7px #94d8ffaa);
+}
+.gym-screen #menu:has(.exercise-hint) :is(#runHelp, #rules) svg {
+  width: 18px;
+  height: 18px;
+}
+.exercise-hint-anchor:has(.exercise-hint) .ice-task {
+  position: relative;
+  z-index: 4;
+}
+.exercise-hint-anchor:has(.ice-task) .city-tour.exercise-hint {
+  inset-inline: auto 0;
+  width: 100%;
+}

@@ -101,7 +101,7 @@ export function scoreboard(root: HTMLElement) {
       if (g.stride < 0.9 && g.time - g.lastStep < 0.5) tip = 'Подожди, пока след опустится';
     }
     const prompts: Record<string, [string, string]> = {
-      offer: ['Выбери темп', 'Нажми на золотой след'],
+      offer: ['Выбери темп', 'Для рывка выбери золотой след'],
       jump: ['Прыжок', 'Нажми на оба следа или пробел'],
       hill: ['Подъём · ' + slope + '%', 'Тяни след вниз по стрелке'],
       burst: ['Рывок · ' + (6 - g.remaining) + '/6', 'Лови золотые следы подряд'],
@@ -111,10 +111,10 @@ export function scoreboard(root: HTMLElement) {
     if (prompts[g.drill]) [title, tip] = prompts[g.drill]!;
     if (g.drill === 'run' && g.time < g.until && g.feedback === 'Серия!') title = 'Рывок удался!';
     if (g.recovering) {
-      if (g.drill === 'offer') tip = 'Выбери белый след для отдыха';
+      if (g.drill === 'offer') tip = 'Нажми на белый след без рывка';
       else if (g.drill === 'run' || g.drill === 'finish') {
         title = g.breathless ? 'Одышка · снизь пульс ниже 150' : 'Сбавь темп';
-        tip = 'Нажимай, когда кольцо сойдётся';
+        tip = 'Нажми, когда кольцо позеленеет';
       }
     }
     hint(title, tip, g.breathless ? 'danger' : warn ? 'warning' : 'success');

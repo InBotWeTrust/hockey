@@ -1,3 +1,4 @@
+import type { GuideId } from '../gym/ExerciseGuide';
 import { formatRussianCount } from '../lib/russianPlural';
 import { ConeExample } from './Cone';
 import { DefenseExample } from './DefenseActors';
@@ -32,16 +33,20 @@ function Stopwatch() {
   );
 }
 
-function taskTitle(plan: Plan) {
-  switch (plan.skill) {
-    case 'speed':
-      return plan.chase ? 'Сбей фишки' : 'Вратарский слалом';
-    case 'defense':
-      return 'Последний рубеж';
-    case 'endurance':
-      return 'Финишный рывок';
-  }
+export function TaskExample({ guide }: { guide: GuideId }) {
+  return (
+    <div className="ice-example" aria-hidden="true">
+      {guide === 'defense' ? (
+        <DefenseExample />
+      ) : guide === 'endurance' ? (
+        <Stopwatch />
+      ) : (
+        <ConeExample single={guide === 'cones'} />
+      )}
+    </div>
+  );
 }
+
 const controls = {
   exercise: ['Упражнение', ['Фишки', 'Слалом']],
   route: ['Трасса', ['Змейка', 'Восьмёрка', 'Случайная']],
@@ -149,15 +154,15 @@ export function Setup({
   const detail = load
     ? ''
     : skill === 'speed'
-      ? 'Цель — пройти ' + plan.target + ' ворот за ' + (limit?.slalomMs ?? 0) / 1000 + ' с.'
-      : 'Цель — ' +
+      ? 'Пройди ' + plan.target + ' ворот за ' + (limit?.slalomMs ?? 0) / 1000 + ' с.'
+      : 'Сделай ' +
         formatRussianCount(plan.target, 'сейв', 'сейва', 'сейвов') +
         (skill === 'defense' ? ' из ' + plan.count + '.' : ' за ' + formatMs(plan.duration) + '.');
   const hint = !needed
     ? detail
     : skill === 'speed' && !load
-      ? `${plan.target} ворот за ${(limit?.slalomMs ?? 0) / 1000} с. До лимита — ${needed}.`
-      : 'До дневного лимита — ' +
+      ? `${detail} Для дневного лимита хватит ${needed} из ${plan.target}.`
+      : 'До дневного лимита ещё ' +
         (load
           ? formatRussianCount(needed, 'фишка', 'фишки', 'фишек')
           : formatRussianCount(needed, 'сейв', 'сейва', 'сейвов')) +
@@ -166,18 +171,6 @@ export function Setup({
   return (
     <section className="ice-setup" aria-label="Упражнения вратаря">
       <div className="training-setup-content">
-        <div className="ice-task">
-          <div className="ice-example" aria-hidden="true">
-            {skill === 'defense' ? (
-              <DefenseExample />
-            ) : skill === 'endurance' ? (
-              <Stopwatch />
-            ) : (
-              <ConeExample single={plan.chase} />
-            )}
-          </div>
-          <strong>{taskTitle(plan)}</strong>
-        </div>
         {fields[plan.chase ? 'chase' : skill].map((key) => {
           const [label, values] = controls[key];
           return (

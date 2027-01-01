@@ -1,48 +1,53 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { GymDialog } from './GymDialog';
-import { drawGuide, guideHand } from './guideScene';
+import type { ShotResult } from '@hockey/game-core';
+import { ResultModal } from '../components/ResultModal';
+import { drawGuide, guideHand, guideResultMs } from './guideScene';
+import { Info } from 'lucide-react';
+import { CityHint } from '../city/CityHint';
 import './guide.css';
 
 const guides = {
   run: [
     'Бег на дорожке',
-    'Чередуйте следы. Когда пульс подсветится жёлтым, сбавьте темп. Когда кольцо станет зелёным, нажмите на след.',
+    'Начни с любого следа и чередуй ноги. Если шкала пульса пожелтела, сбавь темп. Не пропускай следы. Дождись зелёного кольца и нажми на след.',
   ],
   barbell: [
     'Жим штанги',
-    'Быстро нажимайте «Жать», пока гриф не достигнет пунктирной линии. В оранжевой зоне нажимайте чаще. На жим даётся 2,5 секунды.',
+    'У тебя 2,5 секунды на жим. Быстро нажимай «Жать», чтобы поднять гриф до пунктира. В оранжевой зоне жми чаще.',
   ],
   open: [
     'Открытая тренировка',
-    'Нажмите «Бросок», когда перед шайбой откроется свободный угол. Учитывайте, куда сместится вратарь за время полёта.',
+    'Следи за вратарём. Нажми «Бросок», когда откроется угол ворот. Пока шайба летит, вратарь успеет сдвинуться.',
   ],
   cones: [
     'Сбей фишки',
-    'Коснитесь льда и, не отрывая палец, тяните в нужную сторону. Направляйте вратаря прямо на фишки.',
+    'Коснись льда и веди пальцем в нужную сторону. Направляй вратаря прямо на фишки, чтобы сбить их.',
   ],
   slalom: [
     'Вратарский слалом',
-    'Ведите пальцем по льду. Направляйте вратаря между фишками и поворачивайте к следующим воротам.',
+    'Веди пальцем по льду, чтобы вратарь проехал между фишками. Сразу поворачивай к следующим воротам.',
   ],
   defense: [
     'Последний рубеж',
-    'Следите за шайбой. Двигайте палец по льду влево и вправо, чтобы поставить вратаря на пути броска.',
+    'Хоккеисты бросают по очереди. Следи за шайбой и двигай ползунок влево или вправо, чтобы вратарь отбил бросок.',
   ],
   endurance: [
-    'Финишный рывок',
-    'Здесь вы бросаете в своего вратаря. Нажмите «Бросок» так, чтобы он отбил шайбу. Дождитесь конца отдыха и повторите.',
+    'Броски на время',
+    'Чем больше шайб отобьёт вратарь, тем лучше. Нажми «Бросок», когда вратарь окажется на пути шайбы. Как только исчезнет надпись «Отдых», бросай снова.',
   ],
 } as const;
 export type GuideId = keyof typeof guides;
+export const exerciseTitle = (id: GuideId) => guides[id][0];
 const steps = [
   ['Шаги', guides.run[1]],
   [
     'Рывок',
-    'Белый след сохраняет обычный бег. Для рывка выберите золотой и нажмите на шесть следующих следов подряд.',
+    'Для обычного бега нажми на белый след. Для рывка выбери золотой и не пропусти следующие шесть шагов.',
   ],
-  ['Подъём', 'Коснитесь следа со стрелкой и потяните вниз. Повторите движение на следующем следе.'],
-  ['Прыжок', 'Когда следы соединены, нажмите на оба одновременно двумя пальцами.'],
+  ['Подъём', 'Потяни след со стрелкой вниз. Повтори на следующем шаге.'],
+  ['Прыжок', 'Когда следы соединятся, нажми на оба сразу двумя пальцами.'],
 ] as const;
 
 export function ExerciseGuide({
@@ -56,6 +61,7 @@ export function ExerciseGuide({
   rules?: () => void;
   partner?: boolean;
 }) {
+  const [result, setResult] = useState<ShotResult | null>(null);
   const action = useRef<HTMLSpanElement>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const [step, select] = useState(0);
@@ -67,10 +73,11 @@ export function ExerciseGuide({
     clock.current.paused = paused;
   }, [paused]);
   useEffect(() => {
+    setResult(null);
     clock.current.elapsed = clock.current.paused ? 1.56 : 0;
     const canvas = ref.current!;
     if (typeof CanvasRenderingContext2D === 'undefined') return;
-    return drawGuide(canvas, action.current, id, step, clock.current);
+    return drawGuide(canvas, action.current, id, step, clock.current, setResult);
   }, [id, step]);
   return (
     <GymDialog
@@ -101,6 +108,16 @@ export function ExerciseGuide({
               </svg>
             </div>
           )}
+          {result && (
+            <div className="guide-result" aria-hidden="true" data-pair={id === 'defense'} data-paused={paused}>
+              <ResultModal
+                contained
+                result={result}
+                title={result.type === 'goal' ? 'Гол' : 'Сейв'}
+                durationMs={guideResultMs}
+              />
+            </div>
+          )}
           <button
             onClick={() => pause(!paused)}
             aria-label={paused ? 'Запустить показ' : 'Приостановить показ'}
@@ -110,14 +127,78 @@ export function ExerciseGuide({
         </div>
         <p>{id === 'run' ? steps[step]![1] : guides[id][1]}</p>
         {partner && id === 'open' && (
-          <p>Выберите «Свой», чтобы тренировать обоих. Со случайным вратарём напарник отдыхает.</p>
+          <p>
+            <strong>«Свой»</strong>. Ты тренируешь и хоккеиста, и вратаря.
+            <br />
+            <strong>«Случайный»</strong>. Ты тренируешь только хоккеиста, а твой вратарь отдыхает.
+          </p>
         )}
       </div>
     </GymDialog>
   );
 }
 
-// Only an explicit dismissal marks this exercise as seen. Storage is per player and device.
+const introductions: Record<GuideId, string> = {
+  run: 'Тренируй выносливость хоккеиста. Нажимай на следы в ритме бега.',
+  barbell: 'Чтобы увеличить силу броска, выбери вес штанги и число жимов. На каждый жим у тебя 2,5 секунды.',
+  open: 'Тренируй хоккеиста бросками по воротам. Следи за вратарём и бросай, когда откроется угол.',
+  cones: 'Развивай скорость вратаря. Веди пальцем по льду и сбивай фишки.',
+  slalom: 'Развивай скорость вратаря. Проведи его через все ворота до конца отсчёта.',
+  defense: 'Тренируй защиту. Двигай вратаря ползунком и отбивай броски.',
+  endurance: 'Тренируй выносливость вратаря. Бросай так, чтобы он успел отбить как можно больше шайб.',
+};
+
+export function ExerciseHint({ id, partner, close }: {
+  id: GuideId;
+  partner?: boolean;
+  close: () => void;
+}) {
+  const hint = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const scroll = hint.current?.closest('.section-scene__scroll');
+    if (!scroll) return;
+    const dismissOnScroll = () => {
+      if (scroll.scrollTop > 24) close();
+    };
+    scroll.addEventListener('scroll', dismissOnScroll, { passive: true });
+    return () => scroll.removeEventListener('scroll', dismissOnScroll);
+  }, [close]);
+  useLayoutEffect(() => {
+    const card = hint.current;
+    const anchor = card?.closest('.exercise-hint-anchor');
+    const tab = anchor?.querySelector('[role="tab"][aria-selected="true"]');
+    const targetButton = anchor?.querySelector('.ice-task .section-info-btn') ?? tab;
+    if (!card || !anchor || !targetButton) return;
+    const align = () => {
+      const bounds = card.getBoundingClientRect();
+      const target = targetButton.getBoundingClientRect();
+      const offset = target.left + target.width / 2 - bounds.left;
+      card.style.setProperty('--tip-offset', Math.max(24, Math.min(bounds.width - 24, offset)) + 'px');
+    };
+    align();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(align);
+    observer.observe(anchor);
+    observer.observe(targetButton);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [id]);
+  return (
+    <CityHint
+      cardRef={hint}
+      className="exercise-hint"
+      tip="top"
+      label={guides[id][0]}
+      title={guides[id][0]}
+      actions={<button type="button" onClick={close}>Понятно</button>}
+    >
+      {introductions[id]}
+      {id === 'open' && partner && ' Выбери «Свой», чтобы вратарь тоже получал очки.'}
+      {' '}Нажми <Info size={14} aria-label="Как играть" />, чтобы увидеть пример.
+    </CityHint>
+  );
+}
+
 export function FirstGuide({
   owner,
   id,
@@ -136,19 +217,14 @@ export function FirstGuide({
       return false;
     }
   });
+  useEffect(() => {
+    if (seen) return;
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      // The hint can still be dismissed when storage is disabled.
+    }
+  }, [key, seen]);
   if (seen) return null;
-  return (
-    <ExerciseGuide
-      id={id}
-      partner={!!partner}
-      close={() => {
-        setSeen(true);
-        try {
-          localStorage.setItem(key, '1');
-        } catch {
-          /* Replay remains available. */
-        }
-      }}
-    />
-  );
+  return <ExerciseHint id={id} partner={!!partner} close={() => setSeen(true)} />;
 }
