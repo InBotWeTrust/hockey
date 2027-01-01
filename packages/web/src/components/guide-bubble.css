@@ -13,7 +13,6 @@
 }
 [data-theme='dark'] .guide-bubble {
   --hint-surface: #202b3bf5;
-  background: var(--hint-surface);
   color: #edf3fb;
   border-color: #ffffff2e;
 }
@@ -21,23 +20,18 @@
   content: '';
   position: absolute;
   pointer-events: none;
-  background: var(--hint-surface);
+  border: 11px solid transparent;
   left: var(--tip-offset, 50%);
-  width: 22px;
-  height: 11px;
   transform: translateX(-50%);
-  clip-path: polygon(0 0,100% 0,50% 100%);
 }
-.guide-bubble[data-tip='bottom']::after { top: 100%; }
-.guide-bubble[data-tip='top']::after { bottom: 100%; transform: translateX(-50%) rotate(180deg); }
+.guide-bubble[data-tip='bottom']::after { top: 100%; border-top-color: var(--hint-surface); }
+.guide-bubble[data-tip='top']::after { bottom: 100%; border-bottom-color: var(--hint-surface); }
 .guide-bubble:is([data-tip='left'],[data-tip='right'])::after {
-  width: 11px;
-  height: 22px;
   top: var(--tip-offset, 50%);
   transform: translateY(-50%);
 }
-.guide-bubble[data-tip='left']::after { left: -11px; clip-path: polygon(100% 0,100% 100%,0 50%); }
-.guide-bubble[data-tip='right']::after { left: 100%; clip-path: polygon(0 0,0 100%,100% 50%); }
+.guide-bubble[data-tip='left']::after { left: -22px; border-right-color: var(--hint-surface); }
+.guide-bubble[data-tip='right']::after { left: 100%; border-left-color: var(--hint-surface); }
 .guide-bubble .guide-close {
   display: grid;
   place-items: center;

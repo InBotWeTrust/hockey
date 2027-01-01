@@ -189,7 +189,7 @@ export function ExerciseHint({ id, partner, close }: {
       className="exercise-hint"
       tip="top"
       label={guides[id][0]}
-      title={guides[id][0]}
+      title={id === 'open' ? 'Как бросать по воротам' : guides[id][0]}
       actions={<button type="button" onClick={close}>Понятно</button>}
     >
       {introductions[id]}
