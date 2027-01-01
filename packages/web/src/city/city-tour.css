@@ -286,3 +286,5 @@
   outline: 2px solid #fff3bc;
   box-shadow: 0 0 10px #ffcd63aa;
 }
+
+.city-tour.guide-bubble .guide-buttons button.secondary { background: #60799516; color: inherit; border-color: #60799533; }

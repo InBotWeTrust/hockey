@@ -77,5 +77,4 @@
   padding: 8px 10px;
   cursor: pointer;
 }
-.guide-bubble .guide-buttons button.secondary { background: #60799516; color: inherit; border-color: #60799533; }
 [data-theme='dark'] .guide-bubble .guide-buttons button:not(.secondary) { background: #edf3fb; color: #202a3a; }
