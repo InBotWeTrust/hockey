@@ -59,7 +59,7 @@ const command = z.discriminatedUnion('action', [
 const index = { speed: 0, defense: 1, endurance: 2 };
 // Older plans lack manualSpeed and retain their original physics and time-based wear.
 const compatible = (version: number) =>
-  version === GAME_CORE_VERSION || (GAME_CORE_VERSION === 171 && [156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170].includes(version));
+  version === GAME_CORE_VERSION || (GAME_CORE_VERSION === 172 && [156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171].includes(version));
 const invalid = () => new AppError('bad_request', 'Проверь настройки и действия на льду.', 400);
 const conflict = () => new AppError('conflict', 'Обнови тренировку вратаря.', 409);
 const superseded = () => new AppError('keeper_superseded', 'Уже начато другое упражнение.', 409);
@@ -155,6 +155,7 @@ export async function keeperPractice(
             'practice:' + run.id,
             {
               kind: 'goalie',
+              trainingVersion: run.version,
               skill,
               shots: score.shots,
               activeMs: ms,
