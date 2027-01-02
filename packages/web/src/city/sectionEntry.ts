@@ -10,11 +10,11 @@ export function saveSectionTab(storageKey: string, selected: string): void {
 /** Only the map entry restores tabs; explicit links inside sections always win. */
 export function sectionEntryRoute(place: string, fallback: string, owner: string | undefined, level: Level, exercisesEnabled: boolean): string {
   if (place === 'yard' && (level === 'amateur' || level === 'professional')) return trainingHref('open');
-  const sceneId = place === 'profile' ? 'apartment' : place;
-  const selected = readSectionTab(`section-scroll:${owner ?? 'guest'}:${sceneId}`);
+  if (place === 'profile') return '/profile';
+  const selected = readSectionTab(`section-scroll:${owner ?? 'guest'}:${place}`);
   if (!selected) return fallback;
   const catalogRoutes: Record<string, [string,string]> = {
-    profile: ['/profile',''], yard: ['/','?view=training&section=open'],
+    yard: ['/','?view=training&section=open'],
     stadium: ['/','?view=amateur&section=duels'], tasks: ['/achievements',''],
   };
   const route = catalogRoutes[place];

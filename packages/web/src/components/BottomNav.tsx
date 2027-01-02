@@ -21,7 +21,7 @@ const ICON_SIZE = 18;
 const LAST_GAME_ROUTE_KEY = 'hockey.nav.lastGameRoute';
 const LAST_SECTIONS_ROUTE_KEY = 'hockey.nav.lastSectionsRoute';
 const LAST_CHAT_ROUTE_KEY = 'hockey.nav.lastChatRoute';
-const LAST_PROFILE_ROUTE_KEY = 'hockey.nav.lastProfileRoute';
+
 const DEFAULT_GAME_ROUTE = '/?view=arena';
 const DEFAULT_SECTIONS_ROUTE = '/sections';
 const DEFAULT_CHAT_ROUTE = '/chat';
@@ -137,9 +137,7 @@ export function BottomNav({ preview = false }: { preview?: boolean } = {}): JSX.
     readRememberedRoute(LAST_SECTIONS_ROUTE_KEY, DEFAULT_SECTIONS_ROUTE),
   );
   const lastChatRouteRef = useRef(readRememberedRoute(LAST_CHAT_ROUTE_KEY, DEFAULT_CHAT_ROUTE));
-  const lastProfileRouteRef = useRef(
-    readRememberedRoute(LAST_PROFILE_ROUTE_KEY, DEFAULT_PROFILE_ROUTE),
-  );
+
 
   const { totalUnread, gameActionCount } = useNavigationActivity(Boolean(user) && !isDemo);
   const { data: weeklyChallenge } = useQuery({
@@ -204,10 +202,7 @@ export function BottomNav({ preview = false }: { preview?: boolean } = {}): JSX.
       lastChatRouteRef.current = route;
       rememberRoute(LAST_CHAT_ROUTE_KEY, route);
     }
-    if (isProfileRoute(location.pathname)) {
-      lastProfileRouteRef.current = route;
-      rememberRoute(LAST_PROFILE_ROUTE_KEY, route);
-    }
+
   }, [isDemo, location]);
 
   const cardInviteCount = useCardInvites(s => s.incoming.length);
@@ -250,18 +245,7 @@ export function BottomNav({ preview = false }: { preview?: boolean } = {}): JSX.
       lastChatRouteRef.current || readRememberedRoute(LAST_CHAT_ROUTE_KEY, DEFAULT_CHAT_ROUTE),
     );
   };
-  const openProfileRoute = (): void => {
-    if (isProfile) {
-      lastProfileRouteRef.current = DEFAULT_PROFILE_ROUTE;
-      rememberRoute(LAST_PROFILE_ROUTE_KEY, DEFAULT_PROFILE_ROUTE);
-      navigate(DEFAULT_PROFILE_ROUTE);
-      return;
-    }
-    navigate(
-      lastProfileRouteRef.current ||
-        readRememberedRoute(LAST_PROFILE_ROUTE_KEY, DEFAULT_PROFILE_ROUTE),
-    );
-  };
+  const openProfileRoute = (): void => navigate(DEFAULT_PROFILE_ROUTE);
   const openSectionsRoute = (): void => {
     if (isSections) {
       lastSectionsRouteRef.current = DEFAULT_SECTIONS_ROUTE;

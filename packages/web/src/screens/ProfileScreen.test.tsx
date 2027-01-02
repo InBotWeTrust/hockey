@@ -129,6 +129,12 @@ function mockProfileRequest(
         headers: { 'content-type': 'application/json' },
       });
     }
+    if (url.endsWith('/api/me/career')) {
+      const athlete = { fatigue: {total:12}, skills: Array.from({length:3},()=>({units:3000,form:{percent:80,idleDays:0,recentSupport:[]},load:0,workoutQuality:0})) };
+      return Response.json({player:athlete,goalie:athlete});
+    }
+    if (url.endsWith('/api/me/shot-statistics')) return Response.json({recentShots:10,recentGoals:4,aimShots:10,aim:1,perMinute:5,rhythmPercent:null,index:null});
+    if (url.endsWith('/api/duel/training/keeper')) return Response.json({team:{width:70,goalie:{levels:[5,5,5],forms:[80,80,80],fatigue:12},kit:{}}});
     if (url.endsWith('/api/referrals/me')) {
       return new Response(
         JSON.stringify({
@@ -329,6 +335,28 @@ describe('ProfileScreen', () => {
   it('shows pending referral rewards on the apartment circle before opening referrals',async()=>{
     mockProfileRequest();renderProfile(true);
     await waitFor(()=>expect(screen.getByRole('tab',{name:'Друзья'})).toHaveTextContent('2'));
+  });
+
+  it('shows only the player and qualification progress for a career beginner',async()=>{
+    mockProfileRequest(200,{...profile,amateurStarterSet:true,amateurQualifyingGoals:12,amateurUnlockGoalsRequired:100});
+    renderProfile(true);
+    fireEvent.click(await screen.findByRole('tab',{name:'Профиль'}));
+    expect(await screen.findByRole('table',{name:'Навыки хоккеиста'})).toBeVisible();
+    expect(screen.getByText(/12 из 100/)).toBeVisible();
+    expect(screen.queryByRole('tab',{name:'Вратарь'})).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([url])=>String(url).endsWith('/duel/training/keeper'))).toBe(false);
+  });
+
+  it('opens athlete skills inline in the apartment and switches to the keeper',async()=>{
+    mockProfileRequest(200,{...profile,competitionLevel:'amateur',amateurStarterSet:true});
+    renderProfile(true);
+    fireEvent.click(await screen.findByRole('tab',{name:'Профиль'}));
+    expect(await screen.findByRole('table',{name:'Навыки хоккеиста'})).toHaveTextContent('Сила броска');
+    expect(screen.queryByText('Карточки спортсменов')).toBeNull();
+    expect(await screen.findByText('40%')).toBeVisible();
+    fireEvent.click(screen.getByText('Вратарь'));
+    expect(await screen.findByRole('table',{name:'Навыки вратаря'})).toHaveTextContent('Защита');
+    expect(screen.getByLabelText('Зона защиты')).toBeVisible();
   });
 
   it('keeps personal data but removes duplicate apartment destination cards',async()=>{

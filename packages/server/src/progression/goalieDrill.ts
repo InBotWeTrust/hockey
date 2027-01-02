@@ -296,6 +296,7 @@ export async function goalieDrill(
         run.id + ':' + (timeout ? 'timeout' : leaving ? 'leave' : run.shots),
         {
           kind: 'goalie',
+          trainingVersion: run.version,
           skill: run.skill,
           shots: result ? 1 : 0,
           activeMs,

@@ -323,3 +323,19 @@ describe('daily fatigue and rest', () => {
     expect(amateurGoalieWidthFactor(100)).toBeCloseTo(0.97);
   });
 });
+
+it('scales only keeper training from version 172 while preserving earlier sessions', () => {
+  const open = { kind: 'open', shots: 1, activeMs: 3000, ownGoalie: true } as const;
+  const drill = { kind: 'goalie', skill: 'defense', quality: 1, shots: 10, activeMs: 30000 } as const;
+  for (const event of [open, drill]) {
+    const old = amateurActivity({ ...event, trainingVersion: 171 });
+    const next = amateurActivity({ ...event, trainingVersion: 172 });
+    expect(old).toEqual(amateurActivity(event));
+    expect(next.player).toEqual(old.player);
+    expect(next.skills).toEqual(old.skills);
+    const expected = event.kind === 'open' ? 0.03 : 0.4;
+    expect(next.goalie.total).toBeCloseTo(expected);
+    expect(next.goalie.floor).toBeCloseTo(expected / 6);
+  }
+  expect(amateurActivity({ ...open, trainingVersion: 172, ownGoalie: false }).goalie.total).toBe(0);
+});

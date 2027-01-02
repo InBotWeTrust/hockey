@@ -41,12 +41,13 @@ export type AmateurActivity =
   | (IceAttempt & { kind: 'daily' })
   | (IceAttempt & {
       kind: 'open';
+      trainingVersion?: number;
       ownGoalie: boolean;
       outcome?: 'save' | 'miss' | 'goal';
       priorShots?: number;
       priorEntryShots?: number;
     })
-  | (IceAttempt & { kind: 'goalie'; skill: 'speed' | 'defense' | 'endurance'; quality: number; intensity?: number; paceFactor?: number })
+  | (IceAttempt & { kind: 'goalie'; trainingVersion?: number; skill: 'speed' | 'defense' | 'endurance'; quality: number; intensity?: number; paceFactor?: number })
   | (IceAttempt & {
       kind: 'bonus';
       challenge: keyof typeof BONUS;
@@ -184,7 +185,7 @@ export function amateurActivity(event: AmateurActivity) {
         // A missing outcome means a pre-156 receipt or the best possible forecast.
         const weight = event.outcome === 'miss' ? 0 : event.outcome === 'goal' ? 0.5 : 1;
         for (const i of [3, 4, 5] as const) skills[i] = gain(4 * part * weight,4 * part);
-        result.goalie = timedLoad(event.activeMs);
+        result.goalie = timedLoad(event.activeMs * ((event.trainingVersion ?? 0) >= 172 ? 1.5 : 1));
       }
       break;
     }
@@ -208,7 +209,8 @@ export function amateurActivity(event: AmateurActivity) {
       else {
         const pace = event.paceFactor ?? 1;
         checkRange(pace, 1, 4, 'Training pace');
-        result.goalie = timedLoad(event.activeMs * pace * effort);
+        const multiplier = (event.trainingVersion ?? 0) >= 172 ? 2 : 1;
+        result.goalie = timedLoad(event.activeMs * pace * effort * multiplier);
       }
       break;
     }
