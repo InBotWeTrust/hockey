@@ -143,6 +143,7 @@ export async function settleOpenShot(
   now: Date,
   elapsed: number,
   flightMs: number,
+  trainingVersion: number,
   outcome?: "save" | "miss" | "goal",
 ) {
   const ms = Math.max(1, Math.round(elapsed));
@@ -166,7 +167,7 @@ export async function settleOpenShot(
     userId,
     id + ':' + (priorShots + 1),
     {
-      kind: 'open', ownGoalie: !!plan.team, ...(outcome && plan.team ? {outcome}:{}), shots: 1, priorShots, activeMs: ms,
+      kind: 'open', trainingVersion, ownGoalie: !!plan.team, ...(outcome && plan.team ? {outcome}:{}), shots: 1, priorShots, activeMs: ms,
       ...(plan.entryShots !== undefined ? { priorEntryShots: plan.entryShots } : {}),
     },
     { occurredAt: now, plan, movement },

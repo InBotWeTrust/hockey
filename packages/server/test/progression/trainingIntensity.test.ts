@@ -23,7 +23,7 @@ const id = 'a0117322-efc9-4ad3-b899-3a3672a60550';
 const day = '2026-12-30';
 const lastEvent = () => record.mock.lastCall![3] as AmateurActivity;
 
-it.each([166, 167, 168])(
+it.each([166, 167, 168, 169, 170, 171, 172])(
   'uses the frozen keeper settings at settlement for version %i',
   async (version) => {
     const plan = practiceDrills.build('speed', { ...practiceDrills.defaults, cones: 49 });
@@ -40,11 +40,11 @@ it.each([166, 167, 168])(
       moves: [[0, 2, 0]],
     });
     expect(lastEvent()).toMatchObject({ kind: 'goalie', quality: 0, activeMs: 30000 });
-    expect(amateurActivity(lastEvent()).goalie.total).toBeCloseTo(version === 166 ? 0.2 : 0.25);
+    expect(amateurActivity(lastEvent()).goalie.total).toBeCloseTo(version === 166 ? 0.2 : version >= 172 ? 0.5 : 0.25);
   },
 );
 
-it.each([166, 167, 168])(
+it.each([166, 167, 168, 169, 170, 171, 172])(
   'uses the saved gym load after partial replay for version %i',
   async (version) => {
     const attempt = {

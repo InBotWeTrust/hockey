@@ -1,4 +1,5 @@
 import {
+  GAME_CORE_VERSION,
   amateurActivity,
   amateurSkillLevel,
   restAmateur,
@@ -86,7 +87,7 @@ export function openForecast(
   // Start at one shot every three seconds, then use today's observed pace.
   const pace = taken && elapsed > 0 ? elapsed / taken : 3000;
   const activeMs = Math.round(remaining * pace);
-  const event = { kind: 'open', ownGoalie: !!goalie, shots: remaining, activeMs } as const;
+  const event = { kind: 'open', trainingVersion: GAME_CORE_VERSION, ownGoalie: !!goalie, shots: remaining, activeMs } as const;
   const food = forecastNutrition(event, inventory, gear, player);
   // One mandatory result pause between taps. Follow the same order as career.apply:
   // rest, load, then credit endurance. Future save outcomes are unknown.
@@ -146,6 +147,7 @@ function drillDuration(plan: Plan, seed: string) {
 export function drillLoad(plan: Plan, activeMs: number, shots: number) {
   return amateurActivity({
     kind: 'goalie',
+    trainingVersion: GAME_CORE_VERSION,
     ...drillEffort(plan),
     skill: plan.skill,
     activeMs: Math.round(activeMs),

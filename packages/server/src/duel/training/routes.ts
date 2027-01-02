@@ -768,7 +768,7 @@ export const trainingRoutes: FastifyPluginAsync<{ trainingSeedSecret: string }> 
           if (plan) {
             await settleOpenShot(client, req.user.id, session.id, plan, stats.shots, now, activeMs,
               personal?.flightMs ?? (PUCK_START.y - GOAL_OPENING.y) / periodSpeeds.puckSpeedPerMs,
-              session.game_core_version >= 156 ? serverResult : undefined);
+              session.game_core_version, session.game_core_version >= 156 ? serverResult : undefined);
           } else await recordCareerActivity(
             client,
             req.user.id,
