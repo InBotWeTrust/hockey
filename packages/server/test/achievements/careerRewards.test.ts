@@ -198,6 +198,33 @@ describe.skipIf(!hasIntegrationEnv)('career achievement rewards', () => {
     });
   });
 
+  it('leaves locked duel rewards claimable at their saved price after amateur access opens', async () => {
+    const id = await user();
+    await app.pg.query('update users set level=1,amateur_onboarding_completed=false where id=$1', [
+      id,
+    ]);
+    await app.pg.query(
+      "insert into user_achievement_stages(user_id,achievement_id,stage_number,opened_at,completed_at) values($1,'monthly-top-3',1,now(),now())",
+      [id],
+    );
+    const pending = async () =>
+      (
+        await app.pg.query(
+          "select claimed_at,reward_snapshot from user_achievement_stages where user_id=$1 and achievement_id='monthly-top-3' and stage_number=1",
+          [id],
+        )
+      ).rows[0];
+    const before = await pending();
+    expect(before.claimed_at).toBeNull();
+    await transitionAchievementRewards(app.pg, { apply: false });
+    expect(await pending()).toEqual(before);
+    expect((await claim(id, 'monthly-top-3')).statusCode).toBe(403);
+    await app.pg.query('update users set level=2,amateur_onboarding_completed=true where id=$1', [
+      id,
+    ]);
+    expect((await claim(id, 'monthly-top-3')).json().rewards).toEqual(before.reward_snapshot);
+  });
+
   it('settles earned chains once, keeps partial progress, retires old tasks and switches prices atomically', async () => {
     const id = await user(),
       partial = await user(),

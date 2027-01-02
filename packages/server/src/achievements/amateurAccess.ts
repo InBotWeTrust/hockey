@@ -2,8 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { getGameSettings } from '../duel/gameSettings.js';
 import { AppError } from '../plugins/errors.js';
 import type { ProfileAchievementDTO } from './service.js';
+export const AMATEUR_ACHIEVEMENT_CATEGORIES: readonly string[] = ['duel', 'tournament'];
 export const isAmateurAchievementCategory = (category: string) =>
-  category === 'duel' || category === 'tournament';
+  AMATEUR_ACHIEVEMENT_CATEGORIES.includes(category);
 export async function hasAmateurAchievementAccess(
   db: Pool | PoolClient,
   user: string,

@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { hasAmateurAchievementAccess, AMATEUR_ACHIEVEMENT_CATEGORIES } from './amateurAccess.js';
 import { BAR_IDS } from './barCatalog.js';
 import { careerBarCatalog } from './careerBarCatalog.js';
 import { claimCurrentAchievementStage, claimSingleAchievement } from './claimStage.js';
@@ -15,14 +16,14 @@ interface TransitionReport {
 
 // Ignore legacy duplicates of tasks migrated to levels and the story-only career ticket.
 const pending = `
- select u.user_id,u.achievement_id,0 as stage_number from user_achievements u
+ select u.user_id,u.achievement_id,a.category,0 as stage_number from user_achievements u
  join achievements a on a.id=u.achievement_id and a.availability='active'
  where u.claimed_at is null and not (u.achievement_id=any($1::text[]))
    and u.achievement_id !~ '^fans-[0-9]+$'
    and not exists(select 1 from achievement_stages d where d.achievement_id=u.achievement_id)
    and (u.achievement_id<>'amateur-ticket' or not exists(select 1 from amateur_career where user_id=u.user_id))
  union all
- select s.user_id,s.achievement_id,s.stage_number from user_achievement_stages s
+ select s.user_id,s.achievement_id,a.category,s.stage_number from user_achievement_stages s
  join achievements a on a.id=s.achievement_id and a.availability='active'
  where s.completed_at is not null and s.claimed_at is null`;
 
@@ -42,14 +43,18 @@ async function settlePending(client: PoolClient, now: Date) {
     [[...TIERED_ACHIEVEMENT_IDS]],
   );
   for (const { user_id: id } of rows) {
-    report.players++;
+    // A locked duel or tournament reward keeps its snapshot until normal access opens.
+    // Never skip bar rewards here: retiring a task would make a skipped claim unreachable.
+    const amateur = await hasAmateurAchievementAccess(client, id);
+    let paid = false;
     // A claim can unlock another already-earned level. Stop at the first unmet target.
     for (;;) {
       const due = await client.query<{ achievement_id: string; stage_number: number }>(
         `
        select achievement_id,stage_number from (${pending}) due where user_id=$2
+         and not (category=any($3::text[]))
        order by achievement_id,stage_number desc limit 1`,
-        [[...TIERED_ACHIEVEMENT_IDS], id],
+        [[...TIERED_ACHIEVEMENT_IDS], id, amateur ? [] : AMATEUR_ACHIEVEMENT_CATEGORIES],
       );
       const next = due.rows[0];
       if (!next) break;
@@ -61,6 +66,8 @@ async function settlePending(client: PoolClient, now: Date) {
        where user_id=$1 and achievement_id=$2 and stage_number=$3 and shown_at is null`,
         [id, next.achievement_id, next.stage_number, now],
       );
+      if (!paid) report.players++;
+      paid = true;
       report.rewards++;
       for (const key of ['currency', 'stars', 'tokens', 'experience'] as const)
         report[key] += result.rewards[key];
