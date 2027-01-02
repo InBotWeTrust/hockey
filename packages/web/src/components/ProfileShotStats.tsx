@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../api/apiFetch.js';
 import './ProfileShotStats.css';
 
-interface ShotStats {
+export interface ShotStats {
   recentShots: number;
   recentGoals: number;
   rhythmPercent: number | null;

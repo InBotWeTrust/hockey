@@ -12,8 +12,8 @@ it('rejects obsolete or unavailable tabs and never restores gameplay URLs',()=>{
  localStorage.setItem('section-scroll:one:stadium:selected','/play?match=123');
  expect(sectionEntryRoute('stadium','/daily','one','amateur',true)).toBe('/daily');
 });
-it('restores profile, bank, shop and bonus tabs using valid routes',()=>{
- for(const [scene,tab,expected] of [['apartment','settings','/profile/settings'],['bank','history','/inventory?tab=history'],['shop','stick','/inventory?category=stick'],['bonus','accuracy','/bonus-games?skill=accuracy']] as const){
+it('opens the apartment without a stale panel and restores bank, shop and bonus tabs',()=>{
+ for(const [scene,tab,expected] of [['apartment','settings','/profile'],['bank','history','/inventory?tab=history'],['shop','stick','/inventory?category=stick'],['bonus','accuracy','/bonus-games?skill=accuracy']] as const){
  localStorage.setItem(`section-scroll:one:${scene}:selected`,tab);
  expect(sectionEntryRoute(scene==='apartment'?'profile':scene,'/fallback','one','amateur',true)).toBe(expected);
  }

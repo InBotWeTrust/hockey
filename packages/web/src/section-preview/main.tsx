@@ -147,13 +147,18 @@ window.fetch = async (input, init) => {
   else if (/\/(fans|following)(\?|$)/.test(url)) data = { items: url.includes('/following') ? previewFollowing : previewFans, nextCursor: null };
   else if (url.includes('/social/fans/rating')) data = { items:[], nextCursor:null, currentUser:null };
   else if (/\/users\/[^/]+\/bio$/.test(url)) data = { bio: 'Играю в хоккей с детства. Люблю красивые передачи и вечерние матчи во дворе.' };
+  else if (url.endsWith('/me/career')) {
+    const athlete = (fatigue:number) => ({fatigue:{total:fatigue},skills:[42,60,74].map(n=>({units:n*3000,form:{percent:90,idleDays:0,recentSupport:[]},load:3,workoutQuality:1}))});
+    data = {player:athlete(13),goalie:level==='beginner'?null:athlete(22)};
+  }
+  else if (url.endsWith('/duel/training/keeper')) data = {team:{width:88,goalie:{levels:[40,50,55],forms:[90,90,90],fatigue:22}}};
   else if (url.endsWith('/me/shot-statistics')) data = {
     recentShots:80, recentGoals:30, rhythmPercent:60, rateShots:120, rateGoals:42, rate:9.55, indexGames:2, bestIndex:18.5, disciplineDetails:{points:36,target:48,today:2,days:28}, aim: 8, aimShots: 80, shots: 80, goals: 30, edge: 4, precise: 2, best: 8, rhythm: 4, perMinute: 5.25, index: 16.4,
     discipline: level === 'amateur' ? 75 : null,
   };
   else if (/\/api\/me(?:\?|$)/.test(url))
     data = {
-      ...apartmentProfile,
+      ...apartmentProfile, amateurStarterSet:true, amateurQualifyingGoals:64,
       competitionLevel: level,
       ...(params.get('empty') === '1'
         ? {
@@ -376,7 +381,7 @@ const previewClient = new QueryClient({defaultOptions:{queries:{retry:false},mut
 // Keep the synthetic summary available when a preview section is opened after several minutes.
 previewClient.setQueryDefaults(ownProfileSummaryKey(useAuthStore.getState().user?.id), {gcTime: Infinity});
 // The preview has synthetic data and deliberately does not create an auth session.
-previewClient.setQueryData(ownProfileSummaryKey(useAuthStore.getState().user?.id), {...apartmentProfile, competitionLevel: level});
+previewClient.setQueryData(ownProfileSummaryKey(useAuthStore.getState().user?.id), {...apartmentProfile, amateurStarterSet:true, amateurQualifyingGoals:64, competitionLevel: level});
 previewClient.setQueryData(userKeys.summary(useAuthStore.getState().user?.id ?? null, 'public-profile-fixture'), {
   id:'public-profile-fixture',displayName:'Игрок для проверки',avatarUrl:null,competitionLevel:level,
   stats:{shots:1280,goals:640,accuracy:50,playStreakDays:7,bestPlayStreakDays:12},

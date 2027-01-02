@@ -1,3 +1,4 @@
+import { CareerProfile } from '../profile/CareerProfile.js';
 import { EquipmentArt } from '../components/EquipmentArt.js';
 import { equipmentTier, recoveryArtwork } from '../screens/inventoryArtwork.js';
 import { AvatarImage } from '../components/AvatarImage.js';
@@ -973,10 +974,16 @@ export function ProfileScreen(): JSX.Element {
             />
           </div>
         </div>
-        <SportingMetrics profile={profile} onOpenRating={setStatRatingMetric} />
-        <button type="button" className="btn btn--ghost glass" onClick={() => navigate('/profile/stats')}>
-          {profile.amateurStarterSet ? 'Карточки спортсменов' : 'Статистика бросков'} <ChevronRight size={16} aria-hidden="true" />
-        </button>
+        {apartment && profile.amateurStarterSet ? (
+          <CareerProfile key={profile.id} profile={profile} onOpenRating={setStatRatingMetric} />
+        ) : (
+          <>
+            <SportingMetrics profile={profile} onOpenRating={setStatRatingMetric} />
+            <button type="button" className="btn btn--ghost glass" onClick={() => navigate('/profile/stats')}>
+              Статистика бросков <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </>
+        )}
         {!apartment && <TrophyShowcase profile={profile} onOpen={setSelectedTrophySection} />}
       </section>
 

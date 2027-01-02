@@ -743,13 +743,13 @@ describe('BottomNav remembered navigation', () => {
     await waitFor(() => expect(useAuthStore.getState().user?.grip).toBe('right'));
   });
 
-  it('opens the last remembered profile route from another tab', () => {
+  it('opens the apartment without restoring stale settings', () => {
     sessionStorage.setItem('hockey.nav.lastProfileRoute', '/profile/settings');
     renderBottomNav('/achievements');
 
     fireEvent.click(screen.getByRole('button', { name: 'Раздевалка' }));
 
-    expect(screen.getByLabelText('location')).toHaveTextContent('/profile/settings');
+    expect(screen.getByLabelText('location')).toHaveTextContent(/^\/profile$/);
   });
 
   it('resets the active profile tab to the profile root', () => {
